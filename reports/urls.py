@@ -53,4 +53,19 @@ urlpatterns = [
     path("queries/", views.query_list, name="query_list"),
     path("queries/new/", views.query_create, name="query_create"),
     path("queries/<int:ticket_id>/", views.query_detail, name="query_detail"),
+
+    # -----------------------------
+    # Step 36 Retail Intelligence & Analytics
+    # -----------------------------
+    path("intelligence/", views.retail_intelligence_dashboard_view, name="retail_intelligence_dashboard"),
+    path("retail-intelligence/", views.retail_intelligence_dashboard_view, name="retail_intelligence_alias"),
+    path("intelligence/api/", views.retail_intelligence_api, name="retail_intelligence_api"),
+    path("intelligence/export/<str:dimension>/", views.retail_intelligence_export_csv_view, name="retail_intelligence_export_csv"),
+
+    # -----------------------------
+    # Step 37 Business Automation & Alerts
+    # -----------------------------
+    path("alerts/", views.business_alerts_center_view, name="business_alerts_center"),
+    path("alerts/acknowledge/<int:alert_id>/", views.acknowledge_alert_api, name="acknowledge_alert_api"),
+    path("alerts/evaluate/", views.trigger_alert_evaluation_api, name="trigger_alert_evaluation_api"),
 ]
