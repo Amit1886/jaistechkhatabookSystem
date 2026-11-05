@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}POS Staff Shifts & Cash Drawer Reconciliation | Billentra{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 ds-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <div>
+            <h2 class="h3 fw-bold text-gray-800 mb-1">
+                <i class="bi bi-safe2 text-success me-2"></i>Staff Shift & Cash Drawer Reconciliation
+            </h2>
+            <p class="text-muted mb-0">Track cash floats, pay-ins, pay-outs, shift closures, and manager approvals</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'pos:dashboard' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-speedometer2 me-1"></i>POS Dashboard
+            </a>
+            <button class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#openShiftModal">
+                <i class="bi bi-play-circle me-1"></i>Start New Shift
+            </button>
+        </div>
+    </div>
+
+    <!-- Active Open Shifts -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-circle-fill text-success me-2" style="font-size:0.75rem"></i>Active Cashier Shifts</h5>
+            <span class="badge bg-success-subtle text-success">{{ open_shifts.count }} Active</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small text-muted text-uppercase">
+                    <tr>
+                        <th>Shift ID</th>
+                        <th>Billing Counter</th>
+                        <th>Cashier</th>
+                        <th>Opened At</th>
+                        <th class="text-end">Opening Float</th>
+                        <th class="text-end">Expected Cash</th>
+                        <th class="text-center">Cash Actions</th>
+                        <th class="text-end">Shift Closure</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in open_shifts %}
+                    <tr>
+                        <td><strong>#{{ s.id }}</strong></td>
+                        <td>
+                            <div class="fw-bold">{{ s.terminal.name }}</div>
+                            <span class="badge bg-light text-dark border">{{ s.terminal.terminal_id }}</span>
+                        </td>
+                        <td>
+                            <i class="bi bi-person-circle text-muted me-1"></i>{{ s.cashier.username }}
+                        </td>
+                        <td>{{ s.opened_at|date:"d M Y, H:i" }}</td>
+                        <td class="text-end">₹{{ s.opening_cash|floatformat:2 }}</td>
+                        <td class="text-end fw-bold text-success">₹{{ s.expected_closing_cash|floatformat:2 }}</td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-outline-secondary me-1" onclick="openCashMovementModal({{ s.id }}, 'pay_in')">
+                                + Pay-In
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="openCashMovementModal({{ s.id }}, 'pay_out')">
+                                - Pay-Out
+                            </button>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-danger fw-bold" onclick="openCloseShiftModal({{ s.id }}, {{ s.expected_closing_cash }})">
+                                End Shift & Reconcile
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-muted">No active shifts. Cashiers can click "Start New Shift" to begin.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Closed Shifts History -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 border-bottom">
+            <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-clock-history me-2"></i>Past Shifts Reconciliation Ledger</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small text-muted text-uppercase">
+                    <tr>
+                        <th>Shift ID</th>
+                        <th>Counter</th>
+                        <th>Cashier</th>
+                        <th>Closed At</th>
+                        <th class="text-end">Opening</th>
+                        <th class="text-end">Expected</th>
+                        <th class="text-end">Actual Counted</th>
+                        <th class="text-end">Discrepancy</th>
+                        <th>Approved By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in past_shifts %}
+                    <tr>
+                        <td><strong>#{{ s.id }}</strong></td>
+                        <td>{{ s.terminal.name }}</td>
+                        <td>{{ s.cashier.username }}</td>
+                        <td>{{ s.closed_at|date:"d M Y, H:i" }}</td>
+                        <td class="text-end">₹{{ s.opening_cash|floatformat:2 }}</td>
+                        <td class="text-end">₹{{ s.expected_closing_cash|floatformat:2 }}</td>
+                        <td class="text-end fw-bold">₹{{ s.closing_cash|floatformat:2 }}</td>
+                        <td class="text-end">
+                            {% if s.cash_difference == 0 %}
+                                <span class="badge bg-success-subtle text-success">Balanced</span>
+                            {% elif s.cash_difference > 0 %}
+                                <span class="badge bg-info-subtle text-info">+₹{{ s.cash_difference|floatformat:2 }}</span>
+                            {% else %}
+                                <span class="badge bg-danger-subtle text-danger">-₹{{ s.cash_difference|floatformat:2 }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if s.closed_by %}
+                                <small class="text-muted">{{ s.closed_by.username }}</small>
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center py-4 text-muted">No historical shift closures recorded.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Start Shift -->
+<div class="modal fade" id="openShiftModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form id="openShiftForm" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Start Cashier Work Shift</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Select Billing Counter *</label>
+                    <select name="terminal_id" class="form-select" required>
+                        {% for c in counters %}
+                            <option value="{{ c.id }}">{{ c.name }} ({{ c.terminal_id }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Opening Cash Float (₹) *</label>
+                    <input type="number" step="0.01" name="opening_cash" class="form-control" value="0.00" required>
+                    <small class="text-muted">Enter starting petty cash counted in the cash drawer.</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-success fw-bold">Open Shift</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Cash Movement -->
+<div class="modal fade" id="cashMovementModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form id="cashMovementForm" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="session_id" id="mvSessionId">
+            <input type="hidden" name="movement_type" id="mvType">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="mvTitle">Cash Drawer Movement</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Amount (₹) *</label>
+                    <input type="number" step="0.01" name="amount" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Reason / Purpose *</label>
+                    <input type="text" name="reason" class="form-control" placeholder="e.g. Change addition, tea expense" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary fw-bold">Record Movement</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Close Shift -->
+<div class="modal fade" id="closeShiftModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form id="closeShiftForm" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="session_id" id="closeSessionId">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Close Shift & Reconcile Cash Drawer</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="p-3 bg-light rounded-3 mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Expected Cash in Drawer:</span>
+                        <strong class="text-success" id="closeExpectedCash">₹0.00</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Actual Counted Cash in Drawer (₹) *</label>
+                    <input type="number" step="0.01" name="actual_closing_cash" id="actualCashInput" class="form-control" required oninput="calcDiff()">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Cash Difference / Discrepancy</label>
+                    <div class="form-control bg-light fw-bold" id="diffDisplay">₹0.00</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Cashier Closing Note</label>
+                    <textarea name="closing_note" class="form-control" rows="2" placeholder="Remarks or notes..."></textarea>
+                </div>
+                <div class="mb-3" id="mgrApprovalDiv" style="display:none;">
+                    <label class="form-label fw-bold text-danger">Manager Discrepancy Approval Note *</label>
+                    <textarea name="manager_approval_note" class="form-control border-danger" rows="2" placeholder="Manager explanation for cash difference..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger fw-bold">Confirm Shift Closure</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let expectedCashVal = 0;
+
+document.getElementById('openShiftForm').onsubmit = function(e) {
+    e.preventDefault();
+    fetch("{% url 'pos:api_open_shift' %}", {
+        method: 'POST',
+        body: new FormData(this),
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) location.reload();
+        else alert('Error: ' + (data.error || 'Failed'));
+    });
+};
+
+function openCashMovementModal(sessId, type) {
+    document.getElementById('mvSessionId').value = sessId;
+    document.getElementById('mvType').value = type;
+    document.getElementById('mvTitle').innerText = type === 'pay_in' ? 'Record Cash Pay-In (+)' : 'Record Cash Pay-Out (-)';
+    new bootstrap.Modal(document.getElementById('cashMovementModal')).show();
+}
+
+document.getElementById('cashMovementForm').onsubmit = function(e) {
+    e.preventDefault();
+    fetch("{% url 'pos:api_cash_movement' %}", {
+        method: 'POST',
+        body: new FormData(this),
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) location.reload();
+        else alert('Error: ' + (data.error || 'Failed'));
+    });
+};
+
+function openCloseShiftModal(sessId, expCash) {
+    document.getElementById('closeSessionId').value = sessId;
+    expectedCashVal = parseFloat(expCash);
+    document.getElementById('closeExpectedCash').innerText = '₹' + expectedCashVal.toFixed(2);
+    document.getElementById('actualCashInput').value = expectedCashVal.toFixed(2);
+    calcDiff();
+    new bootstrap.Modal(document.getElementById('closeShiftModal')).show();
+}
+
+function calcDiff() {
+    const act = parseFloat(document.getElementById('actualCashInput').value || 0);
+    const diff = act - expectedCashVal;
+    const diffEl = document.getElementById('diffDisplay');
+    const mgrDiv = document.getElementById('mgrApprovalDiv');
+    diffEl.innerText = (diff >= 0 ? '+₹' : '-₹') + Math.abs(diff).toFixed(2);
+    if (Math.abs(diff) > 0.001) {
+        diffEl.className = 'form-control bg-light fw-bold text-danger';
+        mgrDiv.style.display = 'block';
+    } else {
+        diffEl.className = 'form-control bg-light fw-bold text-success';
+        mgrDiv.style.display = 'none';
+    }
+}
+
+document.getElementById('closeShiftForm').onsubmit = function(e) {
+    e.preventDefault();
+    fetch("{% url 'pos:api_close_shift' %}", {
+        method: 'POST',
+        body: new FormData(this),
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) location.reload();
+        else alert('Error: ' + (data.error || 'Failed'));
+    });
+};
+</script>
+{% endblock %}
+

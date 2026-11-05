@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}POS Billing Counters & Desks | Billentra{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 ds-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <div>
+            <h2 class="h3 fw-bold text-gray-800 mb-1">
+                <i class="bi bi-display text-primary me-2"></i>Billing Counters & Terminals
+            </h2>
+            <p class="text-muted mb-0">Configure multi-counter retail setups, staff assignments, and warehouse dispatches</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="badge bg-light text-dark border p-2 me-2">
+                <i class="bi bi-shield-check text-primary me-1"></i>Active Counters: 
+                <strong>{{ active_counters_count }}</strong> / 
+                <strong>{% if max_counters >= 999 %}Unlimited{% else %}{{ max_counters }}{% endif %}</strong>
+            </div>
+            <a href="{% url 'pos:dashboard' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-speedometer2 me-1"></i>POS Dashboard
+            </a>
+            {% if can_create_counter %}
+            <button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#createCounterModal">
+                <i class="bi bi-plus-circle me-1"></i>Add Billing Counter
+            </button>
+            {% else %}
+            <button class="btn btn-secondary fw-bold" disabled title="Plan limit reached. Upgrade to add more counters.">
+                <i class="bi bi-lock me-1"></i>Plan Limit Reached
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Counters Table Card -->
+    <div class="card shadow-sm border-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small text-muted text-uppercase">
+                    <tr>
+                        <th>Counter Code</th>
+                        <th>Counter Name</th>
+                        <th>Location & Branch</th>
+                        <th>Warehouse</th>
+                        <th>Assigned Staff</th>
+                        <th>Invoice Prefix</th>
+                        <th>Status</th>
+                        <th class="text-center">Customer Screen</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in counters %}
+                    <tr>
+                        <td><span class="badge bg-light text-dark border fw-bold px-2 py-1">{{ c.terminal_id }}</span></td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ c.name }}</div>
+                            <small class="text-muted">Mode: {{ c.get_mode_display }}</small>
+                        </td>
+                        <td>
+                            <div>{{ c.branch_name|default:"Main Branch" }}</div>
+                            <small class="text-muted">{{ c.company_name|default:"Billentra Store" }}</small>
+                        </td>
+                        <td>
+                            <i class="bi bi-building me-1 text-muted"></i>{{ c.warehouse.name|default:"Default Warehouse" }}
+                        </td>
+                        <td>
+                            {% for staff in c.assigned_staff.all %}
+                                <span class="badge bg-secondary-subtle text-secondary me-1">{{ staff.username }}</span>
+                            {% empty %}
+                                <span class="text-muted small">All Authorized Cashiers</span>
+                            {% endfor %}
+                        </td>
+                        <td><code>{{ c.invoice_prefix }}</code> (Seq: #{{ c.invoice_sequence }})</td>
+                        <td>
+                            {% if c.is_active %}
+                                <span class="badge bg-success-subtle text-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-danger-subtle text-danger">Disabled</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'pos:customer_display' c.id %}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Open Customer Screen">
+                                <i class="bi bi-tv me-1"></i>Open Display
+                            </a>
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-dark" onclick="toggleCounterStatus({{ c.id }})" title="Toggle Active">
+                                    <i class="bi bi-power"></i>
+                                </button>
+                                <a href="{% url 'pos-ui' %}" target="_blank" class="btn btn-primary" title="Launch Billing">
+                                    <i class="bi bi-play-fill"></i> Bill
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-display display-6 d-block mb-2 text-muted"></i>
+                            No billing counters configured yet. Click "Add Billing Counter" above.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Create Counter -->
+<div class="modal fade" id="createCounterModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{% url 'pos:counter_create' %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">New Billing Counter</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Counter Name *</label>
+                    <input type="text" name="name" class="form-control" placeholder="e.g. Express Touch Counter 3" required>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Counter Code *</label>
+                        <input type="text" name="terminal_id" class="form-control" placeholder="CNTR-03" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Invoice Prefix</label>
+                        <input type="text" name="invoice_prefix" class="form-control" value="POS3-">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Dispatch Warehouse</label>
+                    <select name="warehouse" class="form-select">
+                        <option value="">-- Default Central Warehouse --</option>
+                        {% for wh in warehouses %}
+                            <option value="{{ wh.id }}">{{ wh.name }} ({{ wh.location }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Branch Location</label>
+                        <input type="text" name="branch_name" class="form-control" placeholder="Ground Floor">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Hardware Mode</label>
+                        <select name="mode" class="form-select">
+                            <option value="pc">PC / Desktop</option>
+                            <option value="tablet">Touch Tablet</option>
+                            <option value="mobile">Handheld Mobile</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Assigned Cashiers / Staff</label>
+                    <select name="assigned_staff" class="form-select" multiple size="3">
+                        {% for s in staff_members %}
+                            <option value="{{ s.id }}">{{ s.username }} ({{ s.email }})</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">Hold Ctrl to select multiple staff members.</small>
+                </div>
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" name="is_active" value="1" checked id="activeSw">
+                    <label class="form-check-label fw-semibold" for="activeSw">Enable Counter for Billing</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary fw-bold">Create Counter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleCounterStatus(id) {
+    if (!confirm('Are you sure you want to toggle this counter status?')) return;
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+    fetch(`/pos/counters/${id}/toggle/`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' },
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) location.reload();
+        else alert('Error: ' + (data.error || 'Failed'));
+    });
+}
+</script>
+{% endblock %}
+

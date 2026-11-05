@@ -18,6 +18,10 @@
     checkoutBusy: false,
     partyId: null,
     customerMobile: "",
+    gatewayConfigured: false,
+    lastCartSnapshot: [],
+    autoAdd: true,
+    terminalId: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -36,6 +40,41 @@
     if (match) return decodeURIComponent(match[1]);
     const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
     return input ? input.value : "";
+  }
+
+  function loadRazorpay() {
+    if (window.Razorpay) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = resolve; script.onerror = function () { reject(new Error("Razorpay checkout could not load.")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  async function collectGatewayPayment(intent) {
+    if (!intent || !intent.order_id || !intent.key_id) throw new Error("Secure gateway intent is unavailable.");
+    await loadRazorpay();
+    return new Promise(function (resolve, reject) {
+      const checkout = new window.Razorpay({
+        key: intent.key_id, amount: intent.amount, currency: intent.currency, order_id: intent.order_id,
+        name: "Secure POS payment",
+        handler: function (result) { resolve({ provider: "razorpay", razorpay_order_id: result.razorpay_order_id, razorpay_payment_id: result.razorpay_payment_id, razorpay_signature: result.razorpay_signature }); },
+        modal: { ondismiss: function () { reject(new Error("Payment cancelled.")); } }
+      });
+      checkout.open();
+    });
+  }
+
+  async function awaitGatewaySettlement(transactionId, attempts) {
+    for (let i = 0; i < attempts; i += 1) {
+      await new Promise(function (resolve) { window.setTimeout(resolve, 2500); });
+      const res = await fetch("/api/v1/pos/payment-status/" + transactionId + "/", { credentials: "same-origin" });
+      const data = await res.json().catch(function () { return {}; });
+      if (res.ok && data.receipt_printable) return data;
+      if (res.ok && ["failed", "cancelled", "refunded"].includes(data.payment_status)) throw new Error("Payment was not captured.");
+    }
+    return null;
   }
 
   function toast(message, type) {
@@ -201,6 +240,48 @@
         </div>
       `;
     }).join("");
+    syncCustomerDisplay();
+  }
+
+  let customerDisplayDebounce = null;
+  function syncCustomerDisplay() {
+    if (!state.terminalId) return;
+    clearTimeout(customerDisplayDebounce);
+    customerDisplayDebounce = setTimeout(async function () {
+      try {
+        const t = totals();
+        const payload = {
+          terminal_id: state.terminalId,
+          bill_number: state.lastBill ? state.lastBill.bill_number : "ACTIVE",
+          customer_name: state.customerName || "Valued Customer",
+          subtotal: t.subtotal,
+          discount: t.discount,
+          tax: t.tax,
+          grand_total: t.total,
+          payment_status: state.cart.length ? "BILLING" : "READY",
+          payment_method: state.paymentMode,
+          items: state.cart.map(function (c) {
+            return {
+              name: c.name,
+              sku: c.sku,
+              qty: c.qty,
+              price: c.unit_price,
+              total: (c.qty * c.unit_price) - (c.discount || 0),
+            };
+          }),
+        };
+        await fetch("/pos/api/display/update/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrf(),
+          },
+          body: JSON.stringify(payload),
+        });
+      } catch (e) {
+        // Silent customer display sync failure in background
+      }
+    }, 250);
   }
 
   function renderCentralLinks(bill) {
@@ -264,6 +345,23 @@
     const data = await res.json();
     state.products = data.products || [];
     state.categories = data.categories || [];
+    if (data.terminal && typeof data.terminal.gateway_configured === "boolean") {
+      state.gatewayConfigured = data.terminal.gateway_configured;
+      const gwBtn = document.querySelector('.pos-gateway-btn');
+      if (gwBtn) {
+        if (state.gatewayConfigured) {
+          gwBtn.classList.add('gateway-active');
+          gwBtn.classList.remove('gateway-disabled');
+          const tag = gwBtn.querySelector('.pos-gateway-tag');
+          if (tag) tag.textContent = 'Active';
+        } else {
+          gwBtn.classList.remove('gateway-active');
+          gwBtn.classList.add('gateway-disabled');
+          const tag = gwBtn.querySelector('.pos-gateway-tag');
+          if (tag) tag.textContent = 'Setup';
+        }
+      }
+    }
     renderCategories();
     renderProducts();
     setStatus(query ? (state.products.length + " products found") : "Ready");
@@ -276,19 +374,88 @@
       input.focus();
       return;
     }
-    await loadCatalog(q);
-    const exact = state.products.find(function (p) {
-      return [p.barcode, p.sku, String(p.id)].includes(q);
+
+    // 1. Check local catalog exact match first
+    const exactLocal = state.products.find(function (p) {
+      const b = (p.barcode || "").toLowerCase();
+      const s = (p.sku || "").toLowerCase();
+      const needle = q.toLowerCase();
+      return b === needle || s === needle || String(p.id) === needle;
     });
-    if (exact) {
-      addProduct(exact, 1);
+
+    if (exactLocal && state.autoAdd) {
+      addProduct(exactLocal, 1);
       input.value = "";
-      setStatus("Added " + exact.name);
+      setStatus("Scanned & Added: " + exactLocal.name);
+      toast("Added: " + exactLocal.name, "success");
+      input.focus();
       return;
     }
-    if (state.products.length === 1) {
+
+    // 2. Direct server barcode lookup via commerce barcode-lookup API
+    try {
+      const lookupRes = await fetch("/commerce/sales/voucher/api/barcode-lookup/?barcode=" + encodeURIComponent(q), {
+        credentials: "same-origin",
+      });
+      if (lookupRes.ok) {
+        const lookupData = await lookupRes.json();
+        if (lookupData.ok && lookupData.product) {
+          const prod = lookupData.product;
+          const mapped = {
+            id: prod.id,
+            name: prod.name,
+            sku: prod.sku,
+            barcode: prod.barcode || q,
+            category: "General",
+            b2c_price: String(prod.price),
+            wholesale_price: String(prod.price),
+            b2b_price: String(prod.price),
+            mrp: String(prod.price),
+            gst_percent: String(prod.gst_rate || 0),
+            stock: prod.stock,
+            allow_oos: true,
+          };
+          if (state.autoAdd) {
+            addProduct(mapped, 1);
+            input.value = "";
+            setStatus("Scanned & Added: " + mapped.name);
+            toast("Added: " + mapped.name, "success");
+            input.focus();
+            return;
+          } else {
+            state.products = [mapped];
+            renderProducts();
+            setStatus("Found 1 product: " + mapped.name);
+            return;
+          }
+        }
+      }
+    } catch (err) {
+      // Fall through to general catalog search
+    }
+
+    // 3. Fallback: Search catalog broadly
+    await loadCatalog(q);
+    const exactCatalog = state.products.find(function (p) {
+      const b = (p.barcode || "").toLowerCase();
+      const s = (p.sku || "").toLowerCase();
+      const needle = q.toLowerCase();
+      return b === needle || s === needle || String(p.id) === needle;
+    });
+    if (exactCatalog && state.autoAdd) {
+      addProduct(exactCatalog, 1);
+      input.value = "";
+      setStatus("Scanned & Added: " + exactCatalog.name);
+      toast("Added: " + exactCatalog.name, "success");
+      input.focus();
+      return;
+    }
+    if (state.products.length === 1 && state.autoAdd) {
       addProduct(state.products[0], 1);
       input.value = "";
+      setStatus("Added: " + state.products[0].name);
+      toast("Added: " + state.products[0].name, "success");
+      input.focus();
       return;
     }
     setStatus(state.products.length + " products found");
@@ -497,6 +664,12 @@
     }
     const t = totals();
     const mode = paymentMode || state.paymentMode || "cash";
+
+    if (mode === "razorpay" && !state.gatewayConfigured) {
+      toast("Payment Gateway is not configured for this POS terminal. Please use Cash or Store UPI, or configure Razorpay in Settings.", "warning");
+      return;
+    }
+
     let tender = t.total;
     if (mode === "cash" || mode === "split") {
       const value = prompt("Tender amount", fmt(t.total).replace(/,/g, ""));
@@ -524,6 +697,13 @@
       const payButton = $("pay-btn");
       if (payButton) payButton.disabled = true;
       setStatus("Checkout");
+      if (mode === "razorpay") {
+        payload.payment_mode = "razorpay";
+        payload.payments = [{ mode: "razorpay", amount: t.total }];
+      } else if (mode === "upi") {
+        payload.payment_mode = "upi";
+        payload.payments = [{ mode: "upi", amount: t.total }];
+      }
       const res = await fetch("/api/v1/pos/checkout/", {
         method: "POST",
         credentials: "same-origin",
@@ -536,17 +716,38 @@
         toast(data.detail || "Checkout failed.", "error");
         return;
       }
+      if (data.payment_pending && data.gateway_intent) {
+        const proof = await collectGatewayPayment(data.gateway_intent);
+        const callback = await fetch("/api/v1/pos/gateway-callback/", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+          body: JSON.stringify(Object.assign({ transaction_id: data.transaction_id }, proof)),
+        });
+        const callbackData = await callback.json().catch(function () { return {}; });
+        if (!callback.ok) throw new Error(callbackData.detail || "Gateway callback verification failed.");
+        setStatus("Payment awaiting secure confirmation");
+        toast("Payment is awaiting gateway confirmation. A paid receipt will print only after confirmation.", "info");
+        const settled = await awaitGatewaySettlement(data.transaction_id, 12);
+        if (!settled) return;
+        Object.assign(data, settled);
+      }
       state.lastBill = data;
-      printReceipt(data);
+      state.lastCartSnapshot = state.cart.slice();
+      if (data.receipt_printable) printReceipt(data);
       renderCentralLinks(data);
       state.cart = [];
       state.discountTotal = 0;
       saveState();
       renderCart();
       setStatus("Saved: Invoice " + data.invoice_number + " / Order #" + data.commerce_order_id);
-      toast("Payment accepted. Change " + fmt(data.change), "success");
-      speak("Payment accepted. Bill printed.");
+      toast(data.receipt_printable ? "Payment confirmed. Bill printed." : "Payment pending secure confirmation.", data.receipt_printable ? "success" : "info");
+      if (data.receipt_printable) speak("Payment confirmed. Bill printed.");
     } catch (err) {
+      if (mode === "razorpay") {
+        setStatus("Gateway payment not completed");
+        toast(err.message || "Gateway payment was not completed; no paid receipt was created.", "warning");
+        return;
+      }
       const queue = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
       queue.push({ payload, at: Date.now() });
       localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
@@ -584,6 +785,10 @@
   }
 
   function printReceipt(bill) {
+    if (bill && !bill.receipt_printable) {
+      toast("A paid receipt is unavailable until payment is confirmed.", "warning");
+      return;
+    }
     const t = totals();
     const config = hardwareConfig();
     const upiId = config.upiId || "merchant@upi";
@@ -593,7 +798,8 @@
     const payTotal = bill ? bill.total : t.total;
     const qrText = encodeURIComponent("upi://pay?pa=" + upiId + "&pn=Billentra&am=" + payTotal + "&cu=INR");
     const qrSvg = "https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=" + qrText;
-    const rows = state.cart.map(function (line) {
+    const itemsToPrint = (state.cart && state.cart.length) ? state.cart : (state.lastCartSnapshot || []);
+    const rows = itemsToPrint.map(function (line) {
       return `<tr><td>${line.name}<br><small>${line.qty} x ${fmt(line.unit_price)}</small></td><td style="text-align:right">${fmt(money(line.qty) * money(line.unit_price))}</td></tr>`;
     }).join("");
     const html = `
@@ -823,11 +1029,24 @@
   function bindEvents() {
     let liveSearchTimer = null;
     $("barcode-input").addEventListener("keydown", function (event) {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" || event.key === "Tab") {
         event.preventDefault();
         scanOrSearch();
       }
     });
+    const autoAddBtn = $("pos-toggle-autoadd");
+    if (autoAddBtn) {
+      autoAddBtn.onclick = function () {
+        state.autoAdd = !state.autoAdd;
+        const statusSpan = $("pos-autoadd-status");
+        if (statusSpan) {
+          statusSpan.textContent = state.autoAdd ? "⚡ Auto-Add ON" : "✋ Manual Add";
+        }
+        autoAddBtn.style.opacity = state.autoAdd ? "1" : "0.7";
+        toast("Barcode Scanner Auto-Add: " + (state.autoAdd ? "ENABLED" : "MANUAL"), "info");
+        $("barcode-input").focus();
+      };
+    }
     $("barcode-input").addEventListener("input", function () {
       clearTimeout(liveSearchTimer);
       const query = (this.value || "").trim();
@@ -936,6 +1155,14 @@
   }
 
   async function init() {
+    const shell = document.querySelector("[data-pos-shell]");
+    if (shell && shell.dataset.terminalId) {
+      state.terminalId = parseInt(shell.dataset.terminalId, 10);
+    }
+    const btnBox = $("pos-payment-buttons");
+    if (btnBox && btnBox.dataset.gatewayConfigured === "true") {
+      state.gatewayConfigured = true;
+    }
     applyDesign();
     restoreState();
     bindEvents();

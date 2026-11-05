@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ terminal.name }} — Customer Display | Billentra</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .display-header {
+            background: #1e293b;
+            padding: 1.25rem 2rem;
+            border-bottom: 2px solid #334155;
+        }
+        .cart-table {
+            color: #f8fafc;
+            font-size: 1.25rem;
+        }
+        .cart-table th {
+            color: #94a3b8;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid #334155;
+            padding: 1rem;
+        }
+        .cart-table td {
+            padding: 1.25rem 1rem;
+            border-bottom: 1px solid #1e293b;
+            vertical-align: middle;
+        }
+        .summary-pane {
+            background: #1e293b;
+            border-left: 2px solid #334155;
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+        }
+        .grand-total-val {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: #38bdf8;
+            letter-spacing: -0.02em;
+        }
+        .status-badge {
+            font-size: 1.1rem;
+            padding: 0.6rem 1.2rem;
+            border-radius: 9999px;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+        }
+        .status-scanning { background: #0369a1; color: #e0f2fe; }
+        .status-paid { background: #15803d; color: #dcfce7; }
+        .status-ready { background: #334155; color: #cbd5e1; }
+    </style>
+</head>
+<body>
+    <!-- Customer Header -->
+    <header class="display-header d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h3 fw-bold mb-0 text-white">
+                <i class="bi bi-shop me-2 text-primary"></i>{{ terminal.company_name|default:terminal.name }}
+            </h1>
+            <small class="text-muted">{{ terminal.branch_name|default:"Retail Counter" }} — {{ terminal.terminal_id }}</small>
+        </div>
+        <div>
+            <span class="status-badge" id="statusBadge">READY</span>
+        </div>
+    </header>
+
+    <!-- Main Live Screen Area -->
+    <div class="container-fluid flex-grow-1 d-flex flex-column p-0">
+        <div class="row g-0 flex-grow-1">
+            <!-- Left: Scanned Line Items -->
+            <div class="col-lg-8 p-4 d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="fw-bold mb-0 text-white">Your Cart (<span id="itemsCount">0</span> items)</h4>
+                    <span class="text-muted" id="custName">Valued Customer</span>
+                </div>
+                <div class="table-responsive flex-grow-1 bg-dark bg-opacity-50 rounded-3 p-3">
+                    <table class="table cart-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Item Description</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Unit Price</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cartTableBody">
+                            <tr>
+                                <td colspan="4" class="text-center py-5 text-muted">
+                                    <i class="bi bi-cart3 display-4 d-block mb-3 text-secondary"></i>
+                                    Welcome! Scanned items will appear here in real-time.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right: Bill Summary & Amount Due -->
+            <div class="col-lg-4">
+                <div class="summary-pane">
+                    <div>
+                        <div class="d-flex justify-content-between text-muted fs-5 mb-2">
+                            <span>Subtotal</span>
+                            <span class="text-white fw-bold" id="subtotalVal">₹0.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted fs-5 mb-2">
+                            <span>Discounts</span>
+                            <span class="text-success fw-bold" id="discountVal">-₹0.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted fs-5 mb-4">
+                            <span>GST / Tax</span>
+                            <span class="text-white fw-bold" id="taxVal">₹0.00</span>
+                        </div>
+                        <hr class="border-secondary my-4">
+                        <div>
+                            <span class="text-uppercase text-muted fw-bold letter-spacing-1">Grand Total Payable</span>
+                            <div class="grand-total-val" id="grandTotalVal">₹0.00</div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-dark bg-opacity-75 rounded-3 border border-secondary mt-4" id="paymentDetailsDiv">
+                        <div class="d-flex justify-content-between text-muted mb-2">
+                            <span>Payment Status</span>
+                            <strong class="text-white" id="payStatusText">SCANNING</strong>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted mb-2">
+                            <span>Paid Amount</span>
+                            <strong class="text-info" id="paidAmountVal">₹0.00</strong>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted">
+                            <span>Change Return</span>
+                            <strong class="text-warning fs-5" id="changeDueVal">₹0.00</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const terminalId = {{ terminal.id }};
+        function pollCustomerDisplay() {
+            fetch(`/pos/display/${terminalId}/poll/`)
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.ok) return;
+                    document.getElementById('itemsCount').innerText = data.items_count;
+                    document.getElementById('custName').innerText = data.customer_name || 'Valued Customer';
+                    document.getElementById('subtotalVal').innerText = '₹' + data.subtotal.toFixed(2);
+                    document.getElementById('discountVal').innerText = '-₹' + data.discount.toFixed(2);
+                    document.getElementById('taxVal').innerText = '₹' + data.tax.toFixed(2);
+                    document.getElementById('grandTotalVal').innerText = '₹' + data.grand_total.toFixed(2);
+                    document.getElementById('payStatusText').innerText = data.payment_status;
+                    document.getElementById('paidAmountVal').innerText = '₹' + data.amount_paid.toFixed(2);
+                    document.getElementById('changeDueVal').innerText = '₹' + data.change_due.toFixed(2);
+
+                    const badge = document.getElementById('statusBadge');
+                    badge.innerText = data.payment_status;
+                    if (data.payment_status === 'PAID') {
+                        badge.className = 'status-badge status-paid';
+                    } else if (data.payment_status === 'SCANNING') {
+                        badge.className = 'status-badge status-scanning';
+                    } else {
+                        badge.className = 'status-badge status-ready';
+                    }
+
+                    const tbody = document.getElementById('cartTableBody');
+                    if (data.items && data.items.length > 0) {
+                        tbody.innerHTML = data.items.map(it => `
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">${it.name}</div>
+                                    <small class="text-muted">${it.sku || ''}</small>
+                                </td>
+                                <td class="text-center fw-bold">${it.qty}</td>
+                                <td class="text-end">₹${it.price.toFixed(2)}</td>
+                                <td class="text-end fw-bold text-info">₹${it.total.toFixed(2)}</td>
+                            </tr>
+                        `).join('');
+                    } else {
+                        tbody.innerHTML = `
+                            <tr>
+                                <td colspan="4" class="text-center py-5 text-muted">
+                                    <i class="bi bi-cart3 display-4 d-block mb-3 text-secondary"></i>
+                                    Welcome! Scanned items will appear here in real-time.
+                                </td>
+                            </tr>
+                        `;
+                    }
+                })
+                .catch(e => console.error('Display poll error:', e));
+        }
+
+        // Auto-poll every 1.5 seconds for instant live dual-screen experience
+        setInterval(pollCustomerDisplay, 1500);
+        pollCustomerDisplay();
+    </script>
+</body>
+</html>
+

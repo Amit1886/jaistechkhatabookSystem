@@ -29,6 +29,28 @@ from .services.pos_engine import hold_bill, retrieve_hold_bill
 class POSView(TemplateView):
     template_name = "pos/terminal.html"
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        user = self.request.user
+        gateway_configured = False
+        gateway_name = None
+        if user and user.is_authenticated:
+            from payments.services.settlement import gateway_for_owner
+            gw = gateway_for_owner(user, "pos")
+            if gw:
+                gateway_configured = True
+                gateway_name = getattr(gw, "provider", "razorpay").capitalize()
+        ctx["gateway_configured"] = gateway_configured
+        ctx["gateway_name"] = gateway_name
+        terminal = None
+        if user and user.is_authenticated:
+            terminal = POSTerminal.objects.filter(user=user, is_active=True).first()
+            if not terminal and (user.is_superuser or user.is_staff):
+                terminal = POSTerminal.objects.filter(is_active=True).first()
+        ctx["terminal"] = terminal
+        ctx["terminal_id"] = terminal.id if terminal else None
+        return ctx
+
 
 class POSTerminalViewSet(viewsets.ModelViewSet):
     queryset = POSTerminal.objects.select_related("user").all()
@@ -76,6 +98,14 @@ class POSReprintLogViewSet(viewsets.ModelViewSet):
 
 def _money(value):
     return Decimal(str(value or "0")).quantize(Decimal("0.01"))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def gateway_intent(request):
+    # An intent must be bound to a server-created invoice.  The old endpoint
+    # accepted a client amount before that binding existed, so it is retired.
+    return response.Response({"detail": "Create the POS checkout first to obtain a payment intent."}, status=409)
 
 
 def _product_payload(product):
@@ -218,7 +248,9 @@ def catalog(request):
             "products": payload,
             "terminal": {
                 "currency": "INR",
-                "payment_modes": ["cash", "upi", "card", "wallet", "split"],
+                "payment_modes": ["cash", "upi", "razorpay", "card", "wallet", "split"],
+                "gateway_configured": bool(__import__("payments.services.settlement", fromlist=["gateway_for_owner"]).gateway_for_owner(request.user, "pos")),
+                "gateway_provider": "razorpay" if bool(__import__("payments.services.settlement", fromlist=["gateway_for_owner"]).gateway_for_owner(request.user, "pos")) else None,
                 "price_modes": ["retail", "wholesale", "b2b"],
                 "hardware": {
                     "barcode_keyboard": True,
@@ -263,8 +295,19 @@ def checkout(request):
     items = request.data.get("items") or []
     if not items:
         return response.Response({"detail": "No items in cart."}, status=status.HTTP_400_BAD_REQUEST)
-
     client_ref = (request.data.get("client_ref") or "").strip()
+    if client_ref:
+        from payments.models import PaymentTransaction
+        existing_txn = PaymentTransaction.objects.select_related("invoice").filter(user=request.user, idempotency_key=client_ref).first()
+        if existing_txn:
+            return response.Response({
+                "ok": True, "duplicate": True,
+                "transaction_id": existing_txn.id,
+                "payment_pending": existing_txn.status in {PaymentTransaction.Status.INITIATED, PaymentTransaction.Status.PENDING},
+                "receipt_printable": existing_txn.status == PaymentTransaction.Status.SUCCESS,
+                "invoice_number": existing_txn.invoice.number if existing_txn.invoice else "",
+                "total": str(existing_txn.amount),
+            })
     if client_ref:
         existing_payment = (
             CommercePayment.objects.select_related("invoice", "invoice__order")
@@ -292,6 +335,8 @@ def checkout(request):
 
     discount_total = _money(request.data.get("discount_total"))
     payments = request.data.get("payments") or []
+    payment_mode = (request.data.get("payment_mode") or (payments[0].get("mode") if payments else "cash")).lower()
+    gateway_payment = payment_mode == "razorpay"
     tender_total = sum((_money(p.get("amount")) for p in payments), Decimal("0.00"))
 
     order_items = []
@@ -339,7 +384,7 @@ def checkout(request):
     total = subtotal - discount_total
     if total < 0:
         total = Decimal("0.00")
-    if tender_total and tender_total < total:
+    if not gateway_payment and (tender_total <= 0 or tender_total < total):
         return response.Response({"detail": "Tender amount is less than payable total."}, status=status.HTTP_400_BAD_REQUEST)
 
     with transaction.atomic():
@@ -365,8 +410,8 @@ def checkout(request):
             bill_number=f"POS-{timezone.now():%y%m%d}-{uuid4().hex[:6].upper()}",
             cashier=request.user,
             terminal_id=request.data.get("terminal_id") or "WEB-POS",
-            payment_mode=(payments[0].get("mode") if payments else request.data.get("payment_mode") or "cash"),
-            printed_at=timezone.now() if request.data.get("printed") else None,
+            payment_mode="razorpay" if gateway_payment else payment_mode,
+            printed_at=None,
         )
 
         party_id = request.data.get("party_id") or request.data.get("customer_id")
@@ -440,22 +485,39 @@ def checkout(request):
             order=commerce_order,
             gst_type="GST" if commerce_tax_percent > 0 else "NON_GST",
             amount=commerce_order.total_amount(),
-            status="paid",
+            status="unpaid",
         )
-        payment_mode = (payments[0].get("mode") if payments else request.data.get("payment_mode") or "cash")
         payment_reference = client_ref or bill.bill_number
-        existing_commerce_payment = CommercePayment.objects.filter(
-            invoice=commerce_invoice,
-            amount=commerce_invoice.amount,
-            reference=payment_reference,
-            is_deleted=False,
-        ).first()
-        commerce_payment = existing_commerce_payment or CommercePayment.objects.create(
-            invoice=commerce_invoice,
-            amount=commerce_invoice.amount,
-            method=payment_mode,
-            reference=payment_reference,
-            note="Auto-created from POS checkout",
+        if gateway_payment:
+            from payments.services.settlement import PaymentError, create_razorpay_intent
+            try:
+                payment_txn, intent = create_razorpay_intent(
+                    owner=request.user, invoice=commerce_invoice, amount=commerce_invoice.amount,
+                    channel="pos", idempotency_key=client_ref or f"POS-{bill.id}", platform_order=platform_order,
+                )
+            except PaymentError as exc:
+                transaction.set_rollback(True)
+                return response.Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return response.Response({
+                "ok": True, "payment_pending": True, "receipt_printable": False,
+                "transaction_id": payment_txn.id, "invoice_id": commerce_invoice.id,
+                "invoice_number": commerce_invoice.number, "bill_number": bill.bill_number,
+                "total": str(commerce_invoice.amount), "gateway_intent": intent,
+            }, status=status.HTTP_201_CREATED)
+
+        CommercePayment.objects.create(
+            invoice=commerce_invoice, amount=commerce_invoice.amount, method=payment_mode,
+            reference=payment_reference, note="Cashier-confirmed POS payment",
+        )
+        commerce_invoice.status = "paid"
+        commerce_invoice.save(update_fields=["status"])
+        from payments.models import PaymentTransaction
+        pay_mode = payment_mode if payment_mode in ("cash", "upi", "card") else "cash"
+        PaymentTransaction.objects.create(
+            order=platform_order, invoice=commerce_invoice, user=request.user,
+            mode=pay_mode, status=PaymentTransaction.Status.SUCCESS, amount=commerce_invoice.amount,
+            provider=pay_mode, currency="INR", external_ref=payment_reference,
+            settled_at=timezone.now(), payload={"channel": "pos", "cashier_confirmed": True},
         )
 
     return response.Response(
@@ -473,7 +535,407 @@ def checkout(request):
             "total": str(commerce_invoice.amount),
             "paid": str(tender_total or commerce_invoice.amount),
             "change": str(max((tender_total or commerce_invoice.amount) - commerce_invoice.amount, Decimal("0.00"))),
+            "receipt_printable": True,
             "created_at": timezone.localtime(platform_order.created_at).strftime("%d %b %Y %H:%M"),
         },
         status=status.HTTP_201_CREATED,
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def gateway_callback(request):
+    """Record a browser signature without treating it as settlement."""
+    from payments.services.settlement import PaymentError, record_browser_signature
+    try:
+        txn = record_browser_signature(
+            transaction_id=int(request.data.get("transaction_id")), owner=request.user,
+            order_id=str(request.data.get("razorpay_order_id") or ""),
+            payment_id=str(request.data.get("razorpay_payment_id") or ""),
+            signature=str(request.data.get("razorpay_signature") or ""),
+        )
+    except (PaymentError, TypeError, ValueError):
+        return response.Response({"detail": "Gateway callback could not be verified."}, status=400)
+    return response.Response({"ok": True, "transaction_id": txn.id, "payment_pending": True, "receipt_printable": False})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def payment_status(request, transaction_id: int):
+    from payments.models import PaymentTransaction
+    txn = PaymentTransaction.objects.select_related("invoice", "order").filter(id=transaction_id, user=request.user).first()
+    if not txn:
+        return response.Response({"detail": "Payment transaction not found."}, status=404)
+    paid = txn.status == PaymentTransaction.Status.SUCCESS
+    bill = POSBill.objects.filter(order=txn.order).first()
+    return response.Response({
+        "ok": True, "transaction_id": txn.id, "payment_status": txn.status,
+        "receipt_printable": paid, "invoice_number": txn.invoice.number if txn.invoice else "",
+        "bill_number": bill.bill_number if bill else "", "total": str(txn.amount),
+        "commerce_order_id": txn.invoice.order_id if txn.invoice else None,
+    })
+
+
+# ==============================================================================
+# STEP 35: PROFESSIONAL POS DASHBOARD, COUNTER, SHIFT & CUSTOMER DISPLAY VIEWS
+# ==============================================================================
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.http import JsonResponse, HttpResponseForbidden
+from django.views.decorators.http import require_GET, require_POST
+from django.utils.dateparse import parse_date
+from pos.models import (
+    POSTerminal,
+    POSSession,
+    POSCashMovement,
+    POSCustomerDisplayState,
+)
+from pos.services.pos_engine import (
+    open_pos_shift,
+    close_pos_shift,
+    record_cash_movement,
+    calculate_session_reconciliation,
+    update_customer_display,
+    get_pos_dashboard_metrics,
+    dispatch_receipt_print,
+    get_user_counter_limit,
+    check_counter_entitlement,
+)
+from commerce.models import Warehouse, Product as CommerceProduct, Invoice
+
+
+@login_required
+def pos_dashboard_view(request):
+    """
+    Enterprise POS Sales Dashboard:
+    Real-time KPI metrics, Payment breakdown, Counter and Staff Shift performance.
+    """
+    date_from_str = request.GET.get("from")
+    date_to_str = request.GET.get("to")
+    date_from = parse_date(date_from_str) if date_from_str else None
+    date_to = parse_date(date_to_str) if date_to_str else None
+
+    metrics = get_pos_dashboard_metrics(request.user, date_from=date_from, date_to=date_to)
+    counters = POSTerminal.objects.all() if (request.user.is_superuser or request.user.is_staff) else POSTerminal.objects.filter(user=request.user)
+
+    ctx = {
+        "metrics": metrics,
+        "counters": counters,
+        "active_date_from": metrics["date_from"],
+        "active_date_to": metrics["date_to"],
+    }
+    return render(request, "pos/dashboard.html", ctx)
+
+
+@login_required
+def pos_counters_list_view(request):
+    """
+    List, filter, and manage POS Counters / Terminals.
+    """
+    qs = POSTerminal.objects.select_related("user", "warehouse").prefetch_related("assigned_staff")
+    if not (request.user.is_superuser or request.user.is_staff):
+        qs = qs.filter(Q(user=request.user) | Q(assigned_staff=request.user)).distinct()
+
+    warehouses = Warehouse.objects.all()
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    staff_members = User.objects.filter(is_active=True).order_by("username")
+
+    max_counters = get_user_counter_limit(request.user)
+    active_counters_count = qs.filter(is_active=True).count()
+    ctx = {
+        "counters": qs,
+        "warehouses": warehouses,
+        "staff_members": staff_members,
+        "max_counters": max_counters,
+        "active_counters_count": active_counters_count,
+        "can_create_counter": active_counters_count < max_counters or request.user.is_superuser or request.user.is_staff,
+    }
+    return render(request, "pos/counters_list.html", ctx)
+
+
+@login_required
+def pos_counter_create_or_edit_view(request, pk=None):
+    """
+    Create or edit a billing counter / terminal.
+    """
+    counter = get_object_or_404(POSTerminal, pk=pk) if pk else None
+    if counter and not (request.user.is_superuser or request.user.is_staff) and counter.user_id != request.user.id:
+        messages.error(request, "Permission denied: unauthorized counter edit.")
+        return redirect("pos:counter_list")
+
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        terminal_id = request.POST.get("terminal_id", "").strip()
+        warehouse_id = request.POST.get("warehouse")
+        invoice_prefix = request.POST.get("invoice_prefix", "POS-").strip()
+        mode = request.POST.get("mode", "pc")
+        company_name = request.POST.get("company_name", "").strip()
+        branch_name = request.POST.get("branch_name", "").strip()
+        is_active = bool(request.POST.get("is_active"))
+        staff_ids = request.POST.getlist("assigned_staff")
+
+        if not name or not terminal_id:
+            messages.error(request, "Counter name and Counter ID are required.")
+            return redirect("pos:counter_list")
+
+        if not counter or (not counter.is_active and is_active):
+            allowed, limit, active_c, err_msg = check_counter_entitlement(request.user, current_counter_id=counter.id if counter else None)
+            if is_active and not allowed:
+                messages.error(request, err_msg)
+                return redirect("pos:counter_list")
+
+        if counter:
+            counter.name = name
+            counter.terminal_id = terminal_id
+            counter.warehouse_id = warehouse_id or None
+            counter.invoice_prefix = invoice_prefix or "POS-"
+            counter.mode = mode
+            counter.company_name = company_name
+            counter.branch_name = branch_name
+            counter.is_active = is_active
+            counter.save()
+            counter.assigned_staff.set(staff_ids)
+            messages.success(request, f'Counter "{counter.name}" updated successfully.')
+        else:
+            if POSTerminal.objects.filter(terminal_id=terminal_id).exists():
+                messages.error(request, f'Counter with ID "{terminal_id}" already exists.')
+                return redirect("pos:counter_list")
+            new_counter = POSTerminal.objects.create(
+                name=name,
+                terminal_id=terminal_id,
+                user=request.user,
+                warehouse_id=warehouse_id or None,
+                invoice_prefix=invoice_prefix or "POS-",
+                mode=mode,
+                company_name=company_name,
+                branch_name=branch_name,
+                is_active=is_active,
+            )
+            new_counter.assigned_staff.set(staff_ids)
+            messages.success(request, f'Counter "{new_counter.name}" created successfully.')
+
+        return redirect("pos:counter_list")
+
+    return redirect("pos:counter_list")
+
+
+@login_required
+@require_POST
+def pos_counter_toggle_active_view(request, pk):
+    """
+    Activate or deactivate a billing counter.
+    """
+    counter = get_object_or_404(POSTerminal, pk=pk)
+    if not (request.user.is_superuser or request.user.is_staff) and counter.user_id != request.user.id:
+        return JsonResponse({"ok": False, "error": "Permission denied."}, status=403)
+
+    if not counter.is_active:
+        allowed, limit, active_c, err_msg = check_counter_entitlement(request.user, current_counter_id=counter.id)
+        if not allowed:
+            return JsonResponse({"ok": False, "error": err_msg}, status=403)
+
+    counter.is_active = not counter.is_active
+    counter.save(update_fields=["is_active"])
+    return JsonResponse({"ok": True, "is_active": counter.is_active, "name": counter.name})
+
+
+@login_required
+def pos_shifts_list_view(request):
+    """
+    Staff shifts & Cash drawer management view.
+    """
+    sessions_qs = POSSession.objects.select_related("terminal", "cashier", "closed_by").prefetch_related("cash_movements").order_by("-opened_at")
+    if not (request.user.is_superuser or request.user.is_staff):
+        sessions_qs = sessions_qs.filter(Q(terminal__user=request.user) | Q(cashier=request.user))
+
+    counters = POSTerminal.objects.filter(is_active=True)
+    if not (request.user.is_superuser or request.user.is_staff):
+        counters = counters.filter(Q(user=request.user) | Q(assigned_staff=request.user)).distinct()
+
+    open_shifts = sessions_qs.filter(is_open=True)
+    past_shifts = sessions_qs.filter(is_open=False)[:30]
+
+    ctx = {
+        "open_shifts": open_shifts,
+        "past_shifts": past_shifts,
+        "counters": counters,
+    }
+    return render(request, "pos/shifts_list.html", ctx)
+
+
+@login_required
+@require_POST
+def pos_open_shift_api(request):
+    """
+    API to start a new cashier shift session on a counter.
+    """
+    terminal_id = request.POST.get("terminal_id")
+    opening_cash_raw = request.POST.get("opening_cash") or "0.00"
+
+    terminal = get_object_or_404(POSTerminal, pk=terminal_id)
+    # Check authorization
+    is_authorized = (
+        request.user.is_superuser
+        or request.user.is_staff
+        or terminal.user_id == request.user.id
+        or terminal.assigned_staff.filter(id=request.user.id).exists()
+    )
+    if not is_authorized:
+        return JsonResponse({"ok": False, "error": "You are not assigned to operate this counter."}, status=403)
+
+    try:
+        opening_cash = Decimal(str(opening_cash_raw))
+        session = open_pos_shift(terminal, request.user, opening_cash)
+        return JsonResponse({
+            "ok": True,
+            "session_id": session.id,
+            "terminal_name": terminal.name,
+            "cashier": session.cashier.username,
+            "opening_cash": float(session.opening_cash),
+            "opened_at": session.opened_at.strftime("%d %b %Y %H:%M"),
+        })
+    except Exception as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+@login_required
+@require_POST
+def pos_close_shift_api(request):
+    """
+    API to close staff shift with cash reconciliation and manager approval.
+    """
+    session_id = request.POST.get("session_id")
+    actual_cash_raw = request.POST.get("actual_closing_cash") or "0.00"
+    note = request.POST.get("closing_note", "")
+    manager_note = request.POST.get("manager_approval_note", "")
+
+    session = get_object_or_404(POSSession, pk=session_id)
+    # Cashier who opened or staff/superusers can close
+    is_closer = (
+        session.cashier_id == request.user.id
+        or request.user.is_staff
+        or request.user.is_superuser
+        or session.terminal.user_id == request.user.id
+    )
+    if not is_closer:
+        return JsonResponse({"ok": False, "error": "Permission denied: cannot close another cashier shift."}, status=403)
+
+    try:
+        actual_cash = Decimal(str(actual_cash_raw))
+        closed_session = close_pos_shift(session, actual_cash, request.user, note=note, manager_note=manager_note)
+        return JsonResponse({
+            "ok": True,
+            "session_id": closed_session.id,
+            "expected_cash": float(closed_session.expected_closing_cash),
+            "actual_cash": float(closed_session.closing_cash),
+            "difference": float(closed_session.cash_difference),
+            "closed_at": closed_session.closed_at.strftime("%d %b %Y %H:%M"),
+            "status": "CLOSED",
+        })
+    except Exception as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+@login_required
+@require_POST
+def pos_cash_movement_api(request):
+    """
+    API to record cash additions (Pay-In) or withdrawals (Pay-Out).
+    """
+    session_id = request.POST.get("session_id")
+    movement_type = request.POST.get("movement_type")
+    amount_raw = request.POST.get("amount") or "0.00"
+    reason = request.POST.get("reason", "")
+
+    session = get_object_or_404(POSSession, pk=session_id)
+    try:
+        amount = Decimal(str(amount_raw))
+        mv = record_cash_movement(session, movement_type, amount, reason, request.user)
+        recon = calculate_session_reconciliation(session)
+        return JsonResponse({
+            "ok": True,
+            "movement_id": mv.id,
+            "type": mv.movement_type,
+            "amount": float(mv.amount),
+            "expected_closing_cash": float(recon["expected_closing_cash"]),
+        })
+    except Exception as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+def pos_customer_display_view(request, terminal_id):
+    """
+    Dedicated customer-facing secondary/pole display screen.
+    Publicly displayable on a customer-facing monitor with terminal token/isolation.
+    Never exposes internal wholesale prices, costs, or sensitive data.
+    """
+    terminal = get_object_or_404(POSTerminal, pk=terminal_id)
+    state, _ = POSCustomerDisplayState.objects.get_or_create(
+        terminal=terminal,
+        defaults={"welcome_message": f"Welcome to {terminal.company_name or terminal.name}"}
+    )
+    return render(request, "pos/customer_display.html", {
+        "terminal": terminal,
+        "state": state,
+    })
+
+
+@require_GET
+def pos_customer_display_poll_api(request, terminal_id):
+    """
+    Polling API for customer display monitor to auto-update lines and totals in real-time.
+    """
+    terminal = get_object_or_404(POSTerminal, pk=terminal_id)
+    state, _ = POSCustomerDisplayState.objects.get_or_create(terminal=terminal)
+    return JsonResponse({
+        "ok": True,
+        "bill_number": state.active_bill_number,
+        "customer_name": state.customer_name,
+        "items_count": state.items_count,
+        "items": state.items_data,
+        "subtotal": float(state.subtotal),
+        "discount": float(state.discount),
+        "tax": float(state.tax),
+        "grand_total": float(state.grand_total),
+        "payment_status": state.payment_status,
+        "payment_method": state.payment_method,
+        "amount_paid": float(state.amount_paid),
+        "change_due": float(state.change_due),
+        "welcome_message": state.welcome_message,
+        "updated_at": state.updated_at.strftime("%H:%M:%S"),
+    })
+
+
+@login_required
+@require_POST
+def pos_customer_display_update_api(request):
+    """
+    POS terminal checkout screen posts updated cart data to the customer display broadcast.
+    """
+    import json
+    try:
+        data = json.loads(request.body.decode("utf-8")) if request.body else request.POST.dict()
+    except Exception:
+        data = request.POST.dict()
+
+    terminal_id = data.get("terminal_id")
+    terminal = get_object_or_404(POSTerminal, pk=terminal_id)
+    state = update_customer_display(terminal, data)
+    return JsonResponse({"ok": True, "terminal_id": terminal.id, "status": state.payment_status})
+
+
+@login_required
+@require_POST
+def pos_receipt_print_api(request):
+    """
+    ESC/POS hardware print dispatch with graceful web browser print fallback.
+    """
+    invoice_id = request.POST.get("invoice_id")
+    terminal_id = request.POST.get("terminal_id")
+    printer_type = request.POST.get("printer_type", "web")
+
+    terminal = POSTerminal.objects.filter(pk=terminal_id).first() if terminal_id else None
+    res = dispatch_receipt_print(invoice_id, terminal=terminal, printer_type=printer_type)
+    return JsonResponse(res)

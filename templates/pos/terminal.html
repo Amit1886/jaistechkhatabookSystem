@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="pos-shell" data-pos-shell>
+<div class="pos-shell" data-pos-shell data-terminal-id="{{ terminal_id|default:'' }}" data-terminal-name="{{ terminal.name|default:'Default Counter' }}">
   <form style="display:none;">{% csrf_token %}</form>
   <header class="pos-head">
     <div>
@@ -40,8 +40,11 @@
   <section class="pos-grid">
     <div class="pos-catalog-panel">
       <div class="pos-scan-row">
-        <input id="barcode-input" class="pos-scan-input" autocomplete="off" placeholder="Scan barcode, QR, SKU or product name">
-        <button class="pos-primary" type="button" id="pos-search-btn">Search</button>
+        <input id="barcode-input" class="pos-scan-input" autocomplete="off" placeholder="Scan barcode, QR, SKU or product name (Auto-Add ON)">
+        <button class="pos-primary" type="button" id="pos-search-btn">Search / Add</button>
+        <button class="pos-chip fw-bold" type="button" id="pos-toggle-autoadd" title="Toggle Auto-Add Mode" style="min-width: 110px;">
+          <span id="pos-autoadd-status">⚡ Auto-Add ON</span>
+        </button>
       </div>
 
       <div class="pos-shortcuts">
@@ -79,10 +82,13 @@
         <div class="grand"><span>Total</span><strong id="total">0.00</strong></div>
       </div>
 
-      <div class="pos-payment-buttons">
+      <div class="pos-payment-buttons" id="pos-payment-buttons" data-gateway-configured="{{ gateway_configured|yesno:'true,false' }}">
         <button type="button" data-pay-mode="cash" class="active">Cash</button>
-        <button type="button" data-pay-mode="upi">UPI</button>
-        <button type="button" data-pay-mode="card">Card</button>
+        <button type="button" data-pay-mode="upi">Store UPI</button>
+        <button type="button" data-pay-mode="razorpay" class="pos-gateway-btn {% if gateway_configured %}gateway-active{% else %}gateway-disabled{% endif %}">
+          <span>Gateway</span>
+          <small class="pos-gateway-tag">{% if gateway_configured %}Active{% else %}Setup{% endif %}</small>
+        </button>
         <button type="button" data-pay-mode="split">Split</button>
       </div>
 
