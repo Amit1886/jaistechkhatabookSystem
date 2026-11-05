@@ -1,35 +1,48 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}Create Operational Query - Billentra{% endblock %}
 
-{% block title %}New Query{% endblock %}
+{% block content %}
+<div class="container-fluid py-2 ds-page">
+  <div class="ds-card" style="max-width: 900px; margin: 0 auto;">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>New Operational Query</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Submit an audit query, discrepancy report, or compliance clarification</div>
+      </div>
+      <div class="ds-toolbar-actions d-flex gap-2">
+        <a href="{% url 'reports:query_list' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>Back to Queries
+        </a>
+      </div>
+    </div>
 
-{% block pc_actions %}
-  <a href="{% url 'reports:query_list' %}" class="btn btn-outline-light btn-sm fw-bold">Back</a>
-{% endblock %}
-
-{% block pc_content %}
-  <div class="unified-section">
-    <form method="post" class="unified-grid cols-2">
-      {% csrf_token %}
-      <div>
-        <label class="unified-label">Subject</label>
-        {{ form.subject }}
-      </div>
-      <div>
-        <label class="unified-label">Priority</label>
-        {{ form.priority }}
-      </div>
-      <div style="grid-column: 1 / -1;">
-        <label class="unified-label">Description</label>
-        {{ form.description }}
-      </div>
-      <div>
-        <label class="unified-label">Status</label>
-        {{ form.status }}
-      </div>
-      <div style="display:flex; align-items:flex-end;">
-        <button class="btn unified-btn-primary" type="submit">Save</button>
-      </div>
-    </form>
+    <div class="ds-card-body p-4">
+      <form method="post" class="row g-3">
+        {% csrf_token %}
+        <div class="col-md-8">
+          <label class="form-label fw-semibold small text-muted">Subject / Title</label>
+          {{ form.subject }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small text-muted">Priority</label>
+          {{ form.priority }}
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold small text-muted">Query Description &amp; Details</label>
+          {{ form.description }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small text-muted">Initial Status</label>
+          {{ form.status }}
+        </div>
+        <div class="col-12 mt-4 pt-2 border-top d-flex gap-2 justify-content-end">
+          <a href="{% url 'reports:query_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-circle me-1"></i>Cancel</a>
+          <button class="btn btn-brand px-4" type="submit">
+            <i class="bi bi-check2-circle me-1"></i>Save Query
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
+</div>
 {% endblock %}
-

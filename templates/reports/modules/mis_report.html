@@ -1,42 +1,107 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}MIS Executive Report - Billentra{% endblock %}
 
-{% block title %}MIS Report{% endblock %}
-
-{% block pc_content %}
-  <div class="unified-section unified-filter-row">
-    <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-3">
-        <label class="unified-label">From</label>
-        <input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+{% block content %}
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>MIS Executive Report</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          High-level operational performance and financial snapshot for {{ date_from|date:"d M Y" }} to {{ date_to|date:"d M Y" }}
+        </div>
       </div>
-      <div class="col-md-3">
-        <label class="unified-label">To</label>
-        <input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-brand-outline" href="{% url 'reports:profit_loss' %}">
+          <i class="bi bi-graph-up me-1"></i>P&amp;L Detail
+        </a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#misTable" data-export-name="mis_report">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#misTable" data-export-name="mis_report">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#misTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
-      <div class="col-md-3">
-        <button class="btn unified-btn-primary" type="submit">Apply</button>
-        <a class="btn unified-btn-outline" href="{% url 'reports:mis_report' %}">Reset</a>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <!-- KPI Metrics Grid -->
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Operating Income</div>
+          <div class="value text-success">₹{{ income|floatformat:2 }}</div>
+          <div class="text-muted small">Gross Revenue Recognized</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Operating Expense</div>
+          <div class="value text-danger">₹{{ expense|floatformat:2 }}</div>
+          <div class="text-muted small">Total Operating Costs</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Net Performance</div>
+          <div class="value fw-bold {% if profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+            ₹{{ profit|floatformat:2 }}
+          </div>
+          <div class="text-muted small">{% if profit >= 0 %}Surplus (Profit){% else %}Deficit (Loss){% endif %}</div>
+        </div>
       </div>
-    </form>
-  </div>
 
-  <div class="report-summary-grid">
-    <div class="report-summary-card">
-      <div class="label">Income</div>
-      <div class="value">{{ income }}</div>
-    </div>
-    <div class="report-summary-card">
-      <div class="label">Expense</div>
-      <div class="value">{{ expense }}</div>
-    </div>
-    <div class="report-summary-card">
-      <div class="label">Profit</div>
-      <div class="value">{{ profit }}</div>
-    </div>
-  </div>
+      <!-- Date Filter Bar -->
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="misFrom">From</label>
+          <input id="misFrom" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="misTo">To</label>
+          <input id="misTo" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-brand" type="submit">
+            <i class="bi bi-funnel me-1"></i>Apply</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:mis_report' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
 
-  <div class="unified-section">
-    <div class="unified-muted">MIS report is a high-level snapshot. You can extend it with more KPIs (sales, purchase, receivable/payable, inventory value) as needed.</div>
+      <!-- Snapshot Table -->
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="misTable">
+          <thead>
+            <tr>
+              <th style="min-width:200px;">Metric / KPI</th>
+              <th style="min-width:160px;">Category</th>
+              <th class="text-end" style="min-width:150px;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="fw-semibold">Gross Operating Revenue</td>
+              <td><span class="badge bg-success">INCOME</span></td>
+              <td class="text-end text-success fw-bold">₹{{ income|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">Total Operating Expenses</td>
+              <td><span class="badge bg-danger">EXPENSE</span></td>
+              <td class="text-end text-danger fw-bold">₹{{ expense|floatformat:2 }}</td>
+            </tr>
+            <tr class="table-light">
+              <td class="fw-bold">Net Operational Surplus / (Deficit)</td>
+              <td><span class="badge {% if profit >= 0 %}bg-primary{% else %}bg-danger{% endif %}">NET</span></td>
+              <td class="text-end fw-bold {% if profit >= 0 %}text-success{% else %}text-danger{% endif %}">₹{{ profit|floatformat:2 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="p-3">
+        <div class="alert alert-light border small text-muted mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          MIS report is an executive snapshot aggregated in real-time from active khata transaction entries.
+        </div>
+      </div>
+
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
   </div>
+</div>
 {% endblock %}
-

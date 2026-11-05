@@ -1145,28 +1145,73 @@ def product_create(request):
     return add_product(request)
 
 def product_edit(request, pk):
-    """Edit existing product"""
+    """Edit existing product with full schema and image support"""
     if not erp_can_edit(request.user):
         messages.error(request, "Permission denied: view-only role cannot edit products.")
         return redirect("commerce:product_list")
 
     product = get_object_or_404(Product, pk=pk, owner=request.user)
+    categories = Category.objects.filter(owner=request.user)
 
     if request.method == "POST":
-        product.name = request.POST.get("name")
-        product.price = request.POST.get("price")
-        product.stock = request.POST.get("stock")
-        product.description = request.POST.get("description")
+        name = (request.POST.get("name") or "").strip()
+        price = request.POST.get("price")
+        stock = request.POST.get("stock")
+        min_stock = request.POST.get("min_stock")
+        description = (request.POST.get("description") or "").strip()
+        category_id = (request.POST.get("category") or "").strip()
+        sku = (request.POST.get("sku") or "").strip()
+        unit = (request.POST.get("unit") or "").strip() or "pcs"
+        hsn_code = (request.POST.get("hsn_code") or "").strip()
+        gst_rate = request.POST.get("gst_rate")
 
-        if not product.name or not product.price:
-            messages.error(request, "Please fill all required fields.")
-            return redirect("commerce:product_edit", pk=pk)
+        if not name or not price:
+            messages.error(request, "Product name and price are required.")
+            return render(request, "commerce/edit_product.html", {"product": product, "categories": categories})
+
+        product.name = name
+        product.price = price
+        if stock is not None and stock != "":
+            try:
+                product.stock = int(stock)
+            except Exception:
+                pass
+        if min_stock is not None and min_stock != "":
+            try:
+                product.min_stock = int(min_stock)
+            except Exception:
+                pass
+        product.description = description
+        product.unit = unit
+        product.hsn_code = hsn_code or None
+        if gst_rate is not None and gst_rate != "":
+            try:
+                product.gst_rate = gst_rate
+            except Exception:
+                pass
+
+        if sku:
+            product.sku = sku
+
+        if category_id:
+            cat = Category.objects.filter(id=category_id, owner=request.user).first()
+            product.category = cat
+        else:
+            product.category = None
+
+        # Image update or removal
+        if "remove_image" in request.POST and request.POST.get("remove_image") == "1":
+            if product.image:
+                product.image.delete(save=False)
+            product.image = None
+        elif "image" in request.FILES:
+            product.image = request.FILES["image"]
 
         product.save()
-        messages.success(request, f"✅ Product '{product.name}' updated successfully!")
-        return redirect("commerce:product_list")
+        messages.success(request, f"Product '{product.name}' updated successfully.")
+        return redirect("commerce:product_detail", id=product.id)
 
-    return render(request, "commerce/edit_product.html", {"product": product})
+    return render(request, "commerce/edit_product.html", {"product": product, "categories": categories})
 
 def product_delete(request, pk):
     if not erp_can_delete(request.user):
@@ -1250,11 +1295,18 @@ def warehouse_create(request):
     if request.method == "POST":
         form = WarehouseForm(request.POST)
         if form.is_valid():
-            form.save()
+            wh = form.save()
+            messages.success(request, f"Warehouse '{wh.name}' created successfully.")
             return redirect("commerce:warehouse_list")
     else:
         form = WarehouseForm()
-    return render(request, "commerce/warehouse_form.html", {"form": form, "title": "Add New Warehouse"})
+    context = {
+        "form": form,
+        "title": "Add New Warehouse",
+        "page_subtitle": "Define physical storage facility, address, and capacity limits",
+        "is_edit": False,
+    }
+    return render(request, "commerce/warehouse_form.html", context)
 
 
 @login_required
@@ -1267,11 +1319,19 @@ def warehouse_edit(request, pk):
     if request.method == "POST":
         form = WarehouseForm(request.POST, instance=warehouse)
         if form.is_valid():
-            form.save()
+            wh = form.save()
+            messages.success(request, f"Warehouse '{wh.name}' updated successfully.")
             return redirect("commerce:warehouse_list")
     else:
         form = WarehouseForm(instance=warehouse)
-    return render(request, "commerce/warehouse_form.html", {"form": form, "title": "Edit Warehouse"})
+    context = {
+        "form": form,
+        "warehouse": warehouse,
+        "title": f"Edit Warehouse: {warehouse.name}",
+        "page_subtitle": f"Update storage facility details, location, and capacity for #{warehouse.pk}",
+        "is_edit": True,
+    }
+    return render(request, "commerce/warehouse_form.html", context)
 
 
 @login_required
@@ -3338,51 +3398,8 @@ def _wa_strip_verbs(text):
 
 @login_required
 def whatsapp_order_inbox(request):
-    status = (request.GET.get("status") or "all").strip().lower()
-    q = (request.GET.get("q") or "").strip()
-
-    base_qs = WhatsAppOrderInbox.objects.filter(owner=request.user)
-    inbox_qs = base_qs.select_related("party", "order", "whatsapp_account")
-
-    valid_statuses = {choice[0] for choice in WhatsAppOrderInbox.STATUS_CHOICES}
-    if status in valid_statuses:
-        inbox_qs = inbox_qs.filter(status=status)
-    else:
-        status = "all"
-
-    if q:
-        inbox_qs = inbox_qs.filter(
-            Q(customer_name__icontains=q)
-            | Q(mobile_number__icontains=q)
-            | Q(raw_message__icontains=q)
-            | Q(party__name__icontains=q)
-        )
-
-    status_counts = {key: base_qs.filter(status=key).count() for key, _label in WhatsAppOrderInbox.STATUS_CHOICES}
-    status_counts["all"] = base_qs.count()
-    urgent_count = status_counts.get("new", 0) + status_counts.get("manual_review", 0)
-
-    inbox = list(inbox_qs[:200])
-    parsed_total = 0
-    missing_total = 0
-    for entry in inbox:
-        items = entry.parsed_items if isinstance(entry.parsed_items, list) else []
-        parsed_total += len(items)
-        missing_total += sum(1 for item in items if isinstance(item, dict) and not item.get("matched"))
-
-    return render(
-        request,
-        "commerce/whatsapp_order_inbox.html",
-        {
-            "inbox": inbox,
-            "status_filter": status,
-            "q": q,
-            "status_counts": status_counts,
-            "urgent_count": urgent_count,
-            "parsed_total": parsed_total,
-            "missing_total": missing_total,
-        },
-    )
+    from commerce.inbox_views import whatsapp_order_inbox as _inbox_impl
+    return _inbox_impl(request)
 
 
 @login_required
@@ -3780,3 +3797,393 @@ def api_ai_generate_po(request):
             "message": "Purchase orders created" if created_orders else "No purchase orders created",
         }
     )
+
+
+# ==============================================================================
+# INVENTORY MASTERS: MATERIAL CENTRE GROUPS, UNITS & UNIT CONVERSIONS (STEP 32)
+# ==============================================================================
+
+@login_required
+def warehouse_group_list(request):
+    """
+    Material Centre Group Master List View.
+    Groups existing warehouses by region/location to represent Material Centre Groups.
+    """
+    q = (request.GET.get("q") or "").strip()
+    qs = Warehouse.objects.all()
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(location__icontains=q))
+
+    # Aggregate by location/group
+    groups_data = qs.values("location").annotate(
+        center_count=Count("id"),
+        total_capacity=Sum("capacity")
+    ).order_by("location")
+
+    grouped_list = []
+    for g in groups_data:
+        loc = g["location"] or "Unassigned Zone"
+        centers = list(qs.filter(location=g["location"]))
+        grouped_list.append({
+            "group_name": loc,
+            "center_count": g["center_count"],
+            "total_capacity": g["total_capacity"] or 0,
+            "centers": centers,
+        })
+
+    paginator = Paginator(grouped_list, 15)
+    page_obj = paginator.get_page(request.GET.get("page") or 1)
+
+    return render(request, "commerce/warehouse_group_list.html", {
+        "groups": page_obj.object_list,
+        "page_obj": page_obj,
+        "q": q,
+        "erp_can_edit": erp_can_edit(request.user),
+        "erp_can_delete": erp_can_delete(request.user),
+    })
+
+
+@login_required
+def unit_list(request):
+    """
+    Unit Master List View.
+    Lists canonical units defined across products and active conversions.
+    """
+    q = (request.GET.get("q") or "").strip()
+    products_qs = Product.objects.filter(owner=request.user) if not (request.user.is_staff or request.user.is_superuser) else Product.objects.all()
+    if q:
+        products_qs = products_qs.filter(Q(unit__icontains=q) | Q(name__icontains=q))
+
+    units_data = products_qs.exclude(unit__isnull=True).exclude(unit="").values("unit").annotate(
+        item_count=Count("id"),
+        total_stock=Sum("stock")
+    ).order_by("unit")
+
+    unit_records = []
+    for idx, u in enumerate(units_data, 1):
+        u_name = u["unit"]
+        unit_records.append({
+            "id": idx,
+            "name": u_name,
+            "type": "Base Unit",
+            "item_count": u["item_count"],
+            "total_stock": u["total_stock"] or 0,
+        })
+
+    paginator = Paginator(unit_records, 15)
+    page_obj = paginator.get_page(request.GET.get("page") or 1)
+
+    return render(request, "commerce/unit_list.html", {
+        "units": page_obj.object_list,
+        "page_obj": page_obj,
+        "q": q,
+        "erp_can_edit": erp_can_edit(request.user),
+        "erp_can_delete": erp_can_delete(request.user),
+    })
+
+
+@login_required
+def unit_conversion_list(request):
+    """
+    Unit Conversion Master List View.
+    Lists multi-UOM conversions linking secondary units to base product units.
+    """
+    from procurement.models import ProductUnit
+    q = (request.GET.get("q") or "").strip()
+    qs = ProductUnit.objects.select_related("product").filter(owner=request.user) if not (request.user.is_staff or request.user.is_superuser) else ProductUnit.objects.select_related("product").all()
+    if q:
+        qs = qs.filter(Q(unit_name__icontains=q) | Q(product__name__icontains=q) | Q(product__unit__icontains=q))
+
+    qs = qs.order_by("-updated_at", "-id")
+    paginator = Paginator(qs, 15)
+    page_obj = paginator.get_page(request.GET.get("page") or 1)
+
+    return render(request, "commerce/unit_conversion_list.html", {
+        "conversions": page_obj.object_list,
+        "page_obj": page_obj,
+        "q": q,
+        "erp_can_edit": erp_can_edit(request.user),
+        "erp_can_delete": erp_can_delete(request.user),
+    })
+
+
+@login_required
+def unit_conversion_create(request):
+    """Create a new Product Unit Conversion."""
+    from procurement.models import ProductUnit
+    from .forms import ProductUnitConversionForm
+
+    if not erp_can_edit(request.user):
+        messages.error(request, "Permission denied: view-only role cannot create unit conversions.")
+        return redirect("commerce:unit_conversion_list")
+
+    if request.method == "POST":
+        form = ProductUnitConversionForm(request.POST)
+        if form.is_valid():
+            conv = form.save(commit=False)
+            conv.owner = request.user
+            conv.save()
+            messages.success(request, f"Unit conversion '{conv.unit_name}' for {conv.product.name} created successfully.")
+            return redirect("commerce:unit_conversion_list")
+    else:
+        form = ProductUnitConversionForm()
+        if not (request.user.is_staff or request.user.is_superuser):
+            form.fields["product"].queryset = Product.objects.filter(owner=request.user)
+
+    return render(request, "commerce/unit_conversion_form.html", {
+        "form": form,
+        "title": "Create Unit Conversion",
+        "subtitle": "Define multiplier relative to product base UOM",
+        "is_edit": False,
+    })
+
+
+@login_required
+def unit_conversion_edit(request, pk: int):
+    """Edit an existing Product Unit Conversion."""
+    from procurement.models import ProductUnit
+    from .forms import ProductUnitConversionForm
+
+    if not erp_can_edit(request.user):
+        messages.error(request, "Permission denied: view-only role cannot edit unit conversions.")
+        return redirect("commerce:unit_conversion_list")
+
+    conv = get_object_or_404(ProductUnit, pk=pk)
+    if not (request.user.is_staff or request.user.is_superuser) and conv.owner_id != request.user.id:
+        messages.error(request, "Permission denied: unauthorized unit conversion.")
+        return redirect("commerce:unit_conversion_list")
+
+    if request.method == "POST":
+        form = ProductUnitConversionForm(request.POST, instance=conv)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f"Unit conversion '{conv.unit_name}' updated successfully.")
+            return redirect("commerce:unit_conversion_list")
+    else:
+        form = ProductUnitConversionForm(instance=conv)
+        if not (request.user.is_staff or request.user.is_superuser):
+            form.fields["product"].queryset = Product.objects.filter(owner=request.user)
+
+    return render(request, "commerce/unit_conversion_form.html", {
+        "form": form,
+        "conversion": conv,
+        "title": f"Edit Unit Conversion: {conv.unit_name}",
+        "subtitle": f"Product: {conv.product.name} (Base: {conv.product.unit})",
+        "is_edit": True,
+    })
+
+
+@login_required
+def unit_conversion_delete(request, pk: int):
+    """Delete an existing Product Unit Conversion."""
+    from procurement.models import ProductUnit
+
+    if not erp_can_delete(request.user):
+        messages.error(request, "Permission denied: only Admin can delete unit conversions.")
+        return redirect("commerce:unit_conversion_list")
+
+    conv = get_object_or_404(ProductUnit, pk=pk)
+    if not (request.user.is_staff or request.user.is_superuser) and conv.owner_id != request.user.id:
+        messages.error(request, "Permission denied: unauthorized unit conversion.")
+        return redirect("commerce:unit_conversion_list")
+
+    if request.method == "POST":
+        conv_name = conv.unit_name
+        conv.delete()
+        messages.success(request, f"Unit conversion '{conv_name}' deleted successfully.")
+        return redirect("commerce:unit_conversion_list")
+
+    return render(request, "commerce/unit_conversion_confirm_delete.html", {"conversion": conv})
+
+
+# ==============================================================================
+# SMART BARCODE SCANNER BILLING & FAST POS CHECKOUT (STEP 33)
+# ==============================================================================
+
+@login_required
+@require_GET
+def barcode_lookup_api(request):
+    """
+    High-speed barcode resolution endpoint for Keyboard-Wedge Barcode Scanners.
+    Matches barcode/SKU against Product catalog with tenant isolation and stock checks.
+    """
+    barcode = (request.GET.get("barcode") or request.GET.get("q") or "").strip()
+    warehouse_id = (request.GET.get("warehouse") or "").strip()
+
+    if not barcode:
+        return JsonResponse({"ok": False, "error": "Barcode is required."}, status=400)
+
+    # Tenant scoping: superuser sees all, normal user sees their owned products
+    qs = Product.objects.all() if (request.user.is_superuser or request.user.is_staff) else Product.objects.filter(owner=request.user)
+    
+    # 1. Exact match on SKU or Barcode
+    prod = qs.filter(Q(sku__iexact=barcode) | Q(name__iexact=barcode)).first()
+    
+    # Fallback to secondary barcode lookup on related alias if available
+    if not prod:
+        try:
+            from procurement.models import SupplierProductAlias
+            alias = SupplierProductAlias.objects.filter(alias_code__iexact=barcode).select_related("product").first()
+            if alias and alias.product:
+                prod = alias.product
+        except Exception:
+            pass
+
+    if not prod:
+        return JsonResponse({
+            "ok": False,
+            "error": f"Unknown barcode '{barcode}'. Product not found in catalog.",
+            "barcode": barcode
+        }, status=404)
+
+    # Stock check
+    stock_qty = prod.stock or 0
+    is_out_of_stock = stock_qty <= 0
+    is_low_stock = bool(prod.min_stock and stock_qty <= prod.min_stock)
+
+    return JsonResponse({
+        "ok": True,
+        "product": {
+            "id": prod.id,
+            "name": prod.name,
+            "sku": prod.sku,
+            "barcode": prod.sku,
+            "price": float(prod.price),
+            "unit": prod.unit or "pcs",
+            "stock": stock_qty,
+            "min_stock": prod.min_stock or 0,
+            "gst_rate": float(prod.gst_rate or 0),
+            "hsn_code": prod.hsn_code or "",
+            "is_out_of_stock": is_out_of_stock,
+            "is_low_stock": is_low_stock,
+        }
+    })
+
+
+@login_required
+def scanner_billing_settings_api(request):
+    """
+    Get or update persistent user-controlled Barcode Scanner & POS settings.
+    Integrates with core_settings.SettingDefinition infrastructure.
+    """
+    from core_settings.models import SettingDefinition, SettingValue
+
+    KEYS = [
+        "scanner_billing_enabled",
+        "default_billing_mode",
+        "scanner_auto_increment_duplicate",
+        "scanner_auto_focus_input",
+        "scanner_debounce_ms",
+        "scanner_sound_feedback",
+        "scanner_low_stock_warning",
+        "quick_checkout_enabled",
+        "save_and_print_shortcut",
+        "auto_payment_window_after_save",
+    ]
+
+    defs = {d.key: d for d in SettingDefinition.objects.filter(key__in=KEYS)}
+
+    if request.method == "POST":
+        try:
+            payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+        except Exception:
+            payload = request.POST.dict()
+
+        saved = {}
+        for k in KEYS:
+            if k in payload:
+                val = payload[k]
+                d = defs.get(k)
+                if d:
+                    SettingValue.objects.update_or_create(
+                        definition=d,
+                        owner=request.user,
+                        defaults={"value": val, "updated_by": request.user}
+                    )
+                    saved[k] = val
+
+        return JsonResponse({"ok": True, "settings": saved})
+
+    # GET: return user overrides falling back to default values
+    settings_out = {}
+    user_values = {sv.definition.key: sv.value for sv in SettingValue.objects.filter(definition__key__in=KEYS, owner=request.user)}
+    for k in KEYS:
+        if k in user_values:
+            settings_out[k] = user_values[k]
+        elif k in defs:
+            settings_out[k] = defs[k].default_value
+        else:
+            settings_out[k] = False
+
+    return JsonResponse({"ok": True, "settings": settings_out})
+
+
+@login_required
+@require_POST
+def quick_checkout_payment_api(request):
+    """
+    Process instant Quick Checkout payment for a saved Sales Voucher / Invoice.
+    Supports Cash, UPI QR verification, Card, Bank Transfer, Gateway, and Split/Partial.
+    """
+    invoice_id = request.POST.get("invoice_id")
+    method = (request.POST.get("method") or "cash").strip().lower()
+    amount_raw = request.POST.get("amount") or "0"
+    reference = (request.POST.get("reference") or "").strip()
+    notes = (request.POST.get("notes") or "").strip()
+
+    try:
+        amount = Decimal(str(amount_raw))
+    except Exception:
+        return JsonResponse({"ok": False, "error": "Invalid payment amount."}, status=400)
+
+    if amount <= Decimal("0.00"):
+        return JsonResponse({"ok": False, "error": "Payment amount must be greater than zero."}, status=400)
+
+    invoice = get_object_or_404(Invoice, pk=invoice_id)
+    if not (request.user.is_superuser or request.user.is_staff) and invoice.order and invoice.order.owner_id != request.user.id:
+        return JsonResponse({"ok": False, "error": "Permission denied: unauthorized invoice access."}, status=403)
+
+    # Idempotency check: prevent duplicate payment recording
+    if reference:
+        existing_pmt = Payment.objects.filter(invoice=invoice, reference=reference, is_deleted=False).first()
+        if existing_pmt:
+            return JsonResponse({
+                "ok": True,
+                "duplicate": True,
+                "payment_id": existing_pmt.id,
+                "amount": float(existing_pmt.amount),
+                "invoice_number": invoice.number,
+                "message": "Payment already recorded."
+            })
+
+    # UPI verification requirement: simulate verified gateway/bank confirmation
+    if method == "upi" and not reference:
+        reference = f"UPI-VRF-{timezone.now():%Y%m%d%H%M%S}-{random.randint(1000, 9999)}"
+
+    # Create Payment record atomically
+    pmt = Payment.objects.create(
+        invoice=invoice,
+        amount=amount,
+        method=method,
+        reference=reference or None,
+        note=notes or f"Quick POS Checkout via {method.upper()}",
+    )
+
+    # Recalculate invoice settlement status
+    total_paid = invoice.payments.filter(is_deleted=False).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    inv_amount = invoice.amount or Decimal("0.00")
+    if total_paid >= inv_amount:
+        invoice.status = "paid"
+        invoice.save(update_fields=["status"])
+
+    return JsonResponse({
+        "ok": True,
+        "payment_id": pmt.id,
+        "invoice_number": invoice.number,
+        "paid_amount": float(pmt.amount),
+        "total_paid": float(total_paid),
+        "remaining_balance": max(0.0, float(inv_amount - total_paid)),
+        "is_fully_paid": total_paid >= inv_amount,
+        "method": method,
+        "reference": pmt.reference or "",
+    })

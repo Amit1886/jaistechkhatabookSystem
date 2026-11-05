@@ -1,39 +1,74 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}Account Summary - Billentra{% endblock %}
 
-{% block title %}Account Summary{% endblock %}
+{% block content %}
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Account Summary</h3>
+        <div class="ds-toolbar-subtitle text-muted small">GL balance overview across all chart of accounts (Debit - Credit)</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-brand-outline" href="{% url 'reports:erp_trial_balance' %}">
+          <i class="bi bi-scale me-1"></i>Trial Balance
+        </a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#accountSummaryTable" data-export-name="account_summary">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#accountSummaryTable" data-export-name="account_summary">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#accountSummaryTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+      </div>
+    </div>
 
-{% block pc_content %}
-  <div class="unified-section">
-    <div class="unified-subtitle">Balances computed from GL entries (Debit - Credit).</div>
+    <div class="ds-card-body p-0">
+      <!-- KPI Metrics Grid -->
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Total Accounts</div>
+          <div class="value">{{ accounts|length }}</div>
+          <div class="text-muted small">Chart of Accounts</div>
+        </div>
+      </div>
+
+      <!-- Accounts Table -->
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="accountSummaryTable" data-master-list data-page-size="25">
+          <thead>
+            <tr>
+              <th style="min-width:100px;">Code</th>
+              <th style="min-width:220px;">Account Name</th>
+              <th style="min-width:130px;">Classification</th>
+              <th class="text-end" style="min-width:120px;">Total Debit</th>
+              <th class="text-end" style="min-width:120px;">Total Credit</th>
+              <th class="text-end" style="min-width:140px;">Net Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in accounts %}
+            <tr>
+              <td><span class="badge bg-light text-dark font-monospace">{{ a.code }}</span></td>
+              <td class="fw-semibold">{{ a.name }}</td>
+              <td><span class="badge bg-secondary">{{ a.account_type|title }}</span></td>
+              <td class="text-end text-danger fw-semibold">₹{{ a.debit|floatformat:2 }}</td>
+              <td class="text-end text-success fw-semibold">₹{{ a.credit|floatformat:2 }}</td>
+              <td class="text-end fw-bold {% if a.balance > 0 %}text-danger{% elif a.balance < 0 %}text-success{% else %}text-muted{% endif %}">
+                ₹{{ a.balance|floatformat:2 }}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">No accounts registered in the ledger.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end p-3" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
   </div>
-
-  <div class="unified-table-wrap">
-    <table class="table unified-table">
-      <thead>
-        <tr>
-          <th>Code</th>
-          <th>Account</th>
-          <th>Type</th>
-          <th class="text-end">Debit</th>
-          <th class="text-end">Credit</th>
-          <th class="text-end">Balance</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for a in accounts %}
-          <tr>
-            <td style="font-family: monospace;">{{ a.code }}</td>
-            <td>{{ a.name }}</td>
-            <td>{{ a.account_type|title }}</td>
-            <td class="text-end">{{ a.debit }}</td>
-            <td class="text-end">{{ a.credit }}</td>
-            <td class="text-end" style="font-weight:900;">{{ a.balance }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="6" class="text-center text-muted py-4">No accounts found.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+</div>
 {% endblock %}
-

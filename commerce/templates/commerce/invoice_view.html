@@ -3,24 +3,24 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen busy-unified-add">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Invoice Details</h3>
-        <div class="unified-subtitle">{{ invoice.number }} • #{{ invoice.order.id }} • {{ invoice.order.party.name }}</div>
+        <div class="ds-toolbar-subtitle text-muted small">{{ invoice.number }} • #{{ invoice.order.id }} • {{ invoice.order.party.name }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:invoice_list' %}" class="btn unified-btn-outline">Back</a>
-        <a href="{% url 'commerce:order_detail' invoice.order.id %}" class="btn unified-btn-secondary">View Order</a>
-        <a href="{% url 'commerce:add_payment' %}?invoice_id={{ invoice.id }}" class="btn unified-btn-primary">Add Payment</a>
+        <a href="{% url 'commerce:invoice_list' %}" class="btn btn-brand-outline">Back</a>
+        <a href="{% url 'commerce:order_detail' invoice.order.id %}" class="btn btn-brand-secondary">View Order</a>
+        <a href="{% url 'commerce:add_payment' %}?invoice_id={{ invoice.id }}" class="btn btn-brand">Add Payment</a>
         {% if portal_payment_url and balance > 0 %}
-          <a href="{{ portal_payment_url }}" class="btn unified-btn-outline" target="_blank" rel="noopener">Pay Now</a>
+          <a href="{{ portal_payment_url }}" class="btn btn-brand-outline" target="_blank" rel="noopener">Pay Now</a>
         {% endif %}
-        <a href="{% url 'commerce:invoice_print' invoice.id %}" class="btn unified-btn-outline" target="_blank" rel="noopener">Print Invoice</a>
-        <a href="{% url 'commerce:invoice_print' invoice.id %}?format=pdf" class="btn unified-btn-outline" target="_blank" rel="noopener">Invoice PDF</a>
-        <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ invoice.id }}" class="btn unified-btn-outline">Receipt</a>
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#invoiceItemsTable" data-export-name="invoice_items">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#invoiceItemsTable" data-export-name="invoice_items">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#invoiceItemsTable">PDF</button>
+        <a href="{% url 'commerce:invoice_print' invoice.id %}" class="btn btn-brand-outline" target="_blank" rel="noopener">Print Invoice</a>
+        <a href="{% url 'commerce:invoice_print' invoice.id %}?format=pdf" class="btn btn-brand-outline" target="_blank" rel="noopener">Invoice PDF</a>
+        <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ invoice.id }}" class="btn btn-brand-outline">Receipt</a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#invoiceItemsTable" data-export-name="invoice_items"><i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#invoiceItemsTable" data-export-name="invoice_items"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#invoiceItemsTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
@@ -66,19 +66,19 @@
 
       <div class="unified-grid cols-2">
         <div class="unified-section">
-          <label class="unified-label">Order</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">Order</label>
           <div>#{{ invoice.order.id }}</div>
         </div>
         <div class="unified-section">
-          <label class="unified-label">Party</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">Party</label>
           <div>{{ invoice.order.party.name }}</div>
         </div>
         <div class="unified-section">
-          <label class="unified-label">Warehouse</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">Warehouse</label>
           <div>{{ invoice.order.warehouse.name|default:"-" }}</div>
         </div>
         <div class="unified-section">
-          <label class="unified-label">Payment Link</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">Payment Link</label>
           <div>
             {% if portal_payment_url %}
               <div><a href="{{ portal_payment_url }}" target="_blank" rel="noopener">Portal Pay Now Link</a></div>
@@ -95,20 +95,20 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
             <h5 class="mb-0">Items</h5>
-            <div class="unified-subtitle">Invoice line items</div>
+            <div class="ds-toolbar-subtitle text-muted small">Invoice line items</div>
           </div>
         </div>
       </div>
 
-      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
+      <div class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="invoiceItemSearch">Search Items</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="invoiceItemSearch">Search Items</label>
           <input id="invoiceItemSearch" data-master-search type="text" class="form-control" placeholder="Search product">
         </div>
       </div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="invoiceItemsTable" data-master-list data-page-size="15">
+      <div class="ds-table-wrap">
+        <table class="table ds-table" id="invoiceItemsTable" data-master-list data-page-size="15">
           <thead>
             <tr>
               <th>#</th>

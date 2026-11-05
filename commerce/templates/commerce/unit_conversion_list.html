@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-2 ds-page unified-list-screen" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Unit Conversion Master</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Multi-UOM packaging and measurement conversion ratios</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'commerce:unit_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-rulers me-1"></i>Base Units
+        </a>
+        {% if erp_can_edit %}
+          <a href="{% url 'commerce:unit_conversion_create' %}" class="btn btn-brand">
+            <i class="bi bi-plus-lg me-1"></i>Add Unit Conversion
+          </a>
+        {% endif %}
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#conversionTable" data-export-name="unit_conversions">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#conversionTable" data-export-name="unit_conversions">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#conversionTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      {% include "core/includes/messages.html" %}
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="convQ">Search Conversions</label>
+          <input id="convQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search product or unit name...">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'commerce:unit_conversion_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="conversionTable">
+          <thead>
+            <tr>
+              <th>Item / Product</th>
+              <th>Alternate Unit</th>
+              <th>Conversion Ratio</th>
+              <th>Status</th>
+              <th>Last Updated</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in conversions %}
+            <tr>
+              <td class="fw-semibold">
+                <a href="{% url 'commerce:product_detail' c.product.id %}" class="text-decoration-none text-dark">
+                  <i class="bi bi-box-seam me-1 text-primary"></i>{{ c.product.name }}
+                </a>
+              </td>
+              <td>
+                <span class="badge bg-light text-dark border px-2 py-1 fs-6 font-monospace">{{ c.unit_name }}</span>
+              </td>
+              <td class="fw-semibold">
+                1 {{ c.unit_name }} = <span class="text-success">{{ c.multiplier }}</span> {{ c.product.unit|default:"units" }}
+              </td>
+              <td>
+                {% if c.is_active %}
+                  <span class="badge bg-success-subtle text-success border">Active</span>
+                {% else %}
+                  <span class="badge bg-secondary-subtle text-secondary border">Inactive</span>
+                {% endif %}
+              </td>
+              <td class="text-muted small">{{ c.updated_at|date:"d M Y, H:i" }}</td>
+              <td class="text-end">
+                <div class="d-flex gap-1 justify-content-end align-items-center">
+                  {% if erp_can_edit %}
+                    <a href="{% url 'commerce:unit_conversion_edit' c.id %}" class="btn btn-outline-secondary btn-sm" title="Edit">
+                      <i class="bi bi-pencil me-1"></i>Edit
+                    </a>
+                  {% endif %}
+                  {% if erp_can_delete %}
+                    <a href="{% url 'commerce:unit_conversion_delete' c.id %}" class="btn btn-outline-danger btn-sm" title="Delete">
+                      <i class="bi bi-trash me-1"></i>Delete
+                    </a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">
+                No unit conversions configured yet. Click <strong>Add Unit Conversion</strong> above to define secondary packaging UOMs.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end mt-2 p-2">
+        {% include "core/includes/ajax_pagination.html" with page_obj=page_obj %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

@@ -1,23 +1,21 @@
 {% for w in warehouses %}
 <tr>
-  <td class="fw-semibold">{{ w.name }}</td>
+  <td class="fw-semibold"><a href="{% url 'commerce:warehouse_view' w.id %}" class="text-decoration-none text-dark">{{ w.name }}</a></td>
   <td>{{ w.location|default:"-" }}</td>
   <td class="text-end">{{ w.capacity|default:0 }}</td>
   <td>{{ w.created_at|date:"d M Y" }}</td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:warehouse_view' w.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:warehouse_edit' w.id %}">Edit</a></li>
-        <li><hr class="dropdown-divider"></li>
-        <li>
-          <form method="post" action="{% url 'commerce:warehouse_delete' w.id %}" onsubmit="return confirm('Delete this warehouse?')" style="margin:0;">
-            {% csrf_token %}
-            <button type="submit" class="dropdown-item text-danger">Delete</button>
-          </form>
-        </li>
-      </ul>
+    <div class="d-flex gap-1 justify-content-end align-items-center">
+      <a class="btn btn-outline-primary btn-sm" href="{% url 'commerce:warehouse_view' w.id %}" title="View" aria-label="View warehouse {{ w.name }}"><i class="bi bi-eye me-1"></i>View</a>
+      {% if erp_can_edit %}
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'commerce:warehouse_edit' w.id %}" title="Edit" aria-label="Edit warehouse {{ w.name }}"><i class="bi bi-pencil me-1"></i>Edit</a>
+      {% endif %}
+      {% if erp_can_delete %}
+        <form method="post" action="{% url 'commerce:warehouse_delete' w.id %}" class="d-inline" data-confirm data-confirm-title="Delete Warehouse" data-confirm-message="Are you sure you want to delete warehouse '{{ w.name }}'? This action cannot be undone." data-confirm-ok-text="Delete" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete" aria-label="Delete warehouse {{ w.name }}"><i class="bi bi-trash me-1"></i>Delete</button>
+        </form>
+      {% endif %}
     </div>
   </td>
 </tr>

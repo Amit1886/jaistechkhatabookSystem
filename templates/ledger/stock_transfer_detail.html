@@ -4,24 +4,24 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3 class="mb-0">Stock Transfer #{{ transfer.id }}</h3>
-        <div class="unified-subtitle">{{ transfer.from_warehouse.name }} → {{ transfer.to_warehouse.name }} • {{ transfer.date|date:"d M Y" }}</div>
+        <div class="ds-toolbar-subtitle text-muted small">{{ transfer.from_warehouse.name }} → {{ transfer.to_warehouse.name }} • {{ transfer.date|date:"d M Y" }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'ledger:stock_transfer_list' %}" class="btn unified-btn-outline">Back</a>
+        <a href="{% url 'ledger:stock_transfer_list' %}" class="btn btn-brand-outline">Back</a>
         {% if transfer.status == 'draft' and erp_can_edit %}
-          <a href="{% url 'ledger:stock_transfer_edit' transfer.id %}" class="btn unified-btn-outline">Edit</a>
+          <a href="{% url 'ledger:stock_transfer_edit' transfer.id %}" class="btn btn-brand-outline">Edit</a>
           <form method="post" action="{% url 'ledger:stock_transfer_post' transfer.id %}" style="display:inline;">
             {% csrf_token %}
-            <button type="submit" class="btn unified-btn-primary">Post Transfer</button>
+            <button type="submit" class="btn btn-brand">Post Transfer</button>
           </form>
         {% endif %}
         {% if transfer.status != 'cancelled' and erp_can_delete %}
           <form method="post" action="{% url 'ledger:stock_transfer_cancel' transfer.id %}" data-confirm data-confirm-title="Cancel Transfer" data-confirm-message="Cancel this stock transfer? Posted stock movement will be reversed." data-confirm-ok-text="Cancel Transfer" style="display:inline;">
             {% csrf_token %}
-            <button type="submit" class="btn unified-btn-outline">Cancel</button>
+            <button type="submit" class="btn btn-brand-outline">Cancel</button>
           </form>
         {% endif %}
       </div>
@@ -39,8 +39,8 @@
         {% if transfer.notes %}<span class="badge bg-light text-dark">{{ transfer.notes }}</span>{% endif %}
       </div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table">
+      <div class="ds-table-wrap">
+        <table class="table ds-table">
           <thead>
             <tr>
               <th>#</th>

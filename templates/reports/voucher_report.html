@@ -2,68 +2,160 @@
 {% block title %}Voucher Report{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-report-screen" data-master-list-wrap>
-  <div class="unified-report-card">
-    <div class="unified-report-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Voucher Report</h3>
-        <div class="unified-subtitle">Transaction vouchers with standard filters/actions</div>
+        <div class="ds-toolbar-subtitle text-muted small">Transaction vouchers &amp; accounting entries</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#voucherReportTable" data-export-name="voucher_report">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#voucherReportTable" data-export-name="voucher_report">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#voucherReportTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
-    <div class="unified-report-body">
-      <div class="report-summary-grid">
-        <div class="report-summary-card">
-          <div class="label">Vouchers</div>
+    <div class="ds-card-body p-0">
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Total Vouchers</div>
           <div class="value">{{ vouchers|length }}</div>
         </div>
+        <div class="ds-metric-card">
+          <div class="label">Credit Volume</div>
+          <div class="value text-success">&#8377;{{ total_credit|floatformat:2 }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Debit Volume</div>
+          <div class="value text-danger">&#8377;{{ total_debit|floatformat:2 }}</div>
+        </div>
       </div>
 
-      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
-        <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="voucherSearch">Search</label>
-          <input id="voucherSearch" data-master-search type="text" class="form-control" placeholder="Search party/type/date">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:200px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="voucherSearch">Search</label>
+          <input id="voucherSearch" name="q" type="text" class="form-control" placeholder="Search party, notes, amount" value="{{ search_query|default:'' }}">
         </div>
-        <div style="min-width:160px;">
-          <label class="unified-label" for="voucherType">Type</label>
-          <select id="voucherType" data-master-filter="1" class="form-select">
-            <option value="">All</option>
-            <option value="credit">Credit</option>
-            <option value="debit">Debit</option>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="voucherParty">Party</label>
+          <select id="voucherParty" name="party" class="form-select">
+            <option value="">All Parties</option>
+            {% for p in parties %}
+              <option value="{{ p.id }}" {% if selected_party == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
           </select>
         </div>
-      </div>
+        <div style="min-width:140px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="voucherType">Type</label>
+          <select id="voucherType" name="type" class="form-select">
+            <option value="">All Types</option>
+            <option value="credit" {% if selected_type == 'credit' %}selected{% endif %}>Credit</option>
+            <option value="debit" {% if selected_type == 'debit' %}selected{% endif %}>Debit</option>
+          </select>
+        </div>
+        <div style="min-width:140px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="voucherMode">Mode</label>
+          <select id="voucherMode" name="mode" class="form-select">
+            <option value="">All Modes</option>
+            <option value="cash" {% if selected_mode == 'cash' %}selected{% endif %}>Cash</option>
+            <option value="upi" {% if selected_mode == 'upi' %}selected{% endif %}>UPI</option>
+            <option value="online" {% if selected_mode == 'online' %}selected{% endif %}>Online</option>
+            <option value="bank" {% if selected_mode == 'bank' %}selected{% endif %}>Bank</option>
+            <option value="cheque" {% if selected_mode == 'cheque' %}selected{% endif %}>Cheque</option>
+          </select>
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
+          <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
+          <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:voucher_report' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" data-master-list data-page-size="15">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="voucherReportTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Type</th>
-              <th>Party</th>
-              <th>Amount</th>
-              <th>Mode</th>
+              <th style="min-width:80px;">Voucher #</th>
+              <th style="min-width:110px;">Date</th>
+              <th style="min-width:180px;">Party</th>
+              <th style="min-width:100px;">Type</th>
+              <th style="min-width:100px;">Mode</th>
+              <th class="text-end" style="min-width:120px;">Amount</th>
               <th>Notes</th>
+              <th class="text-end" style="min-width:100px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for v in vouchers %}
             <tr>
-              <td>{{ v.date }}</td>
-              <td>{{ v.txn_type|default:'-' }}</td>
-              <td>{{ v.party.name|default:'-' }}</td>
-              <td>{{ v.amount }}</td>
-              <td>{{ v.txn_mode|default:'-' }}</td>
-              <td>{{ v.notes|default:'-' }}</td>
+              <td class="fw-semibold">
+                <a href="{% url 'khataapp:transaction_view' v.id %}" class="text-decoration-none">
+                  #{{ v.id }}
+                </a>
+              </td>
+              <td>{{ v.date|date:"d M Y" }}</td>
+              <td>
+                {% if v.party %}
+                  <a href="{% url 'khataapp:party_view' v.party.id %}" class="fw-semibold text-decoration-none">
+                    {{ v.party.name }}
+                  </a>
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if v.txn_type == 'credit' %}
+                  <span class="badge bg-success">Credit</span>
+                {% else %}
+                  <span class="badge bg-danger">Debit</span>
+                {% endif %}
+              </td>
+              <td><span class="badge bg-light text-dark">{{ v.txn_mode|default:"-"|upper }}</span></td>
+              <td class="text-end fw-bold {% if v.txn_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                &#8377;{{ v.amount|floatformat:2 }}
+              </td>
+              <td>{{ v.notes|default:"-" }}</td>
+              <td class="text-end">
+                <div class="dropdown">
+                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' v.id %}"><i class="bi bi-eye me-1"></i>View</a></li>
+                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' v.id %}"><i class="bi bi-pencil me-1"></i>Edit</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                      <form method="post" action="{% url 'khataapp:transaction_delete' v.id %}" onsubmit="return confirm('Delete this voucher?')" style="margin:0;">
+                        {% csrf_token %}
+                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                      </form>
+                    </li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             {% empty %}
-            <tr><td colspan="6" class="text-center">No vouchers found.</td></tr>
+            <tr>
+              <td colspan="8" class="text-center py-4 text-muted">
+                <i class="bi bi-journal-text display-6 d-block mb-2 text-secondary"></i>
+                No vouchers found for the selected criteria.
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
 
-      <div class="d-flex justify-content-end mt-2" data-master-pagination></div>
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
       {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>

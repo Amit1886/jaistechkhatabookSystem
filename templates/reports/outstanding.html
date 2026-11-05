@@ -1,57 +1,163 @@
 {% extends 'base.html' %}
-{% block title %}Outstanding Report{% endblock %}
+{% block title %}Outstanding & Balances Report - Billentra{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-report-screen" data-master-list-wrap>
-  <div class="unified-report-card">
-    <div class="unified-report-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Outstanding Report</h3>
-        <div class="unified-subtitle">Party receivable/payable balances</div>
+        <h3>Outstanding &amp; Balances Report</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Party receivables, payables, and credit exposure status</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#outstandingTable" data-export-name="party_outstanding">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#outstandingTable" data-export-name="party_outstanding">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#outstandingTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
-    <div class="unified-report-body">
-      <div class="report-summary-grid">
-        <div class="report-summary-card">
-          <div class="label">Parties</div>
+    <div class="ds-card-body p-0">
+      <!-- KPI Metrics Grid -->
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Total Parties Tracked</div>
           <div class="value">{{ parties|length }}</div>
+          <div class="text-muted small">Customers &amp; Suppliers</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Receivables (You Receive)</div>
+          <div class="value text-danger">₹{{ total_receivable|floatformat:2 }}</div>
+          <div class="text-muted small">Customer Dues (Debit Balance)</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Payables (You Pay)</div>
+          <div class="value text-success">₹{{ total_payable|floatformat:2 }}</div>
+          <div class="text-muted small">Supplier Dues (Credit Balance)</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Net Outstanding Balance</div>
+          <div class="value fw-bold {% if net_outstanding > 0 %}text-danger{% elif net_outstanding < 0 %}text-success{% else %}text-primary{% endif %}">
+            ₹{{ net_outstanding|floatformat:2 }}
+          </div>
+          <div class="text-muted small">
+            {% if net_outstanding > 0 %}Net Asset (To Collect){% elif net_outstanding < 0 %}Net Liability (To Pay){% else %}Balanced{% endif %}
+          </div>
         </div>
       </div>
 
-      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
+      <!-- Server-side Filter Bar -->
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div style="min-width:180px; flex:1;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="partyType">Party Type</label>
+          <select id="partyType" name="party_type" class="form-select">
+            <option value="">All Party Types</option>
+            <option value="customer" {% if party_type == 'customer' %}selected{% endif %}>Customers</option>
+            <option value="supplier" {% if party_type == 'supplier' %}selected{% endif %}>Suppliers</option>
+          </select>
+        </div>
+        <div style="min-width:180px; flex:1;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="balanceStatus">Balance Status</label>
+          <select id="balanceStatus" name="status" class="form-select">
+            <option value="">All Balances</option>
+            <option value="receivable" {% if balance_status == 'receivable' %}selected{% endif %}>Receivables (> 0)</option>
+            <option value="payable" {% if balance_status == 'payable' %}selected{% endif %}>Payables (< 0)</option>
+            <option value="cleared" {% if balance_status == 'cleared' %}selected{% endif %}>Settled / Zero (0)</option>
+          </select>
+        </div>
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="outstandingSearch">Search</label>
-          <input id="outstandingSearch" data-master-search type="text" class="form-control" placeholder="Search by party">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="outstandingSearch">Search</label>
+          <input id="outstandingSearch" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search by party name or mobile">
         </div>
-      </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-funnel me-1"></i>Filter
+          </button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:outstanding' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" data-master-list data-page-size="15">
+      <!-- Outstanding Table -->
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="outstandingTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Party</th>
-              <th>Credit</th>
-              <th>Debit</th>
-              <th>Outstanding</th>
+              <th style="min-width:180px;">Party Name</th>
+              <th style="min-width:120px;">Type</th>
+              <th style="min-width:130px;">Contact</th>
+              <th class="text-end" style="min-width:120px;">Total Given (Dr)</th>
+              <th class="text-end" style="min-width:120px;">Total Got (Cr)</th>
+              <th class="text-end" style="min-width:140px;">Net Outstanding</th>
+              <th style="min-width:110px;">Status</th>
+              <th class="text-end" style="min-width:140px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for p in parties %}
             <tr>
-              <td>{{ p.name }}</td>
-              <td>{{ p.credit_total|default:0 }}</td>
-              <td>{{ p.debit_total|default:0 }}</td>
-              <td>{{ p.balance|default:0 }}</td>
+              <td>
+                <a href="{% url 'khataapp:party_view' p.id %}" class="fw-semibold text-decoration-none">
+                  {{ p.name }}
+                </a>
+              </td>
+              <td>
+                <span class="badge {% if p.party_type == 'customer' %}bg-primary{% else %}bg-secondary{% endif %}">
+                  {{ p.get_party_type_display|default:p.party_type|title }}
+                </span>
+              </td>
+              <td><span class="font-monospace small text-muted">{{ p.mobile|default:"-" }}</span></td>
+              <td class="text-end text-danger fw-semibold">₹{{ p.debit_total|default:0|floatformat:2 }}</td>
+              <td class="text-end text-success fw-semibold">₹{{ p.credit_total|default:0|floatformat:2 }}</td>
+              <td class="text-end fw-bold {% if p.balance > 0 %}text-danger{% elif p.balance < 0 %}text-success{% else %}text-muted{% endif %}">
+                ₹{{ p.balance|default:0|floatformat:2 }}
+              </td>
+              <td>
+                {% if p.balance > 0 %}
+                  <span class="badge bg-danger">RECEIVABLE</span>
+                {% elif p.balance < 0 %}
+                  <span class="badge bg-success">PAYABLE</span>
+                {% else %}
+                  <span class="badge bg-light text-dark">SETTLED</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <a href="{% url 'reports:party_ledger' %}?party={{ p.id }}" class="btn btn-brand-outline" title="View Detailed Ledger">
+                    <i class="bi bi-journal-text me-1"></i>Ledger
+                  </a>
+                  <a href="{% url 'khataapp:party_view' p.id %}" class="btn btn-brand-outline" title="Party 360 View">
+                    <i class="bi bi-person"></i>
+                  </a>
+                </div>
+              </td>
             </tr>
             {% empty %}
-            <tr><td colspan="4" class="text-center">No outstanding data.</td></tr>
+            <tr>
+              <td colspan="8" class="text-center py-4 text-muted">
+                No parties match the selected criteria.
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
+          {% if parties %}
+          <tfoot class="table-light fw-bold">
+            <tr>
+              <td colspan="3" class="text-end">Total Exposure:</td>
+              <td class="text-end text-danger">₹{{ total_receivable|floatformat:2 }}</td>
+              <td class="text-end text-success">₹{{ total_payable|floatformat:2 }}</td>
+              <td class="text-end {% if net_outstanding > 0 %}text-danger{% elif net_outstanding < 0 %}text-success{% else %}text-primary{% endif %}">
+                ₹{{ net_outstanding|floatformat:2 }}
+              </td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+          {% endif %}
         </table>
       </div>
 
-      <div class="d-flex justify-content-end mt-2" data-master-pagination></div>
+      <div class="d-flex justify-content-end p-3" data-master-pagination></div>
       {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>

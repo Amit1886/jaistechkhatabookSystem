@@ -1,43 +1,138 @@
-{% extends "accounts/base.html" %}
-{% block content %}
+{% extends "base.html" %}
+{% load static %}
 
-<div class="container mt-4">
-  <div class="card shadow-sm border-0">
-    <div class="card-header bg-white">
-      <h5 class="mb-0 fw-bold"> Expenses</h5>
+{% block content %}
+<div class="container-fluid py-2 ds-page unified-list-screen">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Expense Register</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Vendor, payment and approval tracking</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'accounts:expense_create' %}" class="btn btn-brand">Add Expense</a>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-brand-outline">Back</a>
+        <button type="button" class="btn btn-brand-outline" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+        <a href="{% url 'accounts:expense_list' %}?q={{ q|urlencode }}&category={{ category_id }}&status={{ status }}&from={{ date_from }}&to={{ date_to }}&export=csv" class="btn btn-brand-outline"><i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV</a>
+      </div>
     </div>
 
-    <div class="card-body p-0">
-      <table class="table mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>Date</th>
-            <th>Category</th>
-            <th>Description</th>
-            <th class="text-end">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for e in expenses %}
-          <tr>
-            <td>{{ e.expense_date }}</td>
-            <td>{{ e.category }}</td>
-            <td>{{ e.description|default:"" }}</td>
-            <td class="text-end text-danger fw-bold">
-               {{ e.amount_paid }}
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="4" class="text-center text-muted py-3">
-              No expenses found
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="ds-card-body p-0">
+      <form method="get" class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="expenseQ">Search</label>
+          <input id="expenseQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Expense #, vendor, invoice, notes">
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="expenseCategory">Category</label>
+          <select id="expenseCategory" name="category" class="form-select">
+            <option value="">All categories</option>
+            {% for category in categories %}
+              <option value="{{ category.id }}" {% if category.id|stringformat:"s" == category_id %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="expenseStatus">Status</label>
+          <select id="expenseStatus" name="status" class="form-select">
+            <option value="">All statuses</option>
+            <option value="submitted" {% if status == 'submitted' %}selected{% endif %}>Submitted</option>
+            <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
+            <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>Rejected</option>
+            <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
+          </select>
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
+          <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from }}">
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
+          <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to }}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'accounts:expense_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      <div class="row g-3 px-3 py-3">
+        <div class="col-md-4">
+          <div class="crm-metric-card p-3 h-100">
+            <div class="small text-muted">Total Expenses</div>
+            <div class="fw-bold fs-4 text-purple">₹{{ total_amount|floatformat:2 }}</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="crm-metric-card p-3 h-100">
+            <div class="small text-muted">Visible rows</div>
+            <div class="fw-bold fs-4 text-dark">{{ page_obj.paginator.count }}</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="crm-metric-card p-3 h-100">
+            <div class="small text-muted">Current page</div>
+            <div class="fw-bold fs-4 text-dark">{{ page_obj.number }} / {{ page_obj.paginator.num_pages|default:1 }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ds-table-wrap">
+        <table class="table ds-table" id="expenseTable">
+          <thead>
+            <tr>
+              <th>Expense</th>
+              <th>Date</th>
+              <th>Vendor</th>
+              <th>Category</th>
+              <th>Mode</th>
+              <th>Status</th>
+              <th class="text-end">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for expense in expenses %}
+              <tr>
+                <td>
+                  <strong>{{ expense.expense_number }}</strong>
+                  {% if expense.invoice_number %}<div class="small text-muted">Inv: {{ expense.invoice_number }}</div>{% endif %}
+                </td>
+                <td>{{ expense.expense_date|date:"d M Y" }}</td>
+                <td>{{ expense.vendor_name|default:"—" }}</td>
+                <td>{{ expense.category.name|default:"Uncategorized" }}</td>
+                <td>{{ expense.get_payment_mode_display }}</td>
+                <td>
+                  <span class="badge rounded-pill {% if expense.approval_status == 'approved' %}bg-success-subtle text-success{% elif expense.approval_status == 'rejected' %}bg-danger-subtle text-danger{% elif expense.approval_status == 'draft' %}bg-secondary-subtle text-secondary{% else %}bg-warning-subtle text-warning{% endif %}">
+                    {{ expense.get_approval_status_display }}
+                  </span>
+                </td>
+                <td class="text-end fw-bold text-danger">₹{{ expense.amount_paid|floatformat:2 }}</td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-3">No expense records found for the current filters.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if page_obj.paginator.num_pages > 1 %}
+        <div class="d-flex justify-content-end mt-3 px-3 pb-3">
+          <nav aria-label="Expense pagination">
+            <ul class="pagination pagination-sm mb-0">
+              {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?q={{ q|urlencode }}&category={{ category_id }}&status={{ status }}&from={{ date_from }}&to={{ date_to }}&page={{ page_obj.previous_page_number }}">Prev</a></li>
+              {% endif %}
+              <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+              {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?q={{ q|urlencode }}&category={{ category_id }}&status={{ status }}&from={{ date_from }}&to={{ date_to }}&page={{ page_obj.next_page_number }}">Next</a></li>
+              {% endif %}
+            </ul>
+          </nav>
+        </div>
+      {% endif %}
     </div>
   </div>
 </div>
-
 {% endblock %}

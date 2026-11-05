@@ -1,70 +1,199 @@
 {% extends "base.html" %}
+{% load static %}
+
+{% block title %}Edit Product — {{ product.name }}{% endblock %}
+
 {% block content %}
-<div class="min-h-screen bg-gray-100 flex items-center justify-center p-6">
-  <div class="bg-white shadow-xl rounded-2xl w-full max-w-md p-8">
-    <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">
-       Edit Product
-    </h2>
-
-    <form method="POST">
-      {% csrf_token %}
-      <div class="mb-4">
-        <label class="block text-gray-700 font-semibold mb-2">Product Name</label>
-        <input
-          type="text"
-          name="name"
-          value="{{ product.name }}"
-          required
-          class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-indigo-300"
-        />
-      </div>
-
-      <div class="mb-4">
-        <label class="block text-gray-700 font-semibold mb-2">Price ()</label>
-        <input
-          type="number"
-          name="price"
-          value="{{ product.price }}"
-          step="0.01"
-          required
-          class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-indigo-300"
-        />
-      </div>
-
-      <div class="mb-4">
-        <label class="block text-gray-700 font-semibold mb-2">Stock Quantity</label>
-        <input
-          type="number"
-          name="stock"
-          value="{{ product.stock }}"
-          min="0"
-          class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-indigo-300"
-        />
-      </div>
-
-      <div class="mb-6">
-        <label class="block text-gray-700 font-semibold mb-2">Description</label>
-        <textarea
-          name="description"
-          rows="3"
-          class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-indigo-300"
-        >{{ product.description }}</textarea>
-      </div>
-
-      <button
-        type="submit"
-        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg transition"
-      >
-         Update Product
-      </button>
-
-      <a
-        href="{% url 'commerce:product_list' %}"
-        class="block text-center mt-4 text-indigo-500 hover:text-indigo-700 font-semibold"
-      >
-         Back to Products
+<div class="ds-page py-3">
+  <!-- Toolbar -->
+  <div class="ds-toolbar mb-4">
+    <div class="ds-toolbar-title">
+      <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+        <a href="{% url 'accounts:dashboard' %}">Home</a><span class="sep"> / </span>
+        <a href="{% url 'commerce:product_list' %}">Items</a><span class="sep"> / </span>
+        <a href="{% url 'commerce:product_detail' product.id %}">{{ product.name }}</a><span class="sep"> / </span>
+        <span class="current">Edit</span>
+      </nav>
+      <h2><i class="bi bi-pencil-square text-primary me-2"></i>Edit Product: {{ product.name }}</h2>
+      <p>Update pricing, stock limits, classification, and catalog image for SKU {{ product.sku }}.</p>
+    </div>
+    <div class="ds-toolbar-actions">
+      <a href="{% url 'commerce:product_detail' product.id %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-eye me-1"></i>View Product
       </a>
-    </form>
+      <a href="{% url 'commerce:product_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to List
+      </a>
+    </div>
   </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <form method="post" enctype="multipart/form-data" id="editProductForm" action="{% url 'commerce:product_edit' product.id %}">
+    {% csrf_token %}
+
+    <div class="row g-4">
+      <!-- Left Column: Primary Details -->
+      <div class="col-lg-8">
+        <!-- Card 1: Basic Information -->
+        <div class="ds-card p-4 mb-4">
+          <h5 class="fw-bold mb-3 text-dark d-flex align-items-center">
+            <i class="bi bi-info-circle text-primary me-2"></i>Basic Information
+          </h5>
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label for="id_name" class="form-label small fw-semibold text-secondary">
+                Product Name <span class="text-danger">*</span>
+              </label>
+              <input type="text" name="name" id="id_name" value="{{ product.name }}" required class="form-control fw-semibold" autofocus>
+            </div>
+            <div class="col-md-4">
+              <label for="id_category" class="form-label small fw-semibold text-secondary">Category / Group</label>
+              <select name="category" id="id_category" class="form-select">
+                <option value="">-- No Category --</option>
+                {% for cat in categories %}
+                  <option value="{{ cat.id }}" {% if product.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="id_sku" class="form-label small fw-semibold text-secondary">SKU / Code</label>
+              <div class="input-group">
+                <span class="input-group-text bg-light text-muted"><i class="bi bi-upc-scan"></i></span>
+                <input type="text" name="sku" id="id_sku" value="{{ product.sku }}" class="form-control">
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label for="id_unit" class="form-label small fw-semibold text-secondary">Primary Unit</label>
+              <input type="text" name="unit" id="id_unit" value="{{ product.unit|default:'pcs' }}" class="form-control" placeholder="pcs, kg, ltr, box">
+            </div>
+            <div class="col-12">
+              <label for="id_description" class="form-label small fw-semibold text-secondary">Description / Notes</label>
+              <textarea name="description" id="id_description" rows="3" class="form-control">{{ product.description|default:'' }}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Pricing & Tax -->
+        <div class="ds-card p-4 mb-4">
+          <h5 class="fw-bold mb-3 text-dark d-flex align-items-center">
+            <i class="bi bi-currency-rupee text-success me-2"></i>Pricing & Statutory Tax
+          </h5>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="id_price" class="form-label small fw-semibold text-secondary">
+                Selling Price (₹) <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text bg-light fw-bold">₹</span>
+                <input type="number" name="price" id="id_price" step="0.01" min="0" value="{{ product.price }}" required class="form-control fw-bold">
+              </div>
+            </div>
+            <div class="col-md-4">
+              <label for="id_gst_rate" class="form-label small fw-semibold text-secondary">GST Rate (%)</label>
+              <div class="input-group">
+                <input type="number" name="gst_rate" id="id_gst_rate" step="0.01" min="0" value="{{ product.gst_rate }}" class="form-control">
+                <span class="input-group-text bg-light">%</span>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <label for="id_hsn_code" class="form-label small fw-semibold text-secondary">HSN / SAC Code</label>
+              <input type="text" name="hsn_code" id="id_hsn_code" value="{{ product.hsn_code|default:'' }}" class="form-control">
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Stock Thresholds -->
+        <div class="ds-card p-4 mb-4">
+          <h5 class="fw-bold mb-3 text-dark d-flex align-items-center">
+            <i class="bi bi-layers text-warning me-2"></i>Inventory & Stock Control
+          </h5>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="id_stock" class="form-label small fw-semibold text-secondary">Current Stock Quantity</label>
+              <input type="number" name="stock" id="id_stock" min="0" value="{{ product.stock|default:0 }}" class="form-control fw-semibold">
+              <small class="text-muted">On-hand ledger inventory.</small>
+            </div>
+            <div class="col-md-6">
+              <label for="id_min_stock" class="form-label small fw-semibold text-secondary">Low Stock Reorder Alert</label>
+              <input type="number" name="min_stock" id="id_min_stock" min="0" value="{{ product.min_stock|default:0 }}" class="form-control fw-semibold">
+              <small class="text-muted">Alert threshold for reordering.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Image & Actions -->
+      <div class="col-lg-4">
+        <!-- Card 4: Product Image -->
+        <div class="ds-card p-4 mb-4 text-center">
+          <h5 class="fw-bold mb-3 text-dark text-start d-flex align-items-center">
+            <i class="bi bi-image text-purple me-2"></i>Product Media
+          </h5>
+          <div class="mb-3">
+            <div class="border rounded p-2 bg-light d-flex align-items-center justify-content-center" style="height: 180px; overflow: hidden; position: relative;">
+              {% if product.image %}
+                <img id="imgPreview" src="{{ product.image.url }}" alt="{{ product.name }}" class="img-fluid rounded" style="max-height: 100%; object-fit: contain;">
+                <div id="noImgNotice" class="text-muted small" style="display: none;">
+                  <i class="bi bi-image fs-1 d-block text-secondary mb-1"></i>No image
+                </div>
+              {% else %}
+                <img id="imgPreview" src="/static/images/placeholder.png" alt="Preview" class="img-fluid rounded" style="max-height: 100%; object-fit: contain; display: none;">
+                <div id="noImgNotice" class="text-muted small">
+                  <i class="bi bi-image fs-1 d-block text-secondary mb-1"></i>No image uploaded
+                </div>
+              {% endif %}
+            </div>
+          </div>
+          <div class="mb-2 text-start">
+            <label for="id_image" class="form-label small fw-semibold text-secondary">Replace Product Image</label>
+            <input type="file" name="image" id="id_image" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp">
+          </div>
+          {% if product.image %}
+          <div class="form-check text-start mt-2">
+            <input class="form-check-input" type="checkbox" name="remove_image" value="1" id="removeImgCheck">
+            <label class="form-check-label small text-danger fw-semibold" for="removeImgCheck">
+              Remove current image on save
+            </label>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Card 5: Actions -->
+        <div class="ds-card p-4 mb-4">
+          <h5 class="fw-bold mb-3 text-dark">Save Changes</h5>
+          <div class="d-grid gap-2">
+            <button type="submit" class="btn btn-brand btn-lg">
+              <i class="bi bi-check-circle me-1"></i>Update Product
+            </button>
+            <a href="{% url 'commerce:product_detail' product.id %}" class="btn btn-outline-secondary">
+              <i class="bi bi-x-circle me-1"></i><i class="bi bi-x-circle me-1"></i>Cancel</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
 </div>
+
+<script>
+  (function() {
+    const input = document.getElementById('id_image');
+    const preview = document.getElementById('imgPreview');
+    const notice = document.getElementById('noImgNotice');
+    if (input && preview) {
+      input.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = function(evt) {
+            preview.src = evt.target.result;
+            preview.style.display = 'block';
+            if (notice) notice.style.display = 'none';
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+    }
+  })();
+</script>
 {% endblock %}

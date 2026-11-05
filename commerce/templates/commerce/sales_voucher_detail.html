@@ -3,20 +3,20 @@
 
 <div class="container-fluid py-2" style="max-width: 1100px;">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3 class="mb-0">Sales Voucher #{{ voucher.invoice_no }}</h3>
-        <div class="unified-subtitle">
+        <div class="ds-toolbar-subtitle text-muted small">
           {{ voucher.party.name }} â€¢ {{ voucher.date|date:"d M Y" }}
           {% if voucher.order %} â€¢ Order #{{ voucher.order.id }}{% endif %}
         </div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         {% if voucher.order and voucher.order.invoice %}
-          <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ voucher.order.invoice.id }}" class="btn unified-btn-outline">Receipt</a>
+          <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ voucher.order.invoice.id }}" class="btn btn-brand-outline">Receipt</a>
         {% endif %}
-        <a class="btn unified-btn-outline" href="{{ print_url }}">Print View</a>
-        <a class="btn unified-btn-outline" href="{{ download_url }}">Download PDF</a>
+        <a class="btn btn-brand-outline" href="{{ print_url }}">Print View</a>
+        <a class="btn btn-brand-outline" href="{{ download_url }}"><i class="bi bi-download me-1"></i>Download PDF</a>
         {% include "core/includes/document_action_bar.html" with doc_title="Sales Voucher" doc_pdf_url=download_url doc_pdf_inline_url=download_url|add:"?inline=1" %}
       </div>
     </div>
@@ -42,8 +42,8 @@
 
       <div class="unified-section mt-2">
         <h5 class="mb-2">Items</h5>
-        <div class="unified-table-wrap">
-          <table class="table unified-table">
+        <div class="ds-table-wrap">
+          <table class="table ds-table">
             <thead>
               <tr>
                 <th>Product</th>

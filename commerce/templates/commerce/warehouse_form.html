@@ -1,53 +1,254 @@
 {% extends "base.html" %}
 {% load static %}
-{% load widget_tweaks %}
 
 {% block title %}{{ title|default:"Warehouse" }}{% endblock %}
-
-{% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/modern-app.css' %}">
-{% endblock %}
+{% block pc_title %}{{ title|default:"Warehouse" }}{% endblock %}
 
 {% block content %}
-  <div class="container-fluid">
-    <div class="card">
-      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h3 class="mb-0">{{ title|default:"Warehouse" }}</h3>
-        <a href="{% url 'commerce:warehouse_list' %}" class="btn btn-dark-small">Back</a>
+<style>
+  .wh-form-container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 12px 0 32px;
+  }
+  .wh-form-hero {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4338ca 70%, #7c3aed 100%);
+    border-radius: 14px;
+    color: #fff;
+    padding: 22px 26px;
+    margin-bottom: 22px;
+    box-shadow: 0 8px 24px -4px rgba(67, 56, 202, 0.3);
+  }
+  .wh-form-hero h1 {
+    font-size: 1.35rem;
+    font-weight: 800;
+    margin: 0 0 4px;
+    color: #ffffff;
+  }
+  .wh-form-hero p {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.82);
+    margin: 0;
+  }
+  .wh-form-card {
+    background: #ffffff;
+    border: 1px solid var(--ds-border, #e2e8f0);
+    border-radius: 14px;
+    box-shadow: var(--ds-shadow-sm, 0 2px 4px rgba(0,0,0,0.04));
+    overflow: hidden;
+  }
+  .wh-form-section {
+    padding: 22px 26px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .wh-form-section:last-of-type {
+    border-bottom: none;
+  }
+  .wh-section-title {
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--brand-primary, #7c3aed);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wh-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #ede9fe;
+    margin-left: 8px;
+  }
+  .wh-form-card .form-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 5px;
+  }
+  .wh-form-card .form-control {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13.5px;
+    padding: 8.5px 13px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .wh-form-card .form-control:focus {
+    border-color: var(--brand-primary, #7c3aed);
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+    outline: none;
+  }
+  .wh-form-card .form-text {
+    font-size: 11.5px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+  .wh-form-actions {
+    padding: 16px 26px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+  }
+  .wh-meta-badge {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+</style>
+
+<div class="container-fluid py-2 ds-page">
+  <div class="wh-form-container">
+    
+    <!-- Hero / Header Banner -->
+    <div class="wh-form-hero d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <nav aria-label="breadcrumb" class="mb-2">
+          <ol class="breadcrumb mb-0" style="font-size:12px;">
+            <li class="breadcrumb-item"><a href="{% url 'commerce:product_list' %}" class="text-white text-decoration-none opacity-75">Commerce</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'commerce:warehouse_list' %}" class="text-white text-decoration-none opacity-75">Warehouses</a></li>
+            <li class="breadcrumb-item active text-white fw-semibold" aria-current="page">{% if is_edit %}Edit{% else %}Add New{% endif %}</li>
+          </ol>
+        </nav>
+        <h1>
+          {% if is_edit %}
+            <i class="bi bi-building-gear me-2 text-warning"></i>{{ title }}
+          {% else %}
+            <i class="bi bi-building-add me-2 text-warning"></i>{{ title }}
+          {% endif %}
+        </h1>
+        <p>{{ page_subtitle|default:"Configure storage facility, address location, and capacity limits." }}</p>
       </div>
-
-      <div class="card-body">
-        {% if form.non_field_errors %}
-          <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-        {% endif %}
-
-        <form method="post" class="row g-3">
-          {% csrf_token %}
-
-          <div class="col-md-6">
-            <label class="form-label fw-semibold">Warehouse Name<span class="text-danger">*</span></label>
-            {{ form.name|add_class:"form-control" }}
-            {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors }}</div>{% endif %}
-          </div>
-
-          <div class="col-md-6">
-            <label class="form-label fw-semibold">Location</label>
-            {{ form.location|add_class:"form-control" }}
-            {% if form.location.errors %}<div class="text-danger small mt-1">{{ form.location.errors }}</div>{% endif %}
-          </div>
-
-          <div class="col-md-6">
-            <label class="form-label fw-semibold">Capacity</label>
-            {{ form.capacity|add_class:"form-control" }}
-            {% if form.capacity.errors %}<div class="text-danger small mt-1">{{ form.capacity.errors }}</div>{% endif %}
-          </div>
-
-          <div class="col-12 d-flex gap-2 mt-2">
-            <button type="submit" class="btn btn-primary">Save</button>
-            <a href="{% url 'commerce:warehouse_list' %}" class="btn btn-secondary">Cancel</a>
-          </div>
-        </form>
+      <div>
+        <a href="{% url 'commerce:warehouse_list' %}" class="btn btn-light btn-sm fw-bold text-dark px-3 shadow-sm" style="border-radius:8px;">
+          <i class="bi bi-arrow-left me-1"></i>Back to Warehouses
+        </a>
       </div>
     </div>
+
+    <!-- Alert / Messages Container -->
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger shadow-sm mb-3" style="border-radius:10px;" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <!-- Form Card -->
+    <form method="post" class="wh-form-card" novalidate>
+      {% csrf_token %}
+
+      <!-- Section 1: Basic Warehouse Information -->
+      <div class="wh-form-section">
+        <div class="wh-section-title">
+          <i class="bi bi-building"></i> 1. Basic Warehouse Information
+        </div>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="{{ form.name.id_for_label }}">
+              {{ form.name.label }} <span class="text-danger" title="Required">*</span>
+            </label>
+            {{ form.name }}
+            <div class="form-text">{{ form.name.help_text }}</div>
+            {% if form.name.errors %}
+              <div class="invalid-feedback d-block text-danger small mt-1">
+                <i class="bi bi-exclamation-circle me-1"></i>{{ form.name.errors.0 }}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Address and Location -->
+      <div class="wh-form-section">
+        <div class="wh-section-title">
+          <i class="bi bi-geo-alt"></i> 2. Address &amp; Facility Location
+        </div>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="{{ form.location.id_for_label }}">
+              {{ form.location.label }}
+            </label>
+            {{ form.location }}
+            <div class="form-text">{{ form.location.help_text }}</div>
+            {% if form.location.errors %}
+              <div class="invalid-feedback d-block text-danger small mt-1">
+                <i class="bi bi-exclamation-circle me-1"></i>{{ form.location.errors.0 }}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Capacity and Storage Details -->
+      <div class="wh-form-section">
+        <div class="wh-section-title">
+          <i class="bi bi-boxes"></i> 3. Capacity &amp; Storage Details
+        </div>
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ form.capacity.id_for_label }}">
+              {{ form.capacity.label }}
+            </label>
+            {{ form.capacity }}
+            <div class="form-text">{{ form.capacity.help_text }}</div>
+            {% if form.capacity.errors %}
+              <div class="invalid-feedback d-block text-danger small mt-1">
+                <i class="bi bi-exclamation-circle me-1"></i>{{ form.capacity.errors.0 }}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 4: Audit & Facility Info (Edit Mode Only) -->
+      {% if is_edit and warehouse %}
+      <div class="wh-form-section bg-light bg-opacity-25">
+        <div class="wh-section-title">
+          <i class="bi bi-info-circle"></i> 4. Facility Record Information
+        </div>
+        <div class="row g-3">
+          <div class="col-sm-6 col-md-4">
+            <div class="wh-meta-badge">
+              <div class="text-muted small fw-semibold">Warehouse ID</div>
+              <div class="fw-bold text-dark">#{{ warehouse.pk }}</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-4">
+            <div class="wh-meta-badge">
+              <div class="text-muted small fw-semibold">Registered On</div>
+              <div class="fw-bold text-dark">{{ warehouse.created_at|date:"d M Y, H:i"|default:"-" }}</div>
+            </div>
+          </div>
+          <div class="col-sm-12 col-md-4">
+            <div class="wh-meta-badge d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small fw-semibold">Inventory Stock</div>
+                <div class="fw-bold text-dark">Live Stock Items</div>
+              </div>
+              <a href="{% url 'commerce:warehouse_view' warehouse.pk %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-eye me-1"></i>View
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Form Actions Footer -->
+      <div class="wh-form-actions">
+        <a href="{% url 'commerce:warehouse_list' %}" class="btn btn-outline-secondary px-3">
+          <i class="bi bi-x-circle me-1"></i><i class="bi bi-x-circle me-1"></i>Cancel</a>
+        <button type="submit" class="btn btn-brand px-4 shadow-sm">
+          <i class="bi bi-check2-circle me-1"></i>{% if is_edit %}Update Warehouse{% else %}Save Warehouse{% endif %}
+        </button>
+      </div>
+
+    </form>
   </div>
+</div>
 {% endblock %}

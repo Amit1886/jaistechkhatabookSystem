@@ -4,31 +4,31 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3 class="mb-0">Quotation {% if quotation.quotation_number %}{{ quotation.quotation_number }}{% else %}#{{ quotation.id }}{% endif %}</h3>
-        <div class="unified-subtitle">
+        <div class="ds-toolbar-subtitle text-muted small">
           Party: <span class="fw-semibold">{{ quotation.party.name }}</span>
           <span class="ms-2 badge bg-secondary">{{ quotation.status|title }}</span>
           {% if quotation.valid_till %}<span class="ms-2 text-muted">Valid till: {{ quotation.valid_till|date:"d M Y" }}</span>{% endif %}
         </div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:quotation_list' %}" class="btn unified-btn-outline">Back</a>
+        <a href="{% url 'commerce:quotation_list' %}" class="btn btn-brand-outline">Back</a>
         {% if quotation.status|lower != 'converted' and quotation.status|lower != 'approved' and quotation.status|lower != 'verified' %}
-          <a href="{% url 'commerce:quotation_edit' quotation.id %}" class="btn unified-btn-outline">Edit</a>
+          <a href="{% url 'commerce:quotation_edit' quotation.id %}" class="btn btn-brand-outline">Edit</a>
         {% endif %}
         {% if quotation.status|lower == 'sent' %}
-          <a href="{% url 'commerce:quotation_action' quotation.id 'verify' %}" class="btn unified-btn-outline">Verify</a>
+          <a href="{% url 'commerce:quotation_action' quotation.id 'verify' %}" class="btn btn-brand-outline">Verify</a>
         {% endif %}
         {% if quotation.status|lower == 'verified' %}
-          <a href="{% url 'commerce:quotation_action' quotation.id 'approve' %}" class="btn unified-btn-primary">Approve</a>
+          <a href="{% url 'commerce:quotation_action' quotation.id 'approve' %}" class="btn btn-brand">Approve</a>
         {% endif %}
         {% if quotation.status|lower == 'approved' %}
-          <a href="{% url 'commerce:quotation_action' quotation.id 'convert' %}" class="btn unified-btn-primary">Convert to Order</a>
+          <a href="{% url 'commerce:quotation_action' quotation.id 'convert' %}" class="btn btn-brand">Convert to Order</a>
         {% endif %}
         {% if quotation.status|lower != 'converted' %}
-          <a href="{% url 'commerce:quotation_action' quotation.id 'reject' %}" class="btn unified-btn-outline">Reject</a>
+          <a href="{% url 'commerce:quotation_action' quotation.id 'reject' %}" class="btn btn-brand-outline">Reject</a>
         {% endif %}
       </div>
     </div>

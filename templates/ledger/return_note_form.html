@@ -4,16 +4,16 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3 class="mb-0">{{ note_label|default:"Return Note" }}</h3>
-        <div class="unified-subtitle">Create draft, then post to apply stock + GL.</div>
+        <div class="ds-toolbar-subtitle text-muted small">Create draft, then post to apply stock + GL.</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'ledger:credit_note_list' %}" class="btn unified-btn-outline">Credit Notes</a>
-        <a href="{% url 'ledger:debit_note_list' %}" class="btn unified-btn-outline">Debit Notes</a>
+        <a href="{% url 'ledger:credit_note_list' %}" class="btn btn-brand-outline">Credit Notes</a>
+        <a href="{% url 'ledger:debit_note_list' %}" class="btn btn-brand-outline">Debit Notes</a>
         {% if note and note.id %}
-          <a href="{% url 'ledger:return_note_detail' note.id %}" class="btn unified-btn-outline">View</a>
+          <a href="{% url 'ledger:return_note_detail' note.id %}" class="btn btn-brand-outline">View</a>
         {% endif %}
       </div>
     </div>
@@ -55,12 +55,12 @@
                   <div class="fw-bold">Items</div>
                   <div class="small text-muted">Returned items, quantity and rate.</div>
                 </div>
-                <button type="button" class="btn unified-btn-outline btn-sm" id="addRNRowBtn">Add Row</button>
+                <button type="button" class="btn btn-brand-outline btn-sm" id="addRNRowBtn">Add Row</button>
               </div>
 
               {{ formset.management_form }}
-              <div class="unified-table-wrap mt-2">
-                <table class="table unified-table align-middle" id="rnItemsTable">
+              <div class="ds-table-wrap mt-2">
+                <table class="table ds-table align-middle" id="rnItemsTable">
                   <thead>
                     <tr>
                       <th style="width:50%;">Product</th>
@@ -108,8 +108,8 @@
               <div class="fw-bold mb-1">Actions</div>
               <div class="small text-muted mb-3">Save draft first; then post from view page.</div>
               <div class="d-flex gap-2 justify-content-end flex-wrap">
-                <a class="btn unified-btn-outline" href="{% url 'ledger:credit_note_list' %}">Cancel</a>
-                <button type="submit" class="btn unified-btn-primary">Save Draft</button>
+                <a class="btn btn-brand-outline" href="{% url 'ledger:credit_note_list' %}">Cancel</a>
+                <button type="submit" class="btn btn-brand">Save Draft</button>
               </div>
             </div>
           </div>

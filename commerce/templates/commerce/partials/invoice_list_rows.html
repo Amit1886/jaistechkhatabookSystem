@@ -1,27 +1,47 @@
 {% for inv in invoices %}
 <tr>
   <td>{{ forloop.counter }}</td>
-  <td>{{ inv.number }}</td>
-  <td>#{{ inv.order.id }}</td>
-  <td>{{ inv.order.party.name }}</td>
+  <td>
+    <a href="{% url 'commerce:invoice_view' inv.id %}" class="fw-semibold text-decoration-none text-brand">
+      {{ inv.number }}
+    </a>
+  </td>
+  <td>
+    {% if inv.order %}
+      <a href="{% url 'commerce:order_detail' inv.order.id %}" class="text-decoration-none fw-semibold">
+        #{{ inv.order.id }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
+  </td>
+  <td>
+    {% if inv.order.party %}
+      <a href="{% url 'khataapp:party_view' inv.order.party.id %}" class="text-decoration-none text-dark fw-semibold">
+        <i class="bi bi-person me-1 text-muted"></i>{{ inv.order.party.name }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
+  </td>
   <td>
     {% if inv.status == 'paid' %}
-      <span class="badge bg-success">Accepted</span>
+      <span class="ds-badge ds-badge-success">Accepted</span>
     {% elif inv.status == 'unpaid' %}
-      <span class="badge bg-warning text-dark">Pending</span>
+      <span class="ds-badge ds-badge-warning">Pending</span>
     {% else %}
-      <span class="badge bg-danger">Rejected</span>
+      <span class="ds-badge ds-badge-danger">Rejected</span>
     {% endif %}
   </td>
   <td class="text-end fw-bold">{{ inv.amount }}</td>
   <td>{{ inv.created_at|date:"d M Y" }}</td>
   <td class="text-end">
     <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
+      <button type="button" class="btn btn-sm btn-brand-outline dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
       <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:invoice_view' inv.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ inv.id }}" target="_blank" rel="noopener">Receipt</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:add_payment' %}?invoice_id={{ inv.id }}">Add Payment</a></li>
+        <li><a class="dropdown-item" href="{% url 'commerce:invoice_view' inv.id %}"><i class="bi bi-eye me-2 text-primary"></i>View Invoice</a></li>
+        <li><a class="dropdown-item" href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ inv.id }}" target="_blank" rel="noopener"><i class="bi bi-receipt me-2 text-info"></i>Receipt</a></li>
+        <li><a class="dropdown-item" href="{% url 'commerce:add_payment' %}?invoice_id={{ inv.id }}"><i class="bi bi-cash-stack me-2 text-success"></i>Add Payment</a></li>
       </ul>
     </div>
   </td>

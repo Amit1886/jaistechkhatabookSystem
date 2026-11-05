@@ -3,21 +3,21 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen busy-unified-add">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Payment Details</h3>
-        <div class="unified-subtitle">{{ payment.invoice.number }} • #{{ payment.invoice.order.id }} • {{ payment.invoice.order.party.name }}</div>
+        <div class="ds-toolbar-subtitle text-muted small">{{ payment.invoice.number }} • #{{ payment.invoice.order.id }} • {{ payment.invoice.order.party.name }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:payment_list' %}" class="btn unified-btn-outline">Back</a>
+        <a href="{% url 'commerce:payment_list' %}" class="btn btn-brand-outline">Back</a>
         {% if erp_can_edit %}
-          <a href="{% url 'commerce:payment_edit' payment.id %}" class="btn unified-btn-outline">Edit</a>
+          <a href="{% url 'commerce:payment_edit' payment.id %}" class="btn btn-brand-outline">Edit</a>
         {% endif %}
-        <a href="{% url 'commerce:invoice_view' payment.invoice.id %}" class="btn unified-btn-secondary">View Invoice</a>
-        <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Payment&reference_id={{ payment.id }}" class="btn unified-btn-outline">Receipt</a>
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#paymentInfoTable" data-export-name="payment">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#paymentInfoTable" data-export-name="payment">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#paymentInfoTable">PDF</button>
+        <a href="{% url 'commerce:invoice_view' payment.invoice.id %}" class="btn btn-brand-secondary">View Invoice</a>
+        <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Payment&reference_id={{ payment.id }}" class="btn btn-brand-outline">Receipt</a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#paymentInfoTable" data-export-name="payment"><i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#paymentInfoTable" data-export-name="payment"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#paymentInfoTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
@@ -45,8 +45,8 @@
 
       <div class="unified-section mt-2">
         <h5 class="mb-2">Payment Info</h5>
-        <div class="unified-table-wrap">
-          <table class="table unified-table" id="paymentInfoTable">
+        <div class="ds-table-wrap">
+          <table class="table ds-table" id="paymentInfoTable">
             <tbody>
               <tr><th style="width:220px;">Invoice</th><td>{{ payment.invoice.number }}</td></tr>
               <tr><th>Order</th><td>#{{ payment.invoice.order.id }}</td></tr>

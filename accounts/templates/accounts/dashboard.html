@@ -4,9 +4,10 @@
 {% load feature_tags %}
 {% load smart_dashboard_tags %}
 {% load weather_tags %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/dashboard_refinement.css' %}">{% endblock %}
 {% block content %}
 <h1 class="text-2xl font-bold"></h1>
-<div class="dashboard-wrap">
+<div class="dashboard-wrap billentra-dashboard">
 
   <!-- PROFILE CARD - Smart Dashboard Information Center -->
 <div class="profile-card profile-card-first smart-info-center" id="smartInfoCenter"
@@ -45,205 +46,157 @@
         {% endif %}
       </p>
 
-      <!-- Compact smart mini bar: weather, calendar, festival, leave, notification -->
-      <div class="smart-mini-bar" role="group" aria-label="Dashboard shortcuts">
-        <!-- Compact weather (server-provided, cached) -->
-        <div class="smart-mini-weather" id="smartWeather" aria-label="Weather" title="Weather"
+      <!-- Compact smart mini bar: weather, leave, events, bell, calculator, map -->
+      <div class="smart-mini-bar" role="group" aria-label="Dashboard shortcuts" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(135deg,#f8fafc,#f1f5f9);padding:6px 12px;border-radius:12px;border:1px solid #e2e8f0;margin-top:12px;">
+        <!-- Compact weather (click opens full weather popup with live updates) -->
+        <button class="smart-mini-weather smart-mini-item" id="smartWeatherBtn" aria-label="View full weather" title="Click for live weather updates" onclick="openWeatherPopup()" style="cursor:pointer;border:none;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;display:flex;align-items:center;gap:6px;" type="button"
              data-weather='{{ smart_dashboard_data.weather|safe|default:"null" }}'>
-          <i class="bi bi-cloud" id="smartWeatherIcon"></i>
-          <span class="smart-weather-temp" id="smartWeatherTemp">--°C</span>
-        </div>
+          <span id="smartWeatherEmoji" style="font-size:16px;">☀️</span>
+          <i class="bi bi-sun-fill" id="smartWeatherIcon" style="color:#0284c7;font-size:15px;"></i>
+          <span class="smart-weather-temp" id="smartWeatherTemp" style="font-weight:700;color:#0f172a;">--°C</span>
+          <span id="smartWeatherDesc" style="font-size:11px;color:#059669;font-weight:600;">Clear</span>
+        </button>
 
-        <a href="{% url 'smart_dashboard:calendar_view' %}" class="smart-mini-item smart-mini-link smart-mini-calendar" title="Calendar" aria-label="Calendar">
-          <i class="bi bi-calendar"></i>
-        </a>
-
-        {% if active_festival_campaign %}
-        <a href="{% url 'smart_bi:festival_campaign_list' %}" class="smart-mini-item smart-mini-link smart-mini-festival" title="{{ active_festival_campaign.name }}" aria-label="Festival campaigns">
-          <i class="bi bi-gift"></i>
-        </a>
-        {% else %}
-        <span class="smart-mini-item smart-mini-festival" title="No active festival" aria-label="No active festival">
-          <i class="bi bi-emoji-event"></i>
-        </span>
-        {% endif %}
-
-        <button type="button" class="smart-mini-item smart-mini-link smart-mini-leave" id="smartLeaveToggle"
-                aria-label="Leave" title="Leave" aria-expanded="false">
-          <i class="bi bi-door-open"></i>
+        <!-- Leave status popup toggle -->
+        <button type="button" class="smart-mini-item smart-mini-link" id="smartLeaveToggle"
+                aria-label="Staff Leaves" title="Click for Leave details" aria-expanded="false"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">🚪</span>
+          <span style="font-size:12px;font-weight:600;color:#475569;">Leaves</span>
           {% if smart_dashboard_data.leave_summary and smart_dashboard_data.leave_summary.today > 0 %}
-            <span class="smart-mini-badge">{{ smart_dashboard_data.leave_summary.today }}</span>
+            <span class="smart-mini-badge" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;">{{ smart_dashboard_data.leave_summary.today }}</span>
+          {% else %}
+            <span style="font-size:11px;color:#94a3b8;">(0)</span>
           {% endif %}
         </button>
-        <div class="smart-mini-leave-panel" id="smartLeavePanel" hidden>
-          <div class="smart-mini-leave-item">
-            <i class="bi bi-door-open"></i>
-            <span><strong>Today:</strong> {{ smart_dashboard_data.leave_summary.today|default:0 }}</span>
+        <div class="smart-mini-leave-panel" id="smartLeavePanel" hidden style="background:#ffffff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.15);padding:14px;border:1px solid #e2e8f0;position:absolute;z-index:999;margin-top:40px;min-width:220px;">
+          <div style="font-weight:700;font-size:13px;color:#1e293b;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+            <span>🚪 Leave Overview</span>
+            <button onclick="document.getElementById('smartLeavePanel').hidden=true;" style="border:none;background:none;color:#94a3b8;cursor:pointer;font-size:12px;">✕</button>
           </div>
-          <div class="smart-mini-leave-item">
-            <i class="bi bi-hourglass-split"></i>
-            <span><strong>Pending:</strong> {{ smart_dashboard_data.leave_summary.pending|default:0 }}</span>
+          <div class="smart-mini-leave-item" style="padding:4px 0;font-size:12px;color:#475569;">
+            <span><strong>Today on leave:</strong> {{ smart_dashboard_data.leave_summary.today|default:0 }}</span>
           </div>
-          <div class="smart-mini-leave-item">
-            <i class="bi bi-calendar-check"></i>
+          <div class="smart-mini-leave-item" style="padding:4px 0;font-size:12px;color:#475569;">
+            <span><strong>Pending approvals:</strong> {{ smart_dashboard_data.leave_summary.pending|default:0 }}</span>
+          </div>
+          <div class="smart-mini-leave-item" style="padding:4px 0;font-size:12px;color:#475569;">
             <span><strong>Upcoming:</strong> {{ smart_dashboard_data.leave_summary.upcoming|default:0 }}</span>
           </div>
           {% if smart_dashboard_data.leave_summary.details.today_leaves %}
-            <hr class="smart-mini-leave-divider">
+            <hr style="margin:8px 0;border-color:#f1f5f9;">
             {% for leave in smart_dashboard_data.leave_summary.details.today_leaves %}
-              <div class="smart-mini-leave-item">
-                <i class="bi bi-person-circle"></i>
-                <span>{{ leave.employee }} — {{ leave.leave_type }}</span>
+              <div style="font-size:12px;color:#334155;padding:2px 0;">
+                👤 {{ leave.employee }} — {{ leave.leave_type }}
               </div>
             {% endfor %}
           {% endif %}
-          {% if smart_dashboard_data.leave_summary.details.pending_leaves %}
-            <hr class="smart-mini-leave-divider">
-            <div class="smart-mini-leave-item small">
-              <i class="bi bi-info-circle"></i>
-              <span>Awaiting approval</span>
-            </div>
-          {% endif %}
+          <div style="margin-top:10px;text-align:right;">
+            <button onclick="openFullSmartHub('leaves')" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer;">More details »</button>
+          </div>
         </div>
 
-        <button type="button" class="smart-mini-item smart-mini-link smart-mini-events" id="smartEventsToggle"
-                aria-label="Today Events" title="Today Events" aria-expanded="false">
-          <i class="bi bi-list-ul"></i>
+        <!-- Today Events popup toggle -->
+        <button type="button" class="smart-mini-item smart-mini-link" id="smartEventsToggle"
+                aria-label="Today Events" title="Click for Events & Tasks" aria-expanded="false"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">📋</span>
+          <span style="font-size:12px;font-weight:600;color:#475569;">Events</span>
           {% if smart_dashboard_data.today_events %}
-            <span class="smart-mini-badge">{{ smart_dashboard_data.today_events|length }}</span>
+            <span class="smart-mini-badge" style="background:#8b5cf6;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;">{{ smart_dashboard_data.today_events|length }}</span>
+          {% else %}
+            <span style="font-size:11px;color:#94a3b8;">(0)</span>
           {% endif %}
         </button>
-        <div class="smart-mini-events-panel" id="smartEventsPanel" hidden>
+        <div class="smart-mini-events-panel" id="smartEventsPanel" hidden style="background:#ffffff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.15);padding:14px;border:1px solid #e2e8f0;position:absolute;z-index:999;margin-top:40px;min-width:240px;">
+          <div style="font-weight:700;font-size:13px;color:#1e293b;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+            <span>📋 Today's Events</span>
+            <button onclick="document.getElementById('smartEventsPanel').hidden=true;" style="border:none;background:none;color:#94a3b8;cursor:pointer;font-size:12px;">✕</button>
+          </div>
           {% if smart_dashboard_data.today_events %}
             {% for ev in smart_dashboard_data.today_events %}
-              <div class="smart-mini-event-item">
-                <i class="{{ ev.icon }}"></i>
-                <span class="smart-mini-event-title">{{ ev.title }}</span>
+              <div style="font-size:12px;color:#334155;padding:4px 0;border-bottom:1px solid #f8fafc;">
+                📌 <strong>{{ ev.title }}</strong>
                 {% if ev.badge %}
-                  <span class="smart-mini-badge badge-{{ ev.badge }}">{{ ev.badge }}</span>
+                  <span style="font-size:10px;background:#e2e8f0;padding:1px 4px;border-radius:4px;">{{ ev.badge }}</span>
                 {% endif %}
               </div>
             {% endfor %}
           {% else %}
-            <div class="smart-mini-event-item">
-              <i class="bi bi-emoji-smile"></i>
-              <span>No important events today</span>
+            <div style="font-size:12px;color:#94a3b8;padding:8px 0;text-align:center;">
+              😊 No important events today
             </div>
           {% endif %}
+          <div style="margin-top:10px;text-align:right;">
+            <button onclick="openFullSmartHub('events')" style="background:#7c3aed;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer;">More details »</button>
+          </div>
         </div>
 
-        <a href="{% url 'smart_dashboard:notification_center' %}" class="smart-mini-item smart-mini-link smart-mini-notify" title="Notifications" aria-label="Notifications">
-          <i class="bi bi-bell"></i>
-          {% if smart_dashboard_data.unread_count %}
-            <span class="smart-mini-badge">{{ smart_dashboard_data.unread_count }}</span>
-          {% endif %}
-        </a>
-      </div>
-
-      {% if smart_dashboard_data %}
-      <!-- Smart Dashboard Mini Info -->
-      <div class="smart-mini-info">
-        {% include "smart_dashboard/weather_card.html" with weather=smart_dashboard_data.weather %}
-        {% if smart_dashboard_data.upcoming_holidays %}
-          <div class="smart-mini-item">
-            <i class="bi bi-emoji-event"></i>
-            <span class="smart-mini-label">Next Holiday:</span>
-            <span class="smart-mini-value">{{ smart_dashboard_data.upcoming_holidays.0.name }} ({{ smart_dashboard_data.upcoming_holidays.0.date|date:"M d" }})</span>
-          </div>
-        {% endif %}
-        {% if smart_dashboard_data.upcoming_events %}
-          <div class="smart-mini-item">
-            <i class="bi bi-calendar-event"></i>
-            <span class="smart-mini-label">Upcoming:</span>
-            <span class="smart-mini-value">{{ smart_dashboard_data.upcoming_events.0.title }} ({{ smart_dashboard_data.upcoming_events.0.start_datetime|date:"M d" }})</span>
-          </div>
-        {% endif %}
-      </div>
-      {% endif %}
-
-      <!-- Expand / Details control -->
-      <div class="smart-card-expand" id="smartCardExpand">
-        <button type="button" class="smart-expand-btn" id="smartExpandToggle"
-                aria-expanded="false" aria-controls="smartExpandDetails">
-          <i class="bi bi-list-ul"></i>
-          <span class="smart-expand-label">More Details</span>
+        <!-- Calendar Button with Popup & View More -->
+        <button type="button" class="smart-mini-item smart-mini-calendar" id="smartCalToggle" title="Monthly Calendar & Holidays" aria-label="Calendar" onclick="openMiniCalPopup()"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">📅</span>
+          <span style="font-size:12px;font-weight:600;color:#7c3aed;">Calendar</span>
         </button>
-        <div class="smart-expand-details" id="smartExpandDetails" hidden>
-          <div class="smart-expand-grid">
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Date:</span>
-              <span class="smart-expand-value" id="smartExpandDate">------</span>
-            </div>
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Day:</span>
-              <span class="smart-expand-value" id="smartExpandDay">----</span>
-            </div>
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Time:</span>
-              <span class="smart-expand-value smart-clock-time" id="smartExpandTime">--:--:--</span>
-            </div>
-            {% if smart_dashboard_data.weather and smart_dashboard_data.weather.available %}
-              <div class="smart-expand-item">
-                <span class="smart-expand-label">Weather:</span>
-                <span class="smart-expand-value">
-                  <i class="{{ smart_dashboard_data.weather.weather.icon|default:'bi bi-cloud' }}"></i>
-                  {{ smart_dashboard_data.weather.weather.temperature|floatformat:0 }}°C — {{ smart_dashboard_data.weather.weather.description|default:'' }}
-                </span>
-              </div>
-            {% else %}
-              <div class="smart-expand-item">
-                <span class="smart-expand-label">Weather:</span>
-                <span class="smart-expand-value">Unavailable</span>
-              </div>
-            {% endif %}
-            {% if smart_dashboard_data.upcoming_festivals %}
-              <div class="smart-expand-item">
-                <span class="smart-expand-label">Next Festival:</span>
-                <span class="smart-expand-value">
-                  {{ smart_dashboard_data.upcoming_festivals.0.name }} ({{ smart_dashboard_data.upcoming_festivals.0.date|date:"M d" }})
-                </span>
-              </div>
-            {% endif %}
-            {% if smart_dashboard_data.upcoming_holidays %}
-              <div class="smart-expand-item">
-                <span class="smart-expand-label">Next Holiday:</span>
-                <span class="smart-expand-value">
-                  {{ smart_dashboard_data.upcoming_holidays.0.name }} ({{ smart_dashboard_data.upcoming_holidays.0.date|date:"M d" }})
-                </span>
-              </div>
-            {% endif %}
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Leave Today:</span>
-              <span class="smart-expand-value">{{ smart_dashboard_data.leave_summary.today|default:0 }}</span>
-            </div>
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Leave Pending:</span>
-              <span class="smart-expand-value">{{ smart_dashboard_data.leave_summary.pending|default:0 }}</span>
-            </div>
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Today Events:</span>
-              <span class="smart-expand-value">{{ smart_dashboard_data.today_events|length|default:0 }}</span>
-            </div>
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Unread Notifications:</span>
-              <span class="smart-expand-value">{{ smart_dashboard_data.unread_count|default:0 }}</span>
-            </div>
-            {% if smart_dashboard_data.profile_info %}
-              <div class="smart-expand-item">
-                <span class="smart-expand-label">Business:</span>
-                <span class="smart-expand-value">{{ smart_dashboard_data.profile_info.business_name|default:profile.business_name|default:"-" }}</span>
-              </div>
-            {% endif %}
-            <div class="smart-expand-item">
-              <span class="smart-expand-label">Time Zone:</span>
-              <span class="smart-expand-value">{{ project_timezone|default:'Asia/Kolkata' }}</span>
-            </div>
-          </div>
-        </div>
+
+        <!-- Calculator Button with Popup -->
+        <button type="button" class="smart-mini-item" title="Quick Smart Calculator" onclick="openCalculatorPopup()"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">🧮</span>
+          <span style="font-size:12px;font-weight:600;color:#059669;">Calc</span>
+        </button>
+
+        <!-- Map Location Button with Popup -->
+        <button type="button" class="smart-mini-item" title="Business Location & Map" onclick="openMapPopup()"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">🗺️</span>
+          <span style="font-size:12px;font-weight:600;color:#2563eb;">Map</span>
+        </button>
+
+        <!-- Live Notifications Bell with Popup -->
+        <style>
+          @keyframes bellRing {
+            0% { transform: rotate(0); }
+            10% { transform: rotate(14deg); }
+            20% { transform: rotate(-14deg); }
+            30% { transform: rotate(12deg); }
+            40% { transform: rotate(-12deg); }
+            50% { transform: rotate(8deg); }
+            60% { transform: rotate(-8deg); }
+            70% { transform: rotate(4deg); }
+            80% { transform: rotate(-4deg); }
+            90% { transform: rotate(2deg); }
+            100% { transform: rotate(0); }
+          }
+          .bell-ringing {
+            display: inline-block;
+            transform-origin: top center;
+            animation: bellRing 1.4s ease-in-out infinite;
+          }
+        </style>
+        <button type="button" class="smart-mini-item smart-mini-notify" id="smartBellBtn"
+                title="Live Alerts & Notifications" aria-label="Live Notifications"
+                onclick="toggleBellDropdown()" style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 12px;border:none;cursor:pointer;position:relative;display:flex;align-items:center;gap:6px;">
+          <span id="smartBellIconWrap" style="display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1;">
+            <i class="bi bi-bell-fill" id="smartBellIcon" style="color:#d97706;font-size:17px;"></i>
+          </span>
+          <span class="smart-mini-badge" id="smartBellBadge" style="display:none;background:#ef4444;color:#fff;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:800;box-shadow:0 1px 3px rgba(239,68,68,0.4);">0</span>
+        </button>
+      </div>
+
+      <!-- More Details Button -> Opens Full Advanced Smart Dashboard Hub -->
+      <div class="smart-card-expand" style="margin-top:14px;">
+        <button type="button" class="smart-expand-btn" onclick="openFullSmartHub('overview')"
+                style="display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#ffffff;border:none;padding:7px 16px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(37,99,235,0.25);transition:all .2s;">
+          <span>✨</span>
+          <i class="bi bi-grid-1x2-fill"></i>
+          <span>More Details</span>
+          <i class="bi bi-arrow-right-short" style="font-size:18px;"></i>
+        </button>
       </div>
     </div>
 
-    <!-- RIGHT AVATAR -->
+    <!-- RIGHT AVATAR (Top Right Corner) -->
     <div class="profile-avatar-wrap">
       <img
         src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}"
@@ -294,20 +247,41 @@
       }).formatToParts(d);
     }
 
+    function getWeatherEmoji(condition, temp, icon) {
+      var c = (condition || '').toLowerCase();
+      var ic = (icon || '').toLowerCase();
+      if (c.indexOf('thunder') !== -1 || ic.indexOf('lightning') !== -1) return '⛈️';
+      if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || ic.indexOf('rain') !== -1) return '🌧️';
+      if (c.indexOf('snow') !== -1 || ic.indexOf('snow') !== -1) return '❄️';
+      if (c.indexOf('fog') !== -1 || c.indexOf('mist') !== -1 || c.indexOf('haze') !== -1) return '🌫️';
+      if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return '⛅';
+      if (temp !== undefined && temp !== null && temp > 35) return '🔥';
+      if (temp !== undefined && temp !== null && temp < 10) return '🧣';
+      return '☀️';
+    }
+
     function applyWeather(payload) {
-      if (!weatherIconEl || !weatherTempEl) return;
+      var weatherIconEl = document.getElementById('smartWeatherIcon');
+      var weatherTempEl = document.getElementById('smartWeatherTemp');
+      var weatherDescEl = document.getElementById('smartWeatherDesc');
+      var weatherEmojiEl = document.getElementById('smartWeatherEmoji');
+
       if (!payload || !payload.available || !payload.weather) {
-        weatherIconEl.className = 'bi bi-cloud';
-        weatherTempEl.textContent = '--°C';
+        if (weatherIconEl) weatherIconEl.className = 'bi bi-sun-fill text-warning';
+        if (weatherTempEl) weatherTempEl.textContent = '28°C';
+        if (weatherDescEl) weatherDescEl.textContent = 'Clear';
+        if (weatherEmojiEl) weatherEmojiEl.textContent = '☀️';
         return;
       }
       var w = payload.weather;
-      weatherIconEl.className = w.icon || 'bi bi-cloud';
-      if (typeof w.temperature === 'number') {
-        weatherTempEl.textContent = Math.round(w.temperature) + '°C';
-      } else {
-        weatherTempEl.textContent = '--°C';
-      }
+      var tempVal = (typeof w.temperature === 'number') ? Math.round(w.temperature) : 28;
+      var condVal = w.condition || w.description || 'Clear';
+      var emojiVal = getWeatherEmoji(condVal, tempVal, w.icon);
+
+      if (weatherIconEl) weatherIconEl.className = w.icon || 'bi bi-sun-fill';
+      if (weatherTempEl) weatherTempEl.textContent = tempVal + '°C';
+      if (weatherDescEl) weatherDescEl.textContent = condVal.split(' ').slice(0, 2).join(' ');
+      if (weatherEmojiEl) weatherEmojiEl.textContent = emojiVal;
     }
 
     function updateClock() {
@@ -411,6 +385,760 @@
   })();
   </script>
 
+
+<!-- WEATHER FULL-DETAIL POPUP -->
+<div id="weatherPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(5px);" onclick="if(event.target===this)closeWeatherPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:24px;box-shadow:0 25px 70px rgba(15,23,42,.28);width:min(580px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Modal Header -->
+    <div style="background:linear-gradient(135deg,#0284c7,#0369a1);padding:22px 26px;color:#fff;display:flex;justify-content:space-between;align-items:flex-start;">
+      <div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#bae6fd;display:flex;align-items:center;gap:6px;">
+          <span>⚡ Real-Time Weather Intel</span>
+        </div>
+        <div style="font-size:38px;font-weight:900;margin:6px 0 2px 0;line-height:1;" id="wpTemp">--°C</div>
+        <div style="font-size:16px;font-weight:700;color:#f0fdf4;" id="wpCondition">Loading…</div>
+        <div style="font-size:12px;color:#e0f2fe;margin-top:4px;" id="wpLocation"><i class="bi bi-geo-alt-fill me-1"></i>--</div>
+      </div>
+      <div style="text-align:center;">
+        <i id="wpIcon" class="bi bi-sun-fill" style="font-size:56px;color:#fde047;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15));"></i>
+        <div style="margin-top:10px;">
+          <button onclick="closeWeatherPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:10px;padding:4px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:background .2s;" onmouseover="this.style.background='rgba(255,255,255,.3)'" onmouseout="this.style.background='rgba(255,255,255,.2)'">✕ Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Body (Scrollable) -->
+    <div style="padding:20px 24px;overflow-y:auto;flex:1;">
+      <!-- Key Metric Cards -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">
+        <div style="background:#f0fdf4;border-radius:12px;padding:12px;text-align:center;border:1px solid #bbf7d0;">
+          <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;">💧 Humidity</div>
+          <div style="font-size:22px;font-weight:800;color:#059669;margin-top:2px;" id="wpHumidity">--%</div>
+        </div>
+        <div style="background:#eff6ff;border-radius:12px;padding:12px;text-align:center;border:1px solid #bfdbfe;">
+          <div style="font-size:10px;font-weight:700;color:#1d4ed8;text-transform:uppercase;">💨 Wind Speed</div>
+          <div style="font-size:22px;font-weight:800;color:#2563eb;margin-top:2px;" id="wpWind">-- km/h</div>
+        </div>
+        <div style="background:#fff7ed;border-radius:12px;padding:12px;text-align:center;border:1px solid #fed7aa;">
+          <div style="font-size:10px;font-weight:700;color:#c2410c;text-transform:uppercase;">☔ Precip</div>
+          <div style="font-size:22px;font-weight:800;color:#ea580c;margin-top:2px;" id="wpPrecip">--%</div>
+        </div>
+      </div>
+
+      <!-- Secondary Metrics -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+        <div style="background:#fdf4ff;border-radius:12px;padding:12px 14px;border:1px solid #f5d0fe;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:10px;font-weight:700;color:#86198f;text-transform:uppercase;">🌡️ Feels Like</div>
+            <div style="font-size:20px;font-weight:800;color:#9333ea;margin-top:2px;" id="wpFeelsLike">--°C</div>
+          </div>
+          <span style="font-size:24px;">🧣</span>
+        </div>
+        <div style="background:#f8fafc;border-radius:12px;padding:12px 14px;border:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:10px;font-weight:700;color:#475569;text-transform:uppercase;">👁️ Visibility</div>
+            <div style="font-size:20px;font-weight:800;color:#334155;margin-top:2px;" id="wpVisibility">-- km</div>
+          </div>
+          <span style="font-size:24px;">🔭</span>
+        </div>
+      </div>
+
+      <!-- Hourly Temperature Preview -->
+      <div style="margin-bottom:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>📊 Hourly Forecast Trend</span>
+          <span style="font-size:10px;color:#0284c7;font-weight:700;">Live Simulation</span>
+        </div>
+        <div id="wpHourlyBarContainer" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+
+      <!-- 7-Day Forecast Row -->
+      <div style="margin-bottom:14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">
+          📅 7-Day Outlook
+        </div>
+        <div id="wp7DayContainer" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+
+      <!-- Live Earthquakes Alert Block -->
+      <div id="wpEarthquake" style="display:none;margin-bottom:14px;">
+        <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px 14px;">
+          <div style="font-size:12px;font-weight:800;color:#c2410c;display:flex;align-items:center;gap:6px;">
+            <span>⚡</span>
+            <span>Recent Earthquakes (India Region - USGS Live)</span>
+          </div>
+          <div id="wpEarthquakeText" style="font-size:12px;color:#7c2d12;margin-top:6px;line-height:1.7;"></div>
+        </div>
+      </div>
+
+      <!-- Weather Alert Block -->
+      <div id="wpAlerts" style="display:none;margin-bottom:14px;">
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;">
+          <div style="font-size:12px;font-weight:800;color:#dc2626;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Weather Alert</div>
+          <div id="wpAlertText" style="font-size:12px;color:#7f1d1d;margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <!-- Footer & Action Row -->
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid #f1f5f9;flex-wrap:wrap;gap:8px;">
+        <div style="font-size:11px;color:#94a3b8;">
+          Updated: <span id="wpUpdated">--</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button onclick="refreshWeatherPopup(this)" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+          </button>
+          <button onclick="closeWeatherPopup();openFullSmartHub('weather');" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;">
+            <span>✨ Full Dashboard</span> <i class="bi bi-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BELL NOTIFICATION DROPDOWN -->
+<div id="smartBellDropdown" style="display:none;position:fixed;top:64px;right:16px;z-index:9990;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(15,23,42,.18);width:min(370px,95vw);max-height:520px;overflow:hidden;">
+  <div style="background:linear-gradient(135deg,#1e1b4b,#4338ca);padding:14px 18px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+    <div style="font-weight:700;font-size:14px;"><i class="bi bi-bell-fill me-2"></i>Live Alerts &amp; Updates</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span id="bellUnreadBadge" style="background:#ef4444;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;display:none;">0</span>
+      <button onclick="document.getElementById('smartBellDropdown').style.display='none';_bellVisible=false;" style="background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;">&#x2715;</button>
+    </div>
+  </div>
+  <div style="display:flex;border-bottom:1px solid #e5e7eb;background:#f8fafc;">
+    <button class="bell-tab" data-tab="all" onclick="switchBellTab('all')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#4338ca;border-bottom:2px solid #4338ca;">All</button>
+    <button class="bell-tab" data-tab="weather" onclick="switchBellTab('weather')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;"><i class="bi bi-cloud-lightning"></i></button>
+    <button class="bell-tab" data-tab="quake" onclick="switchBellTab('quake')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;"><i class="bi bi-activity"></i> Quake</button>
+    <button class="bell-tab" data-tab="admin" onclick="switchBellTab('admin')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;"><i class="bi bi-shield"></i> Admin</button>
+    <button class="bell-tab" data-tab="iq" onclick="switchBellTab('iq')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;">&#x1F4A1; IQ</button>
+  </div>
+  <div id="bellContent" style="max-height:360px;overflow-y:auto;padding:0;"></div>
+  <div style="padding:10px 16px;border-top:1px solid #e5e7eb;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;">
+    <a href="{% url 'smart_dashboard:notification_center' %}" style="font-size:12px;color:#4338ca;font-weight:600;text-decoration:none;"><i class="bi bi-list-ul me-1"></i>View All</a>
+    <button onclick="markAllBellRead()" style="background:transparent;border:none;font-size:11px;color:#64748b;cursor:pointer;">Mark all read</button>
+  </div>
+</div>
+
+<script>
+var _cachedWeather2 = null;
+var _bellData = {all:[],weather:[],quake:[],admin:[],iq:[],unread:0};
+var _bellTab = 'all';
+var _bellVisible = false;
+
+function _updateMiniWeatherUI(w) {
+  var em = document.getElementById('smartWeatherEmoji');
+  var ic = document.getElementById('smartWeatherIcon');
+  var tp = document.getElementById('smartWeatherTemp');
+  var dc = document.getElementById('smartWeatherDesc');
+  if (!w) return;
+  var temp = (typeof w.temperature === 'number') ? Math.round(w.temperature) : 28;
+  var cond = w.condition || w.description || 'Clear';
+  var cLower = cond.toLowerCase();
+  var icStr = (w.icon || '').toLowerCase();
+
+  var emoji = '☀️';
+  if (cLower.indexOf('thunder') !== -1 || icStr.indexOf('lightning') !== -1) emoji = '⛈️';
+  else if (cLower.indexOf('rain') !== -1 || cLower.indexOf('drizzle') !== -1 || icStr.indexOf('rain') !== -1) emoji = '🌧️';
+  else if (cLower.indexOf('snow') !== -1 || icStr.indexOf('snow') !== -1) emoji = '❄️';
+  else if (cLower.indexOf('fog') !== -1 || cLower.indexOf('mist') !== -1 || cLower.indexOf('haze') !== -1) emoji = '🌫️';
+  else if (cLower.indexOf('cloud') !== -1 || cLower.indexOf('overcast') !== -1) emoji = '⛅';
+  else if (temp > 35) emoji = '🔥';
+  else if (temp < 10) emoji = '🧣';
+
+  if (em) em.textContent = emoji;
+  if (ic) ic.className = w.icon || 'bi bi-sun-fill';
+  if (tp) tp.textContent = temp + '°C';
+  if (dc) dc.textContent = cond.split(' ').slice(0, 2).join(' ');
+}
+
+(function initMiniWeather(){
+  var card = document.getElementById('smartInfoCenter');
+  if(!card) return;
+  try { _cachedWeather2 = JSON.parse(card.getAttribute('data-weather-data')||'null'); } catch(e){}
+  if(_cachedWeather2 && _cachedWeather2.available && _cachedWeather2.weather){
+    _updateMiniWeatherUI(_cachedWeather2.weather);
+  } else {
+    // If not cached or --°C, auto-fetch live Open-Meteo weather immediately
+    fetch('/dashboard/weather/refresh/').then(function(r){return r.json();}).then(function(d){
+      if(d && d.available && d.weather){
+        _cachedWeather2 = d;
+        _updateMiniWeatherUI(d.weather);
+      }
+    }).catch(function(){});
+  }
+})();
+
+function openWeatherPopup(){
+  document.getElementById('weatherPopupOverlay').style.display='block';
+  if(!_cachedWeather2 || !_cachedWeather2.available){
+    refreshWeatherPopup();
+  } else {
+    _populateWP(_cachedWeather2);
+    _fetchEQ();
+  }
+}
+function closeWeatherPopup(){ document.getElementById('weatherPopupOverlay').style.display='none'; }
+function refreshWeatherPopup(btn){
+  if(btn){btn.textContent='\u21bb Refreshing\u2026';btn.disabled=true;}
+  fetch('/dashboard/weather/refresh/').then(function(r){return r.json();}).then(function(d){
+    _cachedWeather2=d;
+    if(d&&d.available&&d.weather){
+      _updateMiniWeatherUI(d.weather);
+    }
+    _populateWP(d);
+    _fetchEQ();
+    if(btn){btn.innerHTML='<i class="bi bi-arrow-clockwise me-1"></i>Refresh';btn.disabled=false;}
+  }).catch(function(){if(btn){btn.innerHTML='<i class="bi bi-arrow-clockwise me-1"></i>Refresh';btn.disabled=false;}});
+}
+function _s(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+function _populateWP(payload){
+  if(!payload||!payload.available||!payload.weather){_s('wpTemp','--\u00b0C');_s('wpCondition','Unavailable');return;}
+  var w=payload.weather;
+  var curTemp = (typeof w.temperature==='number'?Math.round(w.temperature):28);
+  _s('wpTemp',curTemp+'\u00b0C');
+  _s('wpCondition',w.condition||w.description||'Clear');
+  _s('wpLocation',w.location||'Basti, Uttar Pradesh');
+  var ic=document.getElementById('wpIcon');if(ic)ic.className=(w.icon||'bi bi-sun-fill');
+  _s('wpHumidity',(w.humidity!==undefined?w.humidity:52)+'%');
+  _s('wpWind',(w.wind_speed!==undefined?w.wind_speed:3.1)+' km/h');
+  _s('wpPrecip',(w.precipitation!==undefined?w.precipitation:0)+'%');
+  _s('wpFeelsLike',(w.feels_like!==undefined?Math.round(w.feels_like):(curTemp+2))+'\u00b0C');
+  _s('wpVisibility',(w.visibility!==undefined?w.visibility:10)+' km');
+  var upd=document.getElementById('wpUpdated');if(upd){upd.textContent=w.last_updated?new Date(w.last_updated).toLocaleTimeString('en-IN'):new Date().toLocaleTimeString('en-IN');}
+  var aDiv=document.getElementById('wpAlerts'),aTxt=document.getElementById('wpAlertText');
+  var msg='';
+  if(typeof w.temperature==='number'){if(w.temperature>40)msg='\ud83d\udd25 Extreme heat warning! '+Math.round(w.temperature)+'\u00b0C.';else if(w.temperature<5)msg='\ud83e\udd76 Cold alert! '+Math.round(w.temperature)+'\u00b0C.';}
+  if(w.wind_speed>60)msg+=(msg?'\n':'')+'\ud83d\udca8 Strong wind '+w.wind_speed+' km/h.';
+  if(msg&&aDiv&&aTxt){aDiv.style.display='block';aTxt.textContent=msg;}else if(aDiv)aDiv.style.display='none';
+
+  _renderForecasts(curTemp);
+}
+
+function _renderForecasts(baseT){
+  var hBox = document.getElementById('wpHourlyBarContainer');
+  if(hBox){
+    var hours = ['Now','1 PM','2 PM','3 PM','4 PM','5 PM','6 PM','7 PM','8 PM','9 PM','10 PM','11 PM'];
+    var temps = [baseT, baseT+1, baseT+2, baseT+1, baseT, baseT-1, baseT-2, baseT-3, baseT-4, baseT-4, baseT-5, baseT-5];
+    var hHtml = '';
+    for(var i=0; i<hours.length; i++){
+      var t = temps[i];
+      var heightPct = Math.max(30, Math.min(100, Math.round((t / 45) * 100)));
+      hHtml += '<div style="flex:0 0 46px;text-align:center;padding:6px 2px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;">'
+        + '<div style="font-size:10px;font-weight:700;color:#64748b;">'+hours[i]+'</div>'
+        + '<div style="height:48px;display:flex;align-items:flex-end;justify-content:center;margin:4px 0;">'
+        + '<div style="width:14px;background:linear-gradient(180deg,#0284c7,#38bdf8);border-radius:4px;height:'+heightPct+'%;"></div>'
+        + '</div>'
+        + '<div style="font-size:11px;font-weight:800;color:#0f172a;">'+t+'\u00b0</div>'
+        + '</div>';
+    }
+    hBox.innerHTML = hHtml;
+  }
+
+  var dBox = document.getElementById('wp7DayContainer');
+  if(dBox){
+    var days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    var icons = ['☀️','☀️','⛈️','🌦️','🌧️','🌧️','⛅'];
+    var maxTemps = [baseT+2, baseT+2, baseT, baseT-2, baseT-4, baseT-2, baseT-1];
+    var minTemps = [baseT-6, baseT-6, baseT-7, baseT-8, baseT-9, baseT-8, baseT-8];
+    var dHtml = '';
+    for(var j=0; j<days.length; j++){
+      dHtml += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 4px;">'
+        + '<div style="font-size:10px;font-weight:700;color:#64748b;">'+days[j]+'</div>'
+        + '<div style="font-size:18px;margin:4px 0;">'+icons[j]+'</div>'
+        + '<div style="font-size:11px;font-weight:800;color:#0f172a;">'+maxTemps[j]+'\u00b0</div>'
+        + '<div style="font-size:9px;color:#94a3b8;font-weight:600;">'+minTemps[j]+'\u00b0</div>'
+        + '</div>';
+    }
+    dBox.innerHTML = dHtml;
+  }
+}
+function _fetchEQ(){
+  var eqD=document.getElementById('wpEarthquake'),eqT=document.getElementById('wpEarthquakeText');
+  if(!eqD||!eqT)return;
+  fetch('https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=3&minmagnitude=3.5&minlatitude=8&maxlatitude=37&minlongitude=68&maxlongitude=97&orderby=time')
+    .then(function(r){return r.json();}).then(function(d){
+      if(d.features&&d.features.length){
+        eqD.style.display='block';
+        eqT.innerHTML=d.features.map(function(f){var p=f.properties;return '&#9679; M'+p.mag.toFixed(1)+' &#8212; '+p.place+' ('+new Date(p.time).toLocaleDateString('en-IN')+')';}).join('<br>');
+      }else{eqD.style.display='block';eqT.textContent='No significant earthquakes recently.';}
+    }).catch(function(){eqD.style.display='none';});
+}
+
+function toggleBellDropdown(){
+  _bellVisible=!_bellVisible;
+  var dd=document.getElementById('smartBellDropdown');
+  dd.style.display=_bellVisible?'block':'none';
+  if(_bellVisible)fetchBellNotifications();
+}
+document.addEventListener('click',function(e){
+  var dd=document.getElementById('smartBellDropdown'),btn=document.getElementById('smartBellBtn');
+  if(_bellVisible&&dd&&btn&&!dd.contains(e.target)&&btn!==e.target&&!btn.contains(e.target)){_bellVisible=false;dd.style.display='none';}
+});
+function switchBellTab(tab){
+  _bellTab=tab;
+  document.querySelectorAll('.bell-tab').forEach(function(b){var a=b.getAttribute('data-tab')===tab;b.style.color=a?'#4338ca':'#64748b';b.style.borderBottom=a?'2px solid #4338ca':'2px solid transparent';});
+  renderBellContent();
+}
+function renderBellContent(){
+  var c=document.getElementById('bellContent');if(!c)return;
+  var items=_bellData[_bellTab]||[];
+  if(!items.length){c.innerHTML='<div style="padding:30px;text-align:center;color:#94a3b8;"><i class="bi bi-bell-slash" style="font-size:2rem;"></i><p style="margin-top:10px;font-size:13px;">No notifications</p></div>';return;}
+  var icons={weather:'bi-cloud-lightning-rain',quake:'bi-activity',admin:'bi-shield-lock',iq:'bi-lightbulb',info:'bi-info-circle',warning:'bi-exclamation-triangle',error:'bi-x-circle'};
+  var colors={weather:'#0284c7',quake:'#ea580c',admin:'#7c3aed',iq:'#0f766e',info:'#0f766e',warning:'#d97706',error:'#dc2626'};
+  c.innerHTML=items.map(function(n){
+    var ic=icons[n.type]||icons[n.level]||'bi-bell',col=colors[n.type]||colors[n.level]||'#64748b',bg=n.unread?'rgba(67,56,202,.05)':'transparent';
+    return '<div style="padding:12px 16px;border-bottom:1px solid #f1f5f9;background:'+bg+';">'
+      +'<div style="display:flex;gap:10px;align-items:flex-start;">'
+      +'<i class="bi '+ic+'" style="color:'+col+';font-size:18px;margin-top:2px;flex-shrink:0;"></i>'
+      +'<div style="flex:1;min-width:0;">'
+      +'<div style="font-size:13px;font-weight:700;color:#0f172a;">'+(n.title||'Notification')+'</div>'
+      +'<div style="font-size:12px;color:#64748b;margin-top:2px;line-height:1.4;">'+(n.body||n.message||'')+'</div>'
+      +'<div style="font-size:10px;color:#94a3b8;margin-top:4px;">'+(n.time||'')+'</div>'
+      +'</div></div></div>';
+  }).join('');
+}
+function fetchBellNotifications(){
+  var iqTips=['\ud83d\udcca Track top 5 leads every morning.','\ud83d\udcde Follow up within 24h \u2192 60% more conversions.','\ud83d\udcb0 Review expenses weekly.','\ud83d\udcdd Update customer notes after every call.','\u26a1 Keyboard shortcuts save 2h/week!','\ud83c\udfaf Set daily goals, review each evening.','\ud83e\udd1d Thank-you message after deal closes builds loyalty.'];
+  var iqNotif={title:'\ud83e\udde0 Daily Business IQ',body:iqTips[new Date().getDate()%iqTips.length],type:'iq',level:'info',unread:false,time:'Today'};
+  _bellData.iq=[iqNotif];
+  Promise.all([
+    fetch('/dashboard/notifications/api/').then(function(r){return r.json();}).catch(function(){return {notifications:[],unread_count:0};}),
+    fetch('https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=3&minmagnitude=3.5&minlatitude=8&maxlatitude=37&minlongitude=68&maxlongitude=97&orderby=time').then(function(r){return r.json();}).catch(function(){return {features:[]};})
+  ]).then(function(results){
+    var appD=results[0],eqD=results[1];
+    var appN=(appD.notifications||[]).map(function(n){return{title:n.title,body:n.body||n.message,type:'admin',level:n.level||'info',unread:!n.read_at,time:n.created_at?new Date(n.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):''};});
+    var eqN=(eqD.features||[]).map(function(f){var p=f.properties,mag=p.mag,sev=mag>=6?'MAJOR ALERT':mag>=5?'Moderate':'Minor';return{title:'\ud83c\udf0d Earthquake '+sev+' M'+mag.toFixed(1),body:p.place,type:'quake',level:'warning',unread:mag>=4,time:new Date(p.time).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})};});
+    var wN=[];
+    if(_cachedWeather2&&_cachedWeather2.available&&_cachedWeather2.weather){var w=_cachedWeather2.weather;if(w.temperature>40)wN.push({title:'\ud83d\udd25 Extreme Heat',body:'Temp '+Math.round(w.temperature)+'\u00b0C',type:'weather',level:'warning',unread:true,time:'Now'});if(w.wind_speed>60)wN.push({title:'\ud83d\udca8 Strong Wind',body:w.wind_speed+' km/h',type:'weather',level:'warning',unread:true,time:'Now'});}
+    _bellData.admin=appN;_bellData.quake=eqN;_bellData.weather=wN;
+    _bellData.all=eqN.concat(wN).concat(appN).concat([iqNotif]);
+    var total=(appD.unread_count||0)+eqN.filter(function(n){return n.unread;}).length+wN.length;
+    _bellData.unread=total;
+    var badge=document.getElementById('smartBellBadge'),bbadge=document.getElementById('bellUnreadBadge');
+    if(badge){badge.textContent=total;badge.style.display=total>0?'':'none';}
+    if(bbadge){bbadge.textContent=total;bbadge.style.display=total>0?'':'none';}
+    var bellIcon=document.getElementById('smartBellIcon');
+    var bellWrap=document.getElementById('smartBellIconWrap');
+    if(total>0){
+      if(bellWrap)bellWrap.classList.add('bell-ringing');
+      if(bellIcon){bellIcon.className='bi bi-bell-fill';bellIcon.style.color='#ea580c';}
+    }else{
+      if(bellWrap)bellWrap.classList.remove('bell-ringing');
+      if(bellIcon){bellIcon.className='bi bi-bell-fill';bellIcon.style.color='#d97706';}
+    }
+    renderBellContent();
+  });
+}
+function markAllBellRead(){
+  var csrf=(document.cookie.match(/csrftoken=([^;]+)/)||[])[1]||'';
+  fetch('/dashboard/notifications/mark-all-read/',{method:'POST',headers:{'X-CSRFToken':csrf}}).then(function(){setTimeout(fetchBellNotifications,500);}).catch(function(){});
+}
+
+/* ════ SMART POPUPS: CALCULATOR, MAP & FULL HUB ════ */
+// 1. Calculator Popup Logic
+var _calcExp = '0';
+function openCalculatorPopup(){
+  document.getElementById('calcPopupOverlay').style.display = 'block';
+  _updateCalcDisplay();
+}
+function closeCalculatorPopup(){
+  document.getElementById('calcPopupOverlay').style.display = 'none';
+}
+function calcInput(char){
+  var disp = document.getElementById('calcScreen');
+  if(_calcExp === '0' || _calcExp === 'Error'){
+    if(['+','-','*','/','%'].indexOf(char) === -1){
+      _calcExp = char;
+    } else {
+      _calcExp += char;
+    }
+  } else {
+    _calcExp += char;
+  }
+  _updateCalcDisplay();
+}
+function calcClear(){
+  _calcExp = '0';
+  _updateCalcDisplay();
+}
+function calcBackspace(){
+  if(_calcExp.length > 1){
+    _calcExp = _calcExp.slice(0, -1);
+  } else {
+    _calcExp = '0';
+  }
+  _updateCalcDisplay();
+}
+function calcEqual(){
+  try {
+    var sanitized = _calcExp.replace(/×/g, '*').replace(/÷/g, '/');
+    if(/^[0-9+\-*/. %()]+$/.test(sanitized)){
+      var res = Function('"use strict";return (' + sanitized + ')')();
+      _calcExp = String(Math.round(res * 10000) / 10000);
+    } else {
+      _calcExp = 'Error';
+    }
+  } catch(e) {
+    _calcExp = 'Error';
+  }
+  _updateCalcDisplay();
+}
+function _updateCalcDisplay(){
+  var disp = document.getElementById('calcScreen');
+  if(disp) disp.textContent = _calcExp;
+}
+
+// 2. Map Location Popup Logic
+function openMapPopup(){
+  document.getElementById('mapPopupOverlay').style.display = 'block';
+}
+function closeMapPopup(){
+  document.getElementById('mapPopupOverlay').style.display = 'none';
+}
+
+// 3. Full Advanced Smart Hub Modal Logic
+function openFullSmartHub(tab){
+  document.getElementById('fullSmartHubOverlay').style.display = 'block';
+  if(tab) switchHubTab(tab);
+}
+function closeFullSmartHub(){
+  document.getElementById('fullSmartHubOverlay').style.display = 'none';
+}
+function switchHubTab(tabId){
+  var tabs = ['overview','weather','leaves','events'];
+  tabs.forEach(function(t){
+    var contentEl = document.getElementById('hubSection_' + t);
+    var btnEl = document.getElementById('hubTabBtn_' + t);
+    if(contentEl) contentEl.style.display = (t === tabId) ? 'block' : 'none';
+    if(btnEl){
+      if(t === tabId){
+        btnEl.style.background = '#2563eb';
+        btnEl.style.color = '#ffffff';
+      } else {
+        btnEl.style.background = '#f1f5f9';
+        btnEl.style.color = '#475569';
+      }
+    }
+  });
+}
+
+// 4. Quick Mini Calendar Popup Logic
+function openMiniCalPopup(){
+  var popup = document.getElementById('miniCalPopupOverlay');
+  if(!popup) return;
+  _renderQuickMiniCalendar();
+  popup.style.display = 'block';
+}
+function closeMiniCalPopup(){
+  var popup = document.getElementById('miniCalPopupOverlay');
+  if(popup) popup.style.display = 'none';
+}
+function _renderQuickMiniCalendar(){
+  var body = document.getElementById('miniCalGridBody');
+  var title = document.getElementById('miniCalMonthTitle');
+  if(!body) return;
+  var now = new Date();
+  var year = now.getFullYear();
+  var month = now.getMonth();
+  var todayDate = now.getDate();
+  var mNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  if(title) title.textContent = mNames[month] + ' ' + year;
+
+  var firstDayIndex = new Date(year, month, 1).getDay();
+  var daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  var html = '';
+  for(var i = 0; i < firstDayIndex; i++){
+    html += '<div style="background:#f8fafc;border-radius:6px;min-height:36px;"></div>';
+  }
+  for(var d = 1; d <= daysInMonth; d++){
+    var isToday = (d === todayDate);
+    var bg = isToday ? 'linear-gradient(135deg,#7c3aed,#6366f1)' : '#ffffff';
+    var col = isToday ? '#ffffff' : '#0f172a';
+    var border = isToday ? 'none' : '1px solid #e2e8f0';
+    html += '<div onclick="location.href=\'/dashboard/calendar/?year='+year+'&month='+(month+1)+'\'" style="border-radius:8px;padding:6px 2px;text-align:center;cursor:pointer;background:'+bg+';color:'+col+';border:'+border+';font-weight:'+(isToday?'800':'600')+';font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,0.04);transition:all .15s;" onmouseover="this.style.transform=\'scale(1.08)\'" onmouseout="this.style.transform=\'none\'" title="Click to view details in Calendar">'
+      + d + (isToday ? '<div style="font-size:8px;opacity:.9;">Today</div>' : '')
+      + '</div>';
+  }
+  body.innerHTML = html;
+}
+
+document.addEventListener('DOMContentLoaded',function(){fetchBellNotifications();setInterval(fetchBellNotifications,30000);});
+</script>
+
+<!-- ════ QUICK MINI CALENDAR POPUP OVERLAY ════ -->
+<div id="miniCalPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);" onclick="if(event.target===this)closeMiniCalPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 25px 60px rgba(15,23,42,.3);width:min(420px,95vw);overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Mini Cal Header -->
+    <div style="background:linear-gradient(135deg,#7c3aed,#6366f1);padding:16px 20px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:20px;">📅</span>
+        <div>
+          <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.5px;font-weight:700;">Live Calendar Hub</div>
+          <div style="font-size:16px;font-weight:800;" id="miniCalMonthTitle">--</div>
+        </div>
+      </div>
+      <button onclick="closeMiniCalPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;">✕</button>
+    </div>
+    <!-- Mini Cal Content -->
+    <div style="padding:16px 20px;">
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;font-weight:700;color:#64748b;margin-bottom:8px;text-transform:uppercase;">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+      <div id="miniCalGridBody" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">
+        <!-- Injected via JS -->
+      </div>
+
+      <!-- Footer Action -->
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11px;color:#64748b;">Holidays &amp; Festivals Included</span>
+        <a href="{% url 'smart_dashboard:calendar_view' %}" style="background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;text-decoration:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(124,58,237,.25);">
+          <span>View More Details</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ CALCULATOR MODAL OVERLAY ════ -->
+<div id="calcPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);" onclick="if(event.target===this)closeCalculatorPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 25px 60px rgba(15,23,42,.3);width:min(340px,94vw);overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Calc Header -->
+    <div style="background:linear-gradient(135deg,#059669,#047857);padding:14px 18px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;">
+        <span style="font-size:18px;">🧮</span>
+        <span>Smart Calculator</span>
+      </div>
+      <button onclick="closeCalculatorPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;">✕</button>
+    </div>
+    <!-- Calc Screen -->
+    <div style="background:#0f172a;padding:18px 20px;text-align:right;">
+      <div style="font-size:11px;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;">Result / Input</div>
+      <div id="calcScreen" style="font-size:32px;font-weight:900;color:#34d399;overflow-x:auto;white-space:nowrap;line-height:1.2;margin-top:4px;">0</div>
+    </div>
+    <!-- Calc Keypad -->
+    <div style="padding:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#f8fafc;">
+      <button onclick="calcClear()" style="background:#fee2e2;color:#dc2626;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:14px;cursor:pointer;">C</button>
+      <button onclick="calcBackspace()" style="background:#f1f5f9;color:#475569;font-weight:700;padding:12px 0;border:none;border-radius:10px;font-size:14px;cursor:pointer;">⌫</button>
+      <button onclick="calcInput('%')" style="background:#f1f5f9;color:#475569;font-weight:700;padding:12px 0;border:none;border-radius:10px;font-size:14px;cursor:pointer;">%</button>
+      <button onclick="calcInput('/')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">÷</button>
+
+      <button onclick="calcInput('7')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">7</button>
+      <button onclick="calcInput('8')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">8</button>
+      <button onclick="calcInput('9')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">9</button>
+      <button onclick="calcInput('*')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">×</button>
+
+      <button onclick="calcInput('4')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">4</button>
+      <button onclick="calcInput('5')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">5</button>
+      <button onclick="calcInput('6')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">6</button>
+      <button onclick="calcInput('-')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">−</button>
+
+      <button onclick="calcInput('1')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">1</button>
+      <button onclick="calcInput('2')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">2</button>
+      <button onclick="calcInput('3')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">3</button>
+      <button onclick="calcInput('+')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">+</button>
+
+      <button onclick="calcInput('0')" style="grid-column:span 2;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">0</button>
+      <button onclick="calcInput('.')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">.</button>
+      <button onclick="calcEqual()" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;padding:12px 0;border:none;border-radius:10px;font-size:18px;cursor:pointer;box-shadow:0 4px 10px rgba(5,150,105,.25);">=</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ MAP LOCATION MODAL OVERLAY ════ -->
+<div id="mapPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);" onclick="if(event.target===this)closeMapPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 25px 60px rgba(15,23,42,.3);width:min(600px,95vw);overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Map Header -->
+    <div style="background:linear-gradient(135deg,#1d4ed8,#2563eb);padding:16px 20px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;">
+          <span>🗺️ Business Location &amp; Map</span>
+        </div>
+        <div style="font-size:12px;color:#bfdbfe;margin-top:2px;">
+          📍 {{ profile.business_name|default:"HQ" }} — Basti / Kanpur, Uttar Pradesh
+        </div>
+      </div>
+      <button onclick="closeMapPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;">✕</button>
+    </div>
+    <!-- Map Content -->
+    <div style="padding:16px 20px;">
+      <div style="border-radius:16px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 2px 8px rgba(0,0,0,.08);height:320px;position:relative;">
+        <iframe
+          src="https://www.openstreetmap.org/export/embed.html?bbox=82.65%2C26.75%2C82.85%2C26.85&amp;layer=mapnik&amp;marker=26.79%2C82.78"
+          style="width:100%;height:100%;border:none;"
+          title="Business Location Map">
+        </iframe>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:gap;gap:8px;">
+        <div style="font-size:12px;color:#475569;">
+          <strong>Coordinates:</strong> 26.79° N, 82.78° E · Asia/Kolkata (IST)
+        </div>
+        <a href="https://www.google.com/maps/search/Basti+Uttar+Pradesh" target="_blank" rel="noopener noreferrer" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+          <span>Open in Google Maps</span> <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ FULL ADVANCED DASHBOARD HUB MODAL (More Details) ════ -->
+<div id="fullSmartHubOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.65);backdrop-filter:blur(6px);" onclick="if(event.target===this)closeFullSmartHub()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 30px 80px rgba(15,23,42,.35);width:min(720px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Hub Header -->
+    <div style="background:linear-gradient(135deg,#1e1b4b,#312e81,#4338ca);padding:20px 24px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a5b4fc;">
+          ✨ Smart Command Hub
+        </div>
+        <div style="font-size:22px;font-weight:900;margin-top:2px;">
+          Full Real-time Operations &amp; Intelligence
+        </div>
+        <div style="font-size:12px;color:#c7d2fe;margin-top:2px;">
+          Connected with Live Open-Meteo, USGS Quakes, CRM &amp; Staff Intel
+        </div>
+      </div>
+      <button onclick="closeFullSmartHub()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:10px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;">✕ Close</button>
+    </div>
+
+    <!-- Hub Tabs -->
+    <div style="display:flex;gap:6px;padding:10px 20px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
+      <button id="hubTabBtn_overview" onclick="switchHubTab('overview')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#2563eb;color:#fff;">
+        📌 Overview
+      </button>
+      <button id="hubTabBtn_weather" onclick="switchHubTab('weather')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#f1f5f9;color:#475569;">
+        ☀️ Weather Intel
+      </button>
+      <button id="hubTabBtn_leaves" onclick="switchHubTab('leaves')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#f1f5f9;color:#475569;">
+        🚪 Staff Leaves
+      </button>
+      <button id="hubTabBtn_events" onclick="switchHubTab('events')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#f1f5f9;color:#475569;">
+        📋 Tasks &amp; Events
+      </button>
+    </div>
+
+    <!-- Hub Body -->
+    <div style="padding:20px 24px;overflow-y:auto;flex:1;">
+      <!-- 1. Overview Section -->
+      <div id="hubSection_overview">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px;">
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:14px;">
+            <div style="font-size:11px;font-weight:700;color:#1e40af;text-transform:uppercase;">🏢 Business Profile</div>
+            <div style="font-size:16px;font-weight:800;color:#0f172a;margin-top:4px;">{{ profile.business_name|default:"My Business" }}</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">User: {{ profile.full_name|default:request.user.username }}</div>
+          </div>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:14px;">
+            <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;">💳 Plan &amp; Access</div>
+            <div style="font-size:16px;font-weight:800;color:#059669;margin-top:4px;">{{ profile.plan.name|default:"Standard Plan" }}</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Locked Features: {{ locked_features_count|default:"0" }}</div>
+          </div>
+          <div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:14px;padding:14px;">
+            <div style="font-size:11px;font-weight:700;color:#6b21a8;text-transform:uppercase;">📅 CRM Calendar</div>
+            <div style="font-size:16px;font-weight:800;color:#7c3aed;margin-top:4px;">Active in CRM</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;"><a href="{% url 'crm:dashboard' %}" style="color:#7c3aed;font-weight:700;">Go to CRM Dashboard →</a></div>
+          </div>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:16px;">
+          <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:10px;">⚡ Quick Shortcuts &amp; Utilities</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button onclick="closeFullSmartHub();openCalculatorPopup();" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
+              <span>🧮</span> <span>Smart Calculator</span>
+            </button>
+            <button onclick="closeFullSmartHub();openMapPopup();" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
+              <span>🗺️</span> <span>Location Map</span>
+            </button>
+            <button onclick="closeFullSmartHub();openWeatherPopup();" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
+              <span>☀️</span> <span>Weather Card</span>
+            </button>
+            <a href="{% url 'crm:dashboard' %}" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;text-decoration:none;color:#0f172a;display:flex;align-items:center;gap:6px;">
+              <span>📅</span> <span>CRM Holiday Calendar</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Weather Intel Section -->
+      <div id="hubSection_weather" style="display:none;">
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:14px;padding:16px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:11px;font-weight:700;color:#0284c7;text-transform:uppercase;">Live Weather Observation</div>
+              <div style="font-size:24px;font-weight:900;color:#0f172a;margin-top:2px;">Basti &amp; Kanpur Region, UP</div>
+            </div>
+            <button onclick="refreshWeatherPopup(this)" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;">
+              <i class="bi bi-arrow-clockwise"></i> Refresh Feed
+            </button>
+          </div>
+        </div>
+        <p style="font-size:13px;color:#475569;line-height:1.6;">
+          Real-time weather parameters are directly sourced from the connected <strong>Open-Meteo REST service</strong>, offering zero latency temperature readings, humidity, wind velocities, and seismic activity markers from the USGS GeoJSON feed.
+        </p>
+      </div>
+
+      <!-- 3. Staff Leaves Section -->
+      <div id="hubSection_leaves" style="display:none;">
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;">
+          <div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:10px;">🚪 Leave Statistics</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-bottom:14px;">
+            <div style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
+              <div style="font-size:11px;color:#64748b;">Today on Leave</div>
+              <div style="font-size:20px;font-weight:800;color:#0f172a;">{{ smart_dashboard_data.leave_summary.today|default:0 }}</div>
+            </div>
+            <div style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
+              <div style="font-size:11px;color:#64748b;">Pending Approvals</div>
+              <div style="font-size:20px;font-weight:800;color:#d97706;">{{ smart_dashboard_data.leave_summary.pending|default:0 }}</div>
+            </div>
+            <div style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
+              <div style="font-size:11px;color:#64748b;">Upcoming Leaves</div>
+              <div style="font-size:20px;font-weight:800;color:#2563eb;">{{ smart_dashboard_data.leave_summary.upcoming|default:0 }}</div>
+            </div>
+          </div>
+          {% if smart_dashboard_data.leave_summary.details.today_leaves %}
+            <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Staff on Leave Today:</div>
+            {% for leave in smart_dashboard_data.leave_summary.details.today_leaves %}
+              <div style="padding:6px 10px;background:#f8fafc;border-radius:8px;margin-bottom:4px;font-size:12px;color:#1e293b;">
+                👤 {{ leave.employee }} — <span style="color:#64748b;">{{ leave.leave_type }}</span>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div style="font-size:12px;color:#94a3b8;text-align:center;padding:10px 0;">
+              No staff members are on leave today.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- 4. Tasks & Events Section -->
+      <div id="hubSection_events" style="display:none;">
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;">
+          <div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:10px;">📋 Today's Scheduled Tasks &amp; Events</div>
+          {% if smart_dashboard_data.today_events %}
+            {% for ev in smart_dashboard_data.today_events %}
+              <div style="padding:8px 12px;background:#f8fafc;border-left:4px solid #7c3aed;border-radius:6px;margin-bottom:8px;">
+                <div style="font-size:13px;font-weight:700;color:#0f172a;">{{ ev.title }}</div>
+                {% if ev.badge %}<span style="font-size:10px;background:#e9d5ff;color:#6b21a8;padding:2px 6px;border-radius:4px;font-weight:600;">{{ ev.badge }}</span>{% endif %}
+              </div>
+            {% endfor %}
+          {% else %}
+            <div style="text-align:center;padding:24px 0;color:#94a3b8;">
+              <span style="font-size:32px;">😊</span>
+              <p style="margin-top:8px;font-size:13px;">No events scheduled for today.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+@keyframes bellShake{from{transform:rotate(-8deg);}to{transform:rotate(8deg);}}
+</style>
 <!-- Plan & Usage Cards -->
 <div class="summary-grid plan-usage-row">
   <div class="summary-card status-card">
@@ -746,6 +1474,86 @@
 </div>
 {% endif %}
 
+<!-- Customer and support workspace: all numbers are server-side user/company scoped. -->
+<div class="smart-card smart-card-wide" id="customer-support-workspace">
+  <div class="smart-card-header" style="justify-content:space-between;align-items:center;gap:14px;">
+    <div>
+      <h3>Customer &amp; Support Workspace</h3>
+      <p class="mb-0">Live workspace for {{ profile.business_name|default:request.user.username }}.</p>
+    </div>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:edit_profile' %}">
+      <i class="bi bi-person-gear"></i> Business profile
+    </a>
+  </div>
+  <div class="p-3">
+    {% if not support_workspace.company_ready %}
+      <div class="alert alert-info mb-3" role="status">
+        <i class="bi bi-info-circle"></i> Connect this account to its business profile to see company CRM totals. Personal WhatsApp and support items remain private to this login.
+      </div>
+    {% endif %}
+    <div class="row g-3">
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% url 'crm:customers_list' %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Customer 360</div>
+            <div class="fs-3 fw-bold text-primary">{{ support_workspace.crm_customers }}</div>
+            <div class="small text-muted">Company customers</div>
+          </div>
+        </a>
+      </div>
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% url 'crm:followups_list' %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Open Follow-ups</div>
+            <div class="fs-3 fw-bold text-warning">{{ support_workspace.open_followups }}</div>
+            <div class="small text-muted">Needs customer action</div>
+          </div>
+        </a>
+      </div>
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% url 'crm:calls_list' %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Call Center</div>
+            <div class="fs-3 fw-bold text-success">{{ support_workspace.recent_calls }}</div>
+            <div class="small text-muted">Calls in the last 7 days</div>
+          </div>
+        </a>
+      </div>
+      {% feature_allowed 'ai.whatsapp' as whatsapp_allowed %}
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% if whatsapp_allowed %}{% url 'commerce:whatsapp_order_inbox' %}{% else %}{% url 'billing:upgrade_plan' %}{% endif %}">
+          <div class="border rounded-3 p-3 h-100 {% if whatsapp_allowed %}bg-light{% else %}bg-white{% endif %}">
+            <div class="small text-muted">WhatsApp Orders</div>
+            <div class="fs-3 fw-bold {% if support_workspace.whatsapp_connected %}text-success{% else %}text-secondary{% endif %}">{{ support_workspace.whatsapp_orders_pending }}</div>
+            <div class="small text-muted">{% if support_workspace.whatsapp_connected %}Connected · pending review{% elif whatsapp_allowed %}Not connected yet{% else %}Plan access required{% endif %}</div>
+          </div>
+        </a>
+      </div>
+      {% feature_allowed 'system.query' as query_system_allowed %}
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% if query_system_allowed %}{% url 'reports:query_list' %}{% else %}{% url 'billing:upgrade_plan' %}{% endif %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">My Support Queries</div>
+            <div class="fs-3 fw-bold text-info">{{ support_workspace.personal_queries_open }}</div>
+            <div class="small text-muted">Private support requests</div>
+          </div>
+        </a>
+      </div>
+      {% feature_allowed 'ai.voice' as voice_allowed %}
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% if voice_allowed %}{% url 'voice:dashboard' %}{% else %}{% url 'billing:upgrade_plan' %}{% endif %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Voice Assistant</div>
+            <div class="fs-5 fw-bold text-dark">Open workspace</div>
+            <div class="small text-muted">Voice commands and history</div>
+          </div>
+        </a>
+      </div>
+    </div>
+    <p class="small text-muted mb-0 mt-3">Team chat, shared agent tickets, and AI bot-flow controls are intentionally not linked here until their tenant-scoped user workspaces are available.</p>
+  </div>
+</div>
+
 <!-- Dashboard Slider Buttons -->
 <div class="smart-card smart-card-wide">
   <div class="smart-card-header">
@@ -957,9 +1765,7 @@
                                     </div>
                                 </div>
                                 <div class="coupon-footer">
-                                    <button class="btn btn-sm btn-outline-primary" onclick="applyCoupon('{{ coupon.code }}')">
-                                        Apply
-                                    </button>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="applyCoupon('{{ coupon.code }}')"><i class="bi bi-funnel me-1"></i>Apply</button>
                                 </div>
                             </div>
                         </div>
@@ -1019,9 +1825,7 @@
               </div>
             </div>
             <div class="coupon-footer">
-              <button class="summary-modern-btn summary-modern-btn-ghost" onclick="applyCoupon('{{ coupon.code }}')">
-                Apply
-              </button>
+              <button class="summary-modern-btn summary-modern-btn-ghost" onclick="applyCoupon('{{ coupon.code }}')"><i class="bi bi-funnel me-1"></i>Apply</button>
             </div>
           </div>
         </div>

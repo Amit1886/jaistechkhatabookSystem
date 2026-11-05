@@ -1,88 +1,127 @@
 {% extends 'base.html' %}
-{% block title %}Low Stock{% endblock %}
+{% block title %}Low Stock Report{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-report-screen" data-master-list-wrap>
-  <div class="unified-report-card">
-    <div class="unified-report-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Low Stock Report</h3>
-        <div class="unified-subtitle">Products requiring replenishment</div>
+        <div class="ds-toolbar-subtitle text-muted small">Products at or below minimum reorder threshold</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#lowStockTable" data-export-name="low_stock_report">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#lowStockTable" data-export-name="low_stock_report">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#lowStockTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
-    <div class="unified-report-body">
-      <div class="report-summary-grid">
-        <div class="report-summary-card">
+    <div class="ds-card-body p-0">
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
           <div class="label">Low Stock Items</div>
-          <div class="value">{{ products|length }}</div>
+          <div class="value text-danger">{{ products|length }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Replenishment Priority</div>
+          <div class="value text-warning">Urgent</div>
         </div>
       </div>
 
-      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="lowStockSearch">Search</label>
-          <input id="lowStockSearch" data-master-search type="text" class="form-control" placeholder="Search product">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="lowStockSearch">Search</label>
+          <input id="lowStockSearch" name="q" type="text" class="form-control" placeholder="Search product name or SKU" value="{{ search_query|default:'' }}">
         </div>
-      </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="lowStockCategory">Category</label>
+          <select id="lowStockCategory" name="category" class="form-select">
+            <option value="">All Categories</option>
+            {% for c in categories %}
+              <option value="{{ c.id }}" {% if selected_category == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'reports:low_stock' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" data-master-list data-page-size="15">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="lowStockTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Product</th>
-              <th>Stock</th>
-              <th>Min Stock</th>
-              <th>Recommended Supplier</th>
-              <th class="text-end">Best Price</th>
-              <th class="text-end">Action</th>
+              <th style="min-width:180px;">Product</th>
+              <th style="min-width:100px;">Current Stock</th>
+              <th style="min-width:100px;">Min Stock</th>
+              <th style="min-width:200px;">Recommended Supplier</th>
+              <th class="text-end" style="min-width:110px;">Best Price</th>
+              <th class="text-end" style="min-width:180px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for p in products %}
             <tr>
-              <td>{{ p.name }}</td>
-              <td>{{ p.stock|default:0 }}</td>
-              <td>{{ p.min_stock|default:0 }}</td>
+              <td>
+                <a href="{% url 'commerce:product_detail' p.id %}" class="fw-semibold text-decoration-none">
+                  {{ p.name }}
+                </a>
+                <div class="small text-muted">SKU: {{ p.sku|default:"-" }}</div>
+              </td>
+              <td class="fw-bold text-danger">{{ p.stock|default:0 }} {{ p.unit|default:"pcs" }}</td>
+              <td class="text-muted">{{ p.min_stock|default:0 }} {{ p.unit|default:"pcs" }}</td>
               <td>
                 {% if p.best_supplier %}
-                  <span class="fw-bold">{{ p.best_supplier.supplier_name }}</span>
+                  <span class="fw-bold text-dark">{{ p.best_supplier.supplier_name }}</span>
                   <span class="badge bg-success ms-1">Recommended</span>
                   <div class="small text-muted">Delivery: {{ p.best_supplier.delivery_days }}d | MOQ: {{ p.best_supplier.moq }}</div>
                 {% else %}
-                  <span class="text-muted">No supplier mapping</span>
+                  <span class="text-muted small">No supplier mapping</span>
                 {% endif %}
               </td>
               <td class="text-end">
                 {% if p.best_supplier %}
-                  <span class="fw-bold">₹{{ p.best_supplier.price }}</span>
+                  <span class="fw-bold text-success">&#8377;{{ p.best_supplier.price }}</span>
                 {% else %}
                   <span class="text-muted">-</span>
                 {% endif %}
               </td>
               <td class="text-end">
-                {% if p.best_supplier %}
-                  <a class="btn btn-sm btn-success fw-bold"
-                     href="{% url 'commerce:add_order' %}?order_type=purchase&party_id={{ p.best_supplier.supplier_id }}&product_id={{ p.id }}&qty={{ p.best_supplier.moq }}&price={{ p.best_supplier.price }}">
-                    Create Purchase Order
-                  </a>
-                  <a class="btn btn-sm btn-outline-primary"
-                     href="{% url 'procurement:supplier_price_comparison' %}?product_id={{ p.id }}">
-                    Compare
-                  </a>
-                {% else %}
-                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'procurement:supplier_product_mapping' %}">Add Mapping</a>
-                {% endif %}
+                <div class="d-flex justify-content-end gap-1 flex-wrap">
+                  {% if p.best_supplier %}
+                    <a class="btn btn-sm btn-brand fw-semibold"
+                       href="{% url 'commerce:add_order' %}?order_type=purchase&party_id={{ p.best_supplier.supplier_id }}&product_id={{ p.id }}&qty={{ p.best_supplier.moq }}&price={{ p.best_supplier.price }}">
+                      <i class="bi bi-cart-plus me-1"></i>Create PO
+                    </a>
+                    <a class="btn btn-sm btn-brand-outline"
+                       href="{% url 'procurement:supplier_price_comparison' %}?product_id={{ p.id }}">
+                      Compare
+                    </a>
+                  {% else %}
+                    <a class="btn btn-sm btn-brand-outline" href="{% url 'procurement:supplier_product_mapping' %}">
+                      <i class="bi bi-link-45deg me-1"></i>Add Mapping
+                    </a>
+                  {% endif %}
+                </div>
               </td>
             </tr>
             {% empty %}
-            <tr><td colspan="6" class="text-center">No low stock item found.</td></tr>
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <i class="bi bi-check-circle display-6 d-block mb-2 text-success"></i>
+                All products are currently stocked above their minimum thresholds.
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
 
-      <div class="d-flex justify-content-end mt-2" data-master-pagination></div>
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
       {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>
@@ -99,12 +138,12 @@
       </div>
       <div class="modal-body">
         <div class="fw-bold">Stock for {{ popup_product.name }} is low.</div>
-        <div class="mt-1"> {{ popup_best.supplier_name }} offers the best price <span class="fw-bold">₹{{ popup_best.price }}</span>.</div>
+        <div class="mt-1"> {{ popup_best.supplier_name }} offers the best price <span class="fw-bold">&#8377;{{ popup_best.price }}</span>.</div>
         <div class="small text-muted mt-1">MOQ: {{ popup_best.moq }} | Delivery: {{ popup_best.delivery_days }} days</div>
       </div>
       <div class="modal-footer">
-        <a class="btn btn-outline-secondary fw-bold" href="{% url 'procurement:supplier_price_comparison' %}?product_id={{ popup_product.id }}">View Comparison</a>
-        <a class="btn btn-success fw-bold"
+        <a class="btn btn-brand-outline fw-semibold" href="{% url 'procurement:supplier_price_comparison' %}?product_id={{ popup_product.id }}">View Comparison</a>
+        <a class="btn btn-brand fw-bold"
            href="{% url 'commerce:add_order' %}?order_type=purchase&party_id={{ popup_best.supplier_id }}&product_id={{ popup_product.id }}&qty={{ popup_best.moq }}&price={{ popup_best.price }}">
           Create Purchase Order
         </a>

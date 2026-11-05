@@ -1,57 +1,106 @@
 {% extends "base.html" %}
+{% block title %}Stock Summary{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Stock Summary</h3>
-        <div class="unified-subtitle">Current product stock snapshot</div>
+        <div class="ds-toolbar-subtitle text-muted small">Current product inventory snapshot, stock levels &amp; valuation</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#stockTable" data-export-name="stock_summary">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#stockTable" data-export-name="stock_summary">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#stockTable">PDF</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#stockTable" data-export-name="stock_summary">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#stockTable" data-export-name="stock_summary">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#stockTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+    <div class="ds-card-body p-0">
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Product Catalog Items</div>
+          <div class="value">{{ products|length }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Stock Units</div>
+          <div class="value text-primary">{{ total_items }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Estimated Valuation</div>
+          <div class="value text-success">&#8377;{{ total_valuation|floatformat:2 }}</div>
+        </div>
+      </div>
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="stockQ">Search</label>
-          <input id="stockQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search product name">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="stockQ">Search</label>
+          <input id="stockQ" name="q" value="{{ q|default:'' }}" type="text" class="form-control" placeholder="Search product name or SKU">
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="stockCategory">Category</label>
+          <select id="stockCategory" name="category" class="form-select">
+            <option value="">All Categories</option>
+            {% for c in categories %}
+              <option value="{{ c.id }}" {% if selected_category == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <a href="{% url 'reports:stock_summary' %}" class="btn unified-btn-outline">Reset</a>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'reports:stock_summary' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
         </div>
       </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="stockTable">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="stockTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Product</th>
-              <th class="text-end">Stock</th>
-              <th class="text-end">Actions</th>
+              <th style="min-width:180px;">Product</th>
+              <th style="min-width:110px;">SKU</th>
+              <th style="min-width:130px;">Category</th>
+              <th class="text-end" style="min-width:100px;">Price</th>
+              <th class="text-end" style="min-width:110px;">Stock</th>
+              <th class="text-end" style="min-width:100px;">Min Stock</th>
+              <th class="text-end" style="min-width:110px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for p in products %}
             <tr>
-              <td class="fw-semibold">{{ p.name }}</td>
-              <td class="text-end fw-bold">{{ p.net_stock|default:p.stock|default:"0" }}</td>
+              <td>
+                <a href="{% url 'commerce:product_detail' p.id %}" class="fw-semibold text-decoration-none">
+                  {{ p.name }}
+                </a>
+              </td>
+              <td><code>{{ p.sku|default:"-" }}</code></td>
+              <td>
+                {% if p.category %}
+                  <span class="badge bg-light text-dark">{{ p.category.name }}</span>
+                {% else %}
+                  <span class="text-muted small">-</span>
+                {% endif %}
+              </td>
+              <td class="text-end fw-semibold">&#8377;{{ p.price|floatformat:2 }}</td>
+              <td class="text-end fw-bold {% if p.stock <= p.min_stock %}text-danger{% else %}text-primary{% endif %}">
+                {{ p.net_stock|default:p.stock|default:"0" }} {{ p.unit|default:"pcs" }}
+              </td>
+              <td class="text-end text-muted">{{ p.min_stock|default:"0" }}</td>
               <td class="text-end">
                 <div class="dropdown">
-                  <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
+                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
                   <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{% url 'commerce:product_detail' p.id %}">View</a></li>
-                    <li><a class="dropdown-item" href="{% url 'commerce:product_edit' p.id %}">Edit</a></li>
+                    <li><a class="dropdown-item" href="{% url 'commerce:product_detail' p.id %}"><i class="bi bi-eye me-1"></i>View Product</a></li>
+                    <li><a class="dropdown-item" href="{% url 'commerce:product_edit' p.id %}"><i class="bi bi-pencil me-1"></i>Edit Product</a></li>
+                    <li><a class="dropdown-item" href="{% url 'reports:inventory_books' %}?product_id={{ p.id }}"><i class="bi bi-journal-text me-1"></i>Stock Book</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
                       <form method="post" action="{% url 'commerce:product_delete' p.id %}" onsubmit="return confirm('Delete this product?')" style="margin:0;">
                         {% csrf_token %}
-                        <button type="submit" class="dropdown-item text-danger">Delete</button>
+                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
                       </form>
                     </li>
                   </ul>
@@ -59,11 +108,26 @@
               </td>
             </tr>
             {% empty %}
-            <tr><td colspan="3" class="text-center text-muted py-4">No products found.</td></tr>
+            <tr>
+              <td colspan="7" class="text-center py-4 text-muted">
+                <i class="bi bi-box-seam display-6 d-block mb-2 text-secondary"></i>
+                No products found matching the criteria.
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
+          <tfoot>
+            <tr class="fw-bold bg-light">
+              <td colspan="4" class="text-end">Total Valuation:</td>
+              <td class="text-end text-success">&#8377;{{ total_valuation|floatformat:2 }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
+
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>
 </div>

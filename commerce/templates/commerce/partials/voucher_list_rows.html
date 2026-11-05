@@ -1,9 +1,23 @@
 {% for inv in invoices %}
 <tr>
   <td>{{ forloop.counter }}</td>
-  <td>{{ inv.number }}</td>
-  <td>#{{ inv.order.id }}</td>
-  <td>{{ inv.order.party.name }}</td>
+  <td>
+    <a href="{% url 'commerce:invoice_view' inv.id %}" class="fw-bold text-decoration-none text-primary">{{ inv.number }}</a>
+  </td>
+  <td>
+    {% if inv.order %}
+      <a href="{% url 'commerce:order_detail' inv.order.id %}" class="text-decoration-none text-secondary">#{{ inv.order.id }}</a>
+    {% else %}
+      -
+    {% endif %}
+  </td>
+  <td>
+    {% if inv.order.party %}
+      <a href="{% url 'khataapp:party_view' inv.order.party.id %}" class="text-decoration-none text-dark fw-semibold">{{ inv.order.party.name }}</a>
+    {% else %}
+      {{ inv.party_name|default:"-" }}
+    {% endif %}
+  </td>
   <td>
     {% if inv.order.order_type == 'PURCHASE' %}
       <span class="badge bg-info text-dark">Purchase</span>
@@ -23,13 +37,16 @@
   <td class="text-end fw-bold">{{ inv.amount }}</td>
   <td>{{ inv.created_at|date:"d M Y" }}</td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:invoice_view' inv.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ inv.id }}" target="_blank" rel="noopener">Receipt</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:add_payment' %}?invoice_id={{ inv.id }}">Add Payment</a></li>
-      </ul>
+    <div class="d-flex gap-1 justify-content-end align-items-center">
+      <a href="{% url 'commerce:invoice_view' inv.id %}" class="btn btn-outline-primary btn-sm" title="View Voucher" aria-label="View Voucher">
+        <i class="bi bi-eye"></i>
+      </a>
+      <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ inv.id }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" title="Print Receipt" aria-label="Print Receipt">
+        <i class="bi bi-printer"></i>
+      </a>
+      <a href="{% url 'commerce:add_payment' %}?invoice_id={{ inv.id }}" class="btn btn-outline-success btn-sm" title="Add Payment" aria-label="Add Payment">
+        <i class="bi bi-cash"></i>
+      </a>
     </div>
   </td>
 </tr>

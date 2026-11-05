@@ -2,30 +2,30 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Stock Transfers</h3>
-        <div class="unified-subtitle">Move stock between warehouses (Draft → Posted)</div>
+        <div class="ds-toolbar-subtitle text-muted small">Move stock between warehouses (Draft → Posted)</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         {% if erp_can_edit %}
-          <a href="{% url 'ledger:stock_transfer_create' %}" class="btn unified-btn-primary">New Transfer</a>
+          <a href="{% url 'ledger:stock_transfer_create' %}" class="btn btn-brand">New Transfer</a>
         {% endif %}
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#transferTable" data-export-name="stock_transfers">CSV</button>
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#transferTable" data-export-name="stock_transfers">Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#transferTable" data-export-name="stock_transfers">CSV</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#transferTable" data-export-name="stock_transfers">Print</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+    <div class="ds-card-body p-0">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="trQ">Search</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="trQ">Search</label>
           <input id="trQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search notes">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="trStatus">Status</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="trStatus">Status</label>
           <select id="trStatus" name="status" class="form-select">
             <option value="">All</option>
             <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
@@ -34,13 +34,13 @@
           </select>
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <a href="{% url 'ledger:stock_transfer_list' %}" class="btn unified-btn-outline">Reset</a>
+          <button type="submit" class="btn btn-brand">Apply</button>
+          <a href="{% url 'ledger:stock_transfer_list' %}" class="btn btn-brand-outline">Reset</a>
         </div>
       </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="transferTable">
+      <div class="ds-table-wrap">
+        <table class="table ds-table" id="transferTable">
           <thead>
             <tr>
               <th>#</th>
@@ -70,7 +70,7 @@
                 </td>
                 <td class="text-muted">{{ t.notes|default:"-" }}</td>
                 <td class="text-end">
-                  <a class="btn unified-btn-outline btn-sm" href="{% url 'ledger:stock_transfer_detail' t.id %}">View</a>
+                  <a class="btn btn-brand-outline btn-sm" href="{% url 'ledger:stock_transfer_detail' t.id %}">View</a>
                 </td>
               </tr>
             {% empty %}

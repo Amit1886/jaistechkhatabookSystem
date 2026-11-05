@@ -1,70 +1,110 @@
 {% extends "base.html" %}
+{% block title %}Sales Report{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Sales Report</h3>
-        <div class="unified-subtitle">Credit transactions summary</div>
+        <div class="ds-toolbar-subtitle text-muted small">Sales register (credit transactions &amp; revenue invoices)</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#salesTable" data-export-name="sales_report">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#salesTable" data-export-name="sales_report">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#salesTable">PDF</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#salesTable" data-export-name="sales_report">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#salesTable" data-export-name="sales_report">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#salesTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
-        <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+    <div class="ds-card-body p-0">
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Total Invoices / Orders</div>
+          <div class="value">{{ sales|length }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Revenue Volume</div>
+          <div class="value text-success">&#8377;{{ total_sales|floatformat:2 }}</div>
+        </div>
+      </div>
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:200px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="salesSearch">Search</label>
+          <input id="salesSearch" name="q" type="text" class="form-control" placeholder="Search customer, notes, amount" value="{{ search_query|default:'' }}">
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="salesParty">Customer</label>
+          <select id="salesParty" name="party" class="form-select">
+            <option value="">All Customers</option>
+            {% for p in parties %}
+              <option value="{{ p.id }}" {% if selected_party == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:140px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="salesMode">Mode</label>
+          <select id="salesMode" name="mode" class="form-select">
+            <option value="">All Modes</option>
+            <option value="cash" {% if selected_mode == 'cash' %}selected{% endif %}>Cash</option>
+            <option value="upi" {% if selected_mode == 'upi' %}selected{% endif %}>UPI</option>
+            <option value="online" {% if selected_mode == 'online' %}selected{% endif %}>Online</option>
+            <option value="bank" {% if selected_mode == 'bank' %}selected{% endif %}>Bank</option>
+            <option value="cheque" {% if selected_mode == 'cheque' %}selected{% endif %}>Cheque</option>
+          </select>
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
-        <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <a href="{% url 'reports:sales_report' %}" class="btn unified-btn-outline">Reset</a>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'reports:sales_report' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
         </div>
       </form>
 
-      <div class="unified-summary-row d-flex justify-content-between flex-wrap gap-2">
-        <div class="fw-bold">Total Sales</div>
-        <div class="fw-bold text-end">&#8377; {{ total_sales }}</div>
-      </div>
-
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="salesTable">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="salesTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Party</th>
-              <th class="text-end">Amount</th>
-              <th>Mode</th>
-              <th class="text-end">Actions</th>
+              <th style="min-width:110px;">Date</th>
+              <th style="min-width:180px;">Customer / Party</th>
+              <th style="min-width:100px;">Mode</th>
+              <th class="text-end" style="min-width:120px;">Amount</th>
+              <th>Notes</th>
+              <th class="text-end" style="min-width:100px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for sale in sales %}
             <tr>
               <td>{{ sale.date|date:"d M Y" }}</td>
-              <td>{{ sale.party.name }}</td>
-              <td class="text-end fw-bold">{{ sale.amount }}</td>
-              <td><span class="badge bg-light text-dark">{{ sale.txn_mode|default:"-" }}</span></td>
+              <td>
+                <a href="{% url 'khataapp:party_view' sale.party.id %}" class="fw-semibold text-decoration-none">
+                  {{ sale.party.name }}
+                </a>
+              </td>
+              <td><span class="badge bg-light text-dark">{{ sale.txn_mode|default:"-"|upper }}</span></td>
+              <td class="text-end fw-bold text-success">&#8377;{{ sale.amount|floatformat:2 }}</td>
+              <td>{{ sale.notes|default:"-" }}</td>
               <td class="text-end">
                 <div class="dropdown">
-                  <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
+                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
                   <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' sale.id %}">View</a></li>
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' sale.id %}">Edit</a></li>
+                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' sale.id %}"><i class="bi bi-eye me-1"></i>View</a></li>
+                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' sale.id %}"><i class="bi bi-pencil me-1"></i>Edit</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
                       <form method="post" action="{% url 'khataapp:transaction_delete' sale.id %}" onsubmit="return confirm('Delete this transaction?')" style="margin:0;">
                         {% csrf_token %}
-                        <button type="submit" class="dropdown-item text-danger">Delete</button>
+                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
                       </form>
                     </li>
                   </ul>
@@ -72,11 +112,26 @@
               </td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="text-center text-muted py-4">No sales found.</td></tr>
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <i class="bi bi-graph-up display-6 d-block mb-2 text-secondary"></i>
+                No sales transactions found for the selected criteria.
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
+          <tfoot>
+            <tr class="fw-bold bg-light">
+              <td colspan="3" class="text-end">Total Sales:</td>
+              <td class="text-end text-success">&#8377;{{ total_sales|floatformat:2 }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
+
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>
 </div>

@@ -1,66 +1,147 @@
-{% extends "core/pc_universal.html" %}
-
+{% extends "base.html" %}
 {% block title %}Inventory Books{% endblock %}
 
-{% block pc_actions %}
-  <a href="{% url 'reports:inventory_summary' %}" class="btn btn-outline-light btn-sm fw-bold">Inventory Summary</a>
-{% endblock %}
+{% block content %}
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Inventory Books</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Itemized stock movement ledger &amp; running quantity journal</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'reports:inventory_summary' %}" class="btn btn-brand me-1">
+          <i class="bi bi-card-checklist me-1"></i>Inventory Summary
+        </a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#inventoryBooksTable" data-export-name="inventory_books">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#inventoryBooksTable" data-export-name="inventory_books">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#inventoryBooksTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+      </div>
+    </div>
 
-{% block pc_content %}
-  <div class="unified-section unified-filter-row">
-    <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-4">
-        <label class="unified-label">Product</label>
-        <select name="product_id" class="form-select">
-          <option value="">Select product…</option>
-          {% for p in products %}
-            <option value="{{ p.id }}" {% if selected_product_id == p.id %}selected{% endif %}>{{ p.name }}</option>
-          {% endfor %}
-        </select>
+    <div class="ds-card-body p-0">
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Movement Entries</div>
+          <div class="value">{{ rows|length }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Period Inflow (In)</div>
+          <div class="value text-success">{{ total_in }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Period Outflow (Out)</div>
+          <div class="value text-danger">{{ total_out }}</div>
+        </div>
       </div>
-      <div class="col-md-3">
-        <label class="unified-label">From</label>
-        <input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:200px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bookProduct">Product</label>
+          <select id="bookProduct" name="product_id" class="form-select">
+            <option value="">Select Product to View Movement</option>
+            {% for p in products %}
+              <option value="{{ p.id }}" {% if selected_product_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bookWarehouse">Warehouse</label>
+          <select id="bookWarehouse" name="warehouse_id" class="form-select">
+            <option value="">All Warehouses</option>
+            {% for w in warehouses %}
+              <option value="{{ w.id }}" {% if selected_warehouse_id == w.id %}selected{% endif %}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bookFrom">From</label>
+          <input id="bookFrom" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bookTo">To</label>
+          <input id="bookTo" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-brand" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:inventory_books' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="inventoryBooksTable" data-master-list data-page-size="20">
+          <thead>
+            <tr>
+              <th style="min-width:110px;">Date</th>
+              <th style="min-width:140px;">Warehouse</th>
+              <th style="min-width:100px;">Movement</th>
+              <th class="text-end" style="min-width:100px;">Qty In</th>
+              <th class="text-end" style="min-width:100px;">Qty Out</th>
+              <th class="text-end" style="min-width:110px;">Running Qty</th>
+              <th style="min-width:160px;">Reference Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+              <tr>
+                <td>{{ r.date|date:"d M Y" }}</td>
+                <td>
+                  {% if r.warehouse_id %}
+                    <a href="{% url 'commerce:warehouse_view' r.warehouse_id %}" class="fw-semibold text-decoration-none">
+                      Warehouse #{{ r.warehouse_id }}
+                    </a>
+                  {% else %}
+                    <span class="text-muted">Unassigned</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if r.movement|lower == 'in' %}
+                    <span class="badge bg-success">INFLOW</span>
+                  {% else %}
+                    <span class="badge bg-danger">OUTFLOW</span>
+                  {% endif %}
+                </td>
+                <td class="text-end text-success fw-semibold">{{ r.qty_in }}</td>
+                <td class="text-end text-danger fw-semibold">{{ r.qty_out }}</td>
+                <td class="text-end fw-bold text-primary">{{ r.running_qty }}</td>
+                <td>
+                  <span class="badge bg-light text-dark font-monospace">
+                    {{ r.reference_type }}#{{ r.reference_id }}
+                  </span>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  <i class="bi bi-journal-arrow-down display-6 d-block mb-2 text-secondary"></i>
+                  {% if selected_product_id %}
+                    No stock movements recorded for this product in the selected period.
+                  {% else %}
+                    Please select a product above to inspect its movement ledger journal.
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          {% if rows %}
+          <tfoot>
+            <tr class="fw-bold bg-light">
+              <td colspan="3" class="text-end">Period Totals:</td>
+              <td class="text-end text-success">{{ total_in }}</td>
+              <td class="text-end text-danger">{{ total_out }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
       </div>
-      <div class="col-md-3">
-        <label class="unified-label">To</label>
-        <input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
-      </div>
-      <div class="col-md-2">
-        <button class="btn unified-btn-primary" type="submit">Apply</button>
-      </div>
-    </form>
+
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
   </div>
-
-  <div class="unified-table-wrap">
-    <table class="table unified-table">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Warehouse</th>
-          <th>Movement</th>
-          <th class="text-end">Qty In</th>
-          <th class="text-end">Qty Out</th>
-          <th class="text-end">Running</th>
-          <th>Source</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in rows %}
-          <tr>
-            <td>{{ r.date|date:"Y-m-d" }}</td>
-            <td>{{ r.warehouse_id|default:"-" }}</td>
-            <td>{{ r.movement|upper }}</td>
-            <td class="text-end">{{ r.qty_in }}</td>
-            <td class="text-end">{{ r.qty_out }}</td>
-            <td class="text-end" style="font-weight:900;">{{ r.running_qty }}</td>
-            <td style="font-family: monospace;">{{ r.reference_type }}#{{ r.reference_id }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="7" class="text-center text-muted py-4">Select a product to view movement.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+</div>
 {% endblock %}
-

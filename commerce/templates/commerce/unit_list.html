@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-2 ds-page unified-list-screen" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Unit Master</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Standard units of measurement (UOM) for inventory items</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'commerce:unit_conversion_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left-right me-1"></i>Unit Conversions
+        </a>
+        {% if erp_can_edit %}
+          <a href="{% url 'commerce:unit_conversion_create' %}" class="btn btn-brand">
+            <i class="bi bi-plus-lg me-1"></i>Add Conversion
+          </a>
+        {% endif %}
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#unitMasterTable" data-export-name="unit_masters">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#unitMasterTable" data-export-name="unit_masters">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#unitMasterTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="unitQ">Search Units</label>
+          <input id="unitQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search unit name or symbol...">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'commerce:unit_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="unitMasterTable">
+          <thead>
+            <tr>
+              <th style="width: 70px;">#</th>
+              <th>Unit Name / Symbol</th>
+              <th>Classification</th>
+              <th class="text-center">Assigned Items</th>
+              <th class="text-end">Total Physical Stock</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in units %}
+            <tr>
+              <td>{{ u.id }}</td>
+              <td class="fw-semibold">
+                <a href="{% url 'commerce:product_list' %}?q={{ u.name|urlencode }}" class="text-decoration-none text-dark">
+                  <span class="badge bg-light text-primary border px-2 py-1 fs-6 font-monospace me-2">{{ u.name }}</span>
+                </a>
+              </td>
+              <td>
+                <span class="badge bg-secondary-subtle text-secondary border">{{ u.type }}</span>
+              </td>
+              <td class="text-center">
+                <span class="badge bg-info-subtle text-info border rounded-pill">{{ u.item_count }}</span>
+              </td>
+              <td class="text-end fw-semibold">{{ u.total_stock }} {{ u.name }}</td>
+              <td class="text-end">
+                <div class="d-flex gap-1 justify-content-end align-items-center">
+                  <a href="{% url 'commerce:product_list' %}?q={{ u.name|urlencode }}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-boxes me-1"></i>View Items
+                  </a>
+                  <a href="{% url 'commerce:unit_conversion_list' %}?q={{ u.name|urlencode }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left-right me-1"></i>Conversions
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">No units found in catalog.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end mt-2 p-2">
+        {% include "core/includes/ajax_pagination.html" with page_obj=page_obj %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

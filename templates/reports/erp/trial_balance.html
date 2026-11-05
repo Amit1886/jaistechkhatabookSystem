@@ -1,160 +1,129 @@
-{% extends "base.html" %}
-{% load static %}
-
-{% block title %}ERP Trial Balance{% endblock %}
-
-{% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/modern-app.css' %}">
-  <style>
-    @media print {
-      .no-print { display: none !important; }
-      .card { box-shadow: none !important; }
-      body { background: #fff !important; }
-      table { font-size: 11px; }
-    }
-  </style>
-{% endblock %}
+{% extends 'base.html' %}
+{% block title %}ERP Trial Balance - Billentra{% endblock %}
 
 {% block content %}
-  <div class="container-fluid">
-    <div class="card">
-      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          <h3 class="mb-0">ERP Trial Balance</h3>
-          <div class="text-muted small">From {{ date_from|date:"Y-m-d" }} to {{ date_to|date:"Y-m-d" }}</div>
-        </div>
-        <div class="d-flex gap-2 flex-wrap no-print">
-          <a class="btn btn-dark-small" href="?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}&format=json">JSON</a>
-          <a class="btn btn-dark-small" href="?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}&download=csv">CSV</a>
-          <button type="button" class="btn btn-primary-small" onclick="window.print()">Print</button>
-          <button type="button" class="btn btn-primary-small" onclick="copyReportLink()">Share</button>
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>ERP Trial Balance</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Double-entry general ledger verification for {{ date_from|date:"d M Y" }} to {{ date_to|date:"d M Y" }}
         </div>
       </div>
-
-      <div class="card-body no-print">
-        <form method="get" class="row g-2 align-items-end">
-          <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">From</label>
-            <input type="date" name="from" class="form-control form-control-sm" value="{{ date_from|date:'Y-m-d' }}">
-          </div>
-          <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">To</label>
-            <input type="date" name="to" class="form-control form-control-sm" value="{{ date_to|date:'Y-m-d' }}">
-          </div>
-          <div class="col-md-6 d-flex gap-2 flex-wrap">
-            <button class="btn btn-primary-small" type="submit">Apply Filter</button>
-            <a class="btn btn-dark-small" href="{% url 'reports:erp_trial_balance' %}">Reset</a>
-          </div>
-        </form>
-      </div>
-
-      <div class="card-body" style="background: linear-gradient(135deg, #f3f4f6, #e5e7eb);">
-        <div class="row g-2">
-          <div class="col-md-3">
-            <div class="p-3 bg-white rounded" style="box-shadow: var(--shadow); border-left: 4px solid var(--primary-color);">
-              <div class="text-muted small fw-semibold">Opening</div>
-              <div class="fw-bold">DR {{ totals.opening_debit|floatformat:2 }} / CR {{ totals.opening_credit|floatformat:2 }}</div>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="p-3 bg-white rounded" style="box-shadow: var(--shadow); border-left: 4px solid var(--success-color);">
-              <div class="text-muted small fw-semibold">Period</div>
-              <div class="fw-bold">DR {{ totals.period_debit|floatformat:2 }} / CR {{ totals.period_credit|floatformat:2 }}</div>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="p-3 bg-white rounded" style="box-shadow: var(--shadow); border-left: 4px solid var(--danger-color);">
-              <div class="text-muted small fw-semibold">Closing</div>
-              <div class="fw-bold">DR {{ totals.closing_debit|floatformat:2 }} / CR {{ totals.closing_credit|floatformat:2 }}</div>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="p-3 bg-white rounded" style="box-shadow: var(--shadow); border-left: 4px solid #6b7280;">
-              <div class="text-muted small fw-semibold">Rows</div>
-              <div class="fw-bold">{{ rows|length }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card-body">
-        {% if db_not_ready %}
-          <div class="alert alert-warning no-print mb-3">
-            Ledger database tables are not ready yet. Run <code>python manage.py migrate</code> once, then refresh this report.
-          </div>
-        {% endif %}
-        {% if rows %}
-          <div class="table-responsive">
-            <table class="table table-striped align-middle">
-              <thead class="table-dark">
-                <tr>
-                  <th style="white-space:nowrap;">Code</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th class="text-end">Opening DR</th>
-                  <th class="text-end">Opening CR</th>
-                  <th class="text-end">Period DR</th>
-                  <th class="text-end">Period CR</th>
-                  <th class="text-end">Closing DR</th>
-                  <th class="text-end">Closing CR</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for r in rows %}
-                  <tr>
-                    <td class="fw-bold">{{ r.code }}</td>
-                    <td>{{ r.name }}</td>
-                    <td class="text-muted">{{ r.account_type }}</td>
-                    <td class="text-end">{{ r.opening_debit|floatformat:2 }}</td>
-                    <td class="text-end">{{ r.opening_credit|floatformat:2 }}</td>
-                    <td class="text-end">{{ r.debit|floatformat:2 }}</td>
-                    <td class="text-end">{{ r.credit|floatformat:2 }}</td>
-                    <td class="text-end">{{ r.closing_debit|floatformat:2 }}</td>
-                    <td class="text-end">{{ r.closing_credit|floatformat:2 }}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-              <tfoot>
-                <tr class="fw-bold">
-                  <td colspan="3" class="text-end">Totals</td>
-                  <td class="text-end">{{ totals.opening_debit|floatformat:2 }}</td>
-                  <td class="text-end">{{ totals.opening_credit|floatformat:2 }}</td>
-                  <td class="text-end">{{ totals.period_debit|floatformat:2 }}</td>
-                  <td class="text-end">{{ totals.period_credit|floatformat:2 }}</td>
-                  <td class="text-end">{{ totals.closing_debit|floatformat:2 }}</td>
-                  <td class="text-end">{{ totals.closing_credit|floatformat:2 }}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        {% else %}
-          <div class="p-4 rounded border" style="background: #0b1220; border-color: #172028;">
-            <h5 class="mb-2">No trial balance rows yet</h5>
-            <div class="text-muted">
-              ERP Trial Balance pulls data from the enterprise ledger (GL vouchers). If you are seeing an empty report,
-              first create a few vouchers/entries, then re-run this report.
-            </div>
-            <div class="mt-3 d-flex gap-2 flex-wrap no-print">
-              <a class="btn btn-primary-small" href="{% url 'commerce:add_order' %}">Create Order</a>
-              <a class="btn btn-primary-small" href="{% url 'commerce:sales_order_list' %}">Sales Orders</a>
-              <a class="btn btn-dark-small" href="{% url 'accounts:ledger_list' %}">Accounts Ledger</a>
-            </div>
-          </div>
-        {% endif %}
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-brand-outline" href="?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}&format=json" target="_blank">
+          <i class="bi bi-code-slash me-1"></i>JSON API
+        </a>
+        <a class="btn btn-brand-outline" href="?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}&download=csv">
+          <i class="bi bi-file-earmark-excel me-1"></i><i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV</a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#trialBalanceTable" data-export-name="erp_trial_balance">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#trialBalanceTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
-  </div>
-{% endblock %}
 
-{% block extra_js %}
-  <script>
-    function copyReportLink() {
-      const url = window.location.href;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(() => alert('Link copied'));
-        return;
-      }
-      window.prompt('Copy link:', url);
-    }
-  </script>
+    <div class="ds-card-body p-0">
+      <!-- KPI Metrics Grid -->
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Opening Debit / Credit</div>
+          <div class="value text-primary">₹{{ totals.opening_debit|floatformat:2 }}</div>
+          <div class="text-muted small">Cr: ₹{{ totals.opening_credit|floatformat:2 }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Period Debits</div>
+          <div class="value text-danger">₹{{ totals.period_debit|floatformat:2 }}</div>
+          <div class="text-muted small">Total Debit Entries</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Period Credits</div>
+          <div class="value text-success">₹{{ totals.period_credit|floatformat:2 }}</div>
+          <div class="text-muted small">Total Credit Entries</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Closing Net Position</div>
+          <div class="value fw-bold text-purple">₹{{ totals.closing_debit|floatformat:2 }}</div>
+          <div class="text-muted small">Closing Cr: ₹{{ totals.closing_credit|floatformat:2 }}</div>
+        </div>
+      </div>
+
+      <!-- Date Filter Bar -->
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="tbFrom">From</label>
+          <input id="tbFrom" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="tbTo">To</label>
+          <input id="tbTo" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-brand" type="submit">
+            <i class="bi bi-funnel me-1"></i>Apply</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:erp_trial_balance' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      {% if warning %}
+        <div class="alert alert-warning m-3">{{ warning }}</div>
+      {% endif %}
+
+      <!-- Trial Balance Table -->
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="trialBalanceTable" data-master-list data-page-size="25">
+          <thead>
+            <tr>
+              <th style="min-width:100px;">Code</th>
+              <th style="min-width:200px;">Account Name</th>
+              <th style="min-width:110px;">Type</th>
+              <th class="text-end" style="min-width:110px;">Op Debit</th>
+              <th class="text-end" style="min-width:110px;">Op Credit</th>
+              <th class="text-end" style="min-width:110px;">Period Dr</th>
+              <th class="text-end" style="min-width:110px;">Period Cr</th>
+              <th class="text-end" style="min-width:110px;">Closing Dr</th>
+              <th class="text-end" style="min-width:110px;">Closing Cr</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+            <tr>
+              <td><span class="badge bg-light text-dark font-monospace">{{ r.code }}</span></td>
+              <td class="fw-semibold">{{ r.name }}</td>
+              <td><span class="badge bg-secondary">{{ r.account_type|title }}</span></td>
+              <td class="text-end">{{ r.opening_debit|floatformat:2 }}</td>
+              <td class="text-end">{{ r.opening_credit|floatformat:2 }}</td>
+              <td class="text-end text-danger">{{ r.period_debit|floatformat:2 }}</td>
+              <td class="text-end text-success">{{ r.period_credit|floatformat:2 }}</td>
+              <td class="text-end fw-bold">{{ r.closing_debit|floatformat:2 }}</td>
+              <td class="text-end fw-bold">{{ r.closing_credit|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="9" class="text-center py-4 text-muted">No ledger balances recorded for this period.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% if rows %}
+          <tfoot class="table-light fw-bold">
+            <tr>
+              <td colspan="3" class="text-end">Verification Totals:</td>
+              <td class="text-end">{{ totals.opening_debit|floatformat:2 }}</td>
+              <td class="text-end">{{ totals.opening_credit|floatformat:2 }}</td>
+              <td class="text-end text-danger">{{ totals.period_debit|floatformat:2 }}</td>
+              <td class="text-end text-success">{{ totals.period_credit|floatformat:2 }}</td>
+              <td class="text-end">{{ totals.closing_debit|floatformat:2 }}</td>
+              <td class="text-end">{{ totals.closing_credit|floatformat:2 }}</td>
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end p-3" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
+  </div>
+</div>
 {% endblock %}

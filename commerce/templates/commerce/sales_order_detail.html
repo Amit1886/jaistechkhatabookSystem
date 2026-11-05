@@ -11,7 +11,7 @@
     <div class="d-flex gap-2 flex-wrap">
       <a href="{% url 'commerce:sales_order_list' %}" class="btn btn-outline-secondary">Back to Sales Orders</a>
       {% url 'commerce:download_invoice' order.id as order_pdf_url %}
-      <a href="{{ order_pdf_url }}" class="btn btn-outline-primary">Download PDF</a>
+      <a href="{{ order_pdf_url }}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i>Download PDF</a>
       {% include "core/includes/document_action_bar.html" with doc_title="Sales Order" doc_pdf_url=order_pdf_url doc_pdf_inline_url=order_pdf_url|add:"?inline=1" %}
       {% if order.storefront_order %}
         <a href="{% url 'store-track' order.storefront_order.vendor.subdomain order.storefront_order.public_token %}"

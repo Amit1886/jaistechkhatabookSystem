@@ -1,59 +1,80 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}{{ checklist.title }} - Checklist - Billentra{% endblock %}
 
-{% block title %}Checklist{% endblock %}
-
-{% block pc_actions %}
-  <a href="{% url 'reports:checklist_list' %}" class="btn btn-outline-light btn-sm fw-bold">Back</a>
-{% endblock %}
-
-{% block pc_content %}
-  <div class="unified-section">
-    <h4 style="margin:0 0 6px 0; font-weight:900;">{{ checklist.title }}</h4>
-    {% if checklist.notes %}
-      <div class="unified-muted">{{ checklist.notes }}</div>
-    {% endif %}
-  </div>
-
-  <div class="unified-section">
-    <h5 class="mb-2">Add Item</h5>
-    <form method="post" class="row g-2 align-items-end">
-      {% csrf_token %}
-      <div class="col-md-8">{{ item_form.text }}</div>
-      <div class="col-md-4">
-        <button class="btn unified-btn-primary" type="submit">Add</button>
+{% block content %}
+<div class="container-fluid py-2 ds-page">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>{{ checklist.title }}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Due: {{ checklist.due_date|date:"d M Y"|default:"No due date" }} • Status: <span class="badge bg-secondary">{{ checklist.status|title }}</span>
+        </div>
       </div>
-    </form>
-  </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'reports:checklist_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Back to Checklists
+        </a>
+      </div>
+    </div>
 
-  <div class="unified-section">
-    <h5 class="mb-2">Items</h5>
-    <div class="unified-table-wrap">
-      <table class="table unified-table">
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th class="text-end">Status</th>
-            <th class="text-end">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for it in items %}
-            <tr>
-              <td>{% if it.is_done %}<s>{{ it.text }}</s>{% else %}{{ it.text }}{% endif %}</td>
-              <td class="text-end">{% if it.is_done %}<span class="badge bg-success">Done</span>{% else %}<span class="badge bg-warning text-dark">Open</span>{% endif %}</td>
-              <td class="text-end">
-                <form method="post" action="{% url 'reports:checklist_item_toggle' checklist.id it.id %}">
-                  {% csrf_token %}
-                  <button class="btn unified-btn-outline" type="submit">{% if it.is_done %}Mark Open{% else %}Mark Done{% endif %}</button>
-                </form>
-              </td>
-            </tr>
+    <div class="ds-card-body p-0">
+      {% if checklist.notes %}
+      <div class="p-3 bg-light border-bottom">
+        <div class="small text-muted">{{ checklist.notes }}</div>
+      </div>
+      {% endif %}
+
+      <!-- Add Item Form -->
+      <div class="p-3 border-bottom">
+        <h6 class="fw-bold mb-2"><i class="bi bi-plus-lg me-1"></i>Add Checklist Task</h6>
+        <form method="post" class="row g-2 align-items-end">
+          {% csrf_token %}
+          <div class="col-md-9">
+            {{ item_form.title }}
+          </div>
+          <div class="col-md-3">
+            <button class="btn btn-brand w-100" type="submit">
+              <i class="bi bi-plus-circle me-1"></i>Add Task
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Checklist Items -->
+      <div class="p-3">
+        <h6 class="fw-bold mb-3">Tasks Register</h6>
+        <div class="list-group">
+          {% for item in items %}
+          <div class="list-group-item d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+              <form method="post" action="{% url 'reports:checklist_item_toggle' checklist.id item.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm {% if item.is_done %}btn-success{% else %}btn-outline-secondary{% endif %}" title="Toggle status">
+                  <i class="bi {% if item.is_done %}bi-check-circle-fill{% else %}bi-circle{% endif %}"></i>
+                </button>
+              </form>
+              <div>
+                <span class="{% if item.is_done %}text-decoration-line-through text-muted{% else %}fw-semibold{% endif %}">
+                  {{ item.title }}
+                </span>
+                {% if item.notes %}
+                  <div class="small text-muted">{{ item.notes }}</div>
+                {% endif %}
+              </div>
+            </div>
+            <div>
+              <span class="badge {% if item.is_done %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                {% if item.is_done %}DONE{% else %}PENDING{% endif %}
+              </span>
+            </div>
+          </div>
           {% empty %}
-            <tr><td colspan="3" class="text-center text-muted py-4">No items yet.</td></tr>
+          <div class="text-center py-4 text-muted">No task items added yet. Use the form above to add checklist tasks.</div>
           {% endfor %}
-        </tbody>
-      </table>
+        </div>
+      </div>
     </div>
   </div>
+</div>
 {% endblock %}
-

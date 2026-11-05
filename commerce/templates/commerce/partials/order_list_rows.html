@@ -1,48 +1,54 @@
 {% for o in orders %}
 <tr>
-  <td>#{{ o.id }}</td>
+  <td><a href="{% url 'commerce:order_detail' o.id %}" class="fw-semibold text-decoration-none">#{{ o.id }}</a></td>
   <td class="fw-semibold">
-    {{ o.party.name }}
+    {% if o.party %}
+      <a href="{% url 'khataapp:party_view' o.party.id %}" class="text-decoration-none text-dark fw-semibold">
+        <i class="bi bi-person me-1 text-muted"></i>{{ o.party.name }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
     {% if o.order_source %}
       <div class="text-muted small">{{ o.order_source }}</div>
     {% endif %}
   </td>
   <td>
     {% if o.order_type|upper == "SALE" %}
-      <span class="badge bg-success">Sale</span>
+      <span class="ds-badge ds-badge-purple">Sale</span>
     {% else %}
-      <span class="badge bg-warning text-dark">Purchase</span>
+      <span class="ds-badge ds-badge-warning">Purchase</span>
     {% endif %}
   </td>
   <td>
     {% if o.status|lower == "accepted" %}
-      <span class="badge bg-success">Accepted</span>
+      <span class="ds-badge ds-badge-success">Accepted</span>
     {% elif o.status|lower == "partial" %}
-      <span class="badge bg-warning text-dark">Partial</span>
+      <span class="ds-badge ds-badge-warning">Partial</span>
     {% elif o.status|lower == "pending" %}
-      <span class="badge bg-warning text-dark">Pending</span>
+      <span class="ds-badge ds-badge-warning">Pending</span>
     {% elif o.status|lower == "completed" %}
-      <span class="badge bg-success">Completed</span>
+      <span class="ds-badge ds-badge-success">Completed</span>
     {% elif o.status|lower == "rejected" %}
-      <span class="badge bg-danger">Rejected</span>
+      <span class="ds-badge ds-badge-danger">Rejected</span>
     {% else %}
-      <span class="badge bg-secondary">{{ o.status }}</span>
+      <span class="ds-badge ds-badge-muted">{{ o.status }}</span>
     {% endif %}
   </td>
   <td class="text-end fw-bold">{{ o.list_total|default:o.items_subtotal|default:0 }}</td>
   <td>{{ o.created_at|date:"d M Y" }}</td>
   <td class="text-end">
     <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
+      <button type="button" class="btn btn-sm btn-brand-outline dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
       <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:view_order' o.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:order_detail' o.id %}">Details</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:sales_voucher_create' %}?order_id={{ o.id }}">Create Voucher</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:add_invoice' %}?order={{ o.id }}">Create Invoice</a></li>
+        <li><a class="dropdown-item" href="{% url 'commerce:view_order' o.id %}"><i class="bi bi-eye me-2 text-primary"></i>View Order</a></li>
+        <li><a class="dropdown-item" href="{% url 'commerce:order_detail' o.id %}"><i class="bi bi-card-checklist me-2 text-secondary"></i>Full Details</a></li>
+        <li><a class="dropdown-item" href="{% url 'commerce:sales_voucher_create' %}?order_id={{ o.id }}"><i class="bi bi-file-earmark-plus me-2 text-info"></i>Create Voucher</a></li>
+        <li><a class="dropdown-item" href="{% url 'commerce:add_invoice' %}?order={{ o.id }}"><i class="bi bi-receipt me-2 text-success"></i>Create Invoice</a></li>
         <li><hr class="dropdown-divider"></li>
         {% if o.status|lower == "pending" %}
-          <li><a class="dropdown-item text-success" href="{% url 'commerce:order_action' o.id 'accept' %}">Accept</a></li>
-          <li><a class="dropdown-item text-danger" href="{% url 'commerce:order_action' o.id 'reject' %}">Reject</a></li>
+          <li><a class="dropdown-item text-success" href="{% url 'commerce:order_action' o.id 'accept' %}"><i class="bi bi-check-circle me-2"></i>Accept Order</a></li>
+          <li><a class="dropdown-item text-danger" href="{% url 'commerce:order_action' o.id 'reject' %}"><i class="bi bi-x-circle me-2"></i>Reject Order</a></li>
         {% endif %}
       </ul>
     </div>

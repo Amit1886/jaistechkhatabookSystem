@@ -1,98 +1,81 @@
-{% extends "accounts/base.html" %}
+{% extends "base.html" %}
 {% load static %}
 
-{% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/modern-app.css' %}">
-{% endblock %}
-
 {% block content %}
-  <div class="container-fluid ledger-container">
-    <div class="card">
-      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          <h3 class="mb-0">Ledger</h3>
-          <div class="text-muted small">
-            {% if party %}Party: <strong>{{ party.name }}</strong>{% else %}Select a party to view entries{% endif %}
-          </div>
+<div class="container-fluid py-2 ds-page ">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Ledger</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          {% if party %}Party: <strong>{{ party.name }}</strong>{% else %}Select a party to view entries{% endif %}
         </div>
-        <div class="d-flex gap-2 flex-wrap">
-          {% if party %}
-            <a class="btn btn-primary-small" href="{{ pdf_download_url }}">Download PDF</a>
-            <a class="btn btn-dark-small" href="{{ pdf_print_url }}" target="_blank">Print PDF</a>
-            <button type="button" id="printLedgerBtn" class="btn btn-dark-small">Print Page</button>
-            <button type="button" id="shareLedgerBtn" class="btn btn-dark-small">Share</button>
-            {% if whatsapp_url %}
-              <a class="btn btn-primary-small" href="{{ whatsapp_url }}" target="_blank">WhatsApp</a>
-            {% endif %}
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        {% if party %}
+          <a class="btn btn-brand" href="{{ pdf_download_url }}"><i class="bi bi-download me-1"></i>Download PDF</a>
+          <a class="btn btn-brand-outline" href="{{ pdf_print_url }}" target="_blank"><i class="bi bi-printer me-1"></i>Print PDF</a>
+          <button type="button" id="printLedgerBtn" class="btn btn-brand-outline"><i class="bi bi-printer me-1"></i>Print Page</button>
+          <button type="button" id="shareLedgerBtn" class="btn btn-brand-outline"><i class="bi bi-share me-1"></i>Share</button>
+          {% if whatsapp_url %}
+            <a class="btn btn-brand-outline" href="{{ whatsapp_url }}" target="_blank">WhatsApp</a>
           {% endif %}
-          <a class="btn btn-primary-small" href="{% url 'accounts:ledger_ui' %}?{% if selected_party %}party={{ selected_party }}&{% endif %}{% if from_date %}from_date={{ from_date }}&{% endif %}{% if to_date %}to_date={{ to_date }}&{% endif %}{% if invoice %}invoice={{ invoice }}&{% endif %}">Ledger UI</a>
-          <a class="btn btn-dark-small" href="{% url 'accounts:dashboard' %}">Back</a>
+        {% endif %}
+        <a class="btn btn-brand-outline" href="{% url 'accounts:ledger_ui' %}?{% if selected_party %}party={{ selected_party }}&{% endif %}{% if from_date %}from_date={{ from_date }}&{% endif %}{% if to_date %}to_date={{ to_date }}&{% endif %}{% if invoice %}invoice={{ invoice }}&{% endif %}">Ledger UI</a>
+        <a class="btn btn-brand-outline" href="{% url 'accounts:dashboard' %}">Back</a>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <form method="GET" class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="ledgerParty">Party</label>
+          <select id="ledgerParty" name="party" class="form-select">
+            <option value="">All Parties</option>
+            {% for p in parties %}
+              <option value="{{ p.id }}" {% if selected_party == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="ledgerFrom">From</label>
+          <input id="ledgerFrom" type="date" name="from_date" class="form-control" value="{{ from_date }}">
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="ledgerTo">To</label>
+          <input id="ledgerTo" type="date" name="to_date" class="form-control" value="{{ to_date }}">
+        </div>
+        <div style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="ledgerInvoice">Invoice</label>
+          <input id="ledgerInvoice" type="text" name="invoice" value="{{ invoice }}" class="form-control" placeholder="Invoice #">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'accounts:ledger_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Total Debit</div>
+          <div class="value text-danger">₹{{ totals.total_debit|floatformat:2 }}</div>
+          <div class="text-muted small">Period Debit Entries</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Credit</div>
+          <div class="value text-success">₹{{ totals.total_credit|floatformat:2 }}</div>
+          <div class="text-muted small">Period Credit Entries</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Closing Balance</div>
+          <div class="value fw-bold text-primary">₹{{ closing_balance_abs|default:closing_balance|floatformat:2 }}{% if closing_balance_kind %}<span class="small text-muted ms-1">({{ closing_balance_kind }})</span>{% endif %}</div>
+          <div class="text-muted small">Net Position</div>
         </div>
       </div>
 
-      <div class="card-body">
-        <form method="GET" class="row g-2 align-items-end">
-          <div class="col-md-4">
-            <label class="form-label small text-muted mb-1">Party</label>
-            <select name="party" class="form-control form-control-sm">
-              <option value="">All Parties</option>
-              {% for p in parties %}
-                <option value="{{ p.id }}" {% if selected_party == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="col-md-2">
-            <label class="form-label small text-muted mb-1">From</label>
-            <input type="date" name="from_date" class="form-control form-control-sm" value="{{ from_date }}">
-          </div>
-
-          <div class="col-md-2">
-            <label class="form-label small text-muted mb-1">To</label>
-            <input type="date" name="to_date" class="form-control form-control-sm" value="{{ to_date }}">
-          </div>
-
-          <div class="col-md-2">
-            <label class="form-label small text-muted mb-1">Invoice</label>
-            <input type="text" name="invoice" value="{{ invoice }}" class="form-control form-control-sm" placeholder="Invoice #">
-          </div>
-
-          <div class="col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-primary-small w-100">Apply</button>
-            <a href="{% url 'accounts:ledger_list' %}" class="btn btn-dark-small w-100">Reset</a>
-          </div>
-        </form>
-      </div>
-
-      <div class="card-body" style="background: linear-gradient(135deg, #f3f4f6, #e5e7eb);">
-        <div class="row g-2">
-          <div class="col-md-4">
-            <div class="text-center p-3 bg-white rounded" style="box-shadow: var(--shadow); border-left: 4px solid var(--danger-color);">
-              <div class="text-muted mb-1 fw-semibold">Total Debit</div>
-              <div class="text-danger" style="font-size: 1.6rem; font-weight: 800;">{{ totals.total_debit|floatformat:2 }}</div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="text-center p-3 bg-white rounded" style="box-shadow: var(--shadow); border-left: 4px solid var(--success-color);">
-              <div class="text-muted mb-1 fw-semibold">Total Credit</div>
-              <div class="text-success" style="font-size: 1.6rem; font-weight: 800;">{{ totals.total_credit|floatformat:2 }}</div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="text-center p-3 bg-white rounded" style="box-shadow: var(--shadow); border-left: 4px solid var(--primary-color);">
-              <div class="text-muted mb-1 fw-semibold">Closing Balance</div>
-              <div class="text-primary" style="font-size: 1.6rem; font-weight: 800;">
-                {{ closing_balance_abs|default:closing_balance|floatformat:2 }}
-                {% if closing_balance_kind %}<span class="small text-muted">{{ closing_balance_kind }}</span>{% endif %}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card-body">
+      <div class="px-3 pb-3">
         <div class="table-responsive">
-          <table class="table table-dark table-striped align-middle">
+          <table class="table ds-table">
             <thead>
               <tr>
                 <th>Date</th>
@@ -112,23 +95,23 @@
                   <td>{{ e.party.name }}</td>
                   <td>
                     {% if e.txn_type == "debit" %}
-                      <span class="tag tag-debit">Debit</span>
+                      <span class="badge bg-danger-subtle text-danger">Debit</span>
                     {% else %}
-                      <span class="tag tag-credit">Credit</span>
+                      <span class="badge bg-success-subtle text-success">Credit</span>
                     {% endif %}
                   </td>
                   <td>{% if e.invoice_no %}{{ e.invoice_no }}{% else %}-{% endif %}</td>
                   <td>{% firstof e.description e.notes "-" %}</td>
-                  <td class="text-end">{% if e.debit %}{{ e.debit|floatformat:2 }}{% else %}-{% endif %}</td>
-                  <td class="text-end">{% if e.credit %}{{ e.credit|floatformat:2 }}{% else %}-{% endif %}</td>
-                  <td class="text-end">
+                  <td class="text-end">{% if e.debit %}₹{{ e.debit|floatformat:2 }}{% else %}-{% endif %}</td>
+                  <td class="text-end">{% if e.credit %}₹{{ e.credit|floatformat:2 }}{% else %}-{% endif %}</td>
+                  <td class="text-end {% if e.balance and e.balance < 0 %}text-danger{% elif e.balance and e.balance > 0 %}text-success{% endif %}">
                     {% if e.balance or e.balance == 0 %}
                       {% if e.balance < 0 %}
-                        {{ e.balance|floatformat:2|slice:"1:" }} DR
+                        ₹{{ e.balance|floatformat:2|slice:"1:" }} DR
                       {% elif e.balance > 0 %}
-                        {{ e.balance|floatformat:2 }} CR
+                        ₹{{ e.balance|floatformat:2 }} CR
                       {% else %}
-                        0.00
+                        ₹0.00
                       {% endif %}
                     {% else %}
                       -
@@ -153,9 +136,7 @@
                 </li>
               {% endif %}
 
-              <li class="page-item disabled">
-                <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-              </li>
+              <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
 
               {% if page_obj.has_next %}
                 <li class="page-item">
@@ -167,51 +148,52 @@
         {% endif %}
       </div>
     </div>
+  </div>
 
-    {% if not selected_party %}
-      <div class="card mt-3">
-        <div class="card-header">
-          <h4 class="mb-0">Party Balances</h4>
-          <div class="text-muted small">Quick jump (Busy/Tally style)</div>
+  {% if not selected_party %}
+    <div class="ds-card mt-3">
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <h3>Party Balances</h3>
+          <div class="ds-toolbar-subtitle text-muted small">Quick jump summary</div>
         </div>
-        <div class="card-body">
-          <div class="row g-3">
-            {% for card in party_cards %}
-              <div class="col-lg-4 col-md-6">
-                <div class="p-3 rounded border ledger-party-card">
-                  <div class="d-flex justify-content-between align-items-center">
+      </div>
+      <div class="ds-card-body">
+        <div class="row g-3">
+          {% for card in party_cards %}
+            <div class="col-lg-4 col-md-6">
+              <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
                     <div class="fw-bold">{{ card.party.name }}</div>
-                    <div class="badge bg-light text-dark">Bal: {{ card.balance|floatformat:2 }}</div>
+                    <span class="badge bg-light text-dark">Bal: ₹{{ card.balance|floatformat:2 }}</span>
                   </div>
-                  <div class="ledger-party-card-muted small mt-1">
-                    DR: {{ card.total_debit|floatformat:2 }} &bull; CR: {{ card.total_credit|floatformat:2 }}
-                  </div>
-                  <div class="mt-2 ledger-party-card-recent">
-                    {% if card.recent %}
-                      {% for e in card.recent %}
-                        <div class="d-flex justify-content-between small ledger-party-card-row">
-                          <div>{{ e.date|date:"d M" }} &bull; {{ e.txn_type|upper }}</div>
-                          <div>{% if e.txn_type == "credit" %}+{% else %}-{% endif %}{{ e.amount|floatformat:2 }}</div>
-                        </div>
-                      {% endfor %}
-                    {% else %}
-                      <div class="ledger-party-card-muted small py-2">No recent entries</div>
-                    {% endif %}
-                  </div>
-                  <div class="d-flex justify-content-between mt-3">
-                    <a href="{% url 'accounts:ledger_list' %}?party={{ card.party.id }}" class="btn btn-primary-small">Open</a>
-                    <a href="{% url 'accounts:party_ledger' card.party.id %}" class="btn btn-dark-small">Statement</a>
+                  <div class="small text-muted">DR: ₹{{ card.total_debit|floatformat:2 }} · CR: ₹{{ card.total_credit|floatformat:2 }}</div>
+                  {% if card.recent %}
+                    {% for e in card.recent %}
+                      <div class="d-flex justify-content-between small mt-2">
+                        <span class="text-muted">{{ e.date|date:"d M" }} · {{ e.txn_type|upper }}</span>
+                        <span>{% if e.txn_type == "credit" %}+{% else %}-{% endif %}₹{{ e.amount|floatformat:2 }}</span>
+                      </div>
+                    {% endfor %}
+                  {% else %}
+                    <div class="small text-muted mt-2">No recent entries</div>
+                  {% endif %}
+                  <div class="d-flex gap-2 mt-3">
+                    <a href="{% url 'accounts:ledger_list' %}?party={{ card.party.id }}" class="btn btn-brand btn-sm">Open</a>
+                    <a href="{% url 'accounts:party_ledger' card.party.id %}" class="btn btn-brand-outline btn-sm">Statement</a>
                   </div>
                 </div>
               </div>
-            {% empty %}
-              <div class="text-muted">No parties found.</div>
-            {% endfor %}
-          </div>
+            </div>
+          {% empty %}
+            <div class="text-muted">No parties found.</div>
+          {% endfor %}
         </div>
       </div>
-    {% endif %}
-  </div>
+    </div>
+  {% endif %}
+</div>
 {% endblock %}
 
 <script>

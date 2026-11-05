@@ -69,6 +69,11 @@
           </ul>
         </div>
       </div>
+      <div class="reel-topbar-actions">
+        <button type="button" class="btn btn-sm btn-outline-light" id="saveAsTemplateBtn" title="Save current canvas and timeline as a reusable template">
+          <i class="bi bi-bookmark-plus me-1"></i>Save as Template
+        </button>
+      </div>
 
       <div class="reel-topbar-center">
         <!-- Canvas Viewport Controls -->
@@ -94,6 +99,21 @@
       </div>
 
       <div class="reel-topbar-right">
+        <!-- Persistent Beginner vs Advanced Mode Toggle (Section 3.B) -->
+        <div class="mode-toggle-group" id="studioModeSelector">
+          <button type="button" class="btn btn-sm btn-mode-toggle active" id="beginnerModeBtn" data-mode="beginner" title="Simple Canva-style Step-by-Step Creation">
+            <i class="bi bi-magic me-1"></i>Beginner
+          </button>
+          <button type="button" class="btn btn-sm btn-mode-toggle" id="advancedModeBtn" data-mode="advanced" title="Professional Multitrack & Keyframe Video Timeline">
+            <i class="bi bi-sliders2 me-1"></i>Advanced
+          </button>
+        </div>
+
+        <!-- Phase 12: AI Prompt-to-Video Wizard -->
+        <button type="button" class="btn btn-sm btn-gradient-primary fw-bold" id="aiVideoWizardBtn" data-bs-toggle="modal" data-bs-target="#aiVideoWizardModal" title="AI Video Creation Wizard">
+          <i class="bi bi-stars me-1 text-warning"></i>AI Studio Wizard
+        </button>
+
         <!-- Quick Create Mode Button (Under 2 Min) -->
         <button type="button" class="btn btn-sm btn-gradient-warning" id="quickCreateModeBtn" data-bs-toggle="modal" data-bs-target="#quickCreateModal" title="Quick Create Reel (Under 2 Min)">
           <i class="bi bi-lightning-charge-fill me-1"></i>Quick Create
@@ -107,6 +127,9 @@
           </span>
         </div>
 
+        <button type="button" class="btn btn-sm btn-ghost" id="showShortcutsBtn" data-bs-toggle="modal" data-bs-target="#shortcutGuideModal" title="Keyboard Shortcuts Guide (?)">
+          <i class="bi bi-keyboard"></i>
+        </button>
         <button type="button" class="btn btn-sm btn-ghost" id="saveReelBtn" title="Save Project (Ctrl+S)">
           <i class="bi bi-cloud-arrow-up me-1"></i>Save
         </button>
@@ -120,9 +143,15 @@
     </header>
 
     <!-- Studio Workspace -->
-    <div class="reel-workspace">
+    <div class="reel-workspace" id="reelWorkspace">
       <!-- Left Drawer Tabs Navigation & Panel -->
-      <aside class="reel-left-drawer">
+      <aside class="reel-left-drawer" id="leftDrawerPanel">
+        <div class="panel-header-bar d-flex justify-content-between align-items-center px-3 py-1 border-bottom border-secondary" style="background:#0c1220; font-size:11px;">
+          <span class="fw-bold text-muted text-uppercase tracking-wider"><i class="bi bi-grid-fill me-1 text-primary"></i>Creative Tools</span>
+          <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1" id="toggleLeftDrawerBtn" title="Collapse Left Panel (Ctrl+[)">
+            <i class="bi bi-chevron-bar-left"></i>
+          </button>
+        </div>
         <nav class="drawer-tabs">
           <button type="button" class="drawer-tab active" data-tab="media" title="Media & Uploads">
             <i class="bi bi-images"></i><span>Media</span>
@@ -188,9 +217,28 @@
             </div>
             <input type="file" id="fileInput" multiple accept="image/*,video/*,audio/*" style="display:none">
 
-            <div class="section-heading d-flex justify-content-between align-items-center mt-3 mb-2">
-              <span>Uploaded Media</span>
-              <span class="badge bg-dark text-muted" id="mediaCount">0</span>
+            <div class="media-toolbar mt-3 mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-light" style="font-size: 12px;"><i class="bi bi-collection me-1 text-primary"></i>Media Library</span>
+                <span class="badge bg-dark text-muted" id="mediaCount">0</span>
+              </div>
+              <div class="input-group input-group-sm mb-2">
+                <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" id="mediaSearchInput" class="form-control bg-dark border-secondary text-light form-control-sm" placeholder="Filter media assets...">
+              </div>
+              <div class="d-flex gap-1 mb-2">
+                <button type="button" class="btn btn-xs btn-outline-secondary active media-filter-btn" data-type="all">All</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary media-filter-btn" data-type="video"><i class="bi bi-camera-video me-1"></i>Video</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary media-filter-btn" data-type="image"><i class="bi bi-image me-1"></i>Image</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary media-filter-btn" data-type="audio"><i class="bi bi-music-note me-1"></i>Audio</button>
+              </div>
+              <div class="media-bulk-bar d-flex justify-content-between align-items-center p-1 rounded border border-secondary mb-2" id="mediaBulkBar" style="display:none !important; background: rgba(30,41,59,0.85); font-size:11px;">
+                <span id="mediaSelectedCount" class="text-info ps-1 font-monospace">0 selected</span>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-xs btn-outline-light py-0" id="mediaSelectAllBtn">Select All</button>
+                  <button type="button" class="btn btn-xs btn-outline-danger py-0" id="mediaBulkDeleteBtn"><i class="bi bi-trash me-1"></i>Delete</button>
+                </div>
+              </div>
             </div>
             <div id="mediaList" class="media-items-grid"></div>
 
@@ -213,11 +261,48 @@
             </div>
           </div>
 
-          <!-- 2. TEMPLATES TAB -->
+          <!-- 2. TEMPLATES TAB (Ready-Made Canva-Like Searchable Gallery) -->
           <div class="tool-section" id="templatesTab" style="display:none">
-            <div class="section-heading mb-2">Pre-Built Reel Templates</div>
-            <p class="section-help">Apply a designer template to jumpstart your video with ready-made scenes, text, and animations.</p>
-            <div id="templatesList" class="d-flex flex-column gap-2"></div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="section-heading mb-0"><i class="bi bi-collection-play text-warning me-1"></i>Template Library</span>
+              <span class="badge bg-secondary" id="tplCountBadge">0</span>
+            </div>
+            <p class="section-help mb-2">Choose from 14+ ready-made business & retail templates. Instantly personalized with your product data.</p>
+            
+            <!-- Search Input -->
+            <div class="search-input-wrap mb-2">
+              <i class="bi bi-search"></i>
+              <input type="text" id="tplSearchInput" class="inspector-input w-100" placeholder="Search templates (e.g. Festival, Wholesale, Food)...">
+            </div>
+
+            <!-- Aspect Filter & Sort -->
+            <div class="d-flex gap-1 mb-2">
+              <select id="tplAspectFilter" class="inspector-select flex-1" style="font-size:11px;">
+                <option value="all">All Formats</option>
+                <option value="9:16">9:16 (Reels/Shorts)</option>
+                <option value="16:9">16:9 (YouTube/Landscape)</option>
+                <option value="1:1">1:1 (Square Feed)</option>
+              </select>
+              <select id="tplSortSelect" class="inspector-select" style="font-size:11px; max-width:110px;">
+                <option value="popular">Popular</option>
+                <option value="newest">Newest</option>
+              </select>
+            </div>
+
+            <!-- Category Filter Pills Strip -->
+            <div class="template-category-strip mb-2" id="tplCategoryStrip">
+              <button type="button" class="tpl-cat-chip active" data-cat="all">All</button>
+              <button type="button" class="tpl-cat-chip" data-cat="festival_seasonal">Festivals</button>
+              <button type="button" class="tpl-cat-chip" data-cat="retail_wholesale">Retail & B2B</button>
+              <button type="button" class="tpl-cat-chip" data-cat="discount_clearance">Sales</button>
+              <button type="button" class="tpl-cat-chip" data-cat="whatsapp_status">Status</button>
+              <button type="button" class="tpl-cat-chip" data-cat="new_arrivals">New In</button>
+              <button type="button" class="tpl-cat-chip" data-cat="food_restaurant">Food</button>
+              <button type="button" class="tpl-cat-chip" data-cat="real_estate">Real Estate</button>
+              <button type="button" class="tpl-cat-chip" data-cat="testimonials">Reviews</button>
+            </div>
+
+            <div id="templatesList" class="d-flex flex-column gap-2 mt-2" style="max-height:550px; overflow-y:auto;"></div>
           </div>
 
           <!-- 3. TEXT TAB -->
@@ -499,12 +584,31 @@
               <i class="bi bi-search"></i>
               <input type="text" id="productSearch" class="inspector-input w-100" placeholder="Search by name, SKU, price...">
             </div>
+            <div id="productFieldPanel" class="p-2 mb-2 rounded border border-secondary" style="display:none">
+              <div class="small text-muted mb-1" id="productFieldTitle">Select product fields</div>
+              <div class="d-flex flex-wrap gap-2 small">
+                <label><input type="checkbox" value="image"> Image</label><label><input type="checkbox" value="name" checked> Name</label>
+                <label><input type="checkbox" value="price" checked> Price</label><label><input type="checkbox" value="description"> Description</label>
+                <label><input type="checkbox" value="sku"> SKU</label><label><input type="checkbox" value="category"> Category</label>
+                <label><input type="checkbox" value="stock"> Stock</label><label><input type="checkbox" value="unit"> Unit</label>
+                <label><input type="checkbox" value="hsn"> HSN</label><label><input type="checkbox" value="gst"> GST</label>
+              </div>
+              <button type="button" id="addSelectedProductFields" class="btn btn-xs btn-primary w-100 mt-2">Add selected fields to scene</button>
+            </div>
             <div id="productList" class="product-cards-list"></div>
           </div>
 
           <!-- 10. CRM TAB -->
           <div class="tool-section" id="crmTab" style="display:none">
             <div class="section-heading mb-2">CRM Contacts</div>
+            <div class="d-flex gap-1 mb-2" id="crmSourceTabs">
+              <button type="button" class="btn btn-xs btn-outline-info active" data-crm-source="lead">Leads</button>
+              <button type="button" class="btn btn-xs btn-outline-info" data-crm-source="party">Parties</button>
+              <button type="button" class="btn btn-xs btn-outline-info" data-crm-source="customer">Customers</button>
+            </div>
+            <input type="search" id="crmRecordSearch" class="inspector-input w-100 mb-2" placeholder="Search authorized CRM records">
+            <div id="crmRecordResults" class="contacts-list mb-3"></div>
+            <div class="section-heading mb-2">Linked to this project</div>
             <select class="inspector-select w-100 mb-2" id="contactTypeFilter">
               <option value="all">All Contacts</option>
               <option value="customer">Customers</option>
@@ -698,6 +802,12 @@
 
       <!-- Right Inspector Panel -->
       <aside class="reel-inspector" id="inspectorPanel">
+        <div class="panel-header-bar d-flex justify-content-between align-items-center px-3 py-1 border-bottom border-secondary" style="background:#0c1220; font-size:11px;">
+          <span class="fw-bold text-muted text-uppercase tracking-wider"><i class="bi bi-sliders me-1 text-info"></i>Properties</span>
+          <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1" id="toggleInspectorBtn" title="Collapse Inspector Panel (Ctrl+])">
+            <i class="bi bi-chevron-bar-right"></i>
+          </button>
+        </div>
         <!-- Dynamic Layer Inspector Container -->
         <div id="clipInspector"></div>
 
@@ -733,7 +843,7 @@
     </div>
 
     <!-- Bottom Timeline Shell with Scene Strip -->
-    <div class="reel-timeline-shell">
+    <div class="reel-timeline-shell" id="reelTimelineShell">
       <!-- 1. Scene Management Strip (Step 7) -->
       <div class="scene-ribbon-bar">
         <div class="scene-ribbon-label">
@@ -745,6 +855,11 @@
         <button type="button" class="btn-add-scene" id="addSceneBtn" title="Add New Scene">
           <i class="bi bi-plus-lg"></i> <span>Scene</span>
         </button>
+        <div class="ms-auto pe-2">
+          <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" id="toggleTimelineShellBtn" title="Minimize / Expand Timeline (Ctrl+T)">
+            <i class="bi bi-chevron-down" id="timelineCollapseIcon"></i>
+          </button>
+        </div>
       </div>
 
       <!-- 2. Timeline Toolbar -->
@@ -1006,6 +1121,139 @@
     </div>
   </div>
 
+  <!-- Phase 12: Prompt-to-Video AI Studio Wizard Modal -->
+  <div class="modal fade" id="aiVideoWizardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content text-white" style="background:#131B2E; border:1px solid #3B82F6; border-radius:18px;">
+        <div class="modal-header border-secondary pb-2">
+          <div class="d-flex align-items-center">
+            <span class="p-2 rounded bg-primary text-white me-2"><i class="bi bi-stars fs-5"></i></span>
+            <div>
+              <h5 class="modal-title fw-bold text-white mb-0">AI Video Studio Creation Wizard</h5>
+              <small class="text-info">Generate complete video sequences from Hindi/Hinglish/English prompts & ERP products</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="row g-4">
+            <!-- Left Config Column -->
+            <div class="col-lg-5 border-end border-secondary pe-lg-4">
+              <!-- Prompt Input -->
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-warning"><i class="bi bi-chat-quote-fill me-1"></i>Video Idea / Prompt (Hindi, Hinglish, English)</label>
+                <textarea id="aiWizPrompt" class="inspector-input w-100" rows="3" placeholder="e.g. Potato Chips ka 20-second Hindi promotional Reel banao, 10% discount ke saath."></textarea>
+                <div class="d-flex gap-1 mt-1 flex-wrap">
+                  <button type="button" class="badge bg-dark border border-secondary text-info text-decoration-none py-1 wiz-prompt-sample" data-sample="Potato Chips ka 15-second Hindi promotional Reel banao, 20% discount ke saath.">Hindi Promo</button>
+                  <button type="button" class="badge bg-dark border border-secondary text-info text-decoration-none py-1 wiz-prompt-sample" data-sample="Create a 15-second high energy flash sale video with WhatsApp ordering.">English Deal</button>
+                  <button type="button" class="badge bg-dark border border-secondary text-info text-decoration-none py-1 wiz-prompt-sample" data-sample="Diwali festival mega dhamaka offer reel banao with 30% off.">Hinglish Festival</button>
+                </div>
+              </div>
+
+              <!-- Product & Offer Selection -->
+              <div class="row g-2 mb-3">
+                <div class="col-md-7">
+                  <label class="form-label small fw-bold text-light"><i class="bi bi-box-seam me-1"></i>ERP Product (Optional)</label>
+                  <select id="aiWizProduct" class="inspector-select w-100">
+                    <option value="">-- Auto-detect from prompt --</option>
+                  </select>
+                </div>
+                <div class="col-md-5">
+                  <label class="form-label small fw-bold text-light"><i class="bi bi-percent me-1"></i>Offer / Discount</label>
+                  <input type="number" id="aiWizDiscount" class="inspector-input w-100" placeholder="e.g. 15" min="0" max="50">
+                </div>
+              </div>
+
+              <!-- Language & Duration -->
+              <div class="row g-2 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-light"><i class="bi bi-translate me-1"></i>Language</label>
+                  <select id="aiWizLanguage" class="inspector-select w-100">
+                    <option value="auto">Auto Detect</option>
+                    <option value="Hindi">Hindi (हिंदी)</option>
+                    <option value="Hinglish">Hinglish</option>
+                    <option value="English">English</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-light"><i class="bi bi-clock me-1"></i>Duration (sec)</label>
+                  <select id="aiWizDuration" class="inspector-select w-100">
+                    <option value="10">10 Seconds (Quick Hook)</option>
+                    <option value="15" selected>15 Seconds (Standard Reel)</option>
+                    <option value="20">20 Seconds (Story Promo)</option>
+                    <option value="30">30 Seconds (Commercial)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Platform & Aspect Ratio -->
+              <div class="row g-2 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-light"><i class="bi bi-aspect-ratio me-1"></i>Aspect Ratio</label>
+                  <select id="aiWizAspectRatio" class="inspector-select w-100">
+                    <option value="9:16" selected>9:16 (Reel / Shorts)</option>
+                    <option value="16:9">16:9 (Landscape HD)</option>
+                    <option value="1:1">1:1 (Square Feed)</option>
+                    <option value="4:5">4:5 (Social Portrait)</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-light"><i class="bi bi-palette me-1"></i>Creative Style</label>
+                  <select id="aiWizStyle" class="inspector-select w-100">
+                    <option value="commercial" selected>Modern Commercial</option>
+                    <option value="energetic">Energetic High-Voltage</option>
+                    <option value="premium">Premium Luxury</option>
+                    <option value="minimal">Minimal Clean</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Generate Plan Button -->
+              <button type="button" class="btn btn-primary w-100 py-2 fw-bold" id="aiWizGenerateBtn">
+                <i class="bi bi-magic me-1"></i>Generate Structured Scene Plan
+              </button>
+            </div>
+
+            <!-- Right Preview & Scene Editing Column -->
+            <div class="col-lg-7">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold text-warning mb-0"><i class="bi bi-film me-1"></i>Structured Scene Plan Preview</h6>
+                <span class="badge bg-dark border border-secondary text-info" id="aiWizPlanMeta">Awaiting input</span>
+              </div>
+
+              <!-- Clarification Notice Alert (if prompt ambiguous) -->
+              <div id="aiWizClarificationBox" class="alert alert-warning py-2 small mb-3" style="display:none;"></div>
+
+              <!-- Scenes Container -->
+              <div id="aiWizScenesContainer" class="d-flex flex-column gap-3" style="max-height:48vh; overflow-y:auto; padding-right:4px;">
+                <div class="text-center text-muted p-4 border border-dashed border-secondary rounded">
+                  <i class="bi bi-camera-reels display-6 text-secondary d-block mb-2"></i>
+                  Fill your prompt and click "Generate Structured Scene Plan". You can inspect and regenerate individual scenes here.
+                </div>
+              </div>
+
+              <!-- Pricing & Brand Kit Info Summary -->
+              <div id="aiWizResolvedSummary" class="mt-3 p-2 rounded bg-black border border-secondary small text-muted d-flex justify-content-between align-items-center" style="display:none;">
+                <span><strong>Product:</strong> <span id="aiWizResolvedProduct" class="text-white">-</span></span>
+                <span><strong>Price:</strong> <span id="aiWizResolvedPrice" class="text-success">-</span></span>
+                <span><strong>Discount:</strong> <span id="aiWizResolvedDiscount" class="text-warning">-</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary pt-0">
+          <button type="button" class="btn btn-sm btn-ghost" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-sm btn-outline-info" id="aiWizRegenBtn" style="display:none;">
+            <i class="bi bi-arrow-clockwise me-1"></i>Regenerate All
+          </button>
+          <button type="button" class="btn btn-sm btn-success fw-bold px-4" id="aiWizApplyBtn" style="display:none;">
+            <i class="bi bi-check2-circle me-1"></i>Apply Scene Plan to Timeline
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 4. Quick Create Modal (Target: Under 2 Minutes) -->
   <div class="modal fade" id="quickCreateModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -1079,6 +1327,161 @@
     </div>
   </div>
 
+  <!-- 5. Smart Template Personalization Modal (Section 5) -->
+  <div class="modal fade" id="templatePersonalizeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content text-white" style="background:#131b2e; border:1px solid rgba(255,255,255,0.15); border-radius:18px;">
+        <div class="modal-header border-secondary pb-2">
+          <div>
+            <h5 class="modal-title fw-bold text-white mb-0" id="tplModalTitle"><i class="bi bi-magic text-warning me-2"></i>Personalize Template</h5>
+            <small class="text-muted" id="tplModalSubtitle">Auto-filled from your registered Store and ERP records. Edit any field before applying.</small>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- ERP Autofill Banner -->
+          <div class="d-flex justify-content-between align-items-center p-3 rounded mb-3" style="background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.3);">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-check2-all text-info fs-5"></i>
+              <div>
+                <span class="small fw-bold text-white d-block">Connected to JaisTech ERP & Catalog</span>
+                <span class="small text-muted" style="font-size:11px;">Pick a product below to automatically sync price, photo, discount and WhatsApp CTA.</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-xs btn-outline-info" id="tplRefreshErpBtn"><i class="bi bi-arrow-repeat me-1"></i>Re-sync</button>
+          </div>
+
+          <div class="row g-3">
+            <!-- Product Selector -->
+            <div class="col-md-12">
+              <label class="form-label small fw-bold text-info"><i class="bi bi-box-seam me-1"></i>Select Catalog Product (Optional)</label>
+              <select class="inspector-select w-100" id="tplProductSelect">
+                <option value="">-- Manual or Custom Entry --</option>
+              </select>
+            </div>
+
+            <!-- Business Name -->
+            <div class="col-md-6">
+              <label class="form-label small text-muted">Business Name</label>
+              <input type="text" class="inspector-input w-100" id="tplBusinessNameInput" placeholder="Business Name">
+            </div>
+
+            <!-- WhatsApp Number -->
+            <div class="col-md-6">
+              <label class="form-label small text-muted">WhatsApp / Phone Number</label>
+              <input type="text" class="inspector-input w-100" id="tplWhatsappInput" placeholder="+91 98765 43210">
+            </div>
+
+            <!-- Product / Service Title -->
+            <div class="col-md-6">
+              <label class="form-label small text-muted">Product / Headline Title</label>
+              <input type="text" class="inspector-input w-100" id="tplProductNameInput" placeholder="Product Title">
+            </div>
+
+            <!-- Price & Discount -->
+            <div class="col-md-3">
+              <label class="form-label small text-muted">Sale Price</label>
+              <input type="text" class="inspector-input w-100" id="tplSalePriceInput" placeholder="₹499">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small text-muted">Discount / Offer</label>
+              <input type="text" class="inspector-input w-100" id="tplDiscountInput" placeholder="20% OFF">
+            </div>
+
+            <!-- Brand Color & Language -->
+            <div class="col-md-6">
+              <label class="form-label small text-muted">Primary Brand Accent Color</label>
+              <div class="d-flex align-items-center gap-2">
+                <input type="color" class="color-picker-round" id="tplBrandColorInput" value="#6366F1">
+                <span class="small font-mono text-muted" id="tplBrandColorHex">#6366F1</span>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-muted">Preferred Language</label>
+              <select class="inspector-select w-100" id="tplLanguageSelect">
+                <option value="en">English</option>
+                <option value="hi" selected>Hinglish / Hindi Promo</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary pt-0">
+          <button type="button" class="btn btn-sm btn-ghost" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-success px-4 fw-bold" id="applyPersonalizedTemplateBtn">
+            <i class="bi bi-play-circle-fill me-1"></i>Create My Video Project
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="saveTemplateModal" tabindex="-1" aria-labelledby="saveTemplateModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content text-white" style="background:#131b2e; border:1px solid rgba(255,255,255,.15);">
+        <div class="modal-header border-secondary"><h5 class="modal-title" id="saveTemplateModalTitle">Save as reusable template</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <label class="form-label small">Template name</label><input id="saveTemplateName" class="form-control mb-3" maxlength="200" value="{{ project.title|escapejs }}">
+          <label class="form-label small">Description</label><textarea id="saveTemplateDescription" class="form-control mb-3" maxlength="2000" rows="3" placeholder="What can this template be used for?"></textarea>
+          <label class="form-label small">Category</label><select id="saveTemplateCategory" class="form-select"><option value="reels_shorts">Social / Reels</option><option value="whatsapp_status">WhatsApp</option><option value="product_demo">Product promotion</option><option value="business_intro">Business introduction</option><option value="retail_wholesale">Business advertisement</option></select>
+          <p class="small text-muted mt-3 mb-0">Uploaded project media stays private and is available only to your own template copies.</p>
+        </div>
+        <div class="modal-footer border-secondary"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary btn-sm" id="confirmSaveTemplateBtn">Save template</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Keyboard Shortcuts Guide Modal (Section 3.D) -->
+  <div class="modal fade" id="shortcutGuideModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content text-white" style="background:#131b2e; border:1px solid rgba(255,255,255,0.15); border-radius:18px;">
+        <div class="modal-header border-secondary pb-2">
+          <h5 class="modal-title fw-bold text-white"><i class="bi bi-keyboard me-2 text-warning"></i>Keyboard Shortcuts</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="d-flex flex-column gap-2 small">
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Play / Pause</span>
+              <kbd class="bg-secondary text-white px-2 py-0">Space</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Save Project</span>
+              <kbd class="bg-secondary text-white px-2 py-0">Ctrl + S</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Undo / Redo</span>
+              <kbd class="bg-secondary text-white px-2 py-0">Ctrl + Z / Ctrl + Y</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Delete Selected Clip</span>
+              <kbd class="bg-secondary text-white px-2 py-0">Delete / Backspace</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Duplicate Selected Clip</span>
+              <kbd class="bg-secondary text-white px-2 py-0">Ctrl + D</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Split Clip at Playhead</span>
+              <kbd class="bg-secondary text-white px-2 py-0">S</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Toggle Fullscreen Preview</span>
+              <kbd class="bg-secondary text-white px-2 py-0">F</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Toggle Left Tools Panel</span>
+              <kbd class="bg-secondary text-white px-2 py-0">Ctrl + [</kbd>
+            </div>
+            <div class="d-flex justify-content-between p-2 rounded bg-dark border border-secondary">
+              <span class="text-white">Toggle Right Properties</span>
+              <kbd class="bg-secondary text-white px-2 py-0">Ctrl + ]</kbd>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999;">
     <div id="reelToast" class="toast align-items-center text-white bg-dark border-secondary shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
@@ -1108,7 +1511,10 @@
       exportUrl: "{% url 'video_studio:export' project.pk %}",
       listUrl: "{% url 'video_studio:project_list' %}",
       uploadUrl: "{% url 'video_studio:upload' project.pk %}",
+      assetsUrl: "{% url 'video_studio:assets' project.pk %}",
+      assetDerivativeUrl: "{% url 'video_studio:asset_derive' project.pk 0 %}".replace(/\/0\/derive\/$/, "/ASSET_ID/derive/"),
       browseUrl: "{% url 'video_studio:browse_products' project.pk %}",
+      productInsertFieldsUrl: "{% url 'video_studio:product_insert_fields' project.pk %}",
       metaUrl: "{% url 'video_studio:meta_edit' project.pk %}",
       clipsUrl: "{% url 'video_studio:scenes' project.pk %}",
       clipEditUrl: "{% url 'video_studio:clip_edit' project.pk 0 %}".replace(/\/0\/edit\/$/, "/"),
@@ -1117,11 +1523,15 @@
       audioUploadUrl: "{% url 'video_studio:audio_upload' project.pk %}",
       audioDeleteUrl: "{% url 'video_studio:audio_delete' project.pk 0 %}".replace(/\/0\/delete\/$/, "/delete/"),
       contactListUrl: "{% url 'video_studio:contact_list' project.pk %}",
+      crmRecordsUrl: "{% url 'video_studio:crm_records' project.pk %}",
+      wizardStateUrl: "{% url 'video_studio:wizard_state' project.pk %}",
       contactDeleteUrl: "{% url 'video_studio:contact_delete' project.pk 0 %}".replace(/\/0\/delete\/$/, "/delete/"),
       campaignListUrl: "{% url 'video_studio:campaign_list' project.pk %}",
       campaignDeleteUrl: "{% url 'video_studio:campaign_delete' project.pk 0 %}".replace(/\/0\/delete\/$/, "/delete/"),
       brandKitsUrl: "{% url 'video_studio:brand_kits' project.pk %}",
       templatesUrl: "{% url 'video_studio:templates' project.pk %}",
+      templateSaveUrl: "{% url 'video_studio:template_save' project.pk %}",
+      templateCreateProjectBaseUrl: "{% url 'video_studio:template_create_project' 'TEMPLATE_ID' %}",
       erpContextUrl: "{% url 'video_studio:erp_context' project.pk %}",
       aiCopilotUrl: "{% url 'video_studio:ai_copilot' project.pk %}",
       aiScriptUrl: "{% url 'video_studio:ai_script' project.pk %}",
@@ -1134,7 +1544,9 @@
       versionsUrl: "{% url 'video_studio:versions' project.pk %}",
       thumbnailGenerateUrl: "{% url 'video_studio:thumbnail_generate' project.pk %}",
       socialPublishUrl: "{% url 'video_studio:social_publish' project.pk %}",
-      campaignAutomationUrl: "{% url 'video_studio:campaign_automation' project.pk %}"
+      campaignAutomationUrl: "{% url 'video_studio:campaign_automation' project.pk %}",
+      promptToVideoUrl: "{% url 'video_studio:prompt_to_video' project.pk %}",
+      providerHealthUrl: "{% url 'video_studio:provider_health' project.pk %}"
     };
     try {
       window.REEL_SCENE = JSON.parse(document.getElementById('sceneDataJson').textContent);

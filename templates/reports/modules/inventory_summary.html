@@ -1,52 +1,139 @@
-{% extends "core/pc_universal.html" %}
-
+{% extends "base.html" %}
 {% block title %}Inventory Summary{% endblock %}
 
-{% block pc_actions %}
-  <a href="{% url 'reports:inventory_books' %}" class="btn btn-outline-light btn-sm fw-bold">Inventory Books</a>
-{% endblock %}
-
-{% block pc_content %}
-  <div class="unified-section unified-filter-row">
-    <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-4">
-        <label class="unified-label">As Of</label>
-        <input type="date" name="as_of" value="{{ as_of|date:'Y-m-d' }}" class="form-control">
+{% block content %}
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Inventory Summary</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Warehouse stock ledger summary as of {{ as_of|date:"d M Y" }}</div>
       </div>
-      <div class="col-md-4">
-        <button class="btn unified-btn-primary" type="submit">Apply</button>
-        <a class="btn unified-btn-outline" href="{% url 'reports:inventory_summary' %}">Reset</a>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'reports:inventory_books' %}" class="btn btn-brand me-1">
+          <i class="bi bi-journal-text me-1"></i>Inventory Books
+        </a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#inventorySummaryTable" data-export-name="inventory_summary">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#inventorySummaryTable" data-export-name="inventory_summary">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#inventorySummaryTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
-    </form>
-  </div>
+    </div>
 
-  <div class="unified-table-wrap">
-    <table class="table unified-table">
-      <thead>
-        <tr>
-          <th>Warehouse</th>
-          <th>Product</th>
-          <th>Unit</th>
-          <th class="text-end">In</th>
-          <th class="text-end">Out</th>
-          <th class="text-end">Closing</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in rows %}
-          <tr>
-            <td>{{ r.warehouse }}</td>
-            <td>{{ r.product }}</td>
-            <td>{{ r.unit|default:"-" }}</td>
-            <td class="text-end">{{ r.qty_in }}</td>
-            <td class="text-end">{{ r.qty_out }}</td>
-            <td class="text-end" style="font-weight:900;">{{ r.closing_qty }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="6" class="text-center text-muted py-4">No stock movements found.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="ds-card-body p-0">
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Warehouse Items</div>
+          <div class="value">{{ rows|length }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Quantity In</div>
+          <div class="value text-success">{{ total_qty_in }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Quantity Out</div>
+          <div class="value text-danger">{{ total_qty_out }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Closing Net Stock</div>
+          <div class="value text-primary">{{ total_closing }}</div>
+        </div>
+      </div>
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="asOfDate">As Of Date</label>
+          <input id="asOfDate" type="date" name="as_of" value="{{ as_of|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div style="min-width:200px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="warehouseFilter">Warehouse</label>
+          <select id="warehouseFilter" name="warehouse_id" class="form-select">
+            <option value="">All Warehouses</option>
+            {% for w in warehouses %}
+              <option value="{{ w.id }}" {% if selected_warehouse_id == w.id %}selected{% endif %}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-brand" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:inventory_summary' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="inventorySummaryTable" data-master-list data-page-size="20">
+          <thead>
+            <tr>
+              <th style="min-width:160px;">Warehouse</th>
+              <th style="min-width:180px;">Product</th>
+              <th style="min-width:90px;">Unit</th>
+              <th class="text-end" style="min-width:110px;">Quantity In</th>
+              <th class="text-end" style="min-width:110px;">Quantity Out</th>
+              <th class="text-end" style="min-width:120px;">Closing Qty</th>
+              <th class="text-end" style="min-width:120px;">Movement</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+              <tr>
+                <td>
+                  {% if r.warehouse_id %}
+                    <a href="{% url 'commerce:warehouse_view' r.warehouse_id %}" class="fw-semibold text-decoration-none">
+                      {{ r.warehouse }}
+                    </a>
+                  {% else %}
+                    <span class="text-muted">{{ r.warehouse }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if r.product_id %}
+                    <a href="{% url 'commerce:product_detail' r.product_id %}" class="fw-semibold text-decoration-none">
+                      {{ r.product }}
+                    </a>
+                  {% else %}
+                    <span>{{ r.product }}</span>
+                  {% endif %}
+                </td>
+                <td><span class="badge bg-light text-dark">{{ r.unit|default:"pcs" }}</span></td>
+                <td class="text-end text-success fw-semibold">{{ r.qty_in }}</td>
+                <td class="text-end text-danger fw-semibold">{{ r.qty_out }}</td>
+                <td class="text-end fw-bold text-primary">{{ r.closing_qty }}</td>
+                <td class="text-end">
+                  {% if r.product_id %}
+                    <a href="{% url 'reports:inventory_books' %}?product_id={{ r.product_id }}{% if r.warehouse_id %}&warehouse_id={{ r.warehouse_id }}{% endif %}" class="btn btn-brand-outline btn-sm">
+                      <i class="bi bi-clock-history me-1"></i>Ledger
+                    </a>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  <i class="bi bi-inboxes display-6 d-block mb-2 text-secondary"></i>
+                  No warehouse stock records found for the selected criteria.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="fw-bold bg-light">
+              <td colspan="3" class="text-end">Totals:</td>
+              <td class="text-end text-success">{{ total_qty_in }}</td>
+              <td class="text-end text-danger">{{ total_qty_out }}</td>
+              <td class="text-end text-primary">{{ total_closing }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
   </div>
+</div>
 {% endblock %}
-

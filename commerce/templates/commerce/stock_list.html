@@ -1,30 +1,30 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-master-list-wrap>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page unified-list-screen" data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Stock List</h3>
-        <div class="unified-subtitle">Unified stock register across products and warehouses</div>
+        <div class="ds-toolbar-subtitle text-muted small">Unified stock register across products and warehouses</div>
       </div>
-      <a href="{% url 'commerce:add_stock' %}" class="btn unified-btn-primary">Add Stock</a>
+      <a href="{% url 'commerce:add_stock' %}" class="btn btn-brand">Add Stock</a>
     </div>
 
-    <div class="unified-list-body">
-      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
+    <div class="ds-card-body p-0">
+      <div class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="stockSearch">Search</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="stockSearch">Search</label>
           <input id="stockSearch" data-master-search type="text" class="form-control" placeholder="Search product or warehouse">
         </div>
         <div style="min-width:170px;">
-          <label class="unified-label" for="warehouseFilter">Warehouse</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="warehouseFilter">Warehouse</label>
           <input id="warehouseFilter" data-master-filter="2" type="text" class="form-control" placeholder="Filter warehouse">
         </div>
       </div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" data-master-list data-page-size="10">
+      <div class="ds-table-wrap">
+        <table class="table ds-table" data-master-list data-page-size="10">
           <thead>
             <tr>
               <th>#</th>
@@ -45,7 +45,7 @@
               <td>{{ stock.updated_at|date:"d M Y H:i" }}</td>
               <td>
                 <div class="unified-row-actions">
-                  <a href="{% url 'commerce:product_detail' stock.product.id %}" class="btn unified-btn-outline btn-sm">View</a>
+                  <a href="{% url 'commerce:product_detail' stock.product.id %}" class="btn btn-brand-outline btn-sm">View</a>
                 </div>
               </td>
             </tr>

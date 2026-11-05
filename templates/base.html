@@ -1,7 +1,25 @@
 {% extends "core/pc_universal.html" %}
 
-{% block pc_title %}{% block title %}{% endblock %}{% endblock %}
+{% block extra_css %}
+  {{ block.super }}
+  {% block extra_head %}{% endblock %}
+{% endblock %}
+
+{% block pc_title %}
+  {% block title %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+  {% block page_wrapper %}
+    {{ block.super }}
+  {% endblock %}
+{% endblock %}
 
 {% block pc_content %}
-  {% block content %}{% endblock %}
+  {% block content_body %}{% endblock %}
+{% endblock %}
+
+{% block extra_js %}
+  {{ block.super }}
+  {% block scripts %}{% endblock %}
 {% endblock %}

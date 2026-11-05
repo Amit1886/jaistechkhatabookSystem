@@ -1,70 +1,236 @@
-﻿{% extends "core/base_ui.html" %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Enterprise Dashboard Hub - Billentra{% endblock %}
+
 {% block content %}
-<div class="container-fluid py-4">
-  <div class="card shadow-sm border-0">
-    <div class="card-body p-4">
-      <div class="d-flex align-items-center gap-3 mb-3">
-        <span class="fs-2"><i class="bi bi-shield-lock text-primary"></i></span>
-        <div>
-          <h1 class="h3 mb-1">Enterprise Control Center</h1>
-          <p class="text-muted mb-0">Central administration is online and available to authorized administrators.</p>
+<div class="container-fluid py-3 ds-page">
+  <!-- Top Toolbar -->
+  <div class="ds-card mb-3">
+    <div class="ds-card-body">
+      <div class="ds-toolbar">
+        <div class="ds-toolbar-title">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1" style="font-size: 0.8rem;">
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Enterprise Control Center</li>
+            </ol>
+          </nav>
+          <h2 class="mb-0 fw-bold">Enterprise Dashboard Hub</h2>
+          <p class="text-muted mb-0">Multi-unit pipeline tracking, executive deals overview, and customer portfolios.</p>
         </div>
-      </div>
-      <div class="row g-3">
-        <div class="col-md-4">
-          <div class="border rounded p-3 h-100">
-            <i class="bi bi-people fs-4 text-primary"></i>
-            <h2 class="h6 mt-2">Users &amp; Roles</h2>
-            <p class="small text-muted mb-0">Manage access through the existing admin and RBAC controls.</p>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="border rounded p-3 h-100">
-            <i class="bi bi-braces fs-4 text-primary"></i>
-            <h2 class="h6 mt-2">Enterprise APIs</h2>
-            <p class="small text-muted mb-0">Authenticated enterprise API endpoints are registered.</p>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="border rounded p-3 h-100">
-            <i class="bi bi-palette fs-4 text-primary"></i>
-            <h2 class="h6 mt-2">Content Studio</h2>
-            <p class="small text-muted mb-0">Design tools are available from Workspace in the sidebar.</p>
-          </div>
-        </div>
-      </div>
-      {% if deal_count %}
-      <hr class="my-4">
-      <h5 class="fw-semibold mb-3"><i class="bi bi-speedometer2 me-2 text-primary"></i>CRM Overview</h5>
-      <div class="row g-3">
-        <div class="col-6 col-md-3">
-          <div class="border rounded p-3 text-center">
-            <div class="display-6 fw-bold text-primary">{{ customer_count }}</div>
-            <div class="small text-muted">Customers</div>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="border rounded p-3 text-center">
-            <div class="display-6 fw-bold text-primary">{{ deal_count }}</div>
-            <div class="small text-muted">Deals</div>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="border rounded p-3 text-center">
-            <div class="display-6 fw-bold text-primary">{{ pipelines|length }}</div>
-            <div class="small text-muted">Pipelines</div>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <a href="{% url 'crm:deals_kanban' %}" class="text-decoration-none">
-            <div class="border rounded p-3 text-center h-100">
-              <div class="display-6 fw-bold text-primary"><i class="bi bi-columns-gap"></i></div>
-              <div class="small text-muted mt-1">Open Kanban</div>
-            </div>
+        <div class="ds-toolbar-actions">
+          {% if company %}
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold">
+              <i class="bi bi-building me-1"></i> {{ company.company_name }}
+            </span>
+          {% endif %}
+          <a href="{% url 'crm:pipeline_list' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-kanban me-1"></i> Pipelines
+          </a>
+          <a href="{% url 'crm:deals_list' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-currency-rupee me-1"></i> All Deals
+          </a>
+          <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-people me-1"></i> Customers
           </a>
         </div>
       </div>
-      {% endif %}
+    </div>
+  </div>
+
+  <!-- KPI Metric Grid -->
+  <div class="ds-metric-grid mb-3">
+    <div class="ds-card ds-metric-card">
+      <div class="ds-card-body">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="text-muted small text-uppercase fw-bold">Active Pipelines</span>
+          <div class="badge bg-primary-subtle text-primary p-2 rounded-circle">
+            <i class="bi bi-diagram-3"></i>
+          </div>
+        </div>
+        <div class="fs-3 fw-bold text-dark">{{ pipeline_count }}</div>
+        <div class="small text-muted mt-1"><a href="{% url 'crm:pipeline_list' %}" class="text-decoration-none text-primary">View pipelines &rarr;</a></div>
+      </div>
+    </div>
+
+    <div class="ds-card ds-metric-card">
+      <div class="ds-card-body">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="text-muted small text-uppercase fw-bold">Total Deals</span>
+          <div class="badge bg-success-subtle text-success p-2 rounded-circle">
+            <i class="bi bi-briefcase"></i>
+          </div>
+        </div>
+        <div class="fs-3 fw-bold text-dark">{{ deal_count }}</div>
+        <div class="small text-muted mt-1"><a href="{% url 'crm:deals_list' %}" class="text-decoration-none text-success">View deals register &rarr;</a></div>
+      </div>
+    </div>
+
+    <div class="ds-card ds-metric-card">
+      <div class="ds-card-body">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="text-muted small text-uppercase fw-bold">Pipeline Value</span>
+          <div class="badge bg-info-subtle text-info p-2 rounded-circle">
+            <i class="bi bi-cash-stack"></i>
+          </div>
+        </div>
+        <div class="fs-3 fw-bold text-dark">&#8377;{{ total_pipeline_value|default:"0"|floatformat:2 }}</div>
+        <div class="small text-muted mt-1">Weighted opportunities</div>
+      </div>
+    </div>
+
+    <div class="ds-card ds-metric-card">
+      <div class="ds-card-body">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="text-muted small text-uppercase fw-bold">Enterprise Customers</span>
+          <div class="badge bg-warning-subtle text-warning p-2 rounded-circle">
+            <i class="bi bi-people"></i>
+          </div>
+        </div>
+        <div class="fs-3 fw-bold text-dark">{{ customer_count }}</div>
+        <div class="small text-muted mt-1"><a href="{% url 'crm:customers_list' %}" class="text-decoration-none text-warning">Customer profiles &rarr;</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Operational Grids: Pipelines & Recent Deals -->
+  <div class="row g-3 mb-3">
+    <!-- Pipelines Section -->
+    <div class="col-12 col-lg-5">
+      <div class="ds-card h-100">
+        <div class="ds-card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-bold"><i class="bi bi-kanban me-2 text-primary"></i>Active Pipelines</h5>
+          <a href="{% url 'crm:pipeline_list' %}" class="btn btn-outline-primary btn-sm py-1 px-2" style="font-size: 0.75rem;">
+            <i class="bi bi-kanban me-1"></i> All Pipelines
+          </a>
+        </div>
+        <div class="ds-card-body p-0">
+          <div class="list-group list-group-flush">
+            {% for pipeline in pipelines %}
+            <div class="list-group-item d-flex justify-content-between align-items-center py-3">
+              <div>
+                <a href="{% url 'crm:pipeline_detail' pipeline.pk %}" class="fw-bold text-decoration-none text-dark d-block">
+                  {{ pipeline.name }}
+                </a>
+                <small class="text-muted">{{ pipeline.stages.count }} Stages &middot; Created {{ pipeline.created_at|date:"M d, Y" }}</small>
+              </div>
+              <a href="{% url 'crm:pipeline_detail' pipeline.pk %}" class="btn btn-outline-primary btn-sm py-1 px-2" title="View Pipeline">
+                <i class="bi bi-eye"></i>
+              </a>
+            </div>
+            {% empty %}
+            <div class="p-4 text-center text-muted">
+              <i class="bi bi-inbox display-6 d-block mb-2 text-muted"></i>
+              No active pipelines configured.
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Deals Section -->
+    <div class="col-12 col-lg-7">
+      <div class="ds-card h-100">
+        <div class="ds-card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-bold"><i class="bi bi-currency-rupee me-2 text-success"></i>Recent Opportunities &amp; Deals</h5>
+          <a href="{% url 'crm:deals_kanban' %}" class="btn btn-outline-success btn-sm py-1 px-2" style="font-size: 0.75rem;">
+            <i class="bi bi-kanban me-1"></i> Deals Kanban
+          </a>
+        </div>
+        <div class="ds-table-wrap table-responsive">
+          <table class="ds-table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Deal Title</th>
+                <th>Pipeline / Stage</th>
+                <th>Value</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for deal in deals %}
+              <tr>
+                <td>
+                  <span class="fw-bold text-dark d-block">{{ deal.title }}</span>
+                  {% if deal.customer %}
+                    <div class="small text-muted">{{ deal.customer.user.get_full_name|default:deal.customer.user.username }}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="badge bg-secondary-subtle text-secondary border">{{ deal.pipeline.name }}</span>
+                  <span class="badge bg-info-subtle text-info border">{{ deal.stage.name }}</span>
+                </td>
+                <td class="fw-bold text-dark">&#8377;{{ deal.value|floatformat:2 }}</td>
+                <td class="text-end">
+                  <a href="{% url 'crm:deals_list' %}" class="btn btn-outline-primary btn-sm py-1 px-2" title="View Deals">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-4 text-muted">
+                  <i class="bi bi-inbox display-6 d-block mb-2 text-muted"></i>
+                  No deals recorded in this portfolio.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customers Section -->
+  <div class="ds-card mb-3">
+    <div class="ds-card-header d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold"><i class="bi bi-people me-2 text-warning"></i>Key Enterprise Customer Accounts ({{ customer_count }})</h5>
+      <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 0.75rem;">
+        View All Customers &rarr;
+      </a>
+    </div>
+    <div class="ds-table-wrap table-responsive">
+      <table class="ds-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Customer Name / User</th>
+            <th>Email</th>
+            <th>Linked Party</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for customer in customers %}
+          <tr>
+            <td class="fw-semibold">
+              <a href="{% url 'crm:customer_detail' customer.pk %}" class="text-decoration-none text-dark">
+                {{ customer.user.get_full_name|default:customer.user.username }}
+              </a>
+            </td>
+            <td class="text-muted">{{ customer.user.email|default:"&mdash;" }}</td>
+            <td>
+              {% if customer.party %}
+                <span class="badge bg-light text-dark border">{{ customer.party.name }}</span>
+              {% else %}
+                <span class="text-muted small">&mdash;</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{% url 'crm:customer_detail' customer.pk %}" class="btn btn-outline-primary btn-sm py-1 px-2" title="Customer Details">
+                <i class="bi bi-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" class="text-center py-4 text-muted">No customer profiles available.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
 </div>

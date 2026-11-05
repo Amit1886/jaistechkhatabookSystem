@@ -2,40 +2,40 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-ajax-list-wrap data-ajax-url="{% url 'commerce:product_list' %}" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page unified-list-screen" data-ajax-list-wrap data-ajax-url="{% url 'commerce:product_list' %}" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Product List</h3>
-        <div class="unified-subtitle">Inventory with low-stock status</div>
+        <h3>Item (Product) Master</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Inventory with low-stock status</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         {% if erp_can_edit %}
-          <a href="{% url 'commerce:add_product' %}" class="btn unified-btn-primary">Add Product</a>
-          <a href="{% url 'commerce:product_bulk_upload' %}" class="btn unified-btn-outline">Bulk Upload</a>
+          <a href="{% url 'commerce:add_product' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Add Item</a>
+          <a href="{% url 'commerce:product_bulk_upload' %}" class="btn btn-brand-outline"><i class="bi bi-file-earmark-arrow-up me-1"></i>Bulk Upload</a>
         {% endif %}
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#productTable" data-export-name="products">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#productTable" data-export-name="products">CSV</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#productTable">PDF</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#productTable" data-export-name="products"><i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#productTable" data-export-name="products"><i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#productTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
+    <div class="ds-card-body p-0">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="prodQ">Search</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="prodQ">Search</label>
           <input id="prodQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search name/description">
         </div>
         <div style="min-width:180px;">
-          <label class="unified-label" for="prodCategory">Category</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="prodCategory">Category</label>
           <input id="prodCategory" name="category" value="{{ category }}" type="text" class="form-control" placeholder="Category">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="prodSku">SKU</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="prodSku">SKU</label>
           <input id="prodSku" name="sku" value="{{ sku }}" type="text" class="form-control" placeholder="SKU">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="prodStatus">Status</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="prodStatus">Status</label>
           <select id="prodStatus" name="status" class="form-select">
             <option value="">All</option>
             <option value="ok" {% if status == 'ok' %}selected{% endif %}>Accepted</option>
@@ -44,23 +44,23 @@
           </select>
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <button type="button" class="btn unified-btn-outline" data-ajax-reset>Reset</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <button type="button" class="btn btn-brand-outline" data-ajax-reset><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button>
         </div>
       </form>
 
       <div class="small text-muted mb-2" data-ajax-loading style="display:none;">Loading…</div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="productTable">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table" id="productTable">
           <thead>
             <tr>
               <th>Product</th>

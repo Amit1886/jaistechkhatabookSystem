@@ -1,66 +1,263 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block title %}{{ product.name }} ({{ product.sku }}) — Product Details{% endblock %}
+
 {% block content %}
-<div class="container-fluid py-2 unified-screen busy-unified-add">
-  <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-      <div>
-        <h3>Product Details</h3>
-        <div class="unified-subtitle">{{ product.name }} • {{ product.sku }}</div>
+<div class="ds-page py-3">
+  <!-- Top Toolbar -->
+  <div class="ds-toolbar mb-4">
+    <div class="ds-toolbar-title">
+      <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+        <a href="{% url 'accounts:dashboard' %}">Home</a><span class="sep"> / </span>
+        <a href="{% url 'commerce:product_list' %}">Items</a><span class="sep"> / </span>
+        <span class="current">{{ product.name }}</span>
+      </nav>
+      <h2>
+        <i class="bi bi-box-seam text-primary me-2"></i>{{ product.name }}
+        {% if product.stock|default:0 <= 0 %}
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle fs-6 ms-2">Out of Stock</span>
+        {% elif product.stock <= product.min_stock %}
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle fs-6 ms-2">Low Stock</span>
+        {% else %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 ms-2">In Stock</span>
+        {% endif %}
+      </h2>
+      <p>SKU: <strong class="font-monospace text-dark">{{ product.sku }}</strong> • Category: <strong>{{ product.category.name|default:"Unassigned" }}</strong></p>
+    </div>
+    <div class="ds-toolbar-actions">
+      <a href="{% url 'commerce:product_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Products
+      </a>
+      {% if erp_can_edit %}
+        <a href="{% url 'commerce:product_edit' product.id %}" class="btn btn-brand btn-sm">
+          <i class="bi bi-pencil-square me-1"></i>Edit Product
+        </a>
+      {% endif %}
+      {% if erp_can_delete %}
+        <a href="{% url 'commerce:product_delete' product.id %}" class="btn btn-outline-danger btn-sm">
+          <i class="bi bi-trash me-1"></i>Delete
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <!-- KPI Metric Cards Grid -->
+  <div class="ds-metric-grid mb-4">
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Selling Price</span>
+        <span class="badge bg-success-subtle text-success"><i class="bi bi-currency-rupee"></i></span>
       </div>
-      <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:product_edit' product.id %}" class="btn unified-btn-secondary">Edit</a>
-        <a href="{% url 'commerce:product_list' %}" class="btn unified-btn-outline">Back</a>
+      <div class="h3 fw-bold text-dark mb-0">₹{{ product.price }}</div>
+      <div class="small text-muted mt-1">Per {{ product.unit|default:"pcs" }}</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Available Stock</span>
+        <span class="badge bg-primary-subtle text-primary"><i class="bi bi-layers"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">{{ product.stock|default:0 }}</div>
+      <div class="small text-muted mt-1">Unit: {{ product.unit|default:"pcs" }}</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Reorder Threshold</span>
+        <span class="badge bg-warning-subtle text-warning"><i class="bi bi-bell"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">{{ product.min_stock|default:0 }}</div>
+      <div class="small text-muted mt-1">Minimum safety stock</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">GST Rate</span>
+        <span class="badge bg-info-subtle text-info"><i class="bi bi-percent"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">{{ product.gst_rate }}%</div>
+      <div class="small text-muted mt-1">HSN: {{ product.hsn_code|default:"-" }}</div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Product Image & Quick Actions -->
+    <div class="col-lg-4">
+      <div class="ds-card p-4 text-center mb-4">
+        <h5 class="fw-bold mb-3 text-start text-dark d-flex align-items-center">
+          <i class="bi bi-image text-purple me-2"></i>Product Image
+        </h5>
+        <div class="border rounded p-2 bg-light d-flex align-items-center justify-content-center mb-3" style="min-height: 240px; position: relative;">
+          {% if product.image %}
+            <img src="{{ product.image.url }}" alt="{{ product.name }}" class="img-fluid rounded shadow-sm" style="max-height: 220px; object-fit: contain; cursor: pointer;" onclick="window.open('{{ product.image.url }}', '_blank')" title="Click to view full image">
+          {% else %}
+            <div class="text-muted py-5">
+              <i class="bi bi-box-seam fs-1 d-block text-secondary mb-2"></i>
+              <span class="small">No image uploaded</span>
+            </div>
+          {% endif %}
+        </div>
+        {% if product.image %}
+          <a href="{{ product.image.url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm w-100">
+            <i class="bi bi-arrows-fullscreen me-1"></i>Enlarge Image
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="ds-card p-4">
+        <h5 class="fw-bold mb-3 text-dark d-flex align-items-center">
+          <i class="bi bi-lightning-charge text-warning me-2"></i>Quick Actions
+        </h5>
+        <div class="d-grid gap-2">
+          <a href="/commerce/sales/voucher/entry/?product={{ product.id }}" class="btn btn-brand btn-sm">
+            <i class="bi bi-receipt me-1"></i>Create Sales Bill
+          </a>
+          <a href="{% url 'commerce:product_edit' product.id %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-pencil me-1"></i>Edit Product Details
+          </a>
+          <a href="{% url 'commerce:product_list' %}?category={{ product.category.name|default:'' }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-collection me-1"></i>View Similar in Category
+          </a>
+        </div>
       </div>
     </div>
 
-    <div class="unified-body">
-      <div class="report-summary-grid">
-        <div class="report-summary-card">
-          <div class="label">Status</div>
-          <div class="value">
-            {% if product.stock|default:0 <= 0 %}
-              <span class="badge bg-danger">Rejected</span>
-            {% elif product.stock <= product.min_stock %}
-              <span class="badge bg-warning text-dark">Pending</span>
+    <!-- Right Column: Tabs with Overview, More Details & Audit -->
+    <div class="col-lg-8">
+      <div class="ds-card p-4">
+        <!-- Navigation Tabs -->
+        <ul class="nav nav-tabs mb-4" id="productTab" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-semibold" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">
+              <i class="bi bi-card-checklist me-1"></i>Overview
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="moredetails-tab" data-bs-toggle="tab" data-bs-target="#moredetails" type="button" role="tab">
+              <i class="bi bi-sliders me-1"></i>More Details
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="inventory-tab" data-bs-toggle="tab" data-bs-target="#inventory" type="button" role="tab">
+              <i class="bi bi-building me-1"></i>Warehouse Stock
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content" id="productTabContent">
+          <!-- Tab 1: Overview -->
+          <div class="tab-pane fade show active" id="overview" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <div class="p-3 rounded bg-light border">
+                  <div class="text-muted small">Item Name</div>
+                  <div class="fw-bold text-dark fs-6">{{ product.name }}</div>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="p-3 rounded bg-light border">
+                  <div class="text-muted small">Category</div>
+                  <div class="fw-bold text-dark fs-6">{{ product.category.name|default:"Uncategorized" }}</div>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="p-3 rounded bg-light border">
+                  <div class="text-muted small">SKU Identifier</div>
+                  <div class="fw-bold text-dark font-monospace">{{ product.sku }}</div>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="p-3 rounded bg-light border">
+                  <div class="text-muted small">Primary Unit</div>
+                  <div class="fw-bold text-dark">{{ product.unit|default:"pcs" }}</div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="p-3 rounded bg-light border">
+                  <div class="text-muted small mb-1">Description / Specifications</div>
+                  <div class="text-dark">{{ product.description|default:"No description or specifications provided for this product."|linebreaksbr }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: More Details -->
+          <div class="tab-pane fade" id="moredetails" role="tabpanel">
+            <h6 class="fw-bold text-secondary mb-3"><i class="bi bi-file-earmark-text me-1"></i>Statutory, Tax & System Telemetry</h6>
+            <div class="table-responsive">
+              <table class="table ds-table mb-0">
+                <tbody>
+                  <tr>
+                    <td class="text-muted fw-semibold" style="width:35%;">HSN / SAC Code</td>
+                    <td class="fw-bold font-monospace">{{ product.hsn_code|default:"Not specified" }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">GST Tax Percentage</td>
+                    <td class="fw-bold">{{ product.gst_rate }}%</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Minimum Safety Stock</td>
+                    <td>{{ product.min_stock|default:0 }} {{ product.unit|default:"pcs" }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Current On-Hand Stock</td>
+                    <td class="fw-bold">{{ product.stock|default:0 }} {{ product.unit|default:"pcs" }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Created Date</td>
+                    <td>{{ product.created_at|date:"d M Y, H:i" }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Tenant Account</td>
+                    <td>{{ product.owner.get_full_name|default:product.owner.username }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 3: Warehouse Stock -->
+          <div class="tab-pane fade" id="inventory" role="tabpanel">
+            <h6 class="fw-bold text-secondary mb-3"><i class="bi bi-geo-alt me-1"></i>Warehouse Distribution</h6>
+            {% if product.stocks.all %}
+              <div class="table-responsive">
+                <table class="table ds-table mb-0">
+                  <thead>
+                    <tr>
+                      <th>Warehouse</th>
+                      <th>Location</th>
+                      <th class="text-end">Quantity</th>
+                      <th class="text-end">Last Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for stk in product.stocks.all %}
+                      <tr>
+                        <td class="fw-semibold">
+                          <a href="{% url 'commerce:warehouse_view' stk.warehouse.id %}" class="ds-record-link text-decoration-none">
+                            {{ stk.warehouse.name }}
+                          </a>
+                        </td>
+                        <td>{{ stk.warehouse.location|default:"-" }}</td>
+                        <td class="text-end fw-bold">{{ stk.quantity }}</td>
+                        <td class="text-end text-muted small">{{ stk.updated_at|date:"d M Y" }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             {% else %}
-              <span class="badge bg-success">Accepted</span>
+              <div class="alert alert-light border small text-muted">
+                <i class="bi bi-info-circle me-1"></i>All {{ product.stock|default:0 }} units are currently stored in your Primary Material Center.
+              </div>
             {% endif %}
           </div>
-          <div class="meta">Created: {{ product.created_at|date:"d M Y" }}</div>
-        </div>
-        <div class="report-summary-card">
-          <div class="label">Price</div>
-          <div class="value">{{ product.price }}</div>
-          <div class="meta">Unit: {{ product.unit|default:"-" }}</div>
-        </div>
-        <div class="report-summary-card">
-          <div class="label">Stock</div>
-          <div class="value">{{ product.stock|default:0 }}</div>
-          <div class="meta">Low Alert: {{ product.min_stock|default:0 }}</div>
-        </div>
-        <div class="report-summary-card">
-          <div class="label">GST</div>
-          <div class="value">{{ product.gst_rate }}%</div>
-          <div class="meta">HSN: {{ product.hsn_code|default:"-" }}</div>
         </div>
       </div>
-
-      <div class="unified-grid cols-2">
-        <div class="unified-section">
-          <label class="unified-label">Category</label>
-          <div>{{ product.category.name|default:"-" }}</div>
-        </div>
-        <div class="unified-section">
-          <label class="unified-label">Description</label>
-          <div>{{ product.description|default:"-" }}</div>
-        </div>
-      </div>
-
-      {% include "core/includes/document_action_bar.html" %}
     </div>
   </div>
 </div>
 {% endblock %}
-
