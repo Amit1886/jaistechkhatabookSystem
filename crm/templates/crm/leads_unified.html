@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Lead Inbox{% endblock %}
+{% block content %}
+<style>
+  /* ── Premium CRM Lead Inbox ────────────────────────────────────────── */
+  :root {
+    --crm-purple: #8b5cf6;
+    --crm-purple-light: rgba(139,92,246,.1);
+    --crm-border: #e8ecf0;
+  }
+  .lead-page { min-height: calc(100vh - 180px); }
+
+  /* Header gradient */
+  .lead-hero {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 60%, #8b5cf6 100%);
+    border-radius: 16px;
+    padding: 28px 32px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .lead-hero::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='28'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+  .lead-hero h1 { font-size: 1.6rem; font-weight: 800; margin: 0; }
+  .lead-hero p  { opacity: .8; margin: 4px 0 0; font-size: 0.88rem; }
+  .lead-hero .hero-stat { text-align:center; }
+  .lead-hero .hero-stat .val { font-size:1.8rem; font-weight:800; }
+  .lead-hero .hero-stat .lbl { font-size:0.74rem; opacity:.75; text-transform:uppercase; letter-spacing:.05em; }
+
+  /* Filter card */
+  .filter-card {
+    border: 1px solid var(--crm-border);
+    border-radius: 12px;
+    background: #fff;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+  .filter-card .form-control,
+  .filter-card .form-select {
+    border-radius: 8px;
+    border: 1px solid #e0e4ea;
+    font-size: 0.85rem;
+    transition: box-shadow .2s, border-color .2s;
+  }
+  .filter-card .form-control:focus,
+  .filter-card .form-select:focus {
+    border-color: var(--crm-purple);
+    box-shadow: 0 0 0 3px rgba(139,92,246,.15);
+  }
+
+  /* Table */
+  .lead-table { border-radius: 12px; overflow: hidden; border: 1px solid var(--crm-border); }
+  .lead-table thead th {
+    background: #f4f6fb;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #6b7280;
+    border-bottom: 2px solid var(--crm-border);
+    padding: 12px 16px;
+    white-space: nowrap;
+  }
+  .lead-table tbody tr {
+    border-bottom: 1px solid #f0f2f5;
+    transition: background .15s;
+  }
+  .lead-table tbody tr:last-child { border-bottom: none; }
+  .lead-table tbody tr:hover { background: #f8f6ff; }
+  .lead-table td { padding: 12px 16px; vertical-align: middle; }
+
+  /* Status badges */
+  .badge-status { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: .04em; }
+  .badge-new       { background: rgba(59,130,246,.12);  color: #2563eb; }
+  .badge-hot       { background: rgba(239,68,68,.12);   color: #dc2626; }
+  .badge-warm      { background: rgba(245,158,11,.12);  color: #d97706; }
+  .badge-qualified { background: rgba(139,92,246,.12);  color: #7c3aed; }
+  .badge-won       { background: rgba(16,185,129,.12);  color: #059669; }
+  .badge-lost      { background: rgba(107,114,128,.12); color: #374151; }
+  .badge-cold      { background: rgba(14,165,233,.12);  color: #0369a1; }
+  .badge-contacted { background: rgba(251,191,36,.12);  color: #92400e; }
+  .badge-inactive  { background: rgba(156,163,175,.12); color: #6b7280; }
+
+  /* Source pill */
+  .source-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    padding: 3px 9px; border-radius: 12px; background: rgba(139,92,246,.08); color: var(--crm-purple); }
+
+  /* Score ring */
+  .score-ring { display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 50%; font-size: 12px; font-weight: 700;
+    border: 2px solid; }
+  .score-high   { border-color: #10b981; color: #059669; background: rgba(16,185,129,.08); }
+  .score-medium { border-color: #f59e0b; color: #d97706; background: rgba(245,158,11,.08); }
+  .score-low    { border-color: #94a3b8; color: #64748b; background: rgba(148,163,184,.08); }
+
+  /* Lead avatar */
+  .lead-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-weight: 700; font-size: 14px; background: var(--crm-purple-light); color: var(--crm-purple); flex-shrink: 0; }
+
+  /* Action buttons */
+  .lead-actions .btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+
+  /* Pagination */
+  .lead-pagination .page-link { border-radius: 8px !important; margin: 0 2px; font-size: 0.85rem;
+    color: var(--crm-purple); border-color: var(--crm-border); }
+  .lead-pagination .page-item.active .page-link { background: var(--crm-purple); border-color: var(--crm-purple); color: #fff; }
+
+  /* Empty state */
+  .empty-state { padding: 64px 24px; text-align: center; }
+  .empty-state .empty-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--crm-purple-light);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 32px; margin-bottom: 16px; }
+
+  /* Export btn */
+  .btn-export { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.35); color: #fff;
+    backdrop-filter: blur(4px); border-radius: 8px; font-size: 0.83rem; font-weight: 600; padding: 7px 16px; }
+  .btn-export:hover { background: rgba(255,255,255,.25); color: #fff; }
+</style>
+
+<div class="lead-page py-4">
+
+  <!-- ── Hero Header ──────────────────────────────────────────────── -->
+  <div class="lead-hero">
+    <div class="row align-items-center g-3">
+      <div class="col-xl-6">
+        <nav aria-label="breadcrumb" class="mb-2 opacity-75">
+          <ol class="breadcrumb breadcrumb-chevron mb-0" style="font-size:.8rem;">
+            <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-white text-decoration-none">CRM</a></li>
+            <li class="breadcrumb-item active text-white-50" aria-current="page">Lead Inbox</li>
+          </ol>
+        </nav>
+        <h1><i class="bi bi-funnel-fill me-2"></i>CRM Lead Inbox</h1>
+        <p>All inbound leads with campaign source, assignment, and conversion status.</p>
+      </div>
+      <div class="col-xl-6">
+        <div class="row g-3 justify-content-xl-end">
+          <div class="col-auto hero-stat">
+            <div class="val">{{ page_obj.paginator.count|default:0 }}</div>
+            <div class="lbl">Total Leads</div>
+          </div>
+          <div class="col-auto hero-stat">
+            <div class="val">{{ page_obj.object_list|length }}</div>
+            <div class="lbl">This Page</div>
+          </div>
+          <div class="col-auto d-flex align-items-center">
+            <a class="btn btn-export" href="?{% if filters.status %}status={{ filters.status }}&{% endif %}{% if filters.source %}source={{ filters.source }}&{% endif %}{% if filters.campaign %}campaign={{ filters.campaign }}&{% endif %}{% if filters.q %}q={{ filters.q }}&{% endif %}format=csv">
+              <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Filters ──────────────────────────────────────────────────── -->
+  <div class="filter-card">
+    <form method="get" id="lead-filter-form">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold mb-1" style="font-size:.78rem;color:#6b7280;">SEARCH</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+            <input class="form-control" name="q" value="{{ filters.q }}" placeholder="Name, mobile, or email" autocomplete="off">
+          </div>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold mb-1" style="font-size:.78rem;color:#6b7280;">STATUS</label>
+          <select class="form-select form-select-sm" name="status">
+            <option value="">All statuses</option>
+            {% for value, label in leads.model.Status.choices %}
+            <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold mb-1" style="font-size:.78rem;color:#6b7280;">SOURCE</label>
+          <select class="form-select form-select-sm" name="source">
+            <option value="">All sources</option>
+            {% for value, label in leads.model.Source.choices %}
+            <option value="{{ value }}" {% if filters.source == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold mb-1" style="font-size:.78rem;color:#6b7280;">CAMPAIGN</label>
+          <select class="form-select form-select-sm" name="campaign">
+            <option value="">All campaigns</option>
+            {% for campaign in campaigns %}
+            <option value="{{ campaign.pk }}" {% if filters.campaign == campaign.pk|stringformat:"s" %}selected{% endif %}>{{ campaign.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label fw-semibold mb-1" style="font-size:.78rem;color:#6b7280;">PINCODE</label>
+          <input class="form-control form-control-sm" name="pincode" value="{{ filters.pincode }}" placeholder="e.g. 400001">
+        </div>
+        <div class="col-md-1 d-flex gap-1">
+          <button type="submit" class="btn btn-sm flex-grow-1" style="background:var(--crm-purple);color:#fff;border-radius:8px;font-weight:600;">
+            <i class="bi bi-funnel"></i>
+          </button>
+          {% if filters.q or filters.status or filters.source or filters.campaign or filters.pincode %}
+          <a href="{% url 'crm:leads_unified' %}" class="btn btn-sm btn-outline-secondary" style="border-radius:8px;" title="Clear filters">
+            <i class="bi bi-x-lg"></i>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Table ────────────────────────────────────────────────────── -->
+  <div class="card lead-table bg-white">
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead>
+          <tr>
+            <th style="width:36px;">#</th>
+            <th>Lead</th>
+            <th>Source / Campaign</th>
+            <th>Status</th>
+            <th class="text-center">Score</th>
+            <th>Assigned To</th>
+            <th>CRM</th>
+            <th>Received</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lead in leads %}
+          <tr>
+            <td class="text-muted small">{{ lead.pk }}</td>
+
+            <!-- Lead avatar + name -->
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="lead-avatar">{{ lead.name|default:lead.mobile|slice:":1"|upper|default:"?" }}</div>
+                <div>
+                  <div class="fw-semibold" style="font-size:0.88rem;">{{ lead.name|default:"Unnamed" }}</div>
+                  {% if lead.mobile %}<div class="text-muted" style="font-size:11px;"><i class="bi bi-telephone me-1"></i>{{ lead.mobile }}</div>{% endif %}
+                  {% if lead.email %}<div class="text-muted" style="font-size:11px;"><i class="bi bi-envelope me-1"></i>{{ lead.email }}</div>{% endif %}
+                </div>
+              </div>
+            </td>
+
+            <!-- Source + campaign -->
+            <td>
+              <span class="source-pill">
+                {% if lead.source == "facebook" %}<i class="bi bi-facebook"></i>
+                {% elif lead.source == "google" %}<i class="bi bi-google"></i>
+                {% elif lead.source == "whatsapp" %}<i class="bi bi-whatsapp"></i>
+                {% elif lead.source == "instagram" %}<i class="bi bi-instagram"></i>
+                {% else %}<i class="bi bi-globe"></i>{% endif %}
+                {{ lead.get_source_display }}
+              </span>
+              {% if lead.campaign %}
+              <div class="text-muted mt-1" style="font-size:11px;"><i class="bi bi-megaphone me-1"></i>{{ lead.campaign.name }}</div>
+              {% endif %}
+            </td>
+
+            <!-- Status badge -->
+            <td>
+              <span class="badge-status badge-{{ lead.status }}">{{ lead.get_status_display }}</span>
+            </td>
+
+            <!-- Score ring -->
+            <td class="text-center">
+              <span class="score-ring {% if lead.score >= 70 %}score-high{% elif lead.score >= 30 %}score-medium{% else %}score-low{% endif %}">
+                {{ lead.score }}
+              </span>
+            </td>
+
+            <!-- Assigned to -->
+            <td>
+              {% if lead.assigned_to %}
+              <div class="d-flex align-items-center gap-2">
+                <div style="width:26px;height:26px;border-radius:50%;background:var(--crm-purple-light);color:var(--crm-purple);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">
+                  {{ lead.assigned_to.get_full_name|default:lead.assigned_to.username|slice:":1"|upper }}
+                </div>
+                <span class="small">{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}</span>
+              </div>
+              {% else %}
+              <span class="badge bg-warning bg-opacity-10 text-warning" style="font-size:11px;">Unassigned</span>
+              {% endif %}
+            </td>
+
+            <!-- CRM customer link -->
+            <td>
+              {% if lead.crm_customer %}
+              <a href="{% url 'crm:customer_detail' lead.crm_customer.pk %}" class="badge bg-success bg-opacity-10 text-success text-decoration-none" style="font-size:11px;font-weight:600;">
+                <i class="bi bi-person-check me-1"></i>CRM ↗
+              </a>
+              {% else %}
+              <span class="text-muted" style="font-size:11px;">Not promoted</span>
+              {% endif %}
+            </td>
+
+            <!-- Date -->
+            <td>
+              <div style="font-size:0.8rem;">{{ lead.created_at|date:"d M Y" }}</div>
+              <div class="text-muted" style="font-size:11px;">{{ lead.created_at|date:"H:i" }}</div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8">
+              <div class="empty-state">
+                <div class="empty-icon"><i class="bi bi-funnel text-purple"></i></div>
+                <h5 class="fw-bold text-dark">No leads found</h5>
+                <p class="text-muted">Try adjusting the filters above, or wait for new leads to arrive via campaigns &amp; webhooks.</p>
+                <a href="{% url 'crm:leads_unified' %}" class="btn btn-sm btn-outline-secondary mt-2">Clear Filters</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination footer -->
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center px-3 py-2">
+      <span class="text-muted small">
+        Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} leads
+      </span>
+      <nav aria-label="Lead pages">
+        <ul class="pagination mb-0 lead-pagination">
+          {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}&{% if filters.q %}q={{ filters.q }}&{% endif %}{% if filters.status %}status={{ filters.status }}&{% endif %}{% if filters.source %}source={{ filters.source }}&{% endif %}{% if filters.campaign %}campaign={{ filters.campaign }}&{% endif %}{% if filters.pincode %}pincode={{ filters.pincode }}{% endif %}">
+              <i class="bi bi-chevron-left"></i>
+            </a>
+          </li>
+          {% endif %}
+          {% for i in page_obj.paginator.page_range %}
+            {% if i >= page_obj.number|add:"-2" and i <= page_obj.number|add:"2" %}
+            <li class="page-item {% if i == page_obj.number %}active{% endif %}">
+              <a class="page-link" href="?page={{ i }}&{% if filters.q %}q={{ filters.q }}&{% endif %}{% if filters.status %}status={{ filters.status }}&{% endif %}{% if filters.source %}source={{ filters.source }}&{% endif %}{% if filters.campaign %}campaign={{ filters.campaign }}&{% endif %}{% if filters.pincode %}pincode={{ filters.pincode }}{% endif %}">{{ i }}</a>
+            </li>
+            {% endif %}
+          {% endfor %}
+          {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}&{% if filters.q %}q={{ filters.q }}&{% endif %}{% if filters.status %}status={{ filters.status }}&{% endif %}{% if filters.source %}source={{ filters.source }}&{% endif %}{% if filters.campaign %}campaign={{ filters.campaign }}&{% endif %}{% if filters.pincode %}pincode={{ filters.pincode }}{% endif %}">
+              <i class="bi bi-chevron-right"></i>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

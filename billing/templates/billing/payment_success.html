@@ -1,46 +1,63 @@
-{% extends "accounts/base.html" %}
+{% extends "base.html" %}
+{% load static %}
 
-{% block title %}Payment Success{% endblock %}
+{% block pc_title %}Payment Successful{% endblock %}
 
-{% block content %}
-<div class="container mx-auto mt-10 text-center">
-    <div class="bg-white shadow-lg rounded-3xl p-6 max-w-lg mx-auto">
-        <h2 class="text-3xl font-bold text-green-600 mb-4">Payment Successful</h2>
-        <p class="text-gray-700 mb-3">Thank you for your payment.</p>
-        <p class="text-gray-500 mb-5">Your plan has been successfully upgraded.</p>
+{% block pc_content %}
+<div class="container-fluid py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-success bg-opacity-10 border-success text-center">
+          <i class="bi bi-check-circle-fill display-4 text-success mb-2"></i>
+          <h3 class="h4 fw-bold mb-0">Payment Successful</h3>
+        </div>
+        <div class="card-body text-center">
+          <p class="text-muted mb-4">Thank you for your payment. Your plan has been successfully upgraded.</p>
 
-        {% if plan %}
-        <div class="text-left text-gray-700 mb-5">
-            <div class="font-semibold">Plan</div>
+          {% if plan %}
+          <div class="text-start mb-4">
+            <div class="text-uppercase small fw-bold text-muted mb-2">Plan</div>
             <div>{{ plan.name }}</div>
-        </div>
-        {% endif %}
+          </div>
+          {% endif %}
 
-        {% if invoice %}
-        <div class="text-left text-gray-700 mb-5">
-            <div class="font-semibold mb-2">Invoice Details</div>
-            <ul class="space-y-1">
-                <li>Invoice #: {{ invoice.invoice_number }}</li>
-                <li>Amount: Rs {{ invoice.amount }}</li>
-                <li>Status: {{ invoice.status|title }}</li>
-                <li>Paid: {{ invoice.paid|yesno:"Yes,No" }}</li>
-                <li>Date: {{ invoice.created_at|date:"d M Y, H:i" }}</li>
+          {% if invoice %}
+          <div class="text-start mb-4">
+            <div class="text-uppercase small fw-bold text-muted mb-2">Invoice Details</div>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item bg-transparent d-flex justify-content-between">
+                <span>Invoice #</span><span>{{ invoice.invoice_number }}</span>
+              </li>
+              <li class="list-group-item bg-transparent d-flex justify-content-between">
+                <span>Amount</span><span>₹{{ invoice.amount }}</span>
+              </li>
+              <li class="list-group-item bg-transparent d-flex justify-content-between">
+                <span>Status</span><span>{{ invoice.status|title }}</span>
+              </li>
+              <li class="list-group-item bg-transparent d-flex justify-content-between">
+                <span>Paid</span><span>{{ invoice.paid|yesno:"Yes,No" }}</span>
+              </li>
+              <li class="list-group-item bg-transparent d-flex justify-content-between">
+                <span>Date</span><span>{{ invoice.created_at|date:"d M Y, H:i" }}</span>
+              </li>
             </ul>
-        </div>
-        {% else %}
-        <p class="text-gray-500 mb-5">Invoice is generating. Please check Billing History in a minute.</p>
-        {% endif %}
+          </div>
+          {% else %}
+          <p class="text-muted mb-4">Invoice is generating. Please check Billing History in a minute.</p>
+          {% endif %}
 
-        <div class="flex flex-col gap-3">
-            <a href="{% url 'billing:billing_history' %}"
-               class="inline-block bg-gray-100 text-gray-800 px-5 py-2 rounded-lg hover:bg-gray-200 transition">
-               View Billing History
+          <div class="d-grid gap-2">
+            <a href="{% url 'billing:billing_history' %}" class="btn btn-outline-primary fw-semibold">
+              <i class="bi bi-clock me-2"></i> View Billing History
             </a>
-            <a href="{% url 'accounts:dashboard' %}"
-               class="inline-block bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700 transition">
-               Go to Dashboard
+            <a href="{% url 'accounts:dashboard' %}" class="btn btn-primary fw-semibold">
+              <i class="bi bi-house-door me-2"></i> Go to Dashboard
             </a>
+          </div>
         </div>
+      </div>
     </div>
+  </div>
 </div>
 {% endblock %}

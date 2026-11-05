@@ -2,8 +2,12 @@ from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from notifications.models import Notification
-from notifications.serializers import NotificationSerializer
+from notifications.models import DeliveryLog, Notification, NotificationTemplate
+from notifications.serializers import (
+    DeliveryLogSerializer,
+    NotificationSerializer,
+    NotificationTemplateSerializer,
+)
 from django.utils import timezone
 
 
@@ -14,22 +18,57 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        qs = super().get_queryset()
         if user.is_superuser:
-            return super().get_queryset()
-        return super().get_queryset().filter(user=user)
+            return qs
+        return qs.filter(recipient=user)
 
     def perform_create(self, serializer):
         user = self.request.user
         company = getattr(getattr(user, "userprofile", None), "company", None)
-        serializer.save(company=company, user=user)
+        serializer.save(recipient=user, company=company)
 
     @action(detail=False, methods=["post"])
     def mark_all_read(self, request):
-        Notification.objects.filter(user=request.user, read_at__isnull=True).update(read_at=timezone.now())
-        return Response({"status": "ok"})
+        from notifications.services import notification_service
+
+        updated = notification_service.mark_all_read(request.user)
+        return Response({"status": "ok", "updated": updated})
 
     @action(detail=True, methods=["post"])
     def mark_read(self, request, pk=None):
-        obj = self.get_object()
-        obj.mark_read()
-        return Response(NotificationSerializer(obj, context={"request": request}).data)
+        from notifications.services import notification_service
+
+        notification = notification_service.mark_read(self.get_object())
+        return Response(
+            NotificationSerializer(notification, context={"request": request}).data
+        )
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        from notifications.services import notification_service
+
+        reason = request.data.get("reason", "")
+        notification = notification_service.cancel(self.get_object(), reason=reason)
+        return Response(
+            NotificationSerializer(notification, context={"request": request}).data
+        )
+
+
+class NotificationTemplateViewSet(viewsets.ModelViewSet):
+    queryset = NotificationTemplate.objects.all()
+    serializer_class = NotificationTemplateSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+
+class DeliveryLogViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = DeliveryLog.objects.all()
+    serializer_class = DeliveryLogSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = super().get_queryset()
+        if user.is_superuser:
+            return qs
+        return qs.filter(notification__recipient=user)

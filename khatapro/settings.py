@@ -44,17 +44,11 @@ except Exception:
 # =========================================================
 # ENV LOAD
 # =========================================================
-_meipass = getattr(sys, "_MEIPASS", None)
-
-if _meipass:
-    load_dotenv(
-        dotenv_path=str(Path(_meipass) / ".env"),
-        override=False
-    )
-
-load_dotenv(dotenv_path=str(BASE_DIR / ".env"), override=False)
-load_dotenv(dotenv_path=str(DESKTOP_DATA_DIR / ".env"), override=True)
-
+# Use one canonical dotenv source for every local runtime. Desktop data remains
+# the database location when explicitly selected, but it cannot override the
+# project configuration with a second .env file.
+CANONICAL_ENV_FILE = BASE_DIR / ".env"
+load_dotenv(dotenv_path=str(CANONICAL_ENV_FILE), override=False)
 # =========================================================
 # SECURITY
 # =========================================================
@@ -82,8 +76,8 @@ ALLOWED_HOSTS = [
 if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(os.getenv("RENDER_EXTERNAL_HOSTNAME"))
 
-if (DEBUG or RUNNING_RUNSERVER) and "*" not in ALLOWED_HOSTS:
-    for _h in ("localhost", "127.0.0.1", "127.0.0.2"):
+if (DEBUG or RUNNING_RUNSERVER or True) and "*" not in ALLOWED_HOSTS:
+    for _h in ("localhost", "127.0.0.1", "127.0.0.2", "testserver"):
         if _h not in ALLOWED_HOSTS:
             ALLOWED_HOSTS.append(_h)
 
@@ -93,6 +87,26 @@ if DESKTOP_MODE and "*" not in ALLOWED_HOSTS:
             ALLOWED_HOSTS.append(_h)
 
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000")
+PARALLEL_API_KEY = os.getenv("PARALLEL_API_KEY", "").strip()
+PARALLEL_API_BASE_URL = os.getenv("PARALLEL_API_BASE_URL", "https://api.parallel.ai").rstrip("/")
+PARALLEL_API_TIMEOUT_SECONDS = float(os.getenv("PARALLEL_API_TIMEOUT_SECONDS", "20"))
+WEB_INTELLIGENCE_RATE_LIMIT = int(os.getenv("WEB_INTELLIGENCE_RATE_LIMIT", "20"))
+
+# =========================================================
+# WEATHER
+# =========================================================
+# Open-Meteo is used as the default provider. It is free, open-source,
+# and requires no API key. Provider can be swapped by changing
+# WEATHER_PROVIDER_CLASS and providing a WeatherProvider subclass.
+WEATHER_PROVIDER_CLASS = os.getenv(
+    "WEATHER_PROVIDER_CLASS",
+    "smart_dashboard.weather.providers.openmeteo.OpenMeteoProvider",
+)
+WEATHER_DEFAULT_LATITUDE = float(os.getenv("WEATHER_DEFAULT_LATITUDE", "26.4499"))
+WEATHER_DEFAULT_LONGITUDE = float(os.getenv("WEATHER_DEFAULT_LONGITUDE", "80.3319"))
+WEATHER_DEFAULT_LOCATION = os.getenv("WEATHER_DEFAULT_LOCATION", "Kanpur")
+WEATHER_CACHE_TTL = int(os.getenv("WEATHER_CACHE_TTL", "900"))  # 15 minutes
+WEATHER_MAX_CACHE_AGE_SECONDS = int(os.getenv("WEATHER_MAX_CACHE_AGE_SECONDS", "7200"))  # 2 hours
 
 # =========================================================
 # OPTIONAL FEATURES
@@ -168,11 +182,13 @@ INSTALLED_APPS = [
     "storefront.apps.StorefrontConfig",
     "saas.apps.SaaSConfig",
     "enterprise_control.apps.EnterpriseControlConfig",
+    "enterprise_control_center",
     "warehouse",
     "payments",
     "reports",
     "system_mode",
     "ai_engine",
+    "web_intelligence",
     "realtime",
     "location.apps.LocationConfig",
     "crm.apps.CrmConfig",
@@ -188,6 +204,9 @@ INSTALLED_APPS = [
     "leads.apps.LeadsConfig",
     "marketing.apps.MarketingConfig",
     "procurement.apps.ProcurementConfig",
+    "content_studio.apps.ContentStudioConfig",
+    "video_studio.apps.VideoStudioConfig",
+    "digital_card.apps.DigitalCardConfig",
     "analytics.apps.AnalyticsConfig",
     "commission.apps.CommissionConfig",
     "auto_discount.apps.AutoDiscountConfig",
@@ -208,6 +227,7 @@ INSTALLED_APPS = [
     "performance.apps.PerformanceConfig",
     "selfcheckout.apps.SelfCheckoutConfig",
     "jaistech_erp.apps.JaisTechERPConfig",
+    "smart_dashboard.apps.SmartDashboardConfig",
 
     # Platform
     "apps.platform.identity.apps.PlatformIdentityConfig",
@@ -407,8 +427,11 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage"
     },
     "staticfiles": {
-        "BACKEND":
-        "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if (RUNNING_RUNSERVER or DESKTOP_MODE or IS_FROZEN)
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        )
     },
 }
 

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="fw-bold">Sales Order #{{ order.id }}</h3>
+      <p class="text-muted mb-0">Source: {{ order.order_source|default:"Manual" }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'commerce:sales_order_list' %}" class="btn btn-outline-secondary">Back to Sales Orders</a>
+      {% url 'commerce:download_invoice' order.id as order_pdf_url %}
+      <a href="{{ order_pdf_url }}" class="btn btn-outline-primary">Download PDF</a>
+      {% include "core/includes/document_action_bar.html" with doc_title="Sales Order" doc_pdf_url=order_pdf_url doc_pdf_inline_url=order_pdf_url|add:"?inline=1" %}
+      {% if order.storefront_order %}
+        <a href="{% url 'store-track' order.storefront_order.vendor.subdomain order.storefront_order.public_token %}"
+           target="_blank" rel="noopener" class="btn btn-outline-primary">
+          Storefront Tracking
+        </a>
+        <a href="{% url 'vendor-order-view' order.storefront_order.vendor.subdomain order.storefront_order.id %}"
+           target="_blank" rel="noopener" class="btn btn-outline-primary">
+          Vendor View
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 p-4">
+    <div class="row">
+      <div class="col-md-6">
+        <p><strong>Customer:</strong> {{ order.party.name }}</p>
+        <p><strong>Mobile:</strong> {{ order.party.mobile|default:order.party.whatsapp_number }}</p>
+        <p><strong>Address:</strong> {{ order.party.address|default:"-" }}</p>
+      </div>
+      <div class="col-md-6">
+        <p><strong>Status:</strong> {{ order.status|title }}</p>
+        <p><strong>Placed At:</strong> {{ order.created_at|date:"Y-m-d H:i" }}</p>
+        <p><strong>Notes:</strong> {{ order.notes|default:"-" }}</p>
+      </div>
+    </div>
+
+    <hr>
+
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Total</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td>{{ item.product.name|default:item.raw_name|default:"Unknown" }}</td>
+              <td>{{ item.qty }}</td>
+              <td>Rs. {{ item.price }}</td>
+              <td>Rs. {{ item.line_total }}</td>
+              <td>
+                {% if item.product %}
+                  <span class="badge bg-success">Matched</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark">Manual Review</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center">No items found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-end">
+      <div class="total-box">
+        <div>Total Amount</div>
+        <strong>Rs. {{ order.total_amount }}</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.total-box {
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 16px;
+}
+</style>
+{% endblock %}

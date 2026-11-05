@@ -1,7 +1,9 @@
 from rest_framework import viewsets, permissions
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.core.cache import cache
+from django.db.models import Q
 
 from .models import (
     BrandKit,
@@ -44,6 +46,12 @@ class BrandKitViewSet(viewsets.ModelViewSet):
     serializer_class = BrandKitSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
 
+    def get_queryset(self):
+        return BrandKit.objects.filter(owner=self.request.user).order_by("-updated_at")
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
 
 class DesignProjectViewSet(viewsets.ModelViewSet):
     queryset = DesignProject.objects.prefetch_related(
@@ -51,6 +59,12 @@ class DesignProjectViewSet(viewsets.ModelViewSet):
     ).select_related("owner", "brand_kit")
     serializer_class = DesignProjectSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
+
+    def get_queryset(self):
+        return self.queryset.filter(owner=self.request.user).order_by("-updated_at")
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
 
     @action(detail=True, methods=["post"], url_path="save-design")
     def save_design(self, request, pk=None):
@@ -64,6 +78,7 @@ class DesignProjectViewSet(viewsets.ModelViewSet):
             width=data.get("width"),
             height=data.get("height"),
             background_color=data.get("background_color"),
+            title=data.get("title"),
         )
         return Response(updated)
 
@@ -98,11 +113,16 @@ class DesignElementViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(project__owner=self.request.user)
         project_id = self.request.query_params.get("project")
         if project_id:
             qs = qs.filter(project_id=project_id)
         return qs
+
+    def perform_create(self, serializer):
+        if serializer.validated_data["project"].owner_id != self.request.user.id:
+            raise PermissionDenied("You cannot add elements to another user's design.")
+        serializer.save()
 
 
 class DesignPageViewSet(viewsets.ModelViewSet):
@@ -111,17 +131,30 @@ class DesignPageViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(project__owner=self.request.user)
         project_id = self.request.query_params.get("project")
         if project_id:
             qs = qs.filter(project_id=project_id)
         return qs
+
+    def perform_create(self, serializer):
+        if serializer.validated_data["project"].owner_id != self.request.user.id:
+            raise PermissionDenied("You cannot add pages to another user's design.")
+        serializer.save()
 
 
 class DesignCommentViewSet(viewsets.ModelViewSet):
     queryset = DesignComment.objects.all()
     serializer_class = DesignCommentSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return self.queryset.filter(project__owner=self.request.user)
+
+    def perform_create(self, serializer):
+        if serializer.validated_data["project"].owner_id != self.request.user.id:
+            raise PermissionDenied("You cannot comment on another user's design.")
+        serializer.save(author=self.request.user)
 
 
 class DesignFontViewSet(viewsets.ReadOnlyModelViewSet):
@@ -143,9 +176,14 @@ class DesignStickerViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class DesignTemplateViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = DesignTemplate.objects.filter(is_active=True)
     serializer_class = DesignTemplateSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = DesignTemplate.objects.filter(is_active=True).select_related("owner")
+        if self.request.user.is_superuser:
+            return queryset
+        return queryset.filter(Q(is_public=True) | Q(owner=self.request.user))
 
 
 class DesignVersionViewSet(viewsets.ReadOnlyModelViewSet):
@@ -153,14 +191,23 @@ class DesignVersionViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = DesignVersionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        return self.queryset.filter(project__owner=self.request.user)
+
 
 class DesignShareLinkViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = DesignShareLink.objects.all()
     serializer_class = DesignShareLinkSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return self.queryset.filter(project__owner=self.request.user)
 
 
 class UsageRecordViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = UsageRecord.objects.all()
     serializer_class = UsageRecordSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return self.queryset.filter(user=self.request.user)

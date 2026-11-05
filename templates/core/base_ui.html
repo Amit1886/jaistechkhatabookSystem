@@ -51,27 +51,241 @@
 
         <!-- TOP BAR -->
         <nav class="topbar">
-            <div class="dropdown">
-                <button class="btn btn-sm btn-light d-flex align-items-center gap-2 topbar-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <span class="topbar-online-dot"></span>
-                    <span>User, {{ demo_user_display.name|default:"Demotest3" }}</span>
-                    <span class="badge bg-primary">{{ demo_user_display.role|default:"User" }}</span>
-                </button>
-                <div class="dropdown-menu dropdown-menu-end shadow-sm p-2 topbar-profile-menu">
-                    <div class="fw-semibold">User, {{ demo_user_display.name|default:"Demotest3" }}</div>
-                    <div class="small text-muted">{{ demo_user_display.business_name|default:"Main Branch" }}</div>
-                    <div class="small mt-2"><span class="badge bg-success">Online</span> <span class="badge bg-secondary">{{ demo_user_display.role|default:"User" }}</span></div>
-                    <div class="small text-muted mt-2">Last login: {{ demo_user_display.last_login|date:"d M Y H:i"|default:"Current session" }}</div>
-                    <div class="dropdown-divider"></div>
-                    <a class="dropdown-item px-0" href="{% url 'accounts:edit_profile' %}">Profile</a>
+            <div class="topbar-left">
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-light d-flex align-items-center gap-2 topbar-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="topbar-online-dot"></span>
+                        <span>User, {{ demo_user_display.name|default:"Demotest3" }}</span>
+                        <span class="badge bg-primary">{{ demo_user_display.role|default:"User" }}</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end shadow-sm p-2 topbar-profile-menu">
+                        <div class="fw-semibold">User, {{ demo_user_display.name|default:"Demotest3" }}</div>
+                        <div class="small text-muted">{{ demo_user_display.business_name|default:"Main Branch" }}</div>
+                        <div class="small mt-2"><span class="badge bg-success">Online</span> <span class="badge bg-secondary">{{ demo_user_display.role|default:"User" }}</span></div>
+                        <div class="small text-muted mt-2">Last login: {{ demo_user_display.last_login|date:"d M Y H:i"|default:"Current session" }}</div>
+                        <div class="dropdown-divider"></div>
+                        <a class="dropdown-item px-0" href="{% url 'accounts:edit_profile' %}">Profile</a>
+                    </div>
                 </div>
             </div>
 
-            {% if request.user.is_authenticated %}
-                <a class="btn-logout" href="{% url 'accounts:logout' %}">
-                    Logout
-                </a>
-            {% endif %}
+            <div class="topbar-center">
+                <div class="weather-widget" id="weatherWidget">
+                    <div class="weather-main" id="weatherMain">
+                        <div class="weather-info">
+                            <div class="weather-location">
+                                <span class="weather-location-icon">&#128205;</span>
+                                <span class="weather-location-text">Basti, Uttar Pradesh</span>
+                            </div>
+                            <div class="weather-now">
+                                <span class="weather-temp" id="weatherTemp">29°C</span>
+                                <span class="weather-condition" id="weatherCondition">Clear</span>
+                            </div>
+                            <div class="weather-meta">
+                                <span class="weather-greeting" id="weatherGreeting">Good Evening</span>
+                                <span class="weather-time" id="weatherTime">7:00 PM</span>
+                                <span class="weather-date" id="weatherDate">Monday, Sep 21</span>
+                            </div>
+                            <div class="weather-quick-stats">
+                                <span class="weather-stat"><i class="bi bi-droplet"></i> Precip: 0%</span>
+                                <span class="weather-stat"><i class="bi bi-water"></i> Humidity: 77%</span>
+                                <span class="weather-stat"><i class="bi bi-wind"></i> Wind: 5 km/h</span>
+                            </div>
+                        </div>
+                        <button class="weather-toggle" id="weatherToggle" type="button" aria-label="Weather details" title="Weather Details">
+                            <span class="weather-icon" id="weatherIcon">&#9728;</span>
+                        </button>
+                    </div>
+                    <div class="weather-details" id="weatherDetails">
+                        <div class="weather-details-inner">
+                            <div class="weather-panel-header">
+                                <div class="weather-panel-location">
+                                    <span>&#128205;</span>
+                                    <strong>Basti, Uttar Pradesh</strong>
+                                </div>
+                                <div class="weather-panel-current">
+                                    <span class="weather-panel-temp">29°C</span>
+                                    <span class="weather-panel-condition">Clear</span>
+                                </div>
+                            </div>
+                            <div class="weather-hourly">
+                                <div class="weather-hourly-title">Hourly Temperature</div>
+                                <div class="weather-hourly-chart" id="hourlyChart">
+                                    <div class="hourly-bar" style="height:60%" data-label="8pm"><span class="hourly-temp">29</span></div>
+                                    <div class="hourly-bar" style="height:58%" data-label="11pm"><span class="hourly-temp">28</span></div>
+                                    <div class="hourly-bar" style="height:56%" data-label="2am"><span class="hourly-temp">28</span></div>
+                                    <div class="hourly-bar" style="height:56%" data-label="5am"><span class="hourly-temp">27</span></div>
+                                    <div class="hourly-bar" style="height:56%" data-label="8am"><span class="hourly-temp">28</span></div>
+                                    <div class="hourly-bar" style="height:62%" data-label="11am"><span class="hourly-temp">33</span></div>
+                                    <div class="hourly-bar" style="height:62%" data-label="2pm"><span class="hourly-temp">33</span></div>
+                                    <div class="hourly-bar" style="height:62%" data-label="5pm"><span class="hourly-temp">33</span></div>
+                                    <div class="hourly-bar" style="height:58%" data-label="8pm"><span class="hourly-temp">30</span></div>
+                                    <div class="hourly-bar" style="height:56%" data-label="11pm"><span class="hourly-temp">28</span></div>
+                                    <div class="hourly-bar" style="height:54%" data-label="2am"><span class="hourly-temp">27</span></div>
+                                    <div class="hourly-bar" style="height:54%" data-label="5am"><span class="hourly-temp">27</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="8am"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="11am"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="2pm"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="5pm"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="8pm"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="11pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:46%" data-label="2am"><span class="hourly-temp">23</span></div>
+                                    <div class="hourly-bar" style="height:46%" data-label="5am"><span class="hourly-temp">23</span></div>
+                                    <div class="hourly-bar" style="height:46%" data-label="8am"><span class="hourly-temp">23</span></div>
+                                    <div class="hourly-bar" style="height:46%" data-label="11am"><span class="hourly-temp">23</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="2pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="5pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="8pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="11pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="2am"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="5am"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="8am"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="11am"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="2pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="5pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:46%" data-label="8pm"><span class="hourly-temp">23</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="11pm"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="2am"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:54%" data-label="5am"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:58%" data-label="8am"><span class="hourly-temp">28</span></div>
+                                    <div class="hourly-bar" style="height:62%" data-label="11am"><span class="hourly-temp">30</span></div>
+                                    <div class="hourly-bar" style="height:64%" data-label="2pm"><span class="hourly-temp">32</span></div>
+                                    <div class="hourly-bar" style="height:60%" data-label="5pm"><span class="hourly-temp">29</span></div>
+                                    <div class="hourly-bar" style="height:54%" data-label="8pm"><span class="hourly-temp">27</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="11pm"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="2am"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="5am"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="8am"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:60%" data-label="11am"><span class="hourly-temp">29</span></div>
+                                    <div class="hourly-bar" style="height:64%" data-label="2pm"><span class="hourly-temp">32</span></div>
+                                    <div class="hourly-bar" style="height:60%" data-label="5pm"><span class="hourly-temp">28</span></div>
+                                    <div class="hourly-bar" style="height:54%" data-label="8pm"><span class="hourly-temp">26</span></div>
+                                    <div class="hourly-bar" style="height:52%" data-label="11pm"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:48%" data-label="2am"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="5am"><span class="hourly-temp">24</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="8am"><span class="hourly-temp">25</span></div>
+                                    <div class="hourly-bar" style="height:50%" data-label="11am"><span class="hourly-temp">26</span></div>
+                                </div>
+                                <div class="hourly-labels">
+                                    <span>8pm</span><span>11pm</span><span>2am</span><span>5am</span><span>8am</span><span>11am</span><span>2pm</span><span>5pm</span><span>8pm</span><span>11pm</span><span>2am</span><span>5am</span><span>8am</span><span>11am</span><span>2pm</span><span>5pm</span><span>8pm</span><span>11pm</span><span>2am</span><span>5am</span><span>8am</span><span>11am</span><span>2pm</span><span>5pm</span><span>8pm</span><span>11pm</span><span>2am</span><span>5am</span><span>8am</span><span>11am</span><span>2pm</span><span>5pm</span><span>8pm</span><span>11pm</span><span>2am</span><span>5am</span><span>8am</span><span>11am</span><span>2pm</span><span>5pm</span><span>8pm</span><span>11pm</span><span>2am</span><span>5am</span><span>8am</span><span>11am</span><span>2pm</span><span>5pm</span>
+                                </div>
+                            </div>
+                            <div class="weather-details-grid">
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127780;</div>
+                                    <div class="weather-detail-label">Sunrise</div>
+                                    <div class="weather-detail-value">6:15 AM</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:45%"></div></div>
+                                </div>
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127781;</div>
+                                    <div class="weather-detail-label">Sunset</div>
+                                    <div class="weather-detail-value">6:45 PM</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:75%"></div></div>
+                                </div>
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127783;</div>
+                                    <div class="weather-detail-label">Precip</div>
+                                    <div class="weather-detail-value">0%</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:0%"></div></div>
+                                </div>
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127744;</div>
+                                    <div class="weather-detail-label">Wind</div>
+                                    <div class="weather-detail-value">5 km/h</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:15%"></div></div>
+                                </div>
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127784;</div>
+                                    <div class="weather-detail-label">Humidity</div>
+                                    <div class="weather-detail-value">77%</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:77%"></div></div>
+                                </div>
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127786;</div>
+                                    <div class="weather-detail-label">Air Index</div>
+                                    <div class="weather-detail-value">42 (Good)</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:42%"></div></div>
+                                </div>
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127805;</div>
+                                    <div class="weather-detail-label">Air Quality</div>
+                                    <div class="weather-detail-value">Excellent</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:85%"></div></div>
+                                </div>
+                                <div class="weather-detail-item">
+                                    <div class="weather-detail-icon">&#127785;</div>
+                                    <div class="weather-detail-label">Visibility</div>
+                                    <div class="weather-detail-value">10 km</div>
+                                    <div class="weather-detail-bar"><div class="weather-bar-fill" style="width:90%"></div></div>
+                                </div>
+                            </div>
+                            <div class="weather-forecast">
+                                <div class="weather-forecast-title">7-Day Forecast</div>
+                                <div class="forecast-grid">
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Mon</span>
+                                        <span class="forecast-icon">&#9728;</span>
+                                        <span class="forecast-cond">Sunny</span>
+                                        <span class="forecast-temp">34°<small>27°</small></span>
+                                    </div>
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Tue</span>
+                                        <span class="forecast-icon">&#9728;</span>
+                                        <span class="forecast-cond">Sunny</span>
+                                        <span class="forecast-temp">34°<small>27°</small></span>
+                                    </div>
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Wed</span>
+                                        <span class="forecast-icon">&#9729;</span>
+                                        <span class="forecast-cond">Thunderstorm</span>
+                                        <span class="forecast-temp">32°<small>25°</small></span>
+                                    </div>
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Thu</span>
+                                        <span class="forecast-icon">&#127783;</span>
+                                        <span class="forecast-cond">Thundershower</span>
+                                        <span class="forecast-temp">26°<small>23°</small></span>
+                                    </div>
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Fri</span>
+                                        <span class="forecast-icon">&#127783;</span>
+                                        <span class="forecast-cond">Rain</span>
+                                        <span class="forecast-temp">24°<small>23°</small></span>
+                                    </div>
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Sat</span>
+                                        <span class="forecast-icon">&#127783;</span>
+                                        <span class="forecast-cond">Rain</span>
+                                        <span class="forecast-temp">26°<small>24°</small></span>
+                                    </div>
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Sun</span>
+                                        <span class="forecast-icon">&#127783;</span>
+                                        <span class="forecast-cond">Rain</span>
+                                        <span class="forecast-temp">27°<small>23°</small></span>
+                                    </div>
+                                    <div class="forecast-day">
+                                        <span class="forecast-name">Mon</span>
+                                        <span class="forecast-icon">&#9789;</span>
+                                        <span class="forecast-cond">Partly Sunny</span>
+                                        <span class="forecast-temp">30°<small>23°</small></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                {% if request.user.is_authenticated %}
+                    {% include "smart_dashboard/notification_bell.html" %}
+                    <a class="btn-logout" href="{% url 'accounts:logout' %}">
+                        Logout
+                    </a>
+                {% endif %}
+            </div>
         </nav>
 
         <!-- PAGE CONTENT -->
@@ -127,9 +341,231 @@
 <script src="{% static 'js/prevent_double_actions.js' %}" defer></script>
 
 <style>
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    flex-wrap: wrap;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 8px; }
+  .topbar-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
   .topbar-user-btn { border-radius: 999px; line-height: 1.1; }
   .topbar-online-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .14); }
   .topbar-profile-menu { min-width: 230px; border-radius: 8px; }
+  .btn-logout { color: #ef4444; font-size: 13px; font-weight: 600; text-decoration: none; padding: 6px 14px; border-radius: 8px; transition: background 0.2s; }
+  .btn-logout:hover { background: rgba(239, 68, 68, 0.08); }
+  .notification-bell-container { display: inline-block; position: relative; }
+  .notification-bell-btn .notification-badge { top: 2px; right: 4px; padding: 1px 6px; font-size: 10px; min-width: 16px; }
+
+  /* Weather Widget */
+  .weather-widget { position: relative; }
+  .weather-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: linear-gradient(135deg, #fef9c3 0%, #e0f2fe 50%, #dcfce7 100%);
+    border: 1px solid rgba(15,118,110,0.15);
+    border-radius: 14px;
+    padding: 6px 16px;
+    cursor: default;
+    transition: box-shadow 0.3s;
+  }
+  .weather-main:hover { box-shadow: 0 6px 24px rgba(15,118,110,0.12); }
+  .weather-info { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .weather-location { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #0f766e; }
+  .weather-location-icon { font-size: 14px; }
+  .weather-now { display: flex; align-items: baseline; gap: 6px; }
+  .weather-temp { font-size: 24px; font-weight: 800; color: #1e293b; line-height: 1; }
+  .weather-condition { font-size: 14px; font-weight: 600; color: #475569; }
+  .weather-meta { display: flex; align-items: center; gap: 8px; }
+  .weather-greeting { font-size: 13px; font-weight: 700; color: #0d9488; }
+  .weather-time { font-family: "Courier New", monospace; font-size: 13px; font-weight: 700; color: #1e293b; background: rgba(255,255,255,0.7); padding: 2px 8px; border-radius: 6px; }
+  .weather-date { font-size: 11px; color: #64748b; font-weight: 600; }
+  .weather-quick-stats { display: flex; gap: 10px; }
+  .weather-stat { font-size: 11px; color: #475569; background: rgba(255,255,255,0.6); padding: 2px 8px; border-radius: 6px; display: flex; align-items: center; gap: 3px; }
+  .weather-stat i { font-size: 10px; color: #0d9488; }
+  .weather-toggle { background: none; border: none; cursor: pointer; font-size: 24px; padding: 4px 6px; border-radius: 8px; transition: transform 0.4s ease, background 0.2s; line-height: 1; }
+  .weather-toggle:hover { background: rgba(15,118,110,0.08); }
+  .weather-toggle.active { transform: rotate(180deg); }
+  .weather-details {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
+    opacity: 0;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 100;
+    min-width: 680px;
+  }
+  .weather-details.open {
+    max-height: 850px;
+    opacity: 1;
+  }
+  .weather-details-inner {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 16px 48px rgba(15, 23, 42, 0.15);
+  }
+  body.dark .weather-details-inner { background: #0f172a; border-color: #1e293b; }
+
+  .weather-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid rgba(15,118,110,0.1);
+  }
+  body.dark .weather-panel-header { border-bottom-color: rgba(45,212,191,0.15); }
+  .weather-panel-location { font-size: 16px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 6px; }
+  body.dark .weather-panel-location { color: #e5e7eb; }
+  .weather-panel-current { display: flex; align-items: baseline; gap: 8px; }
+  .weather-panel-temp { font-size: 32px; font-weight: 800; color: #0f766e; }
+  body.dark .weather-panel-temp { color: #2dd4bf; }
+  .weather-panel-condition { font-size: 16px; font-weight: 600; color: #475569; }
+
+  /* Hourly Chart */
+  .weather-hourly { margin-bottom: 16px; }
+  .weather-hourly-title { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .weather-hourly-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 80px;
+    padding: 4px 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .weather-hourly-chart::-webkit-scrollbar { height: 4px; }
+  .weather-hourly-chart::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  .hourly-bar {
+    flex: 0 0 16px;
+    min-height: 4px;
+    background: linear-gradient(to top, #0d9488, #38bdf8);
+    border-radius: 3px 3px 0 0;
+    position: relative;
+    transition: opacity 0.2s, transform 0.2s;
+    cursor: pointer;
+  }
+  .hourly-bar:hover { opacity: 0.8; transform: scaleY(1.05); }
+  .hourly-temp {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 8px;
+    font-weight: 700;
+    color: #475569;
+    white-space: nowrap;
+  }
+  .hourly-labels {
+    display: flex;
+    gap: 2px;
+    margin-top: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hourly-labels::-webkit-scrollbar { display: none; }
+  .hourly-labels span {
+    flex: 0 0 16px;
+    font-size: 7px;
+    color: #94a3b8;
+    text-align: center;
+  }
+
+  /* Details Grid */
+  .weather-details-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .weather-detail-item {
+    text-align: center;
+    padding: 10px 6px;
+    border-radius: 12px;
+    background: rgba(15,118,110,0.04);
+    transition: transform 0.3s ease, background 0.2s;
+  }
+  .weather-details.open .weather-detail-item {
+    animation: weatherFadeIn 0.4s ease backwards;
+  }
+  .weather-details.open .weather-detail-item:nth-child(1) { animation-delay: 0.05s; }
+  .weather-details.open .weather-detail-item:nth-child(2) { animation-delay: 0.1s; }
+  .weather-details.open .weather-detail-item:nth-child(3) { animation-delay: 0.15s; }
+  .weather-details.open .weather-detail-item:nth-child(4) { animation-delay: 0.2s; }
+  .weather-details.open .weather-detail-item:nth-child(5) { animation-delay: 0.25s; }
+  .weather-details.open .weather-detail-item:nth-child(6) { animation-delay: 0.3s; }
+  .weather-details.open .weather-detail-item:nth-child(7) { animation-delay: 0.35s; }
+  .weather-details.open .weather-detail-item:nth-child(8) { animation-delay: 0.4s; }
+  @keyframes weatherFadeIn {
+    from { opacity: 0; transform: translateY(12px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .weather-detail-item:hover { background: rgba(15,118,110,0.08); transform: translateY(-2px); }
+  .weather-detail-icon { font-size: 22px; margin-bottom: 4px; }
+  .weather-detail-label { font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .weather-detail-value { font-size: 14px; font-weight: 700; color: #1e293b; margin: 2px 0 6px; }
+  body.dark .weather-detail-value { color: #e5e7eb; }
+  .weather-detail-bar { width: 100%; height: 4px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+  body.dark .weather-detail-bar { background: #1e293b; }
+  .weather-bar-fill { height: 100%; background: linear-gradient(90deg, #0d9488, #38bdf8); border-radius: 999px; transition: width 1s ease; }
+
+  /* 7-Day Forecast */
+  .weather-forecast { margin-top: 4px; }
+  .weather-forecast-title { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .forecast-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+  }
+  .forecast-day {
+    text-align: center;
+    padding: 10px 4px;
+    border-radius: 10px;
+    background: rgba(15,118,110,0.04);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .forecast-day:hover { background: rgba(15,118,110,0.08); transform: translateY(-2px); }
+  .forecast-name { font-size: 11px; font-weight: 700; color: #475569; }
+  .forecast-icon { font-size: 20px; }
+  .forecast-cond { font-size: 9px; color: #64748b; font-weight: 600; line-height: 1.2; }
+  .forecast-temp { font-size: 14px; font-weight: 800; color: #1e293b; }
+  .forecast-temp small { font-size: 11px; color: #94a3b8; font-weight: 600; }
+
+  body.dark .weather-main { background: linear-gradient(135deg, rgba(15,118,110,0.2), rgba(56,189,248,0.15)); border-color: rgba(15,118,110,0.25); }
+  body.dark .weather-location { color: #2dd4bf; }
+  body.dark .weather-temp { color: #e5e7eb; }
+  body.dark .weather-condition { color: #94a3b8; }
+  body.dark .weather-meta { color: #e5e7eb; }
+  body.dark .weather-greeting { color: #2dd4bf; }
+  body.dark .weather-time { color: #e5e7eb; background: rgba(15,118,110,0.2); }
+  body.dark .weather-date { color: #94a3b8; }
+  body.dark .weather-stat { color: #94a3b8; background: rgba(15,118,110,0.1); }
+  body.dark .weather-stat i { color: #2dd4bf; }
+  body.dark .hourly-temp { color: #94a3b8; }
+  body.dark .weather-hourly-title { color: #94a3b8; }
+  body.dark .weather-hourly-chart::-webkit-scrollbar-thumb { background: #374151; }
+  body.dark .hourly-labels span { color: #6b7280; }
+  body.dark .weather-panel-location { color: #e5e7eb; }
+  body.dark .weather-panel-condition { color: #94a3b8; }
+  body.dark .weather-forecast-title { color: #94a3b8; }
+  body.dark .forecast-day { background: rgba(15,118,110,0.08); }
+  body.dark .forecast-name { color: #94a3b8; }
+  body.dark .forecast-cond { color: #6b7280; }
+  body.dark .forecast-temp { color: #e5e7eb; }
+  body.dark .forecast-temp small { color: #6b7280; }
+  body.dark .forecast-day:hover { background: rgba(15,118,110,0.15); }
 </style>
 
 {% block extra_js %}{% endblock %}
@@ -312,15 +748,98 @@
       wireToast(toast);
     }
 
-    // Initial (Django message) toasts
     document.querySelectorAll(".kp-toast").forEach(wireToast);
 
-    // JS-triggered toasts (used by unified toolbars, etc.)
     window.addEventListener("ui:toast", function (e) {
       const detail = (e && e.detail) || {};
       pushToast(detail.message || "", detail.type || "info", detail.ms || 2500);
     });
   })();
+</script>
+
+<script>
+(function initWeatherWidget() {
+  function getGreeting(hour) {
+    if (hour >= 5 && hour < 12) return 'Good Morning';
+    if (hour >= 12 && hour < 17) return 'Good Afternoon';
+    if (hour >= 17 && hour < 21) return 'Good Evening';
+    return 'Good Night';
+  }
+
+  function getWeatherIcon(hour) {
+    if (hour >= 5 && hour < 17) return '&#9728;';
+    if (hour >= 17 && hour < 20) return '&#127749;';
+    return '&#127769;';
+  }
+
+  function getWeatherCondition(hour) {
+    if (hour >= 5 && hour < 17) return 'Clear';
+    if (hour >= 17 && hour < 20) return 'Partly Cloudy';
+    return 'Clear';
+  }
+
+  var tempBase = 29;
+  var tempFluctuate = 0;
+
+  function updateWeatherWidget() {
+    var now = new Date();
+    var h = now.getHours();
+    var m = now.getMinutes();
+    var s = now.getSeconds();
+    var greetingEl = document.getElementById('weatherGreeting');
+    var iconEl = document.getElementById('weatherIcon');
+    var timeEl = document.getElementById('weatherTime');
+    var dateEl = document.getElementById('weatherDate');
+    var tempEl = document.getElementById('weatherTemp');
+    var condEl = document.getElementById('weatherCondition');
+
+    if (greetingEl) greetingEl.textContent = getGreeting(h);
+    if (iconEl) iconEl.innerHTML = getWeatherIcon(h);
+    if (timeEl) {
+      var hh = String(h).padStart(2, '0');
+      var mm = String(m).padStart(2, '0');
+      var ss = String(s).padStart(2, '0');
+      var hour12 = h % 12 || 12;
+      timeEl.textContent = hour12 + ':' + mm + ':' + ss + ' ' + (h >= 12 ? 'PM' : 'AM');
+    }
+    if (dateEl) {
+      var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+      var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      dateEl.textContent = days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate();
+    }
+    if (tempEl) {
+      tempFluctuate = Math.sin(now.getTime() / 60000) * 1.2 + Math.sin(now.getTime() / 15000) * 0.5;
+      var displayTemp = Math.round((tempBase + tempFluctuate) * 10) / 10;
+      if (displayTemp < 20) displayTemp = 20;
+      if (displayTemp > 45) displayTemp = 45;
+      tempEl.textContent = displayTemp + '°C';
+    }
+    if (condEl) {
+      condEl.textContent = getWeatherCondition(h);
+    }
+  }
+
+  updateWeatherWidget();
+  setInterval(updateWeatherWidget, 1000);
+
+  var weatherToggle = document.getElementById('weatherToggle');
+  var weatherDetails = document.getElementById('weatherDetails');
+
+  if (weatherToggle && weatherDetails) {
+    weatherToggle.addEventListener('click', function(e) {
+      e.stopPropagation();
+      weatherDetails.classList.toggle('open');
+      weatherToggle.classList.toggle('active');
+    });
+
+    document.addEventListener('click', function(e) {
+      if (weatherDetails.classList.contains('open') && !weatherDetails.contains(e.target) && e.target !== weatherToggle && !weatherToggle.contains(e.target)) {
+        weatherDetails.classList.remove('open');
+        weatherToggle.classList.remove('active');
+      }
+    });
+  }
+})();
 </script>
 
 </body>

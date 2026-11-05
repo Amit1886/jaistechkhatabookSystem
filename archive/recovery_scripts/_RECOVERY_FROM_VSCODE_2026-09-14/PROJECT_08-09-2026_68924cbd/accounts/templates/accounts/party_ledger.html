@@ -1,0 +1,156 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+{% block content %}
+
+
+<div class="card">
+
+  <!-- HEADER -->
+  <div class="card-header">
+    <div>
+      <h2> {{ party.name }}  Ledger</h2>
+      <p class="text-muted small mb-0">
+         {{ party.mobile }}
+        &nbsp;&nbsp; | &nbsp;&nbsp;  Type: {{ party.party_type }}
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+
+      <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-pill">
+         Back
+      </a>
+
+      <a href="{% url 'accounts:party_ledger_pdf' party.id %}?from={{ request.GET.from }}&to={{ request.GET.to }}&invoice={{ request.GET.invoice }}"
+         class="btn btn-primary btn-pill">
+          Download PDF
+      </a>
+      <a href="{% url 'accounts:party_ledger_pdf' party.id %}?from={{ request.GET.from }}&to={{ request.GET.to }}&invoice={{ request.GET.invoice }}&inline=1"
+         class="btn btn-outline-primary btn-pill" target="_blank">
+          Print PDF
+      </a>
+      <button type="button" id="printBtn" class="btn btn-outline-secondary btn-pill">Print Page</button>
+      <button type="button" id="shareBtn" class="btn btn-outline-secondary btn-pill">Share</button>
+
+      <a href="{{ whatsapp_url }}" target="_blank"
+         class="btn btn-success btn-pill">
+         WhatsApp
+      </a>
+
+    </div>
+  </div>
+
+  <!-- DATE FILTER -->
+  <form method="get" class="filter-form mt-3 mb-2 d-flex gap-2">
+    <input type="date" name="from" value="{{ request.GET.from }}" class="form-control">
+    <input type="date" name="to" value="{{ request.GET.to }}" class="form-control">
+    <input type="text" name="invoice" value="{{ request.GET.invoice }}" class="form-control" placeholder="Invoice contains">
+    <button type="submit" class="btn btn-primary btn-pill">Filter</button>
+
+    <a href="{% url 'accounts:party_ledger' party.id %}" class="btn btn-outline-secondary btn-pill">Reset</a>
+  </form>
+
+  <!-- LEDGER TABLE -->
+  <div class="table-responsive mt-3">
+    <table class="table">
+      <thead>
+        <tr>
+          <th style="width:12%;">Date</th>
+          <th style="width:10%;">Type</th>
+          <th style="width:12%;">Invoice No</th>
+          <th>Description</th>
+          <th style="width:12%;">Credit</th>
+          <th style="width:12%;">Debit</th>
+          <th style="width:14%;">Balance</th>
+        </tr>
+      </thead>
+
+      <tbody id="ledger-entries">
+        {% include "accounts/ledger_entries.html" with entries=entries %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- LOAD MORE BUTTON -->
+  <div class="load-more-wrap">
+    {% if page_obj.has_next %}
+    <button id="loadMoreBtn" class="btn btn-outline-primary btn-pill"
+            data-next-page="{{ page_obj.next_page_number }}">
+       Load more
+    </button>
+    {% endif %}
+  </div>
+
+  <!-- LEDGER SUMMARY BOX -->
+  <div class="summary-box">
+    <strong>Total Credit:</strong> {{ total_credit }} &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>Total Debit:</strong> {{ total_debit }} &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>Balance:</strong> {{ balance }}
+  </div>
+
+</div>
+
+
+
+<!-- LOAD MORE SCRIPT -->
+<script>
+  const loadMoreBtn = document.getElementById('loadMoreBtn');
+  const ledgerEntries = document.getElementById('ledger-entries');
+
+  if (loadMoreBtn) {
+    loadMoreBtn.addEventListener('click', function () {
+      const nextPage = this.getAttribute('data-next-page');
+
+      const url = "{% url 'accounts:party_ledger_load_more' party.id %}?page=" + nextPage +
+                  "&from={{ request.GET.from }}&to={{ request.GET.to }}&invoice={{ request.GET.invoice }}";
+
+      this.disabled = true;
+      this.innerText = "Loading";
+
+      fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(r => r.json())
+      .then(data => {
+        if (data.html) {
+          const wrapper = document.createElement('tbody');
+          wrapper.innerHTML = data.html;
+
+          while (wrapper.firstChild) {
+            ledgerEntries.appendChild(wrapper.firstChild);
+          }
+        }
+        if (data.has_next) {
+          this.setAttribute('data-next-page', parseInt(nextPage) + 1);
+          this.disabled = false;
+          this.innerText = " Load more";
+        } else {
+          this.remove();
+        }
+      });
+    });
+  }
+</script>
+
+<script>
+  document.getElementById("printBtn")?.addEventListener("click", () => window.print());
+
+  document.getElementById("shareBtn")?.addEventListener("click", async () => {
+    const shareUrl = window.location.href;
+    const pdfUrl = "{% url 'accounts:party_ledger_pdf' party.id %}?from={{ request.GET.from }}&to={{ request.GET.to }}&invoice={{ request.GET.invoice }}&inline=1";
+
+    const text = `Ledger: {{ party.name }}\n${shareUrl}\nPDF: ${pdfUrl}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Party Ledger", text, url: shareUrl });
+        return;
+      } catch (e) {}
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      alert("Share details copied to clipboard.");
+    } catch (e) {
+      prompt("Copy and share:", text);
+    }
+  });
+</script>
+
+{% endblock %}

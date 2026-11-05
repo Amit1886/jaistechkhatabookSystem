@@ -1,4 +1,5 @@
 import calendar
+import csv
 import logging
 import os
 import shutil
@@ -64,7 +65,7 @@ def build_model_analytics_context(user) -> dict:
 
 
 def build_service_monitoring_context(user) -> dict:
-    services = ["api", " celery", "database", "cache", "storage"]
+    services = ["api", "celery", "database", "cache", "storage"]
     status = {}
     for service in services:
         status[service] = {

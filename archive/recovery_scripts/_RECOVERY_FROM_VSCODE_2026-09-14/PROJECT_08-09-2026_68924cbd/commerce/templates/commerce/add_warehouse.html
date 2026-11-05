@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Add Warehouse{% endblock %}
+
+{% block pc_badges %}
+  <span class="badge bg-warning text-dark fw-bold">Inventory</span>
+{% endblock %}
+
+{% block pc_actions %}
+  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'commerce:warehouse_list' %}" accesskey="l" title="Alt+L">Warehouses</a>
+  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
+{% endblock %}
+
+{% block content %}
+  {% include "core/includes/messages.html" %}
+  {% include "core/includes/keyboard_help_common.html" %}
+
+  <form method="post" class="row g-3" action="{% url 'commerce:add_warehouse' %}">
+    {% csrf_token %}
+
+    <div class="col-md-6">
+      <div class="card border-primary">
+        <div class="card-body">
+          <label for="name" class="form-label fw-bold">Warehouse Name</label>
+          <input type="text" class="form-control form-control-lg fw-bold" name="name" id="name" placeholder="e.g. Main Store" required data-kb-primary="1" autofocus>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card border-info">
+        <div class="card-body">
+          <label for="location" class="form-label fw-bold">Location (Optional)</label>
+          <input type="text" class="form-control form-control-lg fw-bold" name="location" id="location" placeholder="City / Area">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body">
+          <label for="capacity" class="form-label fw-bold">Capacity (Units)</label>
+          <input type="number" class="form-control form-control-lg fw-bold" name="capacity" id="capacity" min="0" placeholder="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 d-flex justify-content-end gap-2">
+      <a id="kbCancel" data-kb-cancel href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
+      <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>Add Warehouse</button>
+    </div>
+  </form>
+{% endblock %}

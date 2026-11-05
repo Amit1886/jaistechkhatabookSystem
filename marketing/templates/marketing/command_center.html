@@ -1,0 +1,483 @@
+{% extends "base.html" %}
+{% load static humanize %}
+
+{% block title %}Marketing Command Center{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0a0e1a;
+    --bg-card: #111827;
+    --bg-card2: #1a2235;
+    --border: rgba(255,255,255,0.08);
+    --text-primary: #f0f4ff;
+    --text-muted: #8892a4;
+    --accent-blue: #3b82f6;
+    --accent-purple: #8b5cf6;
+    --accent-pink: #ec4899;
+    --accent-green: #10b981;
+    --accent-orange: #f59e0b;
+    --accent-red: #ef4444;
+    --accent-cyan: #06b6d4;
+    --gradient-1: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    --gradient-2: linear-gradient(135deg, #10b981, #06b6d4);
+    --gradient-3: linear-gradient(135deg, #f59e0b, #ec4899);
+    --gradient-4: linear-gradient(135deg, #ef4444, #f59e0b);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; }
+
+  /* ── Page Header ── */
+  .cc-header {
+    background: linear-gradient(135deg, #0d1b3e 0%, #1a0a2e 50%, #0a1628 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 32px 24px;
+    position: relative; overflow: hidden;
+  }
+  .cc-header::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 70% 50%, rgba(139,92,246,0.15) 0%, transparent 60%),
+                radial-gradient(ellipse at 20% 80%, rgba(59,130,246,0.1) 0%, transparent 50%);
+  }
+  .cc-header-content { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .cc-title { font-size: 26px; font-weight: 800; letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 30%, #a78bfa);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .cc-subtitle { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+  .cc-header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  /* ── Buttons ── */
+  .btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; cursor: pointer; border: none; text-decoration: none; transition: all 0.2s; }
+  .btn-primary { background: var(--gradient-1); color: #fff; }
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(59,130,246,0.35); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-primary); }
+  .btn-outline:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.2); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-danger { background: var(--gradient-4); color: #fff; }
+  .btn-success { background: var(--gradient-2); color: #fff; }
+
+  /* ── Platform Status Row ── */
+  .platform-row { display: flex; gap: 10px; padding: 16px 32px; flex-wrap: wrap; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border); }
+  .platform-pill { display: flex; align-items: center; gap: 8px; padding: 7px 14px;
+    border-radius: 50px; border: 1px solid var(--border); background: var(--bg-card);
+    font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+  .platform-pill:hover { border-color: rgba(255,255,255,0.2); background: var(--bg-card2); }
+  .platform-pill .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot-connected { background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green); }
+  .dot-configured { background: var(--accent-orange); }
+  .dot-disconnected { background: #374151; }
+
+  /* ── KPI Strip ── */
+  .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px;
+    background: var(--border); border-bottom: 1px solid var(--border); }
+  .kpi-cell { background: var(--bg-card); padding: 20px 24px; position: relative; overflow: hidden; transition: background 0.2s; }
+  .kpi-cell:hover { background: var(--bg-card2); }
+  .kpi-cell::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .kpi-cell.kpi-spend::before   { background: var(--gradient-1); }
+  .kpi-cell.kpi-imp::before     { background: var(--gradient-3); }
+  .kpi-cell.kpi-clicks::before  { background: linear-gradient(90deg,#06b6d4,#3b82f6); }
+  .kpi-cell.kpi-leads::before   { background: linear-gradient(90deg,#10b981,#06b6d4); }
+  .kpi-cell.kpi-rev::before     { background: var(--gradient-2); }
+  .kpi-cell.kpi-roas::before    { background: linear-gradient(90deg,#f59e0b,#ef4444); }
+  .kpi-cell.kpi-ctr::before     { background: linear-gradient(90deg,#8b5cf6,#ec4899); }
+  .kpi-cell.kpi-cpl::before     { background: linear-gradient(90deg,#ec4899,#ef4444); }
+  .kpi-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; }
+  .kpi-value { font-size: 24px; font-weight: 800; margin-top: 6px; letter-spacing: -1px; }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+  /* ── Main Layout ── */
+  .cc-body { display: grid; grid-template-columns: 1fr 280px; gap: 0; min-height: calc(100vh - 250px); }
+
+  /* ── Filters & Table ── */
+  .cc-main { padding: 24px 28px; }
+  .filter-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+  .filter-bar select, .filter-bar input {
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary);
+    padding: 8px 14px; border-radius: 9px; font-size: 13px; outline: none; transition: border-color 0.2s; }
+  .filter-bar select:focus, .filter-bar input:focus { border-color: var(--accent-blue); }
+  .filter-bar input { flex: 1; min-width: 180px; }
+
+  /* ── Status Tabs ── */
+  .status-tabs { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+  .status-tab { padding: 6px 16px; border-radius: 50px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--text-muted);
+    transition: all 0.2s; }
+  .status-tab.active, .status-tab:hover { color: #fff; }
+  .status-tab[data-status="all"].active    { background: var(--accent-blue); border-color: var(--accent-blue); }
+  .status-tab[data-status="running"].active { background: #10b981; border-color: #10b981; }
+  .status-tab[data-status="paused"].active  { background: #f59e0b; border-color: #f59e0b; }
+  .status-tab[data-status="draft"].active   { background: #6b7280; border-color: #6b7280; }
+  .status-tab[data-status="scheduled"].active { background: #3b82f6; border-color: #3b82f6; }
+  .status-tab[data-status="completed"].active { background: #06b6d4; border-color: #06b6d4; }
+  .status-tab[data-status="failed"].active  { background: #ef4444; border-color: #ef4444; }
+
+  /* ── Campaign Table ── */
+  .campaign-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .campaign-table thead tr { border-bottom: 1px solid var(--border); }
+  .campaign-table th { padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 600;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; white-space: nowrap; }
+  .campaign-table tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.15s; }
+  .campaign-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+  .campaign-table td { padding: 12px 12px; vertical-align: middle; }
+  .campaign-name { font-weight: 600; color: var(--text-primary); }
+  .campaign-obj  { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Platform badge */
+  .platform-badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+    border-radius: 50px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .pb-facebook  { background: rgba(24,119,242,0.15); color: #60a5fa; }
+  .pb-instagram { background: rgba(225,48,108,0.15); color: #f472b6; }
+  .pb-google    { background: rgba(66,133,244,0.15); color: #93c5fd; }
+  .pb-youtube   { background: rgba(255,0,0,0.15);   color: #fca5a5; }
+  .pb-linkedin  { background: rgba(0,119,181,0.15); color: #7dd3fc; }
+  .pb-whatsapp  { background: rgba(37,211,102,0.15);color: #6ee7b7; }
+  .pb-sms       { background: rgba(107,114,128,0.15);color: #9ca3af; }
+  .pb-email     { background: rgba(245,158,11,0.15); color: #fcd34d; }
+  .pb-other     { background: rgba(139,92,246,0.15); color: #c4b5fd; }
+
+  /* Status badge */
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+    border-radius: 50px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .sb-draft      { background: rgba(107,114,128,0.2); color: #9ca3af; }
+  .sb-scheduled  { background: rgba(59,130,246,0.2);  color: #93c5fd; }
+  .sb-running    { background: rgba(16,185,129,0.2);  color: #6ee7b7; }
+  .sb-paused     { background: rgba(245,158,11,0.2);  color: #fcd34d; }
+  .sb-completed  { background: rgba(6,182,212,0.2);   color: #67e8f9; }
+  .sb-failed     { background: rgba(239,68,68,0.2);   color: #fca5a5; }
+  .sb-cancelled  { background: rgba(55,65,81,0.3);    color: #6b7280; }
+  .running-dot   { width: 6px; height: 6px; border-radius: 50%; background: #10b981;
+    animation: pulse-dot 1.5s infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.4)} }
+
+  .metric-num { font-weight: 700; color: var(--text-primary); }
+  .metric-sub { font-size: 11px; color: var(--text-muted); }
+
+  /* Action buttons */
+  .action-group { display: flex; gap: 5px; }
+
+  /* ── Sidebar ── */
+  .cc-sidebar { border-left: 1px solid var(--border); padding: 24px 20px; background: rgba(255,255,255,0.01); }
+  .sidebar-section { margin-bottom: 28px; }
+  .sidebar-title { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: 0.8px; margin-bottom: 14px; }
+
+  .channel-row { display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .channel-row:last-child { border-bottom: none; }
+  .channel-info { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+  .channel-count { font-size: 13px; font-weight: 700; color: var(--accent-blue); }
+
+  .stat-card { background: var(--bg-card); border-radius: 12px; padding: 14px;
+    border: 1px solid var(--border); margin-bottom: 10px; transition: all 0.2s; }
+  .stat-card:hover { border-color: rgba(255,255,255,0.15); }
+  .stat-card-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+  .stat-card-value { font-size: 22px; font-weight: 800; margin-top: 4px; }
+  .stat-card-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .text-green { color: var(--accent-green); }
+  .text-blue  { color: var(--accent-blue); }
+  .text-orange{ color: var(--accent-orange); }
+  .text-red   { color: var(--accent-red); }
+  .text-purple{ color: var(--accent-purple); }
+
+  /* ── Empty State ── */
+  .empty-state { text-align: center; padding: 64px 24px; color: var(--text-muted); }
+  .empty-state svg { opacity: 0.3; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 18px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 1024px) { .cc-body { grid-template-columns: 1fr; } .cc-sidebar { border-left: none; border-top: 1px solid var(--border); } }
+  @media (max-width: 768px)  { .cc-main { padding: 16px; } .cc-header { padding: 20px 16px; } .kpi-value { font-size: 18px; } }
+  table { overflow-x: auto; display: block; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ── Page Header ────────────────────────────────────────── -->
+<div class="cc-header">
+  <div class="cc-header-content">
+    <div>
+      <div class="cc-title">📊 Marketing Command Center</div>
+      <div class="cc-subtitle">Unified multi-platform campaign performance across all channels</div>
+    </div>
+    <div class="cc-header-actions">
+      <a href="{% url 'marketing:integrations' %}" class="btn btn-outline">🔌 Integrations</a>
+      <a href="{% url 'marketing:lead_forms' %}"   class="btn btn-outline">📋 Lead Forms</a>
+      <a href="{% url 'marketing:campaign_builder' %}" class="btn btn-primary">+ New Campaign</a>
+    </div>
+  </div>
+</div>
+
+<!-- ── Platform Status Row ─────────────────────────────────── -->
+<div class="platform-row">
+  {% for intg in integrations %}
+  <div class="platform-pill" title="{{ intg.platform }} — {{ intg.status }}">
+    <span class="dot dot-{{ intg.status }}"></span>
+    {{ intg.get_platform_display }}
+  </div>
+  {% empty %}
+  <div style="color:var(--text-muted);font-size:12px">
+    No platform integrations configured. <a href="{% url 'marketing:integrations' %}" style="color:var(--accent-blue)">Connect now →</a>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ── KPI Strip ──────────────────────────────────────────── -->
+<div class="kpi-strip">
+  <div class="kpi-cell kpi-spend">
+    <div class="kpi-label">💸 Total Spend</div>
+    <div class="kpi-value">₹{{ total_spend|floatformat:0|intcomma }}</div>
+    <div class="kpi-sub">Lifetime ad spend</div>
+  </div>
+  <div class="kpi-cell kpi-imp">
+    <div class="kpi-label">👁 Impressions</div>
+    <div class="kpi-value">{{ total_impressions|intcomma }}</div>
+    <div class="kpi-sub">Reach: {{ total_reach|intcomma }}</div>
+  </div>
+  <div class="kpi-cell kpi-clicks">
+    <div class="kpi-label">🖱 Clicks</div>
+    <div class="kpi-value">{{ total_clicks|intcomma }}</div>
+    <div class="kpi-sub">CTR: {{ ctr }}%</div>
+  </div>
+  <div class="kpi-cell kpi-leads">
+    <div class="kpi-label">🎯 Leads</div>
+    <div class="kpi-value">{{ total_leads|intcomma }}</div>
+    <div class="kpi-sub">CPL: ₹{{ cpl|floatformat:0 }}</div>
+  </div>
+  <div class="kpi-cell kpi-rev">
+    <div class="kpi-label">💰 Revenue</div>
+    <div class="kpi-value">₹{{ total_revenue|floatformat:0|intcomma }}</div>
+    <div class="kpi-sub">From {{ total_customers }} customers</div>
+  </div>
+  <div class="kpi-cell kpi-roas">
+    <div class="kpi-label">📈 ROAS</div>
+    <div class="kpi-value">{{ roas }}x</div>
+    <div class="kpi-sub">Return on ad spend</div>
+  </div>
+  <div class="kpi-cell kpi-ctr">
+    <div class="kpi-label">🔄 Conv. Rate</div>
+    <div class="kpi-value">{{ conversion_rate }}%</div>
+    <div class="kpi-sub">Lead → Customer</div>
+  </div>
+  <div class="kpi-cell kpi-cpl">
+    <div class="kpi-label">🏃 Running</div>
+    <div class="kpi-value" style="color:var(--accent-green)">{{ running_count }}</div>
+    <div class="kpi-sub">{{ paused_count }} paused · {{ draft_count }} draft</div>
+  </div>
+</div>
+
+<!-- ── Body ─────────────────────────────────────────────────── -->
+<div class="cc-body">
+
+  <!-- Main campaigns area -->
+  <div class="cc-main">
+    <!-- Status tabs -->
+    <div class="status-tabs">
+      <button class="status-tab active" data-status="all">All ({{ campaigns|length }})</button>
+      <button class="status-tab" data-status="running">🟢 Running ({{ running_count }})</button>
+      <button class="status-tab" data-status="paused">⏸ Paused ({{ paused_count }})</button>
+      <button class="status-tab" data-status="draft">📝 Draft ({{ draft_count }})</button>
+      <button class="status-tab" data-status="scheduled">📅 Scheduled</button>
+      <button class="status-tab" data-status="completed">✅ Completed</button>
+      <button class="status-tab" data-status="failed">❌ Failed</button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="🔍 Search campaigns…" oninput="filterTable()">
+      <select id="channelFilter" onchange="filterTable()">
+        <option value="">All Platforms</option>
+        {% for val, label in channels %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <!-- Campaign table -->
+    {% if campaigns %}
+    <table class="campaign-table" id="campaignTable">
+      <thead>
+        <tr>
+          <th>Campaign</th>
+          <th>Platform</th>
+          <th>Status</th>
+          <th>Budget</th>
+          <th>Spent</th>
+          <th>Impr.</th>
+          <th>Clicks</th>
+          <th>CTR</th>
+          <th>Leads</th>
+          <th>Revenue</th>
+          <th>ROAS</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for campaign in campaigns %}
+        {% with m=campaign.metrics.all %}
+        {% with spend=campaign.budget_spent %}
+        <tr data-status="{{ campaign.status }}" data-channel="{{ campaign.channel }}" data-name="{{ campaign.name|lower }}">
+          <td>
+            <div class="campaign-name">{{ campaign.name }}</div>
+            <div class="campaign-obj">{{ campaign.get_objective_display }}</div>
+          </td>
+          <td>
+            <span class="platform-badge pb-{{ campaign.channel }}">
+              {% if campaign.channel == "facebook" %}📘
+              {% elif campaign.channel == "instagram" %}📸
+              {% elif campaign.channel == "google" %}🔍
+              {% elif campaign.channel == "youtube" %}▶️
+              {% elif campaign.channel == "linkedin" %}💼
+              {% elif campaign.channel == "whatsapp" %}💬
+              {% elif campaign.channel == "email" %}📧
+              {% else %}📣{% endif %}
+              {{ campaign.get_channel_display }}
+            </span>
+          </td>
+          <td>
+            <span class="status-badge sb-{{ campaign.status }}">
+              {% if campaign.status == "running" %}<span class="running-dot"></span>{% endif %}
+              {{ campaign.get_status_display }}
+            </span>
+          </td>
+          <td>
+            <div class="metric-num">₹{{ campaign.budget_daily|floatformat:0 }}<span class="metric-sub">/day</span></div>
+            {% if campaign.budget_total %}<div class="metric-sub">₹{{ campaign.budget_total|floatformat:0 }} total</div>{% endif %}
+          </td>
+          <td><div class="metric-num">₹{{ spend|floatformat:0|intcomma }}</div></td>
+          <td>
+            {% with total_imp=0 %}
+            <div class="metric-num">—</div>
+            {% endwith %}
+          </td>
+          <td><div class="metric-num">—</div></td>
+          <td><div class="metric-num">—</div></td>
+          <td>
+            <div class="metric-num" style="color:var(--accent-green)">—</div>
+          </td>
+          <td><div class="metric-num">—</div></td>
+          <td><div class="metric-num">—</div></td>
+          <td>
+            <div class="action-group">
+              {% if campaign.status == "running" %}
+              <form method="post" action="{% url 'marketing:command_center' %}" style="display:inline">
+                {% csrf_token %}<input type="hidden" name="action" value="pause"><input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                <button type="submit" class="btn btn-sm btn-outline" title="Pause">⏸</button>
+              </form>
+              {% elif campaign.status == "paused" %}
+              <form method="post" action="{% url 'marketing:command_center' %}" style="display:inline">
+                {% csrf_token %}<input type="hidden" name="action" value="resume"><input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                <button type="submit" class="btn btn-sm btn-success" title="Resume">▶</button>
+              </form>
+              {% endif %}
+              <a href="{% url 'marketing:campaign_builder' %}?clone={{ campaign.id }}" class="btn btn-sm btn-outline" title="Duplicate">⧉</a>
+            </div>
+          </td>
+        </tr>
+        {% endwith %}{% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <svg width="64" height="64" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+      <h3>No campaigns yet</h3>
+      <p style="margin-bottom:24px">Create your first multi-platform campaign to start tracking performance.</p>
+      <a href="{% url 'marketing:campaign_builder' %}" class="btn btn-primary">+ Create First Campaign</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Sidebar -->
+  <div class="cc-sidebar">
+    <!-- Campaign pipeline -->
+    <div class="sidebar-section">
+      <div class="sidebar-title">Pipeline Overview</div>
+      <div class="stat-card">
+        <div class="stat-card-label">Running</div>
+        <div class="stat-card-value text-green">{{ running_count }}</div>
+        <div class="stat-card-sub">Active campaigns</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">Paused</div>
+        <div class="stat-card-value text-orange">{{ paused_count }}</div>
+        <div class="stat-card-sub">Awaiting resume</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">Draft</div>
+        <div class="stat-card-value text-blue">{{ draft_count }}</div>
+        <div class="stat-card-sub">Ready to launch</div>
+      </div>
+    </div>
+
+    <!-- By channel -->
+    <div class="sidebar-section">
+      <div class="sidebar-title">By Platform</div>
+      {% for ch in by_channel %}
+      <div class="channel-row">
+        <div class="channel-info">
+          {% if ch.channel == "facebook" %}📘{% elif ch.channel == "instagram" %}📸{% elif ch.channel == "google" %}🔍{% elif ch.channel == "youtube" %}▶️{% elif ch.channel == "linkedin" %}💼{% elif ch.channel == "whatsapp" %}💬{% else %}📣{% endif %}
+          {{ ch.channel|title }}
+        </div>
+        <div class="channel-count">{{ ch.count }}</div>
+      </div>
+      {% empty %}
+      <div style="color:var(--text-muted);font-size:12px">No campaigns yet</div>
+      {% endfor %}
+    </div>
+
+    <!-- Lead forms -->
+    {% if lead_forms %}
+    <div class="sidebar-section">
+      <div class="sidebar-title">Active Lead Forms</div>
+      {% for form in lead_forms %}
+      <div class="stat-card">
+        <div class="stat-card-label">{{ form.name }}</div>
+        <div class="stat-card-value text-purple">{{ form.submissions_count }}</div>
+        <div class="stat-card-sub">submissions</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Quick actions -->
+    <div class="sidebar-section">
+      <div class="sidebar-title">Quick Actions</div>
+      <a href="{% url 'marketing:campaign_builder' %}" class="btn btn-primary" style="width:100%;justify-content:center;margin-bottom:8px">+ New Campaign</a>
+      <a href="{% url 'marketing:lead_forms' %}" class="btn btn-outline" style="width:100%;justify-content:center;margin-bottom:8px">📋 New Lead Form</a>
+      <a href="{% url 'marketing:integrations' %}" class="btn btn-outline" style="width:100%;justify-content:center">🔌 Manage Integrations</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Status tab filtering
+  document.querySelectorAll('.status-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.status-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      filterTable();
+    });
+  });
+
+  function filterTable() {
+    const activeTab = document.querySelector('.status-tab.active');
+    const statusFilter = activeTab ? activeTab.dataset.status : 'all';
+    const channelFilter = document.getElementById('channelFilter')?.value || '';
+    const search = (document.getElementById('searchInput')?.value || '').toLowerCase();
+    document.querySelectorAll('#campaignTable tbody tr').forEach(row => {
+      const status  = row.dataset.status  || '';
+      const channel = row.dataset.channel || '';
+      const name    = row.dataset.name    || '';
+      const matchStatus  = statusFilter === 'all' || status  === statusFilter;
+      const matchChannel = !channelFilter          || channel === channelFilter;
+      const matchSearch  = !search                 || name.includes(search);
+      row.style.display = (matchStatus && matchChannel && matchSearch) ? '' : 'none';
+    });
+  }
+</script>
+{% endblock %}

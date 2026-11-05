@@ -1,0 +1,74 @@
+{% extends "crm/base.html" %}
+{% block pc_title %}Create Customer{% endblock %}
+{% block content %}
+<style>
+  .crm-form { max-width:800px; margin:auto; }
+  .crm-form .form-section { border:1px solid #e4e7eb; border-radius:12px; padding:20px; margin-bottom:16px; }
+  .crm-form .form-section h5 { color:#8b5cf6; margin-bottom:12px; font-weight:600; }
+  .crm-form .btn-purple { background:#8b5cf6; border:#8b5cf6; color:#fff; }
+  .crm-form .btn-purple:hover { background:#7c3aed; border:#7c3aed; }
+  .crm-form .btn-outline-purple { border:#8b5cf6; color:#8b5cf6; }
+  .crm-form .btn-outline-purple:hover { background:#8b5cf6; color:#fff; }
+</style>
+<div class="crm-form py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold"><i class="bi bi-person-plus me-2" style="color:#8b5cf6"></i>Create Customer</h3>
+      <p class="text-muted small mb-0">Add a new customer to the CRM</p>
+    </div>
+    <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to List</a>
+  </div>
+
+  <form method="post" class="crm-form">
+    {% csrf_token %}
+    <div class="form-section">
+      <h5><i class="bi bi-person me-2"></i>User Details</h5>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">First Name *</label>
+          {{ form.first_name }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Last Name</label>
+          {{ form.last_name }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Username *</label>
+          {{ form.username }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Email *</label>
+          {{ form.email }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Mobile</label>
+          {{ form.mobile }}
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h5><i class="bi bi-building me-2"></i>Company & CRM Details</h5>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Company</label>
+          {{ form.company }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Lifecycle Stage</label>
+          {{ form.lifecycle_stage }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Is Staff</label>
+          {{ form.is_staff }}
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-purple"><i class="bi bi-check-circle me-1"></i>Create Customer</button>
+      <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-purple">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

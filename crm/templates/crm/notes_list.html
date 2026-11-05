@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Notes{% endblock %}
+{% block content %}
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+</style>
+<div class="crm-page py-4">
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Notes</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-chat-left-text me-2 crm-primary"></i>CRM Notes</h1>
+      <p class="text-muted small mb-0">{{ notes|length }} note{{ notes|length|pluralize:"s" }} found</p>
+    </div>
+    <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Dashboard</a>
+  </div>
+
+  <div class="card crm-metric-card">
+    <div class="card-body p-0">
+      {% if notes %}
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Note</th>
+                <th>Author</th>
+                <th class="text-end">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for note in notes %}
+                <tr>
+                  <td>
+                    <a href="{% url 'crm:customer_detail' note.customer.pk %}" class="fw-semibold text-decoration-none">
+                      {{ note.customer.user.get_full_name|default:note.customer.user.username }}
+                    </a>
+                  </td>
+                  <td class="small">{{ note.note|truncatechars:120|linebreaksbr }}</td>
+                  <td class="small text-muted">{{ note.author.get_full_name|default:note.author.username|default:"—" }}</td>
+                  <td class="text-end small text-muted">{{ note.created_at|date:"M d, Y H:i" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-5 text-center text-muted">
+          <i class="bi bi-chat-left-text fs-1 mb-2 d-block"></i>
+          <div class="fw-semibold mb-1">No notes found</div>
+          <p class="small mb-0">No notes have been recorded yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

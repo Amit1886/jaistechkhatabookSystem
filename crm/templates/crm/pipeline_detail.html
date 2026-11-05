@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load static %}
+{% load crud_tags %}
+{% block pc_title %}{{ pipeline.name }}{% endblock %}
+{% block content %}
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-primary { color: #8b5cf6; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+</style>
+<div class="crm-page py-4">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:pipeline_list' %}" class="text-decoration-none">Pipelines</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ pipeline.name }}</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">{{ pipeline.name }}</h1>
+      <p class="text-muted small mb-0">{{ pipeline.description|default:"" }}</p>
+    </div>
+    <a href="{% url 'crm:deals_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> All Deals</a>
+  </div>
+
+  {% for stage in stages %}
+  <div class="card crm-metric-card mb-3">
+    <div class="card-header px-3 py-2 d-flex justify-content-between align-items-center" style="border-left:4px solid {{ stage.color }};">
+      <h6 class="mb-0 fw-semibold">
+        <span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background-color:{{ stage.color }}"></span>
+        {{ stage.name }}
+        <span class="badge bg-purple bg-opacity-10 text-purple ms-2">{{ deals_by_stage|get_item:stage.pk|length }}</span>
+      </h6>
+      <small class="text-muted">Win Probability: {{ stage.probability }}%</small>
+    </div>
+    <div class="card-body p-0">
+      {% with stage_deals=deals_by_stage|get_item:stage.pk %}
+      {% if stage_deals %}
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Deal</th>
+                <th>Customer</th>
+                <th class="text-end">Value</th>
+                <th>Close Date</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for deal in stage_deals %}
+              <tr>
+                <td class="fw-semibold">{{ deal.title }}</td>
+                <td>
+                  <a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="small text-decoration-none">
+                    {{ deal.customer.user.get_full_name|default:deal.customer.user.username }}
+                  </a>
+                </td>
+                <td class="text-end small deal-value">₹{{ deal.value|floatformat:0 }}</td>
+                <td class="small text-muted">{{ deal.expected_close_date|date:"M d, Y"|default:"—" }}</td>
+                <td>
+                  {% if deal.is_won %}
+                    <span class="badge crm-badge bg-success bg-opacity-10 text-success">Won</span>
+                  {% elif deal.is_lost %}
+                    <span class="badge crm-badge bg-danger bg-opacity-10 text-danger">Lost</span>
+                  {% else %}
+                    <span class="badge crm-badge bg-secondary bg-opacity-10">Active</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="btn btn-outline-primary btn-sm" title="View Customer">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-4 text-center text-muted small">No deals in this stage</div>
+      {% endif %}
+      {% endwith %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

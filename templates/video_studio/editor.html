@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ project.title }} · Advanced Video Studio</title>
+  {% load static %}
+  <!-- Google Fonts & Bootstrap Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'video_studio/css/reel_editor.css' %}">
+</head>
+<body class="reel-editor-body">
+  <!-- Drag & Drop Upload Overlay -->
+  <div class="drag-overlay" id="dragOverlay">
+    <div class="drag-overlay-inner">
+      <i class="bi bi-cloud-arrow-up"></i>
+      <h3>Drop media files here</h3>
+      <p>Supports MP4, MOV, WebM, JPG, PNG, GIF, WebP, MP3, WAV (up to 100MB)</p>
+    </div>
+  </div>
+
+  <div class="reel-app">
+    <!-- Topbar Header -->
+    <header class="reel-topbar">
+      <div class="reel-topbar-left">
+        <a href="{% url 'video_studio:project_list' %}" class="back-btn" title="Back to Projects">
+          <i class="bi bi-chevron-left"></i>
+        </a>
+        <div class="project-identity">
+          <input type="text" id="projectTitleInput" class="reel-title-input" value="{{ project.title }}" title="Click to rename project" placeholder="Project Title">
+          <div class="project-meta-pill" id="projectPresetLabel">Reel · 1080×1920</div>
+        </div>
+
+        <div class="history-actions ms-2">
+          <button type="button" class="btn-tool" id="undoBtn" title="Undo (Ctrl+Z)" disabled>
+            <i class="bi bi-arrow-counterclockwise"></i>
+          </button>
+          <button type="button" class="btn-tool" id="redoBtn" title="Redo (Ctrl+Y)" disabled>
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+
+        <!-- Aspect Ratio Selector -->
+        <div class="aspect-ratio-selector ms-2">
+          <button type="button" class="aspect-btn active" data-preset="reel" title="Reel / Story (9:16)">9:16</button>
+          <button type="button" class="aspect-btn" data-preset="landscape" title="YouTube / Landscape (16:9)">16:9</button>
+          <button type="button" class="aspect-btn" data-preset="square" title="Square / Feed (1:1)">1:1</button>
+          <button type="button" class="aspect-btn" data-preset="portrait" title="Portrait / IG Post (4:5)">4:5</button>
+        </div>
+        <!-- Smart Resize Platform Presets (Phase 3) -->
+        <div class="dropdown d-inline-block ms-2">
+          <button type="button" class="btn btn-sm btn-outline-info dropdown-toggle py-1 px-2" data-bs-toggle="dropdown" id="smartResizeDropdown" title="Smart AI Platform Resize">
+            <i class="bi bi-aspect-ratio me-1"></i> <span id="currentPresetName">Reel (9:16)</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-dark shadow" style="font-size:13px;">
+            <li><h6 class="dropdown-header text-info"><i class="bi bi-magic me-1"></i>Smart Safe Zone Resize</h6></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="instagram_reel"><i class="bi bi-instagram me-2 text-danger"></i>Instagram Reel (9:16)</a></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="instagram_story"><i class="bi bi-camera me-2 text-warning"></i>Instagram Story (9:16)</a></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="instagram_post"><i class="bi bi-grid me-2 text-info"></i>Instagram Post (1:1)</a></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="youtube_shorts"><i class="bi bi-play-btn-fill me-2 text-danger"></i>YouTube Shorts (9:16)</a></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="youtube"><i class="bi bi-youtube me-2 text-danger"></i>YouTube Video (16:9)</a></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="facebook_feed"><i class="bi bi-facebook me-2 text-primary"></i>Facebook Feed (4:5)</a></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="linkedin"><i class="bi bi-linkedin me-2 text-info"></i>LinkedIn Square (1:1)</a></li>
+            <li><a class="dropdown-item smart-resize-opt" href="#" data-preset="whatsapp_status"><i class="bi bi-whatsapp me-2 text-success"></i>WhatsApp Status (9:16)</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="reel-topbar-center">
+        <!-- Canvas Viewport Controls -->
+        <div class="viewport-tools">
+          <button type="button" class="btn-viewport" id="toggleGridBtn" title="Toggle Grid Overlay">
+            <i class="bi bi-grid-3x3"></i>
+          </button>
+          <button type="button" class="btn-viewport active" id="toggleSafeAreaBtn" title="Toggle Safe Area Guides">
+            <i class="bi bi-aspect-ratio"></i>
+          </button>
+          <div class="zoom-selector">
+            <button type="button" class="btn-zoom" id="canvasZoomOut" title="Zoom Out"><i class="bi bi-dash"></i></button>
+            <span class="zoom-value" id="canvasZoomLabel">Fit</span>
+            <button type="button" class="btn-zoom" id="canvasZoomIn" title="Zoom In"><i class="bi bi-plus"></i></button>
+          </div>
+          <button type="button" class="btn-viewport" id="canvasFitBtn" title="Fit to Screen">
+            <i class="bi bi-arrows-angle-contract"></i>
+          </button>
+          <button type="button" class="btn-viewport" id="canvasFullscreenBtn" title="Fullscreen Preview">
+            <i class="bi bi-arrows-fullscreen"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="reel-topbar-right">
+        <!-- Quick Create Mode Button (Under 2 Min) -->
+        <button type="button" class="btn btn-sm btn-gradient-warning" id="quickCreateModeBtn" data-bs-toggle="modal" data-bs-target="#quickCreateModal" title="Quick Create Reel (Under 2 Min)">
+          <i class="bi bi-lightning-charge-fill me-1"></i>Quick Create
+        </button>
+
+        <!-- Save Status Badge -->
+        <div class="save-status-wrap">
+          <span id="saveStatusPill" class="save-pill status-saved">
+            <i class="bi bi-check2-circle"></i>
+            <span class="save-text">Saved</span>
+          </span>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-ghost" id="saveReelBtn" title="Save Project (Ctrl+S)">
+          <i class="bi bi-cloud-arrow-up me-1"></i>Save
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" id="shareProjectBtn" title="Share via WhatsApp, SMS, Email">
+          <i class="bi bi-share me-1"></i>Share
+        </button>
+        <button type="button" class="btn btn-sm btn-export" id="exportReelBtn" title="Export Video">
+          <i class="bi bi-download me-1"></i>Export
+        </button>
+      </div>
+    </header>
+
+    <!-- Studio Workspace -->
+    <div class="reel-workspace">
+      <!-- Left Drawer Tabs Navigation & Panel -->
+      <aside class="reel-left-drawer">
+        <nav class="drawer-tabs">
+          <button type="button" class="drawer-tab active" data-tab="media" title="Media & Uploads">
+            <i class="bi bi-images"></i><span>Media</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="templates" title="Video Templates">
+            <i class="bi bi-collection-play"></i><span>Templates</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="text" title="Text & Headlines">
+            <i class="bi bi-type"></i><span>Text</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="audio" title="Music & Audio">
+            <i class="bi bi-music-note-beamed"></i><span>Audio</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="elements" title="Shapes & Stickers">
+            <i class="bi bi-shapes"></i><span>Elements</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="brand" title="Brand Kit">
+            <i class="bi bi-palette"></i><span>Brand</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="captions" title="Speech Captions (Phase 3)">
+            <i class="bi bi-badge-cc text-info"></i><span>Captions</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="ai-visual" title="AI Visual Tools (Phase 3)">
+            <i class="bi bi-cpu text-warning"></i><span>AI Visual</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="effects" title="Video Effects & Transitions">
+            <i class="bi bi-magic"></i><span>Effects</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="ai" title="AI Video Copilot & Script">
+            <i class="bi bi-robot text-warning"></i><span>Copilot</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="db" title="Product Catalog">
+            <i class="bi bi-shop"></i><span>Products</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="crm" title="CRM Contacts">
+            <i class="bi bi-people"></i><span>CRM</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="ads" title="Ad Campaigns">
+            <i class="bi bi-megaphone"></i><span>Ads</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="versions" title="Version History (Phase 4)">
+            <i class="bi bi-clock-history text-info"></i><span>Versions</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="thumbnail" title="Video Thumbnail (Phase 4)">
+            <i class="bi bi-image text-warning"></i><span>Cover</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="publish" title="Social Publishing (Phase 4)">
+            <i class="bi bi-send text-success"></i><span>Publish</span>
+          </button>
+          <button type="button" class="drawer-tab" data-tab="automation" title="Campaign Automation (Phase 4)">
+            <i class="bi bi-cpu text-primary"></i><span>Auto Ads</span>
+          </button>
+        </nav>
+
+        <!-- Drawer Content Body -->
+        <div class="drawer-content" id="drawerContentArea">
+          <!-- 1. MEDIA TAB -->
+          <div class="tool-section" id="mediaTab">
+            <div class="upload-zone" id="dropZone">
+              <i class="bi bi-cloud-arrow-up"></i>
+              <div class="upload-title">Drop files or click to upload</div>
+              <small class="upload-sub">Images, Videos & Audio (Max 100MB)</small>
+            </div>
+            <input type="file" id="fileInput" multiple accept="image/*,video/*,audio/*" style="display:none">
+
+            <div class="section-heading d-flex justify-content-between align-items-center mt-3 mb-2">
+              <span>Uploaded Media</span>
+              <span class="badge bg-dark text-muted" id="mediaCount">0</span>
+            </div>
+            <div id="mediaList" class="media-items-grid"></div>
+
+            <div class="section-heading mt-4 mb-2">Sample Assets</div>
+            <div class="d-flex flex-column gap-2">
+              <button type="button" class="sample-asset-btn" data-sample="banner">
+                <i class="bi bi-image text-warning"></i>
+                <div class="sample-info">
+                  <span class="sample-name">Festive Promo Banner</span>
+                  <span class="sample-type">Image Asset</span>
+                </div>
+              </button>
+              <button type="button" class="sample-asset-btn" data-sample="showcase">
+                <i class="bi bi-camera-reels text-info"></i>
+                <div class="sample-info">
+                  <span class="sample-name">Product Showcase Clip</span>
+                  <span class="sample-type">Video Clip</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. TEMPLATES TAB -->
+          <div class="tool-section" id="templatesTab" style="display:none">
+            <div class="section-heading mb-2">Pre-Built Reel Templates</div>
+            <p class="section-help">Apply a designer template to jumpstart your video with ready-made scenes, text, and animations.</p>
+            <div id="templatesList" class="d-flex flex-column gap-2"></div>
+          </div>
+
+          <!-- 3. TEXT TAB -->
+          <div class="tool-section" id="textTab" style="display:none">
+            <div class="section-heading mb-2">Typography Presets</div>
+            <div class="d-grid gap-2 mb-3">
+              <button type="button" class="preset-text-btn" data-text-preset="headline">
+                <span class="preset-preview fs-6 fw-bold">Big Headline</span>
+                <span class="preset-tag">Hook</span>
+              </button>
+              <button type="button" class="preset-text-btn" data-text-preset="discount">
+                <span class="preset-preview text-warning fw-bold">⚡ 50% FLAT OFF</span>
+                <span class="preset-tag">Offer</span>
+              </button>
+              <button type="button" class="preset-text-btn" data-text-preset="price">
+                <span class="preset-preview text-success fw-bold">Only ₹499/-</span>
+                <span class="preset-tag">Price</span>
+              </button>
+              <button type="button" class="preset-text-btn" data-text-preset="cta">
+                <span class="preset-preview text-info fw-bold">👉 Order on WhatsApp</span>
+                <span class="preset-tag">CTA</span>
+              </button>
+            </div>
+
+            <div class="section-heading mt-3 mb-2">Custom Text Overlay</div>
+            <textarea id="captionText" class="inspector-input w-100" rows="2" placeholder="Type text overlay here..."></textarea>
+            <div class="d-flex gap-2 mt-2">
+              <button type="button" class="btn btn-sm btn-primary w-100" id="addCustomTextBtn">
+                <i class="bi bi-plus-circle me-1"></i>Add to Canvas
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. AUDIO TAB -->
+          <div class="tool-section" id="audioTab" style="display:none">
+            <div class="section-heading mb-2">Add Audio Track</div>
+            <div class="inspector-row mb-2">
+              <input type="text" id="audioName" class="inspector-input" placeholder="Audio name...">
+              <select id="audioType" class="inspector-select" style="max-width:110px;">
+                <option value="music">Music</option>
+                <option value="sound_effect">SFX</option>
+                <option value="voiceover">Voice</option>
+              </select>
+            </div>
+            <div class="upload-zone" id="audioDropZone">
+              <i class="bi bi-music-note-beamed"></i>
+              <div class="upload-title">Drop audio file or upload</div>
+              <small class="upload-sub">MP3, WAV, AAC, M4A</small>
+            </div>
+            <input type="file" id="audioFileInput" accept=".mp3,.wav,.ogg,.aac,.flac,.m4a" style="display:none">
+
+            <div class="section-heading mt-3 mb-2">Stock Audio Library</div>
+            <div class="d-flex flex-column gap-2 mb-3">
+              <div class="audio-stock-item">
+                <div class="audio-stock-icon"><i class="bi bi-play-circle-fill"></i></div>
+                <div class="audio-stock-info">
+                  <span class="audio-stock-title">Energetic Promo Beats</span>
+                  <span class="audio-stock-meta">15s · Upbeat Electronic</span>
+                </div>
+                <button type="button" class="btn btn-xs btn-outline-success" id="applyStockAudio1">Add</button>
+              </div>
+              <div class="audio-stock-item">
+                <div class="audio-stock-icon"><i class="bi bi-play-circle-fill"></i></div>
+                <div class="audio-stock-info">
+                  <span class="audio-stock-title">Festive Indian Dhol</span>
+                  <span class="audio-stock-meta">20s · Celebration</span>
+                </div>
+                <button type="button" class="btn btn-xs btn-outline-success" id="applyStockAudio2">Add</button>
+              </div>
+            </div>
+
+            <div class="section-heading mb-2">Project Audio</div>
+            <div id="audioList"></div>
+          </div>
+
+          <!-- 5. ELEMENTS TAB -->
+          <div class="tool-section" id="elementsTab" style="display:none">
+            <div class="section-heading mb-2">Stickers & Badges</div>
+            <div class="elements-grid">
+              <button type="button" class="element-chip" data-element="sale_badge">🔥 SALE</button>
+              <button type="button" class="element-chip" data-element="limited">⚡ LIMITED</button>
+              <button type="button" class="element-chip" data-element="stars">⭐⭐⭐⭐⭐</button>
+              <button type="button" class="element-chip" data-element="trending">🚀 TRENDING</button>
+              <button type="button" class="element-chip" data-element="free_shipping">🚚 FREE DELIVERY</button>
+              <button type="button" class="element-chip" data-element="cod">💵 COD AVAILABLE</button>
+              <button type="button" class="element-chip" data-element="verified">✅ 100% VERIFIED</button>
+              <button type="button" class="element-chip" data-element="whatsapp">💬 WHATSAPP ORDER</button>
+            </div>
+
+            <div class="section-heading mt-4 mb-2">Graphic Shapes</div>
+            <div class="elements-grid">
+              <button type="button" class="element-shape" data-shape="box"><i class="bi bi-square"></i> Box</button>
+              <button type="button" class="element-shape" data-shape="circle"><i class="bi bi-circle"></i> Circle</button>
+              <button type="button" class="element-shape" data-shape="star"><i class="bi bi-star"></i> Star</button>
+              <button type="button" class="element-shape" data-shape="arrow"><i class="bi bi-arrow-right"></i> Arrow</button>
+            </div>
+          </div>
+
+          <!-- 6. BRAND KIT TAB -->
+          <div class="tool-section" id="brandTab" style="display:none">
+            <div class="section-heading mb-2">Brand Identity & ERP Context</div>
+            <p class="section-help">One-click apply your registered business colors, logo, fonts, and WhatsApp contact variables across all layers.</p>
+            <div class="mb-3">
+              <button type="button" class="btn btn-sm btn-gradient-warning w-100 fw-bold" id="applyBrandKitGlobalBtn">
+                <i class="bi bi-patch-check-fill me-1"></i> APPLY BRAND TO ALL LAYERS
+              </button>
+            </div>
+            <div id="brandKitList">
+              <div class="text-muted small p-2">Loading brand kits...</div>
+            </div>
+          </div>
+
+          <!-- 7. EFFECTS & TRANSITIONS TAB -->
+          <div class="tool-section" id="effectsTab" style="display:none">
+            <div class="section-heading mb-2">Video Adjustments</div>
+            <div class="inspector-slider-row">
+              <span class="slider-label">Brightness</span>
+              <input type="range" class="inspector-range" id="effectBrightness" min="50" max="150" value="100">
+              <span class="slider-val" id="valBrightness">100%</span>
+            </div>
+            <div class="inspector-slider-row">
+              <span class="slider-label">Contrast</span>
+              <input type="range" class="inspector-range" id="effectContrast" min="50" max="150" value="100">
+              <span class="slider-val" id="valContrast">100%</span>
+            </div>
+            <div class="inspector-slider-row">
+              <span class="slider-label">Saturation</span>
+              <input type="range" class="inspector-range" id="effectSaturation" min="0" max="200" value="100">
+              <span class="slider-val" id="valSaturation">100%</span>
+            </div>
+            <div class="inspector-slider-row">
+              <span class="slider-label">Vignette / Blur</span>
+              <input type="range" class="inspector-range" id="effectBlur" min="0" max="10" value="0">
+              <span class="slider-val" id="valBlur">0px</span>
+            </div>
+
+            <div class="section-heading mt-4 mb-2">Scene Transitions</div>
+            <div class="d-flex flex-wrap gap-1">
+              <button type="button" class="transition-btn active" data-transition="cut">Cut</button>
+              <button type="button" class="transition-btn" data-transition="fade">Crossfade</button>
+              <button type="button" class="transition-btn" data-transition="slide">Slide</button>
+              <button type="button" class="transition-btn" data-transition="dissolve">Dissolve</button>
+              <button type="button" class="transition-btn" data-transition="zoom">Zoom</button>
+            </div>
+          </div>
+
+          <!-- 8. CAPTIONS TAB (Phase 3) -->
+          <div class="tool-section" id="captionsTab" style="display:none">
+            <div class="section-heading mb-2"><i class="bi bi-badge-cc text-info me-1"></i>Real Speech Captions</div>
+            <p class="section-help">Auto-generate timed speech-to-text subtitles, export SRT/VTT, or burn directly into the canvas.</p>
+            <div class="mb-2">
+              <label class="form-label small text-muted">Subtitle Style Preset</label>
+              <select class="inspector-select w-100" id="captionStyleSelect">
+                <option value="karaoke" selected>Karaoke (Active Word Highlight)</option>
+                <option value="bold">Bold Yellow Box</option>
+                <option value="minimal">Minimal Clean White</option>
+                <option value="highlight">Neon Green Pop</option>
+                <option value="word_by_word">Word-by-Word Reveal</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small text-muted">Script / Audio Transcript</label>
+              <textarea class="inspector-input w-100" id="captionSourceText" rows="3" placeholder="Enter voiceover text to sync timestamps..."></textarea>
+            </div>
+            <div class="d-flex gap-2 mb-3">
+              <button type="button" class="btn btn-sm btn-primary w-100" id="generateCaptionsBtn">
+                <i class="bi bi-magic me-1"></i>Generate Timestamps
+              </button>
+            </div>
+            <div class="d-flex gap-2 mb-3">
+              <button type="button" class="btn btn-xs btn-outline-secondary w-50" id="exportSrtBtn"><i class="bi bi-download me-1"></i>Export SRT</button>
+              <button type="button" class="btn btn-xs btn-outline-secondary w-50" id="exportVttBtn"><i class="bi bi-download me-1"></i>Export VTT</button>
+            </div>
+            <div class="section-heading mb-2">Timed Caption Blocks</div>
+            <div id="captionsTimelineList" class="d-flex flex-column gap-1" style="max-height:220px; overflow-y:auto;"></div>
+          </div>
+
+          <!-- 9. AI VISUAL TOOLS TAB (Phase 3) -->
+          <div class="tool-section" id="aiVisualTab" style="display:none">
+            <div class="section-heading mb-2"><i class="bi bi-cpu text-warning me-1"></i>AI Visual Tools</div>
+            <p class="section-help">Provider-agnostic AI enhancements for media assets on the stage.</p>
+            <div class="d-grid gap-2 mb-3">
+              <button type="button" class="btn btn-sm btn-outline-light text-start py-2" id="aiRemoveBgBtn">
+                <i class="bi bi-person-bounding-box text-warning me-2"></i>
+                <span class="fw-bold">Background Removal</span>
+                <div class="small text-muted ps-4">Isolate product or person with transparent alpha</div>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-light text-start py-2" id="aiEnhanceImgBtn">
+                <i class="bi bi-stars text-info me-2"></i>
+                <span class="fw-bold">Image Enhancement</span>
+                <div class="small text-muted ps-4">4K Super-Resolution & Auto Color Grading</div>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-light text-start py-2" id="aiGenBgBtn">
+                <i class="bi bi-palette2 text-primary me-2"></i>
+                <span class="fw-bold">AI Studio Background</span>
+                <div class="small text-muted ps-4">Generate 3D aesthetic backdrop for current product</div>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-light text-start py-2" id="aiSmartCropBtn">
+                <i class="bi bi-crop text-success me-2"></i>
+                <span class="fw-bold">Smart Framing & Safe Crop</span>
+                <div class="small text-muted ps-4">Auto-detect subject focal center for 9:16 reels</div>
+              </button>
+            </div>
+            <div id="aiVisualStatus" class="p-2 small rounded text-muted bg-dark border border-secondary" style="display:none;"></div>
+          </div>
+
+          <!-- 10. AI COPILOT & SCRIPT TAB -->
+          <div class="tool-section" id="aiTab" style="display:none">
+            <div class="section-heading mb-2"><i class="bi bi-robot text-warning me-1"></i>AI Video Copilot & Script</div>
+            <p class="section-help">Prompt your copilot to build a 3-scene draft plan, approve it before canvas modification, or generate scripts & variants.</p>
+            
+            <div class="mb-2">
+              <div class="input-group input-group-sm">
+                <input type="text" id="aiCopilotPrompt" class="inspector-input form-control" placeholder="e.g. Create a 15s energetic Reel for this product">
+                <button type="button" class="btn btn-primary" id="aiCopilotPlanBtn"><i class="bi bi-send-fill"></i> Plan</button>
+              </div>
+            </div>
+
+            <!-- Quick Goal Prompts Chips -->
+            <div class="d-flex flex-wrap gap-1 mb-3">
+              <button type="button" class="ai-chip-prompt badge bg-dark border border-secondary text-light text-decoration-none py-1 px-2" data-prompt="Make this premium and luxurious">✨ Make Premium</button>
+              <button type="button" class="ai-chip-prompt badge bg-dark border border-secondary text-light text-decoration-none py-1 px-2" data-prompt="Make it energetic and high-voltage">⚡ Make Energetic</button>
+              <button type="button" class="ai-chip-prompt badge bg-dark border border-secondary text-light text-decoration-none py-1 px-2" data-prompt="Add a strong CTA with WhatsApp order">👉 Strong CTA</button>
+              <button type="button" class="ai-chip-prompt badge bg-dark border border-secondary text-light text-decoration-none py-1 px-2" data-prompt="Create festival celebration offer video">🪔 Festival Video</button>
+            </div>
+
+            <!-- AI DRAFT PLAN APPROVAL BOX (Requirement 3) -->
+            <div class="ai-draft-plan-box p-3 mb-3 rounded border border-warning" id="aiDraftPlanBox" style="display:none; background:#18181B;">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="text-warning mb-0 fw-bold"><i class="bi bi-clipboard2-check me-1"></i>AI Draft Plan</h6>
+                <span class="badge bg-warning text-dark" id="aiPlanDuration">9s · 3 Scenes</span>
+              </div>
+              <p class="small text-muted mb-2">Review plan details before applying to current project:</p>
+              <div id="aiPlanScenesList" class="d-flex flex-column gap-2 mb-3"></div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary w-50" id="aiRejectPlanBtn">Reject</button>
+                <button type="button" class="btn btn-sm btn-success w-50 fw-bold" id="aiApprovePlanBtn"><i class="bi bi-check2 me-1"></i>Approve & Apply</button>
+              </div>
+            </div>
+
+            <!-- AI Script & Scene Breakdown -->
+            <div class="accordion accordion-flush mb-3" id="aiScriptAccordion">
+              <div class="accordion-item bg-transparent border-secondary">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed bg-dark text-white py-2 px-3 small" type="button" data-bs-toggle="collapse" data-bs-target="#collapseScript">
+                    <i class="bi bi-file-earmark-text me-2 text-info"></i>AI Voiceover Script & Hashtags
+                  </button>
+                </h2>
+                <div id="collapseScript" class="accordion-collapse collapse p-2">
+                  <button type="button" class="btn btn-xs btn-outline-info w-100 mb-2" id="generateScriptBtn"><i class="bi bi-pen me-1"></i>Generate Complete Script</button>
+                  <div id="scriptContentBox" class="small text-light" style="display:none;">
+                    <div class="mb-2"><strong>Hook:</strong> <span id="scriptHookText" class="text-warning"></span></div>
+                    <div class="mb-2"><strong>Script:</strong> <p id="scriptBodyText" class="text-muted mb-1"></p></div>
+                    <div class="mb-2"><strong>CTA:</strong> <span id="scriptCtaText" class="text-success"></span></div>
+                    <div><strong>Hashtags:</strong> <div id="scriptHashtags" class="text-primary mt-1"></div></div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- AI Creative Variants -->
+              <div class="accordion-item bg-transparent border-secondary">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed bg-dark text-white py-2 px-3 small" type="button" data-bs-toggle="collapse" data-bs-target="#collapseVariants">
+                    <i class="bi bi-grid-1x2 me-2 text-warning"></i>Generate 8 AI Variants
+                  </button>
+                </h2>
+                <div id="collapseVariants" class="accordion-collapse collapse p-2">
+                  <button type="button" class="btn btn-xs btn-outline-warning w-100 mb-2" id="loadVariantsBtn"><i class="bi bi-shuffle me-1"></i>Create 8 Style Variations</button>
+                  <div id="variantsList" class="d-flex flex-column gap-2" style="max-height:240px; overflow-y:auto;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 9. PRODUCTS (DB) TAB -->
+          <div class="tool-section" id="dbTab" style="display:none">
+            <div class="section-heading mb-2">Store Product Catalog</div>
+            <div class="search-input-wrap mb-2">
+              <i class="bi bi-search"></i>
+              <input type="text" id="productSearch" class="inspector-input w-100" placeholder="Search by name, SKU, price...">
+            </div>
+            <div id="productList" class="product-cards-list"></div>
+          </div>
+
+          <!-- 10. CRM TAB -->
+          <div class="tool-section" id="crmTab" style="display:none">
+            <div class="section-heading mb-2">CRM Contacts</div>
+            <select class="inspector-select w-100 mb-2" id="contactTypeFilter">
+              <option value="all">All Contacts</option>
+              <option value="customer">Customers</option>
+              <option value="lead">Leads</option>
+              <option value="vendor">Vendors</option>
+              <option value="supplier">Suppliers</option>
+              <option value="staff">Staff</option>
+            </select>
+            <div id="contactList" class="contacts-list mb-3"></div>
+            <div class="add-contact-box">
+              <div class="section-heading mb-2">Quick Add Contact</div>
+              <input type="text" id="contactNameInput" class="inspector-input w-100 mb-2" placeholder="Contact Name">
+              <div class="d-flex gap-2 mb-2">
+                <input type="tel" id="contactPhoneInput" class="inspector-input w-50" placeholder="Phone">
+                <select id="contactTypeInput" class="inspector-select w-50">
+                  <option value="customer">Customer</option>
+                  <option value="lead">Lead</option>
+                  <option value="vendor">Vendor</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-primary w-100" id="addContactBtn">
+                <i class="bi bi-person-plus me-1"></i>Add Contact
+              </button>
+            </div>
+          </div>
+
+          <!-- 11. ADS TAB -->
+          <div class="tool-section" id="adsTab" style="display:none">
+            <div class="section-heading mb-2">Campaign Linking</div>
+            <input type="text" id="campaignNameInput" class="inspector-input w-100 mb-2" placeholder="Campaign Name">
+            <select id="campaignPlatformInput" class="inspector-select w-100 mb-2">
+              <option value="facebook">Meta / Facebook</option>
+              <option value="instagram">Instagram Reels</option>
+              <option value="google">Google Ads</option>
+              <option value="whatsapp">WhatsApp Business</option>
+              <option value="twitter">X / Twitter</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-primary w-100 mb-3" id="addCampaignBtn">
+              <i class="bi bi-plus-circle me-1"></i>Link Campaign
+            </button>
+            <div class="section-heading mb-2">Active Campaigns</div>
+            <div id="campaignList"></div>
+          </div>
+
+          <!-- 12. VERSION HISTORY TAB (Phase 4) -->
+          <div class="tool-section" id="versionsTab" style="display:none">
+            <div class="section-heading mb-2"><i class="bi bi-clock-history text-info me-1"></i>Version History</div>
+            <p class="section-help">Create snapshot checkpoints. Restore past iterations without data loss.</p>
+            <div class="input-group input-group-sm mb-3">
+              <input type="text" id="versionLabelInput" class="inspector-input form-control" placeholder="e.g. Pre-Sale Polish v2">
+              <button type="button" class="btn btn-sm btn-info text-dark fw-bold" id="createVersionBtn">
+                <i class="bi bi-bookmark-plus me-1"></i>Snapshot
+              </button>
+            </div>
+            <div class="section-heading mb-2">Saved Versions</div>
+            <div id="versionsList" class="d-flex flex-column gap-2" style="max-height:360px; overflow-y:auto;">
+              <small class="text-muted p-2 d-block text-center">Loading versions...</small>
+            </div>
+          </div>
+
+          <!-- 13. VIDEO THUMBNAILS TAB (Phase 4) -->
+          <div class="tool-section" id="thumbnailTab" style="display:none">
+            <div class="section-heading mb-2"><i class="bi bi-image text-warning me-1"></i>Cover & Thumbnail</div>
+            <p class="section-help">Pick video frame, customize text badge, logo, and high-CTR CTA overlay.</p>
+            <div class="mb-3">
+              <label class="form-label small text-muted">Thumbnail Headline</label>
+              <input type="text" id="thumbHeadlineInput" class="inspector-input w-100 mb-2" value="{{ project.title }}">
+              <label class="form-label small text-muted">CTA Sticker Badge</label>
+              <select id="thumbCtaSelect" class="inspector-select w-100 mb-2">
+                <option value="WATCH NOW">▶ WATCH NOW</option>
+                <option value="SPECIAL OFFER">⚡ SPECIAL OFFER</option>
+                <option value="ORDER ON WHATSAPP">💬 ORDER ON WHATSAPP</option>
+                <option value="50% FLAT OFF">🔥 50% FLAT OFF</option>
+                <option value="NEW ARRIVAL">✨ NEW ARRIVAL</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-warning w-100 fw-bold" id="generateThumbBtn">
+                <i class="bi bi-camera-fill me-1"></i>Capture Stage Thumbnail
+              </button>
+            </div>
+            <div class="section-heading mb-2">Active Cover Preview</div>
+            <div id="thumbPreviewBox" class="p-2 rounded bg-dark border border-secondary text-center">
+              <img id="thumbPreviewImg" src="" alt="Thumbnail" class="img-fluid rounded mb-2" style="max-height:160px; display:none;">
+              <div id="thumbEmptyPlaceholder" class="small text-muted py-3">No custom thumbnail generated yet.</div>
+            </div>
+          </div>
+
+          <!-- 14. SOCIAL PUBLISHING TAB (Phase 4) -->
+          <div class="tool-section" id="publishTab" style="display:none">
+            <div class="section-heading mb-2"><i class="bi bi-send text-success me-1"></i>Direct Social Publishing</div>
+            <p class="section-help">Directly schedule or publish this video to connected brand social accounts.</p>
+            <div class="mb-2">
+              <label class="form-label small text-muted">Platform Channel</label>
+              <select id="pubPlatformSelect" class="inspector-select w-100 mb-2">
+                <option value="instagram">Instagram (Reels & Feed)</option>
+                <option value="facebook">Facebook Page & Video</option>
+                <option value="youtube">YouTube (Shorts & Video)</option>
+                <option value="whatsapp">WhatsApp Business Broadcast</option>
+                <option value="linkedin">LinkedIn Company Page</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small text-muted">Post Caption</label>
+              <textarea id="pubCaptionText" class="inspector-input w-100" rows="3" placeholder="Enter post caption..."></textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small text-muted">Hashtags</label>
+              <input type="text" id="pubHashtagsInput" class="inspector-input w-100" placeholder="#trending #sale #offer">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small text-muted">Schedule Date/Time (Leave blank for instant)</label>
+              <input type="datetime-local" id="pubScheduleInput" class="inspector-input w-100">
+            </div>
+            <div id="pubConfigNotice" class="alert alert-dark border-secondary small p-2 mb-3" style="display:none;"></div>
+            <button type="button" class="btn btn-sm btn-success w-100 fw-bold" id="publishSocialBtn">
+              <i class="bi bi-cloud-arrow-up me-1"></i>Publish / Schedule Post
+            </button>
+          </div>
+
+          <!-- 15. CAMPAIGN AUTOMATION (Phase 4) -->
+          <div class="tool-section" id="automationTab" style="display:none">
+            <div class="section-heading mb-2"><i class="bi bi-cpu text-primary me-1"></i>1-Product Omnichannel Engine</div>
+            <p class="section-help">1 Product → 1 Master Video → 3 Video Variants → 5 Social Posts with Auto Captions.</p>
+            <div class="mb-3">
+              <label class="form-label small text-muted">Select Target Product</label>
+              <select id="autoProductSelect" class="inspector-select w-100 mb-2">
+                <option value="">-- Choose Product from Catalog --</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-gradient-warning w-100 fw-bold" id="generateAutomationBundleBtn">
+                <i class="bi bi-stars me-1"></i>Generate Complete Omnichannel Bundle
+              </button>
+            </div>
+            <div class="section-heading mb-2">Generated Campaign Assets</div>
+            <div id="automationResultsArea" class="d-flex flex-column gap-2" style="max-height:360px; overflow-y:auto;">
+              <small class="text-muted p-2 d-block text-center">Click Generate to build your multi-variant campaign.</small>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Main Stage Viewport -->
+      <main class="reel-stage-viewport" id="stageViewport">
+        <!-- Viewport Workspace Box -->
+        <div class="canvas-stage-wrapper" id="canvasStageWrapper">
+          <div class="canvas-frame-container" id="canvasFrameContainer">
+            <canvas id="reelCanvas" width="{{ project.width }}" height="{{ project.height }}"></canvas>
+
+            <!-- Interactive Selection Overlay for Direct Layer Transform -->
+            <div class="layer-selection-box" id="layerSelectionBox" style="display:none;">
+              <div class="transform-handle handle-nw" data-handle="nw"></div>
+              <div class="transform-handle handle-ne" data-handle="ne"></div>
+              <div class="transform-handle handle-se" data-handle="se"></div>
+              <div class="transform-handle handle-sw" data-handle="sw"></div>
+              <div class="transform-rotator" data-handle="rotate"><i class="bi bi-arrow-repeat"></i></div>
+            </div>
+
+            <!-- Alignment Guide Overlays -->
+            <div class="canvas-guide-center-x" id="guideCenterX"></div>
+            <div class="canvas-guide-center-y" id="guideCenterY"></div>
+            <div class="canvas-grid-overlay" id="canvasGridOverlay" style="display:none;"></div>
+            <div class="canvas-safe-area-overlay" id="canvasSafeAreaOverlay">
+              <div class="safe-area-title"><span class="badge bg-dark">Title Safe</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Transport Playback Bar -->
+        <div class="reel-transport">
+          <button type="button" class="transport-btn" id="jumpStartBtn" title="Jump to Start (Home)">
+            <i class="bi bi-skip-start-fill"></i>
+          </button>
+          <button type="button" class="transport-btn" id="stepBackBtn" title="Step Back 0.5s">
+            <i class="bi bi-skip-backward-fill"></i>
+          </button>
+          <button type="button" class="transport-btn play-btn" id="playBtn" title="Play / Pause (Space)">
+            <i class="bi bi-play-fill"></i>
+          </button>
+          <button type="button" class="transport-btn" id="stepForwardBtn" title="Step Forward 0.5s">
+            <i class="bi bi-skip-forward-fill"></i>
+          </button>
+          <button type="button" class="transport-btn" id="jumpEndBtn" title="Jump to End (End)">
+            <i class="bi bi-skip-end-fill"></i>
+          </button>
+
+          <div class="timecode-display" id="currentTimecode">00:00.0 / 00:06.0</div>
+
+          <button type="button" class="transport-btn ms-2 active" id="loopToggleBtn" title="Loop Playback">
+            <i class="bi bi-repeat"></i>
+          </button>
+        </div>
+      </main>
+
+      <!-- Right Inspector Panel -->
+      <aside class="reel-inspector" id="inspectorPanel">
+        <!-- Dynamic Layer Inspector Container -->
+        <div id="clipInspector"></div>
+
+        <!-- Project & Global Settings -->
+        <div class="inspector-section" id="projectSettingsSection">
+          <div class="inspector-title d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-sliders me-1"></i> Project Canvas</span>
+          </div>
+          <div class="inspector-row">
+            <span class="inspector-label">Width</span>
+            <input type="number" class="inspector-input" id="inspWidth" value="{{ project.width }}">
+          </div>
+          <div class="inspector-row">
+            <span class="inspector-label">Height</span>
+            <input type="number" class="inspector-input" id="inspHeight" value="{{ project.height }}">
+          </div>
+          <div class="inspector-row">
+            <span class="inspector-label">Duration</span>
+            <div class="input-group input-group-sm">
+              <input type="number" class="inspector-input" id="inspDuration" value="{{ project.duration }}" step="0.5" min="1">
+              <span class="input-group-text bg-dark text-muted border-secondary">s</span>
+            </div>
+          </div>
+          <div class="inspector-row">
+            <span class="inspector-label">Canvas BG</span>
+            <div class="d-flex align-items-center gap-2 flex-1">
+              <input type="color" class="color-picker-round" id="inspBg" value="{{ project.background_color }}">
+              <span class="small font-mono text-muted" id="inspBgHex">{{ project.background_color }}</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Timeline Shell with Scene Strip -->
+    <div class="reel-timeline-shell">
+      <!-- 1. Scene Management Strip (Step 7) -->
+      <div class="scene-ribbon-bar">
+        <div class="scene-ribbon-label">
+          <i class="bi bi-film me-1"></i> Scenes
+        </div>
+        <div class="scene-cards-track" id="sceneCardsTrack">
+          <!-- Populated by JS -->
+        </div>
+        <button type="button" class="btn-add-scene" id="addSceneBtn" title="Add New Scene">
+          <i class="bi bi-plus-lg"></i> <span>Scene</span>
+        </button>
+      </div>
+
+      <!-- 2. Timeline Toolbar -->
+      <!-- 2. Timeline Toolbar -->
+      <div class="timeline-toolbar">
+        <div class="timeline-tools">
+          <button type="button" class="timeline-btn" id="addTextBtn" title="Add Text Layer"><i class="bi bi-type"></i> Text</button>
+          <button type="button" class="timeline-btn" id="addImageBtn" title="Add Image Layer"><i class="bi bi-image"></i> Image</button>
+          <button type="button" class="timeline-btn" id="addVideoBtn" title="Add Video Clip"><i class="bi bi-camera-video"></i> Video</button>
+          <button type="button" class="timeline-btn" id="addGraphicBtn" title="Add Graphic / Shape"><i class="bi bi-palette"></i> Graphic</button>
+          <div class="dropdown d-inline-block">
+            <button type="button" class="timeline-btn dropdown-toggle" data-bs-toggle="dropdown" id="addAudioDropdown">
+              <i class="bi bi-music-note"></i> Audio
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark shadow">
+              <li><a class="dropdown-item small" href="#" id="addMusicBtn"><i class="bi bi-music-note-beamed me-2 text-warning"></i>Music Track</a></li>
+              <li><a class="dropdown-item small" href="#" id="addVoiceBtn"><i class="bi bi-mic me-2 text-info"></i>Voiceover Track</a></li>
+              <li><a class="dropdown-item small" href="#" id="addSfxBtn"><i class="bi bi-soundwave me-2 text-danger"></i>SFX Sound Effect</a></li>
+            </ul>
+          </div>
+          <button type="button" class="timeline-btn" id="addCaptionBtn" title="Add Caption Track"><i class="bi bi-badge-cc"></i> Caption</button>
+          <button type="button" class="timeline-btn" id="addMarkerBtn" title="Add Timeline Marker at Playhead"><i class="bi bi-bookmark-plus text-warning"></i> Marker</button>
+          <button type="button" class="timeline-btn active" id="toggleSnapBtn" title="Toggle Magnetic Snapping"><i class="bi bi-magnet"></i> Snap</button>
+          <button type="button" class="timeline-btn" id="toggleKeyframeBarBtn" title="Toggle Keyframe Curve & Interpolation Bar"><i class="bi bi-bezier2 text-primary"></i> Keyframes</button>
+        </div>
+
+        <div class="timeline-meta-tools d-flex align-items-center gap-2">
+          <div class="d-flex align-items-center gap-1">
+            <span class="small text-muted me-1">Zoom:</span>
+            <button type="button" class="timeline-btn py-0 px-2" id="timelineZoomOut" title="Zoom Out Timeline (Ctrl + -)"><i class="bi bi-dash"></i></button>
+            <span class="small font-mono text-muted" id="timelineZoomVal">100%</span>
+            <button type="button" class="timeline-btn py-0 px-2" id="timelineZoomIn" title="Zoom In Timeline (Ctrl + +)"><i class="bi bi-plus"></i></button>
+          </div>
+          <button type="button" class="timeline-btn" id="splitClipBtn" title="Split Selected Clip at Playhead (S)">
+            <i class="bi bi-scissors"></i> Split
+          </button>
+          <button type="button" class="timeline-btn" id="dupClipBtn" title="Duplicate Clip (Ctrl+D)">
+            <i class="bi bi-copy"></i>
+          </button>
+          <button type="button" class="timeline-btn text-danger" id="deleteSelectedClipBtn" title="Delete Selected Clip (Del)">
+            <i class="bi bi-trash3"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. Multi-Track Timeline Area -->
+      <div class="timeline-main-wrapper" id="timelineMainWrapper">
+        <!-- Dynamic Track Headers Column -->
+        <div class="timeline-track-headers" id="timelineTrackHeaders">
+          <div class="track-header-spacer">
+            <span class="small font-mono text-muted ps-2" style="font-size:10px;">TRACKS</span>
+          </div>
+          <!-- Track control headers populated dynamically by JS -->
+        </div>
+
+        <!-- Scrollable Tracks & Ruler Area -->
+        <div class="timeline-scroll-area" id="timelineScrollArea">
+          <!-- Ruler & Markers -->
+          <div class="timeline-ruler-wrapper">
+            <div class="timeline-markers-track" id="timelineMarkersTrack"></div>
+            <div class="timeline-ruler" id="timelineRuler"></div>
+          </div>
+
+          <div class="timeline-tracks" id="timelineTracks">
+            <!-- Magnetic Snapping Indicator Line -->
+            <div class="timeline-snap-line" id="timelineSnapLine" style="display:none;"></div>
+
+            <!-- Visual Playhead -->
+            <div class="timeline-playhead" id="timelinePlayhead">
+              <div class="timeline-playhead-head"></div>
+              <div class="timeline-playhead-line"></div>
+            </div>
+
+            <!-- Dynamic Track Rows Container -->
+            <div class="timeline-track-rows-container" id="timelineTrackRowsContainer">
+              <!-- Populated dynamically by JS for Video, Images, Graphics, Text, Overlays, Voice, Music, SFX, Captions -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Keyframe Interpolation & Curve Drawer (Collapsible) -->
+      <div class="keyframe-editor-bar" id="keyframeEditorBar" style="display:none;">
+        <div class="keyframe-bar-header">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-bezier2 text-primary"></i>
+            <span class="fw-bold small text-white">KEYFRAME ENGINE</span>
+            <span class="badge bg-dark border border-secondary" id="kfLayerName">No layer selected</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted mb-0">Property:</label>
+            <select class="inspector-select py-1" id="kfPropertySelect">
+              <option value="x">X Position</option>
+              <option value="y">Y Position</option>
+              <option value="scale">Scale</option>
+              <option value="rotation">Rotation</option>
+              <option value="opacity">Opacity</option>
+              <option value="blur">Blur</option>
+              <option value="volume">Volume</option>
+            </select>
+
+            <label class="small text-muted mb-0 ms-2">Easing:</label>
+            <select class="inspector-select py-1" id="kfEasingSelect">
+              <option value="linear">Linear</option>
+              <option value="ease" selected>Ease</option>
+              <option value="ease-in">Ease In</option>
+              <option value="ease-out">Ease Out</option>
+              <option value="ease-in-out">Ease In-Out</option>
+              <option value="cubic-bezier(0.68,-0.55,0.265,1.55)">Custom: Back Elastic</option>
+              <option value="cubic-bezier(0.175,0.885,0.32,1.275)">Custom: Smooth Spring</option>
+            </select>
+
+            <button type="button" class="btn btn-xs btn-primary ms-2" id="addKeyframeAtPlayheadBtn">
+              <i class="bi bi-diamond-fill me-1"></i>Add Keyframe
+            </button>
+            <button type="button" class="btn btn-xs btn-outline-danger" id="deleteSelectedKeyframeBtn">
+              <i class="bi bi-trash"></i>
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost text-muted ms-2" id="closeKeyframeBarBtn">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+        </div>
+        <div class="keyframe-track-area" id="keyframeTrackArea">
+          <div class="keyframe-timeline-line" id="keyframeTimelineLine"></div>
+          <div class="keyframe-points-container" id="keyframePointsContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+
+  <!-- 1. Browse Products Modal -->
+  <div class="modal fade" id="dbBrowseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title text-white"><i class="bi bi-shop me-2 text-primary"></i>Insert Product into Video</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="search-input-wrap mb-3">
+            <i class="bi bi-search"></i>
+            <input type="text" id="modalProductSearch" class="inspector-input w-100" placeholder="Search products by title, SKU, or category...">
+          </div>
+          <div id="modalProductGrid" class="row g-2" style="max-height:55vh; overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Export & Commercial Render Modal -->
+  <div class="modal fade" id="exportProgressModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg text-white" style="border-radius:18px; background:#18181B; border:1px solid #3F3F46;">
+        <div class="modal-header border-secondary pb-0">
+          <h5 class="modal-title fw-bold text-white"><i class="bi bi-camera-reels-fill me-2 text-primary"></i>Commercial Video Export</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- Render Options Form -->
+          <div id="exportOptionsBox">
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small text-muted">Format</label>
+                <select id="exportFormatSelect" class="inspector-select w-100">
+                  <option value="mp4" selected>MP4 (H.264 / AAC)</option>
+                  <option value="webm">WebM (VP9 / Opus)</option>
+                  <option value="gif">GIF Animation</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small text-muted">Resolution</label>
+                <select id="exportResolutionSelect" class="inspector-select w-100">
+                  <option value="720p">720p HD</option>
+                  <option value="1080p" selected>1080p Full HD</option>
+                  <option value="1440p">1440p 2K</option>
+                  <option value="4k">4K Ultra HD</option>
+                </select>
+              </div>
+              <div class="col-12 mt-2">
+                <label class="form-label small text-muted">Quality Preset</label>
+                <select id="exportQualitySelect" class="inspector-select w-100">
+                  <option value="draft">Draft (Fastest Rendering)</option>
+                  <option value="standard" selected>Standard (Balanced)</option>
+                  <option value="high">High Quality (Production)</option>
+                  <option value="pro">Professional (Lossless / Master)</option>
+                </select>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-info w-50" id="startFastClientExportBtn">
+                <i class="bi bi-play-circle me-1"></i>Browser Quick WebM
+              </button>
+              <button type="button" class="btn btn-sm btn-primary w-50 fw-bold" id="startFfmpegBackgroundExportBtn">
+                <i class="bi bi-cpu-fill me-1"></i>Render in Background
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Progress Box -->
+          <div id="exportLiveProgressBox" style="display:none;" class="text-center mt-3 pt-2">
+            <div class="recording-badge mb-3">
+              <i class="bi bi-record-circle-fill text-danger animate-pulse"></i> <span id="exportStatusBadge">Rendering Engine Active</span>
+            </div>
+            <h5 class="text-white mb-1" id="exportStatusTitle">Encoding Frames</h5>
+            <p class="small text-muted mb-3" id="exportStatusText">Initializing rendering pipeline...</p>
+            <div class="progress progress-glow mb-3">
+              <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="exportProgressBar" style="width:0%"></div>
+            </div>
+            <div class="small text-muted mb-3" id="exportFpsText">Pipeline: Django + Celery/Thread + FFmpeg</div>
+            <div id="exportCompletedActions" style="display:none;" class="d-flex justify-content-center gap-2">
+              <a href="#" id="exportDownloadLink" class="btn btn-sm btn-success px-4" download>
+                <i class="bi bi-download me-1"></i>Download Video
+              </a>
+              <button type="button" class="btn btn-sm btn-ghost" data-bs-dismiss="modal">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Share Project Modal -->
+  <div class="modal fade" id="shareProjectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title text-white"><i class="bi bi-share me-2 text-success"></i>Share Video Project</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small text-muted">Channel</label>
+            <select class="inspector-select w-100" id="shareChannel">
+              <option value="whatsapp">WhatsApp Business</option>
+              <option value="sms">SMS Text</option>
+              <option value="email">Email</option>
+              <option value="rcs">RCS Business Messaging</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small text-muted">Recipients (comma or new line separated)</label>
+            <textarea class="inspector-input w-100" id="shareRecipients" rows="2" placeholder="+919876543210, +919123456780"></textarea>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small text-muted">Message Preview</label>
+            <textarea class="inspector-input w-100" id="shareMessage" rows="2">Check out our new promotional video: {{ project.title|escapejs }}</textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-sm btn-ghost" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-success" id="shareSendBtn">
+            <i class="bi bi-send me-1"></i>Send Now
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Quick Create Modal (Target: Under 2 Minutes) -->
+  <div class="modal fade" id="quickCreateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content text-white" style="background:#18181B; border:1px solid #3F3F46; border-radius:18px;">
+        <div class="modal-header border-secondary pb-0">
+          <h5 class="modal-title fw-bold text-warning"><i class="bi bi-lightning-charge-fill me-2"></i>Quick Create Reel (Under 2 Minutes)</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="text-muted small mb-4">Select your product and campaign goal to generate a ready-to-publish marketing reel with zero manual effort.</p>
+          
+          <div class="row g-3">
+            <!-- Step 1: Product -->
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-info"><i class="bi bi-box-seam me-1"></i>1. Select Store Product</label>
+              <select class="inspector-select w-100" id="qcProductSelect">
+                <option value="">-- Choose Product --</option>
+              </select>
+            </div>
+            
+            <!-- Step 2: Goal -->
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-info"><i class="bi bi-bullseye me-1"></i>2. Marketing Goal</label>
+              <select class="inspector-select w-100" id="qcGoalSelect">
+                <option value="flash_sale">Flash Sale / Flat Discount</option>
+                <option value="new_arrival">New Arrival / Brand Launch</option>
+                <option value="festival_deal">Festival Celebration Offer</option>
+                <option value="trust_review">Customer Trust & 5-Star Review</option>
+              </select>
+            </div>
+
+            <!-- Step 3: Platform -->
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-info"><i class="bi bi-phone me-1"></i>3. Target Social Platform</label>
+              <select class="inspector-select w-100" id="qcPlatformSelect">
+                <option value="instagram_reel" selected>Instagram Reel (9:16)</option>
+                <option value="youtube_shorts">YouTube Shorts (9:16)</option>
+                <option value="whatsapp_status">WhatsApp Status (9:16)</option>
+                <option value="instagram_post">Instagram Feed Post (1:1)</option>
+                <option value="youtube">YouTube Landscape (16:9)</option>
+              </select>
+            </div>
+
+            <!-- Step 4: Creative Style -->
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-info"><i class="bi bi-palette me-1"></i>4. Visual & Audio Style</label>
+              <select class="inspector-select w-100" id="qcStyleSelect">
+                <option value="energetic" selected>Energetic High-Voltage</option>
+                <option value="premium">Ultra Premium Luxury</option>
+                <option value="festival">Festive & Celebratory</option>
+                <option value="minimal">Minimal & Aesthetic</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mt-4 p-3 rounded bg-dark border border-secondary" id="qcPreviewBox">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small fw-bold text-warning"><i class="bi bi-magic me-1"></i>Automated Sequence Blueprint</span>
+              <span class="badge bg-success">Auto-Generated</span>
+            </div>
+            <p class="small text-muted mb-0">Hook (0-2.5s) → Feature Showcase (2.5-5s) → WhatsApp Direct CTA (5-7s) with synced audio & transition effects.</p>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary pt-0">
+          <button type="button" class="btn btn-sm btn-ghost" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-gradient-warning px-4 fw-bold" id="qcGenerateDraftBtn">
+            <i class="bi bi-stars me-1"></i>Generate Instant Reel Draft
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999;">
+    <div id="reelToast" class="toast align-items-center text-white bg-dark border-secondary shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body d-flex align-items-center" id="reelToastMsg">
+          Action completed
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON Scene Data (Safe & Immune to Single Quotes / Python literals) -->
+  <script id="sceneDataJson" type="application/json">{{ scene_json|safe }}</script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    window.REEL_CONFIG = {
+      projectId: {{ project.id }},
+      title: "{{ project.title|escapejs }}",
+      width: {{ project.width }},
+      height: {{ project.height }},
+      duration: {{ project.duration }},
+      background_color: "{{ project.background_color|escapejs }}",
+      csrfToken: "{{ csrf_token|escapejs }}",
+      sceneUrl: "{% url 'video_studio:scene' project.pk %}",
+      exportUrl: "{% url 'video_studio:export' project.pk %}",
+      listUrl: "{% url 'video_studio:project_list' %}",
+      uploadUrl: "{% url 'video_studio:upload' project.pk %}",
+      browseUrl: "{% url 'video_studio:browse_products' project.pk %}",
+      metaUrl: "{% url 'video_studio:meta_edit' project.pk %}",
+      clipsUrl: "{% url 'video_studio:scenes' project.pk %}",
+      clipEditUrl: "{% url 'video_studio:clip_edit' project.pk 0 %}".replace(/\/0\/edit\/$/, "/"),
+      shareUrl: "{% url 'video_studio:share' project.pk %}",
+      audioListUrl: "{% url 'video_studio:audio_list' project.pk %}",
+      audioUploadUrl: "{% url 'video_studio:audio_upload' project.pk %}",
+      audioDeleteUrl: "{% url 'video_studio:audio_delete' project.pk 0 %}".replace(/\/0\/delete\/$/, "/delete/"),
+      contactListUrl: "{% url 'video_studio:contact_list' project.pk %}",
+      contactDeleteUrl: "{% url 'video_studio:contact_delete' project.pk 0 %}".replace(/\/0\/delete\/$/, "/delete/"),
+      campaignListUrl: "{% url 'video_studio:campaign_list' project.pk %}",
+      campaignDeleteUrl: "{% url 'video_studio:campaign_delete' project.pk 0 %}".replace(/\/0\/delete\/$/, "/delete/"),
+      brandKitsUrl: "{% url 'video_studio:brand_kits' project.pk %}",
+      templatesUrl: "{% url 'video_studio:templates' project.pk %}",
+      erpContextUrl: "{% url 'video_studio:erp_context' project.pk %}",
+      aiCopilotUrl: "{% url 'video_studio:ai_copilot' project.pk %}",
+      aiScriptUrl: "{% url 'video_studio:ai_script' project.pk %}",
+      aiVariantsUrl: "{% url 'video_studio:ai_variants' project.pk %}",
+      smartResizeUrl: "{% url 'video_studio:smart_resize' project.pk %}",
+      captionsUrl: "{% url 'video_studio:captions' project.pk %}",
+      aiVisualToolsUrl: "{% url 'video_studio:ai_visual_tools' project.pk %}",
+      quickCreateUrl: "{% url 'video_studio:quick_create' project.pk %}",
+      renderJobCreateUrl: "{% url 'video_studio:render_job_create' project.pk %}",
+      versionsUrl: "{% url 'video_studio:versions' project.pk %}",
+      thumbnailGenerateUrl: "{% url 'video_studio:thumbnail_generate' project.pk %}",
+      socialPublishUrl: "{% url 'video_studio:social_publish' project.pk %}",
+      campaignAutomationUrl: "{% url 'video_studio:campaign_automation' project.pk %}"
+    };
+    try {
+      window.REEL_SCENE = JSON.parse(document.getElementById('sceneDataJson').textContent);
+    } catch(e) {
+      console.warn("Failed to parse scene JSON, fallback to empty object", e);
+      window.REEL_SCENE = {};
+    }
+  </script>
+  <script src="{% static 'video_studio/js/reel_editor.js' %}?v=commercial_v4_{{ project.updated_at|date:'U' }}"></script>
+</body>
+</html>

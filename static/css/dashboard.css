@@ -484,3 +484,393 @@ footer {
     height: 40px;
   }
 }
+
+/* ===
+   SMART INFO CENTER (Profile Card) - upgrade
+   Preserves existing profile-card design language.
+==== */
+
+.smart-greeting-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ee-accent, #0f766e);
+}
+
+.smart-live-clock {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--ee-muted, #64748b);
+  margin-left: 10px;
+  font-feature-settings: "tnum";
+  font-family: "Courier New", Consolas, monospace;
+}
+
+.smart-clock-time {
+  font-weight: 700;
+  color: var(--ee-text, #0f172a);
+  white-space: nowrap;
+}
+
+.smart-clock-day {
+  font-weight: 600;
+  color: var(--ee-muted, #64748b);
+}
+
+.smart-clock-day::after {
+  content: ",";
+  margin-right: 2px;
+}
+
+.smart-clock-date {
+  font-weight: 500;
+  color: var(--ee-muted, #64748b);
+}
+
+/* Compact mini bar (icons row) */
+.smart-mini-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--ee-surface-soft, #f8fafc);
+  border: 1px solid var(--ee-border, rgba(148, 163, 184, 0.26));
+  flex-wrap: wrap;
+}
+
+.smart-mini-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ee-muted, #64748b);
+  text-decoration: none;
+  border-radius: 8px;
+  padding: 4px 8px;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.smart-mini-item i {
+  font-size: 15px;
+}
+
+.smart-mini-item:hover {
+  color: var(--ee-primary, #2563eb);
+  background: rgba(37, 99, 235, 0.06);
+}
+
+.smart-mini-link {
+  cursor: pointer;
+}
+
+.smart-mini-calendar i { color: var(--ee-primary, #2563eb); }
+.smart-mini-festival i { color: #d97706; }
+.smart-mini-leave i { color: var(--ee-muted, #64748b); }
+.smart-mini-notify i { color: var(--ee-warning, #b45309); }
+
+/* Compact weather */
+.smart-mini-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ee-muted, #64748b);
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor: default;
+  user-select: none;
+}
+
+.smart-mini-weather i {
+  font-size: 16px;
+  color: var(--ee-warning, #b45309);
+}
+
+.smart-weather-temp {
+  font-weight: 700;
+  color: var(--ee-text, #0f172a);
+}
+
+/* Notification badge inside mini bar */
+.smart-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--ee-danger, #b91c1c);
+  border-radius: 999px;
+}
+
+/* Leave panel */
+.smart-mini-leave-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 20;
+  min-width: 230px;
+  max-width: 280px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: var(--ee-surface, #ffffff);
+  border: 1px solid var(--ee-border, rgba(148, 163, 184, 0.26));
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  font-size: 12px;
+}
+
+.smart-mini-leave-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ee-text, #0f172a);
+}
+
+.smart-mini-leave-item i {
+  color: var(--ee-accent, #0f766e);
+}
+
+.smart-mini-leave-divider {
+  border: none;
+  border-top: 1px solid var(--ee-border, rgba(148, 163, 184, 0.26));
+  margin: 6px 0;
+}
+
+/* Events panel */
+.smart-mini-events-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 20;
+  min-width: 230px;
+  max-width: 280px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: var(--ee-surface, #ffffff);
+  border: 1px solid var(--ee-border, rgba(148, 163, 184, 0.26));
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  font-size: 12px;
+}
+
+.smart-mini-event-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ee-text, #0f172a);
+  margin-bottom: 4px;
+}
+
+.smart-mini-event-item i {
+  color: var(--ee-accent, #0f766e);
+}
+
+.smart-mini-event-title {
+  font-weight: 600;
+  flex: 1;
+}
+
+.smart-mini-badge.badge-reminder {
+  background: var(--ee-warning, #b45309);
+}
+
+.smart-mini-badge.badge-event {
+  background: var(--ee-info, #0284c7);
+}
+
+.smart-mini-badge.badge-task {
+  background: var(--ee-accent, #0f766e);
+}
+
+.smart-mini-badge.badge-overdue {
+  background: var(--ee-danger, #b91c1c);
+}
+
+.smart-mini-badge.badge-leave {
+  background: var(--ee-warning, #b45309);
+}
+
+.smart-mini-badge.badge-important {
+  background: var(--ee-primary, #2563eb);
+}
+
+.smart-mini-badge.badge-today {
+  background: var(--ee-success, #15803d);
+}
+
+.smart-mini-badge.badge-pending {
+  background: var(--ee-warning, #b45309);
+}
+
+.smart-mini-badge.badge-upcoming {
+  background: var(--ee-info, #0284c7);
+}
+
+.smart-mini-badge.badge-review {
+  background: var(--ee-warning, #b45309);
+}
+
+.smart-mini-badge.badge-approval {
+  background: var(--ee-warning, #b45309);
+}
+
+.smart-mini-badge.badge-completed {
+  background: var(--ee-success, #15803d);
+}
+
+/* Existing smart-mini-info (holiday/event) keeps its layout */
+.smart-mini-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.smart-mini-item .smart-mini-label {
+  font-weight: 600;
+  margin-right: 4px;
+  color: var(--ee-muted, #64748b);
+}
+
+.smart-mini-item .smart-mini-value {
+  color: var(--ee-text, #0f172a);
+}
+
+/* Expand / details control */
+.smart-card-expand {
+  margin-top: 10px;
+}
+
+.smart-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--ee-muted, #64748b);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.smart-expand-btn:hover {
+  color: var(--ee-primary, #2563eb);
+  background: rgba(37, 99, 235, 0.06);
+}
+
+.smart-expand-btn i {
+  font-size: 14px;
+  transition: transform 0.18s ease;
+}
+
+.smart-expand-btn[aria-expanded="true"] i {
+  transform: rotate(90deg);
+}
+
+.smart-expand-details {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--ee-surface-soft, #f8fafc);
+  border: 1px solid var(--ee-border, rgba(148, 163, 184, 0.26));
+  border-radius: 10px;
+}
+
+.smart-expand-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+  font-size: 13px;
+}
+
+.smart-expand-item .smart-expand-label {
+  color: var(--ee-muted, #64748b);
+  font-weight: 600;
+}
+
+.smart-expand-item .smart-expand-value {
+  color: var(--ee-text, #0f172a);
+  margin-left: 4px;
+}
+
+/* Wrap mini bar absolutely for leave panel positioning */
+.smart-info-center {
+  position: relative;
+}
+
+/* MOBILE / TABLET RESPONSIVE */
+@media (max-width: 992px) {
+  .smart-live-clock {
+    margin-left: 0;
+    gap: 6px 8px;
+  }
+
+  .smart-mini-bar {
+    margin-top: 8px;
+  }
+
+  .smart-expand-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 576px) {
+  .profile-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .profile-avatar-wrap {
+    flex-direction: row !important;
+  }
+
+  .smart-live-clock {
+    display: block;
+  }
+
+  .smart-expand-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dark mode */
+body.ee-dark .smart-greeting-text,
+body.dark .smart-greeting-text {
+  color: var(--ee-accent, #2dd4bf);
+}
+
+body.ee-dark .smart-live-clock .smart-clock-time,
+body.dark .smart-live-clock .smart-clock-time,
+body.ee-dark .smart-mini-weather .smart-weather-temp,
+body.dark .smart-mini-weather .smart-weather-temp,
+body.ee-dark .smart-mini-item .smart-mini-value,
+body.dark .smart-mini-item .smart-mini-value,
+body.ee-dark .smart-expand-item .smart-expand-value,
+body.dark .smart-expand-item .smart-expand-value {
+  color: var(--ee-text, #e5e7eb);
+}
+
+body.ee-dark .smart-mini-leave-panel,
+body.dark .smart-mini-leave-panel {
+  background: #0f172a;
+  border-color: #374151;
+}
+
+body.ee-dark .smart-mini-events-panel,
+body.dark .smart-mini-events-panel {
+  background: #0f172a;
+  border-color: #374151;
+}
+

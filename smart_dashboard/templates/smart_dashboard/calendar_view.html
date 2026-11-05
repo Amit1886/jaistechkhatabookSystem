@@ -1,0 +1,173 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}Calendar{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/calendar.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrap">
+  <div class="calendar-page">
+
+    <!-- Header with navigation -->
+    <div class="calendar-header">
+      <div class="calendar-nav">
+        <a href="?year={{ prev_year }}&month={{ prev_month }}" class="calendar-nav-btn" title="Previous month">
+          <i class="bi bi-chevron-left"></i>
+        </a>
+        <h2 class="calendar-title">
+          {{ month_name }}
+        </h2>
+        <a href="?year={{ next_year }}&month={{ next_month }}" class="calendar-nav-btn" title="Next month">
+          <i class="bi bi-chevron-right"></i>
+        </a>
+      </div>
+      <div class="calendar-header-actions">
+        <a href="?year={{ today.year }}&month={{ today.month }}" class="calendar-today-btn">
+          <i class="bi bi-calendar-check"></i> Today
+        </a>
+        <span class="calendar-year-badge">{{ year }}</span>
+      </div>
+    </div>
+
+    <!-- Calendar Grid -->
+    <div class="calendar-card">
+      <div class="calendar-grid">
+
+        <!-- Weekday headers -->
+        <div class="calendar-weekdays">
+          {% for day in weekday_names %}
+            <div class="calendar-weekday">{{ day }}</div>
+          {% endfor %}
+        </div>
+
+        <!-- Calendar days -->
+        <div class="calendar-days">
+          {% for week in weeks %}
+            {% for day in week %}
+              {% if day == 0 %}
+                <div class="calendar-day calendar-day-empty"></div>
+              {% else %}
+                <div class="calendar-day
+                  {% if day == today.day and month == today.month and year == today.year %}calendar-day-today{% endif %}">
+                  <div class="calendar-day-number">{{ day }}</div>
+                  <div class="calendar-day-items">
+                    {% for h in holidays %}
+                      {% if h.date.day == day and h.date.month == month and h.date.year == year %}
+                        <span class="calendar-item calendar-item-holiday" title="{{ h.name }}">
+                          <i class="bi bi-emoji-event"></i> {{ h.name|truncatechars:15 }}
+                        </span>
+                      {% endif %}
+                    {% endfor %}
+                    {% for f in festivals %}
+                      {% if f.date.day == day and f.date.month == month and f.date.year == year %}
+                        <span class="calendar-item calendar-item-festival" title="{{ f.name }}">
+                          <i class="bi {{ f.get_icon_class }}"></i> {{ f.name|truncatechars:15 }}
+                        </span>
+                      {% endif %}
+                    {% endfor %}
+                    {% for e in events %}
+                      {% if e.start_datetime.date.day == day and e.start_datetime.date.month == month and e.start_datetime.date.year == year %}
+                        <span class="calendar-item calendar-item-event" style="border-left-color: {{ e.color }}" title="{{ e.title }}">
+                          <i class="bi bi-calendar-event"></i> {{ e.title|truncatechars:15 }}
+                        </span>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+            {% endfor %}
+          {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Date Details Panel -->
+    <div class="calendar-details-card">
+      <div class="calendar-details-header">
+        <h3>
+          <i class="bi bi-info-circle"></i>
+          Date Details
+        </h3>
+        <span class="calendar-details-subtitle">{{ month_name }} {{ year }}</span>
+      </div>
+
+      <div class="calendar-details-body">
+        <!-- Holidays -->
+        {% if holidays %}
+          <div class="calendar-detail-section">
+            <h4 class="calendar-detail-title">
+              <i class="bi bi-emoji-event"></i> Holidays ({{ holidays|length }})
+            </h4>
+            <ul class="calendar-detail-list">
+              {% for h in holidays %}
+                <li class="calendar-detail-item">
+                  <span class="calendar-detail-date">{{ h.date|date:"M d" }}</span>
+                  <span class="calendar-detail-name">{{ h.name }}</span>
+                  <span class="calendar-detail-badge {{ h.get_type_badge_class }}">{{ h.get_holiday_type_display }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <!-- Festivals -->
+        {% if festivals %}
+          <div class="calendar-detail-section">
+            <h4 class="calendar-detail-title">
+              <i class="bi bi-gift"></i> Festivals ({{ festivals|length }})
+            </h4>
+            <ul class="calendar-detail-list">
+              {% for f in festivals %}
+                <li class="calendar-detail-item">
+                  <span class="calendar-detail-date">{{ f.date|date:"M d" }}</span>
+                  <span class="calendar-detail-name">
+                    <i class="bi {{ f.get_icon_class }}"></i> {{ f.name }}
+                  </span>
+                  <span class="calendar-detail-badge {{ f.get_type_badge_class }}">{{ f.get_festival_type_display }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <!-- Events -->
+        {% if events %}
+          <div class="calendar-detail-section">
+            <h4 class="calendar-detail-title">
+              <i class="bi bi-calendar-event"></i> Events ({{ events|length }})
+            </h4>
+            <ul class="calendar-detail-list">
+              {% for e in events %}
+                <li class="calendar-detail-item">
+                  <span class="calendar-detail-date">{{ e.start_datetime|date:"M d g:i A" }}</span>
+                  <span class="calendar-detail-name">{{ e.title }}</span>
+                  {% if e.is_reminder %}
+                    <span class="calendar-detail-badge smart-badge high-due-score good">Reminder</span>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if not holidays and not festivals and not events %}
+          <div class="calendar-detail-empty">
+            <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+            <p class="mt-2 mb-0">No holidays, festivals, or events for this month.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <a href="{% url 'accounts:dashboard' %}" class="summary-modern-btn">
+        <i class="bi bi-arrow-left"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

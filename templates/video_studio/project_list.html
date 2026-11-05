@@ -1,0 +1,132 @@
+{% extends "content_studio/base.html" %}
+{% load static %}
+{% block title %}Video & Reel Studio · Projects{% endblock %}
+{% block header_title %}Video & Reel Studio{% endblock %}
+{% block studio_content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2 class="h4 fw-bold text-dark mb-1">Short-Form Video & Reel Projects</h2>
+      <p class="text-muted small mb-0">Create engaging vertical reels, stories, product videos, and animated promotions.</p>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newReelModal">
+      <i class="bi bi-camera-reels me-1"></i>New Reel Project
+    </button>
+  </div>
+
+  <div class="row g-4">
+    {% for project in projects %}
+    <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+      <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="bg-dark d-flex align-items-center justify-content-center position-relative" style="height: 200px; background: {{ project.background_color }};">
+          <i class="bi bi-play-circle-fill text-white fs-1 opacity-75"></i>
+          <span class="position-absolute top-0 start-0 m-2 badge bg-primary text-uppercase" style="font-size: 10px;">
+            {{ project.metadata.preset|default:"9:16 Reel" }}
+          </span>
+          <span class="position-absolute bottom-0 end-0 m-2 badge bg-dark bg-opacity-75" style="font-size: 11px;">
+            {{ project.duration|floatformat:1 }}s
+          </span>
+        </div>
+        <div class="card-body p-3">
+          <h5 class="card-title h6 fw-bold text-truncate mb-1">{{ project.title }}</h5>
+          <small class="text-muted d-block mb-3">Updated {{ project.updated_at|timesince }} ago</small>
+          <div class="d-flex justify-content-between align-items-center">
+            <a href="{% url 'video_studio:editor' project.pk %}" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-sliders me-1"></i>Open Studio
+            </a>
+            <div class="dropdown">
+              <button class="btn btn-sm btn-link text-muted p-0" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-three-dots-vertical"></i>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li>
+                  <form method="post" action="{% url 'video_studio:duplicate' project.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item"><i class="bi bi-copy me-2"></i>Duplicate</button>
+                  </form>
+                </li>
+                <li>
+                  <a class="dropdown-item" href="{% url 'video_studio:export' project.pk %}?format=json">
+                    <i class="bi bi-download me-2"></i>Export JSON
+                  </a>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                  <form method="post" action="{% url 'video_studio:delete' project.pk %}" onsubmit="return confirm('Delete this project?');">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Delete</button>
+                  </form>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <div class="text-center py-5 bg-white rounded-3 shadow-sm">
+        <i class="bi bi-camera-reels text-muted display-4"></i>
+        <h3 class="h5 fw-bold text-dark mt-3">No video projects yet</h3>
+        <p class="text-muted small">Start by creating a stunning 9:16 vertical video reel for your products or promotions.</p>
+        <button type="button" class="btn btn-primary btn-sm mt-2" data-bs-toggle="modal" data-bs-target="#newReelModal">
+          <i class="bi bi-plus-lg me-1"></i>Create First Reel
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- New Reel Modal -->
+<div class="modal fade" id="newReelModal" tabindex="-1" aria-labelledby="newReelModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+      <form method="post" action="{% url 'video_studio:project_list' %}">
+        {% csrf_token %}
+        <div class="modal-header bg-dark text-white border-0 py-3 px-4">
+          <h5 class="modal-title h6 fw-bold mb-0" id="newReelModalLabel">Create New Video / Reel</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4 bg-light">
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-muted" for="reelTitle">Project Title</label>
+            <input type="text" class="form-control" id="reelTitle" name="title" placeholder="e.g., Festive Offer Reel" required>
+          </div>
+          <label class="form-label small fw-bold text-muted mb-2">Select Format / Aspect Ratio</label>
+          <div class="row g-2">
+            <div class="col-4">
+              <label class="card h-100 p-2 text-center border cursor-pointer">
+                <input type="radio" name="preset" value="reel" class="form-check-input mx-auto mb-1" checked>
+                <i class="bi bi-phone fs-4 text-primary"></i>
+                <div class="small fw-bold mt-1">9:16 Reel</div>
+                <small class="text-muted" style="font-size:10px;">Stories & Shorts</small>
+              </label>
+            </div>
+            <div class="col-4">
+              <label class="card h-100 p-2 text-center border cursor-pointer">
+                <input type="radio" name="preset" value="square" class="form-check-input mx-auto mb-1">
+                <i class="bi bi-square fs-4 text-info"></i>
+                <div class="small fw-bold mt-1">1:1 Square</div>
+                <small class="text-muted" style="font-size:10px;">Feed Posts</small>
+              </label>
+            </div>
+            <div class="col-4">
+              <label class="card h-100 p-2 text-center border cursor-pointer">
+                <input type="radio" name="preset" value="landscape" class="form-check-input mx-auto mb-1">
+                <i class="bi bi-display fs-4 text-warning"></i>
+                <div class="small fw-bold mt-1">16:9 Video</div>
+                <small class="text-muted" style="font-size:10px;">YouTube / Web</small>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-white border-0 px-4 py-3">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm px-3">Launch Studio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

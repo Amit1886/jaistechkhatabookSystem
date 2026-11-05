@@ -9,6 +9,8 @@ import csv
 import json
 import logging
 
+from crm.models import Pipeline, Deal, PipelineStage, CustomerProfile
+
 logger = logging.getLogger(__name__)
 
 
@@ -20,10 +22,29 @@ def _superuser_required(view_func):
     return _wrapped
 
 
+def _get_company(request):
+    try:
+        profile = getattr(request.user, "userprofile", None)
+        if profile is not None:
+            return profile.company if hasattr(profile, "company") else None
+    except Exception:
+        pass
+    return None
+
+
 @login_required
 @staff_member_required
 def dashboard_hub(request):
-    return render(request, "enterprise_control_center/admin/dashboard_hub.html")
+    pipelines = Pipeline.objects.filter(is_active=True).order_by("name")[:5]
+    deals = Deal.objects.select_related("pipeline", "stage", "customer").order_by("-created_at")[:10]
+    customers = CustomerProfile.objects.select_related("user").order_by("-id")[:8]
+    return render(request, "enterprise_control_center/admin/dashboard_hub.html", {
+        "pipelines": pipelines,
+        "deals": deals,
+        "deal_count": deals.count(),
+        "customers": customers,
+        "customer_count": customers.count,
+    })
 
 
 @login_required

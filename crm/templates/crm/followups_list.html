@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Follow-ups{% endblock %}
+{% block content %}
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+</style>
+<div class="crm-page py-4">
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Follow-ups</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-calendar-check me-2 crm-primary"></i>CRM Follow-ups</h1>
+      <p class="text-muted small mb-0">{{ followups|length }} follow-up{{ followups|length|pluralize:"s" }} found</p>
+    </div>
+    <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back</a>
+  </div>
+
+  <div class="card crm-metric-card">
+    <div class="card-body p-0">
+      {% if followups %}
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Follow-up</th>
+                <th>Owner</th>
+                <th>Due</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for fu in followups %}
+                <tr>
+                  <td>
+                    <a href="{% url 'crm:customer_detail' fu.customer.pk %}" class="fw-semibold text-decoration-none">
+                      {{ fu.customer.user.get_full_name|default:fu.customer.user.username }}
+                    </a>
+                  </td>
+                  <td>{{ fu.title }}</td>
+                  <td class="small text-muted">{{ fu.owner.get_full_name|default:fu.owner.username|default:"Unassigned" }}</td>
+                  <td class="small text-muted">{{ fu.due_at|date:"M d, Y H:i" }}</td>
+                  <td>
+                    {% if fu.completed_at %}
+                      <span class="badge crm-badge bg-success bg-opacity-10 text-success">Completed</span>
+                      <div class="small text-muted">{{ fu.completed_at|date:"M d, Y H:i" }}</div>
+                    {% else %}
+                      <span class="badge crm-badge bg-warning bg-opacity-10 text-warning">Open</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-5 text-center text-muted">
+          <i class="bi bi-calendar-check fs-1 mb-2 d-block"></i>
+          <div class="fw-semibold mb-1">No follow-ups found</div>
+          <p class="small mb-0">No follow-ups have been scheduled yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

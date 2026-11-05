@@ -95,3 +95,11 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 });
+
+document.addEventListener("DOMContentLoaded", function () {
+  const search = document.getElementById("sidebarMenuSearch"), noResults = document.getElementById("sidebarNoResults");
+  if (!search) return;
+  const nodes = Array.from(document.querySelectorAll(".enterprise-menu > .nav-leaf, .enterprise-menu > .nav-category"));
+  function filter() { const term=search.value.trim().toLowerCase(); let count=0; nodes.forEach(node => { if (node.classList.contains("nav-category")) { const category=(node.dataset.search||"").includes(term), children=Array.from(node.querySelectorAll(".submenu>li")); let visible=0; children.forEach(child=>{const show=!term||category||(child.dataset.search||"").includes(term); child.hidden=!show; if(show) visible++;}); node.hidden=!!term&&!visible; if(term&&visible){node.classList.add("open");count+=visible;} } else { const show=!term||(node.dataset.search||"").includes(term); node.hidden=!show; if(show)count++; } }); if(noResults)noResults.hidden=!term||count>0; }
+  search.addEventListener("input",filter); search.addEventListener("keydown",e=>{if(e.key==="Escape"){search.value="";filter();search.blur();}}); document.addEventListener("keydown",e=>{if((e.key==="/"&&!/input|textarea/i.test(document.activeElement.tagName))||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k")){e.preventDefault();search.focus();}});
+});

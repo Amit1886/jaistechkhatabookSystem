@@ -19,6 +19,7 @@ from requests import request
 from .models import DailySummary
 from khataapp.models import Transaction
 from django.utils.timezone import now
+from smart_dashboard.services import get_dashboard_data as _get_smart_dashboard_data
 from datetime import timedelta
 # accounts/views.py
 
@@ -206,15 +207,17 @@ def dashboard(request):
     snapshot = build_business_snapshot(user, selected_date)
 
     # ====
-    # GREETING
+    # GREETING (computed in the project timezone; Night is handled in the live JS clock)
     # ====
-    hour = datetime.now().hour
+    hour = timezone.localtime(timezone.now()).hour
     if hour < 12:
         greeting = "Good Morning"
     elif hour < 17:
         greeting = "Good Afternoon"
-    else:
+    elif hour < 21:
         greeting = "Good Evening"
+    else:
+        greeting = "Good Night"
 
     # ====
     # PROFILE
@@ -424,6 +427,12 @@ def dashboard(request):
         demo_output_state = None
         is_demo_test3_dashboard = False
 
+    smart_dashboard_data = {}
+    try:
+        smart_dashboard_data = _get_smart_dashboard_data(user)
+    except Exception:
+        smart_dashboard_data = {}
+
     # ====
     # CONTEXT
     # ====
@@ -440,6 +449,7 @@ def dashboard(request):
         "snapshot": snapshot,
         "period": period,
         "greeting": greeting,
+        "project_timezone": getattr(settings, "TIME_ZONE", "Asia/Kolkata"),
         "subscription": subscription,
         "locked_features_count": locked_features_count,
         "usage_summary": usage_summary,
@@ -453,6 +463,7 @@ def dashboard(request):
         "duplicate_invoice_alerts": duplicate_invoice_alerts,
         "is_demo_test3_dashboard": is_demo_test3_dashboard,
         "demo_output_state": demo_output_state,
+        "smart_dashboard_data": smart_dashboard_data,
     }
 
     return render(request, "accounts/dashboard.html", context)

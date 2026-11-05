@@ -1,14 +1,124 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block billing_content %}
-<h2>Checkout  {{ invoice.plan.name }}</h2>
-<p>Invoice: <strong>{{ invoice.number }}</strong></p>
-<p>Amount: <strong>{{ invoice.amount }}</strong></p>
+{% block pc_title %}Complete Payment{% endblock %}
 
-<form method="post">
-  {% csrf_token %}
-  <p>Click to simulate payment (in production, redirect to payment gateway)</p>
-  <button type="submit" style="padding:10px 14px;background:#28a745;color:white;border:none;border-radius:6px;">Simulate Payment</button>
-</form>
+{% block pc_content %}
+<div class="container-fluid py-3">
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-primary text-white">
+          <h4 class="h5 mb-0">Complete Your Payment</h4>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Invoice</label>
+            <div class="fw-bold">{{ invoice.number }}</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Description</label>
+            <div>{{ plan.name }} subscription</div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label text-muted small">Amount</label>
+            <div class="h4 fw-bold mb-0">₹{{ invoice.amount }}</div>
+          </div>
+
+          {% if razorpay %}
+          <div class="mb-4">
+            <label class="form-label text-muted small">Payment Gateway</label>
+            <div class="alert alert-light border mb-0">
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary">Razorpay</span>
+                <span class="small text-muted">Secure online payment</span>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <div class="mb-4">
+            <form method="post" class="d-grid">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-success btn-lg fw-semibold">
+                <i class="bi bi-credit-card-2-lock me-2"></i> Simulate Payment
+              </button>
+            </form>
+          </div>
+          {% endif %}
+
+          {% if razorpay %}
+          <div class="d-grid">
+            <button id="rzpPayBtn" type="button" class="btn btn-primary btn-lg fw-semibold">
+              <i class="bi bi-credit-card-2-back me-2"></i> Pay with Razorpay
+            </button>
+          </div>
+          <div id="rzpStatus" class="small text-muted mt-3 text-center"></div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="text-center">
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if razorpay %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(function(){
+  const btn = document.getElementById("rzpPayBtn");
+  const status = document.getElementById("rzpStatus");
+  if(!btn || typeof Razorpay === "undefined") {
+    if(status) status.textContent = "Razorpay script not loaded. Please check internet access.";
+    return;
+  }
+
+  const options = {
+    key: "{{ razorpay.key_id }}",
+    amount: "{{ razorpay.amount }}",
+    currency: "{{ razorpay.currency }}",
+    name: "Billentra",
+    description: "{{ plan.name }} subscription",
+    order_id: "{{ razorpay.order_id }}",
+    handler: function (response){
+      status.textContent = "Verifying payment...";
+      fetch("{% url 'billing:razorpay-verify' %}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+        body: JSON.stringify({
+          plan_id: {{ plan.id }},
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature
+        })
+      })
+      .then(r => r.json())
+      .then(d => {
+        if(!d || !d.ok){
+          if(status) status.textContent = (d && d.message) ? d.message : "Verification failed.";
+          return;
+        }
+        window.location.href = d.redirect_url || "{% url 'billing:payment-success' plan_id=plan.id %}";
+      })
+      .catch(() => { if(status) status.textContent = "Network error during verification."; });
+    },
+    prefill: {
+      email: "{{ request.user.email|default:'' }}",
+      contact: "{{ request.user.mobile|default:'' }}"
+    },
+    theme: { color: "#2563eb" }
+  };
+
+  const rzp = new Razorpay(options);
+  btn.addEventListener("click", function(){
+    status.textContent = "";
+    rzp.open();
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}

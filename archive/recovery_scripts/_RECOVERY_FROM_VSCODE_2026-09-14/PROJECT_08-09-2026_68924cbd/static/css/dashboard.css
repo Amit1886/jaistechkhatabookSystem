@@ -1,0 +1,486 @@
+/* ======
+   KHATAPRO – FINAL DASHBOARD CSS
+   SAFE • RESPONSIVE • HOVER SIDEBAR
+====== */
+
+/* -------- RESET -------- */
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  background: #f4f6fb;
+  overflow-x: hidden;
+}
+
+/* -------- CSS VARIABLE (KEY FIX) -------- */
+
+/* MAIN CONTENT */
+.main-content {
+  margin-left: var(--sidebar-width, 260px);
+  width: auto;
+  min-height: 100vh;
+  transition: margin-left 0.3s ease;
+  background: #f5f7fb;
+  min-width: 0;
+}
+
+.main-content.full {
+  margin-left: 0;
+}
+
+/* LAYOUT */
+.layout {
+  display: flex;
+}
+
+/* -------- TOP BAR -------- */
+.main-content > nav {
+  height: 64px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* -------- PAGE WRAP -------- */
+.dashboard-wrap {
+  padding: 20px;
+}
+
+/* -------- SUMMARY CARDS -------- */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 8px 22px rgba(2,6,23,0.08);
+}
+
+.summary-card .title {
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.summary-card .value {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+/* -------- PARTY / TABLE CARDS -------- */
+.card {
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(2,6,23,0.1);
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.card h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* -------- TABLE -------- */
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th, td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+th {
+  color: #475569;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+.section {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+  margin-bottom: 20px;
+}
+
+/* -------- BADGES -------- */
+.credit { color: #16a34a; font-weight: 700; }
+.debit  { color: #dc2626; font-weight: 700; }
+
+/* -------- FOOTER -------- */
+footer {
+  margin-top: auto;
+  padding: 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #64748b;
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
+}
+
+/* -------- MOBILE -------- */
+@media (max-width: 768px) {
+  .dashboard-wrap {
+    padding: 14px;
+  }
+
+  .summary-card .value {
+    font-size: 20px;
+  }
+}
+
+/* ===
+   FORCE PROFILE CARD FIX
+==== */
+
+.profile-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+
+  background: #ffffff !important;
+  border-radius: 14px !important;
+  padding: 20px !important;
+  margin-top: 18px !important;
+  margin-bottom: 24px !important;
+
+  box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
+}
+
+.profile-info {
+  flex: 1 !important;
+}
+
+.profile-name {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  margin: 0 !important;
+  color: #0f172a !important;
+}
+
+.profile-meta {
+  margin-top: 6px !important;
+  font-size: 14px !important;
+  color: #475569 !important;
+}
+
+.profile-plan {
+  margin-top: 8px !important;
+  font-size: 14px !important;
+}
+
+.plan-badge {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+}
+
+.profile-avatar-wrap {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.profile-avatar {
+  width: 64px !important;
+  height: 64px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: 2px solid #e5e7eb !important;
+}
+
+.edit-btn {
+  font-size: 13px !important;
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  background: #2563eb !important;
+  color: #ffffff !important;
+  text-decoration: none !important;
+}
+
+.edit-btn:hover {
+  background: #1d4ed8 !important;
+}
+
+/* MOBILE */
+@media (max-width: 768px) {
+  .profile-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .profile-avatar-wrap {
+    flex-direction: row !important;
+  }
+}
+
+/* ===
+   DASHBOARD HEADER + ACTIONS
+   FINAL & CLEAN VERSION
+==== */
+
+/* HEADER LAYOUT */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+/* LEFT TEXT BLOCK */
+.page-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* RIGHT SIDE ACTION AREA */
+.page-head-right {
+  display: flex;
+  align-items: center;
+}
+
+/* ACTION BUTTON GROUP */
+.dashboard-actions {
+  display: flex;
+  gap: 12px;
+}
+
+/* ===
+   ACTION BUTTON BASE
+==== */
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.25s ease;
+}
+
+.action-btn i {
+  font-size: 15px;
+}
+
+/* BLUE – ADD TRANSACTION */
+.action-btn.primary {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.35);
+}
+
+.action-btn.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.45);
+}
+
+/* PURPLE – ADD PARTY */
+.action-btn.danger {
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(124, 58, 237, 0.35);
+}
+
+.action-btn.danger:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(124, 58, 237, 0.45);
+}
+
+/* ===
+   MOBILE RESPONSIVE
+==== */
+
+@media (max-width: 768px) {
+  .page-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .page-head-right {
+    width: 100%;
+  }
+
+  .dashboard-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .action-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* =
+   DASHBOARD – ACTION CARDS (COMMERCE / BILLING / ACCOUNTS)
+   SAFE OVERRIDE – ADD AT END
+   = */
+
+/* ACTION CARD */
+.action-card {
+  background: linear-gradient(180deg, #ffffff, #f9fafb);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.06);
+  position: relative;
+  transition: all 0.25s ease;
+}
+
+.action-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.10);
+}
+
+/* HEADER */
+.action-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.action-card-header h5 {
+  margin: 0;
+  font-weight: 700;
+  font-size: 17px;
+  color: #111827;
+}
+
+.action-card-header p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+/* TOGGLE BUTTON (⋮) */
+.toggle-btn {
+  border: none;
+  background: #f3f4f6;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 22px;
+  cursor: pointer;
+  color: #374151;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.toggle-btn:hover {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+/* DROPDOWN MENU */
+.action-menu {
+  display: none;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  animation: fadeSlide 0.25s ease;
+}
+
+@keyframes fadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.action-menu a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: #111827;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.action-menu a:hover {
+  background: #f1f5f9;
+  transform: translateX(2px);
+}
+
+/* DANGER ACTION */
+.action-menu a.danger {
+  color: #dc2626;
+}
+
+.action-menu a.danger:hover {
+  background: #fee2e2;
+}
+
+/* GRID SUPPORT */
+.action-card + .action-card {
+  margin-top: 12px;
+}
+
+/* MOBILE OPTIMIZATION */
+@media (max-width: 768px) {
+  .action-card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .action-card-header h5 {
+    font-size: 16px;
+  }
+
+  .action-menu a {
+    font-size: 15px;
+    padding: 14px;
+  }
+
+  .toggle-btn {
+    width: 40px;
+    height: 40px;
+  }
+}

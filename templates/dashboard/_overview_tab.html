@@ -1,0 +1,124 @@
+{% load static permission_tags %}
+
+<!-- ERP Overview Tab Content (Extracted from erp_home.html) -->
+<div class="dashboard-container">
+    <!-- Role Badge -->
+    <div class="role-badge mb-4">
+        <span class="badge bg-primary fs-6 px-3 py-2">
+            <i class="fas fa-crown me-1"></i>
+            {{ erp_role|default:'Staff' }} Dashboard
+        </span>
+        {% if can_manage_users %}<span class="badge bg-success ms-2">👥 Manage Users</span>{% endif %}
+    </div>
+    
+    <!-- STATS CARDS (Role-specific) -->
+    <div class="row mb-4 g-3">
+        <!-- Total Sales -->
+        {% has_permission user 'sales' 'can_read' as sales_access %}
+        {% if sales_access %}
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card bg-gradient-primary text-white">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h3>₹{{ total_sales|floatformat:0 }}</h3>
+                        <p>Total Sales</p>
+                    </div>
+                    <i class="fas fa-chart-line fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Pending Payments -->
+        {% has_permission user 'payments' 'can_read' as payments_access %}
+        {% if payments_access %}
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card bg-gradient-danger text-white">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h3>₹{{ pending_payments|floatformat:0 }}</h3>
+                        <p>Pending Payments</p>
+                    </div>
+                    <i class="fas fa-exclamation-triangle fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Stock Alerts -->
+        {% has_permission user 'warehouse' 'can_read' as warehouse_access %}
+        {% if warehouse_access %}
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card bg-gradient-warning text-white">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h3>{{ low_stock_count }}</h3>
+                        <p>Low Stock Alerts</p>
+                    </div>
+                    <i class="fas fa-box-open fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Recent Activity -->
+        {% has_permission user 'audits' 'can_read' as audits_access %}
+        {% if audits_access %}
+        <div class="col-xl-3 col-md-6">
+            <div class="stat-card bg-gradient-info text-white">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h3>{{ recent_activity }}</h3>
+                        <p>Recent Activity</p>
+                    </div>
+                    <i class="fas fa-history fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- QUICK ACTIONS (Permission-gated) -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h5><i class="fas fa-bolt text-primary"></i> Quick Actions</h5>
+            <div class="btn-group-vertical btn-group-lg d-md-none">
+                {% include "dashboard/_quick_actions.html" %}
+            </div>
+            <div class="btn-group btn-group-lg d-none d-md-flex gap-2">
+                {% include "dashboard/_quick_actions.html" %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Role-specific sections (will be dynamic via JS) -->
+    <div id="role-sections">
+        {% if user.is_superuser %}
+            {% include "dashboard/_superadmin_section.html" %}
+        {% elif erp_role == 'Company Admin' %}
+            {% include "dashboard/_company_admin_section.html" %}
+        {% elif user.billing_role_type == 'staff' %}
+            {% include "dashboard/_staff_section.html" %}
+        {% else %}
+            {% include "dashboard/_customer_section.html" %}
+        {% endif %}
+    </div>
+</div>
+
+<!-- ERP Styles (scoped) -->
+<style>
+.stat-card {
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    transition: transform 0.3s ease;
+}
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+.bg-gradient-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+.bg-gradient-danger { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+.bg-gradient-warning { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); }
+.bg-gradient-info { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+.role-badge .badge { font-size: 1rem; padding: 8px 16px; }
+</style>

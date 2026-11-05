@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Add Stock{% endblock %}
+
+{% block pc_badges %}
+  <span class="badge bg-warning text-dark fw-bold">Inventory</span>
+{% endblock %}
+
+{% block pc_actions %}
+  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'commerce:add_warehouse' %}" accesskey="w" title="Alt+W">Add Warehouse</a>
+  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
+{% endblock %}
+
+{% block content %}
+  {% include "core/includes/messages.html" %}
+  {% include "core/includes/keyboard_help_common.html" %}
+
+  <form method="post" class="row g-3" action="{% url 'commerce:add_stock' %}">
+    {% csrf_token %}
+
+    <div class="col-lg-6">
+      <div class="card border-primary">
+        <div class="card-body">
+          <label for="product" class="form-label fw-bold">Product</label>
+          <select name="product" id="product" class="form-select form-select-lg fw-bold" required data-kb-primary="1" autofocus>
+            <option value="">-- Select Product --</option>
+            {% for p in products %}
+              <option value="{{ p.id }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card border-info">
+        <div class="card-body">
+          <label for="warehouse" class="form-label fw-bold">Warehouse</label>
+          <select name="warehouse" id="warehouse" class="form-select form-select-lg fw-bold" required>
+            <option value="">-- Select Warehouse --</option>
+            {% for w in warehouses %}
+              <option value="{{ w.id }}">{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card border-success">
+        <div class="card-body">
+          <label for="quantity" class="form-label fw-bold">Quantity</label>
+          <input type="number" name="quantity" id="quantity" min="1" required class="form-control form-control-lg fw-bold" placeholder="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 d-flex justify-content-end gap-2">
+      <a id="kbCancel" data-kb-cancel href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
+      <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>Add Stock</button>
+    </div>
+  </form>
+{% endblock %}

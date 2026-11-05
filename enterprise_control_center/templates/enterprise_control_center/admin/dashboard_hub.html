@@ -1,0 +1,47 @@
+{% extends "enterprise_control_center/admin/base.html" %}
+{% block title %}Dashboard Hub{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Dashboard Hub</h1>
+</div>
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Pipelines</h5>
+                <ul>
+                    {% for pipeline in pipelines %}
+                    <li>{{ pipeline.name }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Recent Deals</h5>
+                <ul>
+                    {% for deal in deals %}
+                    <li>{{ deal.name }} - {{ deal.stage }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row mt-3">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Customers ({{ customer_count }})</h5>
+                <ul>
+                    {% for customer in customers %}
+                    <li>{{ customer.user.username }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

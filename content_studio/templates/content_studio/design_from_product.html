@@ -1,35 +1,7 @@
-{% extends "content_studio/base.html" %}
-{% block title %}Design From Product{% endblock %}
-{% block header_title %}Design From Product{% endblock %}
-{% block content %}
-<div class="container-fluid py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header">Create Design for Product #{{ product_id }}</div>
-                <form method="post" class="card-body">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label">Title</label>
-                        <input type="text" name="title" class="form-control" value="Design for Product" required>
-                    </div>
-                    <div class="row g-3 mb-3">
-                        <div class="col-6">
-                            <label class="form-label">Width (px)</label>
-                            <input type="number" name="width" class="form-control" value="1080">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label">Height (px)</label>
-                            <input type="number" name="height" class="form-control" value="1080">
-                        </div>
-                    </div>
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{% url 'content_studio:dashboard' %}" class="btn btn-light">Cancel</a>
-                        <button type="submit" class="btn btn-primary">Create &amp; Edit</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+﻿{% extends "content_studio/base.html" %}
+{% block title %}Create Design from Product{% endblock %}
+{% block header_title %}Create Product Design{% endblock %}
+{% block studio_content %}
+<div class="container-fluid py-4"><div class="row justify-content-center"><div class="col-xl-9"><div class="card shadow-sm border-0"><div class="card-body p-4 p-md-5"><div class="row g-4"><div class="col-md-4"><div class="ratio ratio-1x1 bg-light rounded overflow-hidden">{% if product.image %}<img src="{{ product.image.url }}" class="object-fit-cover" alt="{{ product.name }}">{% else %}<div class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-box-seam display-5"></i></div>{% endif %}</div><h2 class="h5 mt-3 mb-1">{{ product.name }}</h2><p class="text-muted mb-0">₹{{ product.price }} · {{ product.stock }} in stock</p></div><div class="col-md-8"><h2 class="h4 mb-1">Turn this product into a marketing design</h2><p class="text-muted mb-4">Product name, price and image become editable canvas elements. Nothing is published automatically.</p><form method="post">{% csrf_token %}<div class="mb-3"><label class="form-label fw-semibold">Design title</label><input type="text" name="title" class="form-control" value="Design for {{ product.name }}" required maxlength="200"></div><div class="row g-3 mb-3"><div class="col-md-6"><label class="form-label fw-semibold">Format</label><select class="form-select" id="productPreset" onchange="applyProductPreset(this)">{% for slug, preset in presets.items %}<option value="{{ preset.1 }}x{{ preset.2 }}" {% if slug == 'instagram-square' %}selected{% endif %}>{{ preset.0 }} · {{ preset.1 }} × {{ preset.2 }}</option>{% endfor %}</select></div><div class="col-md-3"><label class="form-label fw-semibold">Width</label><input id="productWidth" type="number" min="64" max="10000" name="width" class="form-control" value="1080" required></div><div class="col-md-3"><label class="form-label fw-semibold">Height</label><input id="productHeight" type="number" min="64" max="10000" name="height" class="form-control" value="1080" required></div></div><div class="mb-4"><label class="form-label fw-semibold">Brand kit</label><select name="brand_kit" class="form-select"><option value="">Use my default brand kit</option>{% for kit in brand_kits %}<option value="{{ kit.pk }}">{{ kit.name }}{% if kit.is_default %} · Default{% endif %}</option>{% endfor %}</select></div><div class="d-flex justify-content-end gap-2"><a href="{% url 'content_studio:dashboard' %}" class="btn btn-light">Cancel</a><button class="btn btn-primary" type="submit"><i class="bi bi-magic me-1"></i>Create editable design</button></div></form></div></div></div></div></div></div></div>
+<script>function applyProductPreset(select){const [width,height]=select.value.split('x');document.getElementById('productWidth').value=width;document.getElementById('productHeight').value=height;}</script>
 {% endblock %}

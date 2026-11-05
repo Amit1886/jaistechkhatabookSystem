@@ -251,7 +251,7 @@ class _TransactionDialog {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: partyId,
+                initialValue: partyId,
                 items: [
                   for (final p in parties)
                     DropdownMenuItem(value: p['id'].toString(), child: Text((p['name'] ?? '').toString())),
@@ -261,7 +261,7 @@ class _TransactionDialog {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: txnType,
+                initialValue: txnType,
                 items: const [
                   DropdownMenuItem(value: 'credit', child: Text('Credit')),
                   DropdownMenuItem(value: 'debit', child: Text('Debit')),

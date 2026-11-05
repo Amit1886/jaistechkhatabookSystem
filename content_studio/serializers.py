@@ -91,20 +91,16 @@ class DesignStickerSerializer(serializers.ModelSerializer):
 
 
 class DesignTemplateSerializer(serializers.ModelSerializer):
+    owner = serializers.StringRelatedField(read_only=True)
+
     class Meta:
         model = DesignTemplate
         fields = [
-            "id",
-            "title",
-            "category",
-            "thumbnail",
-            "preview_image",
-            "config",
-            "is_premium",
-            "is_active",
-            "created_at",
+            "id", "title", "owner", "category", "subcategory", "tags", "industry", "language",
+            "orientation", "width", "height", "thumbnail", "preview_image", "config", "is_public",
+            "is_premium", "is_featured", "is_recommended", "usage_count", "is_active", "created_at",
         ]
-
+        read_only_fields = ["owner", "usage_count", "created_at"]
 
 class DesignVersionSerializer(serializers.ModelSerializer):
     created_by = serializers.StringRelatedField(read_only=True)

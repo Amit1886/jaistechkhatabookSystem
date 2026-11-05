@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Add Category{% endblock %}
+
+{% block pc_badges %}
+  <span class="badge bg-warning text-dark fw-bold">Products</span>
+{% endblock %}
+
+{% block pc_actions %}
+  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'commerce:add_product' %}" accesskey="p" title="Alt+P">Add Product</a>
+  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
+{% endblock %}
+
+{% block content %}
+  {% include "core/includes/messages.html" %}
+  {% include "core/includes/keyboard_help_common.html" %}
+
+  <form method="post" class="row g-3" id="categoryForm" action="{% url 'commerce:add_category' %}">
+    {% csrf_token %}
+
+    <div class="col-lg-6">
+      <div class="card border-primary">
+        <div class="card-body">
+          <label for="name" class="form-label fw-bold">Category Name</label>
+          <input type="text" name="name" id="name" class="form-control form-control-lg fw-bold" placeholder="e.g. Grocery" required data-kb-primary="1" autofocus>
+          <small class="text-muted">Tip: press Enter to move to next field.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card border-info">
+        <div class="card-body">
+          <label for="description" class="form-label fw-bold">Description (Optional)</label>
+          <textarea name="description" id="description" rows="3" class="form-control fw-bold" placeholder="Short note for this category"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 d-flex justify-content-end gap-2">
+      <a id="kbCancel" data-kb-cancel href="{% url 'commerce:product_list' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
+      <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>Save</button>
+    </div>
+  </form>
+
+  <div class="card mt-3">
+    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold">Existing Categories</h5>
+      <span class="badge bg-secondary">{{ categories|length }}</span>
+    </div>
+    <div class="card-body">
+      {% if categories %}
+        <div class="row g-2">
+          {% for c in categories %}
+            <div class="col-md-4 col-lg-3">
+              <div class="card h-100 border-secondary">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div class="fw-bold">{{ c.name }}</div>
+                    <div class="d-flex gap-1">
+                      {% if can_edit %}
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'commerce:category_edit' c.id %}">Edit</a>
+                      {% endif %}
+                      {% if can_delete %}
+                        <a class="btn btn-sm btn-outline-danger" href="{% url 'commerce:category_delete' c.id %}">Delete</a>
+                      {% endif %}
+                    </div>
+                  </div>
+                  {% if c.description %}
+                    <div class="text-muted small">{{ c.description|truncatechars:60 }}</div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-muted">No categories yet. Create your first one above.</div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

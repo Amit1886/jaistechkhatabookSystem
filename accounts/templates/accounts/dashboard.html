@@ -2,52 +2,414 @@
 {% load static %}
 {% load plan_tags %}
 {% load feature_tags %}
-
+{% load smart_dashboard_tags %}
+{% load weather_tags %}
 {% block content %}
 <h1 class="text-2xl font-bold"></h1>
 <div class="dashboard-wrap">
 
-  <!-- PROFILE CARD -->
-<div class="profile-card profile-card-first">
+  <!-- PROFILE CARD - Smart Dashboard Information Center -->
+<div class="profile-card profile-card-first smart-info-center" id="smartInfoCenter"
+        data-smart-info-center data-project-timezone="{{ project_timezone|default:'Asia/Kolkata' }}"
+        data-weather-data='{{ smart_dashboard_data.weather|safe|default:"null" }}'>
 
-  <!-- LEFT INFO -->
-  <div class="profile-info">
-    <div class="profile-greeting">{{ greeting }}</div>
-    <h2 class="profile-name">
-      {{ profile.full_name|default:request.user.username }}
-    </h2>
-
-    <p class="profile-meta">
-      <strong>Business:</strong> {{ profile.business_name|default:"N/A" }}
-      &nbsp;  &nbsp;
-      <strong>Mobile:</strong> {{ profile.mobile|default:"N/A" }}
-    </p>
-
-    <p class="profile-plan">
-      <strong>Plan:</strong>
-      {% if profile.plan %}
-        <span class="plan-badge">
-          {{ profile.plan.name }}  {{ profile.plan.price }}
+    <!-- LEFT INFO -->
+    <div class="profile-info">
+      <div class="profile-greeting">
+        <span class="smart-greeting-text" id="smartGreeting">{{ greeting }}</span>
+        <span class="smart-live-clock" id="smartClock" aria-live="polite" aria-label="Live date and time">
+          <span class="smart-clock-time" id="smartClockTime">--:--:--</span>
+          <span class="smart-clock-day" id="smartClockDay">----</span>
+          <span class="smart-clock-date" id="smartClockDate">------</span>
         </span>
-      {% else %}
-        <span>No plan</span>
+      </div>
+
+      <h2 class="profile-name">
+        {{ profile.full_name|default:request.user.username }}
+      </h2>
+
+      <p class="profile-meta">
+        <strong>Business:</strong> {{ profile.business_name|default:"N/A" }}
+        &nbsp; &nbsp;
+        <strong>Mobile:</strong> {{ profile.mobile|default:"N/A" }}
+      </p>
+
+      <p class="profile-plan">
+        <strong>Plan:</strong>
+        {% if profile.plan %}
+          <span class="plan-badge">
+            {{ profile.plan.name }}  {{ profile.plan.price }}
+          </span>
+        {% else %}
+          <span>No plan</span>
+        {% endif %}
+      </p>
+
+      <!-- Compact smart mini bar: weather, calendar, festival, leave, notification -->
+      <div class="smart-mini-bar" role="group" aria-label="Dashboard shortcuts">
+        <!-- Compact weather (server-provided, cached) -->
+        <div class="smart-mini-weather" id="smartWeather" aria-label="Weather" title="Weather"
+             data-weather='{{ smart_dashboard_data.weather|safe|default:"null" }}'>
+          <i class="bi bi-cloud" id="smartWeatherIcon"></i>
+          <span class="smart-weather-temp" id="smartWeatherTemp">--°C</span>
+        </div>
+
+        <a href="{% url 'smart_dashboard:calendar_view' %}" class="smart-mini-item smart-mini-link smart-mini-calendar" title="Calendar" aria-label="Calendar">
+          <i class="bi bi-calendar"></i>
+        </a>
+
+        {% if active_festival_campaign %}
+        <a href="{% url 'smart_bi:festival_campaign_list' %}" class="smart-mini-item smart-mini-link smart-mini-festival" title="{{ active_festival_campaign.name }}" aria-label="Festival campaigns">
+          <i class="bi bi-gift"></i>
+        </a>
+        {% else %}
+        <span class="smart-mini-item smart-mini-festival" title="No active festival" aria-label="No active festival">
+          <i class="bi bi-emoji-event"></i>
+        </span>
+        {% endif %}
+
+        <button type="button" class="smart-mini-item smart-mini-link smart-mini-leave" id="smartLeaveToggle"
+                aria-label="Leave" title="Leave" aria-expanded="false">
+          <i class="bi bi-door-open"></i>
+          {% if smart_dashboard_data.leave_summary and smart_dashboard_data.leave_summary.today > 0 %}
+            <span class="smart-mini-badge">{{ smart_dashboard_data.leave_summary.today }}</span>
+          {% endif %}
+        </button>
+        <div class="smart-mini-leave-panel" id="smartLeavePanel" hidden>
+          <div class="smart-mini-leave-item">
+            <i class="bi bi-door-open"></i>
+            <span><strong>Today:</strong> {{ smart_dashboard_data.leave_summary.today|default:0 }}</span>
+          </div>
+          <div class="smart-mini-leave-item">
+            <i class="bi bi-hourglass-split"></i>
+            <span><strong>Pending:</strong> {{ smart_dashboard_data.leave_summary.pending|default:0 }}</span>
+          </div>
+          <div class="smart-mini-leave-item">
+            <i class="bi bi-calendar-check"></i>
+            <span><strong>Upcoming:</strong> {{ smart_dashboard_data.leave_summary.upcoming|default:0 }}</span>
+          </div>
+          {% if smart_dashboard_data.leave_summary.details.today_leaves %}
+            <hr class="smart-mini-leave-divider">
+            {% for leave in smart_dashboard_data.leave_summary.details.today_leaves %}
+              <div class="smart-mini-leave-item">
+                <i class="bi bi-person-circle"></i>
+                <span>{{ leave.employee }} — {{ leave.leave_type }}</span>
+              </div>
+            {% endfor %}
+          {% endif %}
+          {% if smart_dashboard_data.leave_summary.details.pending_leaves %}
+            <hr class="smart-mini-leave-divider">
+            <div class="smart-mini-leave-item small">
+              <i class="bi bi-info-circle"></i>
+              <span>Awaiting approval</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <button type="button" class="smart-mini-item smart-mini-link smart-mini-events" id="smartEventsToggle"
+                aria-label="Today Events" title="Today Events" aria-expanded="false">
+          <i class="bi bi-list-ul"></i>
+          {% if smart_dashboard_data.today_events %}
+            <span class="smart-mini-badge">{{ smart_dashboard_data.today_events|length }}</span>
+          {% endif %}
+        </button>
+        <div class="smart-mini-events-panel" id="smartEventsPanel" hidden>
+          {% if smart_dashboard_data.today_events %}
+            {% for ev in smart_dashboard_data.today_events %}
+              <div class="smart-mini-event-item">
+                <i class="{{ ev.icon }}"></i>
+                <span class="smart-mini-event-title">{{ ev.title }}</span>
+                {% if ev.badge %}
+                  <span class="smart-mini-badge badge-{{ ev.badge }}">{{ ev.badge }}</span>
+                {% endif %}
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="smart-mini-event-item">
+              <i class="bi bi-emoji-smile"></i>
+              <span>No important events today</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <a href="{% url 'smart_dashboard:notification_center' %}" class="smart-mini-item smart-mini-link smart-mini-notify" title="Notifications" aria-label="Notifications">
+          <i class="bi bi-bell"></i>
+          {% if smart_dashboard_data.unread_count %}
+            <span class="smart-mini-badge">{{ smart_dashboard_data.unread_count }}</span>
+          {% endif %}
+        </a>
+      </div>
+
+      {% if smart_dashboard_data %}
+      <!-- Smart Dashboard Mini Info -->
+      <div class="smart-mini-info">
+        {% include "smart_dashboard/weather_card.html" with weather=smart_dashboard_data.weather %}
+        {% if smart_dashboard_data.upcoming_holidays %}
+          <div class="smart-mini-item">
+            <i class="bi bi-emoji-event"></i>
+            <span class="smart-mini-label">Next Holiday:</span>
+            <span class="smart-mini-value">{{ smart_dashboard_data.upcoming_holidays.0.name }} ({{ smart_dashboard_data.upcoming_holidays.0.date|date:"M d" }})</span>
+          </div>
+        {% endif %}
+        {% if smart_dashboard_data.upcoming_events %}
+          <div class="smart-mini-item">
+            <i class="bi bi-calendar-event"></i>
+            <span class="smart-mini-label">Upcoming:</span>
+            <span class="smart-mini-value">{{ smart_dashboard_data.upcoming_events.0.title }} ({{ smart_dashboard_data.upcoming_events.0.start_datetime|date:"M d" }})</span>
+          </div>
+        {% endif %}
+      </div>
       {% endif %}
-    </p>
+
+      <!-- Expand / Details control -->
+      <div class="smart-card-expand" id="smartCardExpand">
+        <button type="button" class="smart-expand-btn" id="smartExpandToggle"
+                aria-expanded="false" aria-controls="smartExpandDetails">
+          <i class="bi bi-list-ul"></i>
+          <span class="smart-expand-label">More Details</span>
+        </button>
+        <div class="smart-expand-details" id="smartExpandDetails" hidden>
+          <div class="smart-expand-grid">
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Date:</span>
+              <span class="smart-expand-value" id="smartExpandDate">------</span>
+            </div>
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Day:</span>
+              <span class="smart-expand-value" id="smartExpandDay">----</span>
+            </div>
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Time:</span>
+              <span class="smart-expand-value smart-clock-time" id="smartExpandTime">--:--:--</span>
+            </div>
+            {% if smart_dashboard_data.weather and smart_dashboard_data.weather.available %}
+              <div class="smart-expand-item">
+                <span class="smart-expand-label">Weather:</span>
+                <span class="smart-expand-value">
+                  <i class="{{ smart_dashboard_data.weather.weather.icon|default:'bi bi-cloud' }}"></i>
+                  {{ smart_dashboard_data.weather.weather.temperature|floatformat:0 }}°C — {{ smart_dashboard_data.weather.weather.description|default:'' }}
+                </span>
+              </div>
+            {% else %}
+              <div class="smart-expand-item">
+                <span class="smart-expand-label">Weather:</span>
+                <span class="smart-expand-value">Unavailable</span>
+              </div>
+            {% endif %}
+            {% if smart_dashboard_data.upcoming_festivals %}
+              <div class="smart-expand-item">
+                <span class="smart-expand-label">Next Festival:</span>
+                <span class="smart-expand-value">
+                  {{ smart_dashboard_data.upcoming_festivals.0.name }} ({{ smart_dashboard_data.upcoming_festivals.0.date|date:"M d" }})
+                </span>
+              </div>
+            {% endif %}
+            {% if smart_dashboard_data.upcoming_holidays %}
+              <div class="smart-expand-item">
+                <span class="smart-expand-label">Next Holiday:</span>
+                <span class="smart-expand-value">
+                  {{ smart_dashboard_data.upcoming_holidays.0.name }} ({{ smart_dashboard_data.upcoming_holidays.0.date|date:"M d" }})
+                </span>
+              </div>
+            {% endif %}
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Leave Today:</span>
+              <span class="smart-expand-value">{{ smart_dashboard_data.leave_summary.today|default:0 }}</span>
+            </div>
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Leave Pending:</span>
+              <span class="smart-expand-value">{{ smart_dashboard_data.leave_summary.pending|default:0 }}</span>
+            </div>
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Today Events:</span>
+              <span class="smart-expand-value">{{ smart_dashboard_data.today_events|length|default:0 }}</span>
+            </div>
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Unread Notifications:</span>
+              <span class="smart-expand-value">{{ smart_dashboard_data.unread_count|default:0 }}</span>
+            </div>
+            {% if smart_dashboard_data.profile_info %}
+              <div class="smart-expand-item">
+                <span class="smart-expand-label">Business:</span>
+                <span class="smart-expand-value">{{ smart_dashboard_data.profile_info.business_name|default:profile.business_name|default:"-" }}</span>
+              </div>
+            {% endif %}
+            <div class="smart-expand-item">
+              <span class="smart-expand-label">Time Zone:</span>
+              <span class="smart-expand-value">{{ project_timezone|default:'Asia/Kolkata' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT AVATAR -->
+    <div class="profile-avatar-wrap">
+      <img
+        src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}"
+        class="profile-avatar"
+        alt="Profile"
+      >
+      <a href="{% url 'accounts:edit_profile' %}" class="edit-btn">
+        Edit
+      </a>
+    </div>
+
   </div>
 
-  <!-- RIGHT AVATAR -->
-  <div class="profile-avatar-wrap">
-    <img
-      src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}"
-      class="profile-avatar"
-      alt="Profile"
-    >
-    <a href="{% url 'accounts:edit_profile' %}" class="edit-btn">
-      Edit
-    </a>
-  </div>
+  <script>
+  (function initSmartCard() {
+    var card = document.getElementById('smartInfoCenter');
+    if (!card) return;
+    var tz = card.getAttribute('data-project-timezone') || 'Asia/Kolkata';
 
-</div>
+    var greetingEl = document.getElementById('smartGreeting');
+    var timeEl = document.getElementById('smartClockTime');
+    var dayEl = document.getElementById('smartClockDay');
+    var dateEl = document.getElementById('smartClockDate');
+    var expandDateEl = document.getElementById('smartExpandDate');
+    var expandDayEl = document.getElementById('smartExpandDay');
+    var expandTimeEl = document.getElementById('smartExpandTime');
+    var weatherIconEl = document.getElementById('smartWeatherIcon');
+    var weatherTempEl = document.getElementById('smartWeatherTemp');
+
+    function greetingFor(hour) {
+      if (hour >= 5 && hour < 12)  return 'Good Morning';
+      if (hour >= 12 && hour < 17) return 'Good Afternoon';
+      if (hour >= 17 && hour < 21) return 'Good Evening';
+      return 'Good Night';
+    }
+
+    function tzParts(d) {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hourCycle: 'h23',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+      }).formatToParts(d);
+    }
+
+    function applyWeather(payload) {
+      if (!weatherIconEl || !weatherTempEl) return;
+      if (!payload || !payload.available || !payload.weather) {
+        weatherIconEl.className = 'bi bi-cloud';
+        weatherTempEl.textContent = '--°C';
+        return;
+      }
+      var w = payload.weather;
+      weatherIconEl.className = w.icon || 'bi bi-cloud';
+      if (typeof w.temperature === 'number') {
+        weatherTempEl.textContent = Math.round(w.temperature) + '°C';
+      } else {
+        weatherTempEl.textContent = '--°C';
+      }
+    }
+
+    function updateClock() {
+      var now = new Date();
+      var parts = tzParts(now);
+      var m = {};
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type !== 'literal') m[parts[i].type] = parts[i].value;
+      }
+      var hour = parseInt(m.hour, 10);
+
+      if (timeEl) {
+        var hh = String(m.hour).padStart(2, '0');
+        var mm = String(m.minute).padStart(2, '0');
+        var ss = String(m.second).padStart(2, '0');
+        timeEl.textContent = hh + ':' + mm + ':' + ss;
+      }
+      if (dayEl)   dayEl.textContent = m.weekday;
+      if (dateEl)  dateEl.textContent = m.month + ' ' + m.day + ', ' + m.year;
+      if (expandDateEl) expandDateEl.textContent = m.month + ' ' + m.day + ', ' + m.year;
+      if (expandDayEl)  expandDayEl.textContent = m.weekday;
+      if (expandTimeEl) expandTimeEl.textContent = hh + ':' + mm + ':' + ss;
+      if (greetingEl) greetingEl.textContent = greetingFor(hour);
+    }
+
+    // Initial weather render from server-provided data (cached, no fake data).
+    try {
+      var raw = card.getAttribute('data-weather-data');
+      applyWeather(raw ? JSON.parse(raw) : null);
+    } catch (e) {
+      applyWeather(null);
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Expand / details toggle (persistent across pages)
+    var expandBtn = document.getElementById('smartExpandToggle');
+    var expandDetails = document.getElementById('smartExpandDetails');
+    if (expandBtn && expandDetails) {
+      var STORAGE_KEY = 'kp_dashboard_profile_details_open';
+      function isOpen() {
+        try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { return false; }
+      }
+      function setOpen(v) {
+        try { localStorage.setItem(STORAGE_KEY, v ? '1' : '0'); } catch (e) {}
+      }
+      function applyState(open) {
+        expandBtn.setAttribute('aria-expanded', String(open));
+        expandDetails.hidden = !open;
+      }
+      applyState(isOpen());
+      expandBtn.addEventListener('click', function () {
+        var next = !isOpen();
+        setOpen(next);
+        applyState(next);
+      });
+    }
+
+    // Leave panel toggle
+    var leaveToggle = document.getElementById('smartLeaveToggle');
+    var leavePanel = document.getElementById('smartLeavePanel');
+    if (leaveToggle && leavePanel) {
+      leaveToggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = leavePanel.hidden === false;
+        leavePanel.hidden = open;
+        leaveToggle.setAttribute('aria-expanded', String(!open));
+      });
+      document.addEventListener('click', function (e) {
+        if (leavePanel.hidden === false &&
+            !leavePanel.contains(e.target) &&
+            leaveToggle !== e.target &&
+            !leaveToggle.contains(e.target)) {
+          leavePanel.hidden = true;
+          leaveToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    // Events panel toggle
+    var eventsToggle = document.getElementById('smartEventsToggle');
+    var eventsPanel = document.getElementById('smartEventsPanel');
+    if (eventsToggle && eventsPanel) {
+      eventsToggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = eventsPanel.hidden === false;
+        eventsPanel.hidden = open;
+        eventsToggle.setAttribute('aria-expanded', String(!open));
+      });
+      document.addEventListener('click', function (e) {
+        if (eventsPanel.hidden === false &&
+            !eventsPanel.contains(e.target) &&
+            eventsToggle !== e.target &&
+            !eventsToggle.contains(e.target)) {
+          eventsPanel.hidden = true;
+          eventsToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+  })();
+  </script>
 
 <!-- Plan & Usage Cards -->
 <div class="summary-grid plan-usage-row">
@@ -2991,9 +3353,95 @@ body.dark .smart-action-btn.danger {
     opacity: 0.9;
 }
 
-.status-card .value {
+  .status-card .value {
     font-size: 16px;
-}
+  }
+
+  /* Smart Dashboard Information Center */
+  .smart-info-center {
+    position: relative;
+  }
+
+  .smart-greeting-text {
+    margin-right: 12px;
+  }
+
+  .smart-live-clock {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+    color: #0f766e;
+    background: rgba(15, 118, 110, 0.08);
+    padding: 4px 10px;
+    border-radius: 8px;
+  }
+
+  .smart-clock-date {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .smart-mini-info {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .smart-mini-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .smart-mini-label {
+    font-weight: 700;
+    color: #64748b;
+  }
+
+  .smart-mini-value {
+    color: #0f172a;
+    font-weight: 600;
+  }
+
+
+  /* Weather/Calendar expandable panel styles (moved to topbar) */
+  .weather-details-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .weather-detail-item { text-align: center; padding: 8px 6px; border-radius: 10px; background: rgba(15,118,110,0.04); transition: transform 0.3s ease; animation: weatherFadeIn 0.4s ease backwards; }
+  .weather-detail-item:nth-child(1) { animation-delay: 0.05s; }
+  .weather-detail-item:nth-child(2) { animation-delay: 0.1s; }
+  .weather-detail-item:nth-child(3) { animation-delay: 0.15s; }
+  .weather-detail-item:nth-child(4) { animation-delay: 0.2s; }
+  .weather-detail-item:nth-child(5) { animation-delay: 0.25s; }
+  .weather-detail-item:nth-child(6) { animation-delay: 0.3s; }
+  .weather-detail-item:nth-child(7) { animation-delay: 0.35s; }
+  .weather-detail-item:nth-child(8) { animation-delay: 0.4s; }
+  @keyframes weatherFadeIn { from { opacity: 0; transform: translateY(12px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .weather-detail-icon { font-size: 20px; margin-bottom: 4px; }
+  .weather-detail-label { font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .weather-detail-value { font-size: 13px; font-weight: 700; color: #1e293b; margin: 2px 0 6px; }
+  .weather-detail-bar { width: 100%; height: 4px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+  .weather-bar-fill { height: 100%; background: linear-gradient(90deg, #0d9488, #38bdf8); border-radius: 999px; transition: width 1s ease; }
+
+  .smart-notification-bell { display: none !important; }
+
+  body.dark .smart-live-clock {
+    background: rgba(34, 197, 94, 0.12);
+    color: #22c55e;
+  }
+
+  body.dark .smart-mini-label {
+    color: #94a3a4;
+  }
+
+  body.dark .smart-mini-value {
+    color: #e5e7eb;
+  }
 </style>
 
 {% endblock %}

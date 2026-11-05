@@ -188,14 +188,14 @@ def _notifications(user) -> list[dict]:
     try:
         from notifications.models import Notification
 
-        rows = Notification.objects.filter(user=user).order_by("-created_at")[:30]
+        rows = Notification.objects.filter(recipient=user).order_by("-created_at")[:30]
         return [
             {
                 "id": row.id,
                 "title": row.title,
-                "body": row.body,
-                "message": row.body,
-                "level": row.level,
+                "body": row.message,
+                "message": row.message,
+                "level": row.priority,
                 "read": bool(row.read_at),
                 "created_at": row.created_at.isoformat(),
             }

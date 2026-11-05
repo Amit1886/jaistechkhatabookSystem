@@ -31,7 +31,7 @@ class SettingsScreen extends StatelessWidget {
             children: [
               _Notice(config: config),
               const SizedBox(height: 12),
-              _ReadOnlyTile(
+              const _ReadOnlyTile(
                 icon: Icons.admin_panel_settings,
                 title: 'Backend Controlled',
                 subtitle: 'API URL, JWT, sync token, server config, modules, permissions, and themes are managed by Superadmin.',

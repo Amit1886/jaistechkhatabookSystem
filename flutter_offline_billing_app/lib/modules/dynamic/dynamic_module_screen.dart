@@ -157,11 +157,11 @@ class _ProfileForm extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              Expanded(
+              const Expanded(
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: const [
+                  children: [
                     _QuickIcon(icon: Icons.image, label: 'Logo'),
                     _QuickIcon(icon: Icons.camera_alt, label: 'Capture'),
                     _QuickIcon(icon: Icons.palette, label: 'Brand'),
@@ -177,10 +177,10 @@ class _ProfileForm extends StatelessWidget {
           const _FieldRow(label: 'Email address', value: 'test13@example.com'),
           const _FieldRow(label: 'Web address', value: '100459.localhost:8080'),
           const SizedBox(height: 12),
-          Row(
+          const Row(
             children: [
               Expanded(child: _MiniSetting(title: 'VAT percentage', value: '0')),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(child: _MiniSetting(title: 'Sales Tax', value: '0')),
             ],
           ),
@@ -197,8 +197,8 @@ class _SettingsStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: const [
+    return const Column(
+      children: [
         _PanelList(
           title: 'Enterprise Control',
           items: ['Employees and roles', 'Branches and warehouses', 'Billing settings'],
@@ -249,10 +249,10 @@ class _InventoryWorkspace extends StatelessWidget {
             );
           },
         ),
-        _DataTablePanel(
+        const _DataTablePanel(
           title: 'Warehouse Stock Movement',
-          columns: const ['SKU', 'Product', 'Warehouse', 'Qty', 'Alert'],
-          rows: const [
+          columns: ['SKU', 'Product', 'Warehouse', 'Qty', 'Alert'],
+          rows: [
             ['100007', '32GB USB Drive', 'Main', '42', 'Healthy'],
             ['100008', 'Coffee Mug', 'Retail', '3', 'Low'],
             ['100002', 'Deluxe room', 'Online', '8', 'Watch'],
@@ -282,7 +282,7 @@ class _LedgerWorkspace extends StatelessWidget {
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 900;
             final tree = _LedgerTree(module: module);
-            final tx = _DataTablePanel(
+            const tx = _DataTablePanel(
               title: 'Realtime Transactions',
               columns: const ['Date', 'Account', 'Type', 'Amount', 'Status'],
               rows: const [

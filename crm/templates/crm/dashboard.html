@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+{% load static %}
+{% load crud_tags %}
+{% block pc_title %}CRM Dashboard{% endblock %}
+{% block content %}
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; transition: box-shadow .15s ease, transform .15s ease; }
+  .crm-metric-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); transform: translateY(-1px); }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .crm-primary-bg { background-color: #8b5cf6; }
+  .crm-primary-border { border-color: #8b5cf6; }
+  .crm-primary-bg-opacity { background-color: rgba(139, 92, 246, 0.1); }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .btn-outline-purple { border-color: #8b5cf6; color: #8b5cf6; }
+  .btn-outline-purple:hover { background-color: #8b5cf6; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+  .bg-purple { background-color: #8b5cf6 !important; }
+  .bg-purple.bg-opacity-10 { background-color: rgba(139, 92, 246, 0.1) !important; }
+  .border-purple { border-color: #8b5cf6 !important; }
+  .deal-value { font-weight: 700; color: #059669; }
+</style>
+<div class="crm-page py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb breadcrumb-chevron mb-0">
+          <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+          <li class="breadcrumb-item active" aria-current="page">CRM</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-speedometer2 me-2 crm-primary"></i>CRM Dashboard</h1>
+      <p class="text-muted mb-0">Customers, notes, calls, follow-ups, deals and pipelines in one place.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'crm:leads_unified' %}" class="btn btn-purple btn-sm"><i class="bi bi-funnel me-1"></i>Lead Inbox</a>
+      <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-purple btn-sm"><i class="bi bi-people me-1"></i>All Customers</a>
+      <a href="{% url 'crm:deals_kanban' %}" class="btn btn-purple btn-sm"><i class="bi bi-columns-gap me-1"></i>Kanban</a>
+      <a href="{% url 'crm:crm-customers-list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-phone me-1"></i>API</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <div class="text-muted small fw-semibold mb-2">Customers</div>
+          <div class="display-5 fw-bold mb-0">{{ customer_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <div class="text-muted small fw-semibold mb-2">Open Follow-ups</div>
+          <div class="display-5 fw-bold crm-primary mb-0">{{ followup_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <div class="text-muted small fw-semibold mb-2">Notes</div>
+          <div class="display-5 fw-bold crm-primary mb-0">{{ note_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <div class="text-muted small fw-semibold mb-2">Calls Logged</div>
+          <div class="display-5 fw-bold crm-primary mb-0">{{ call_count }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <div class="text-muted small fw-semibold mb-2">Total Deals</div>
+          <div class="display-5 fw-bold mb-0">{{ deal_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <div class="text-muted small fw-semibold mb-2">Pipelines</div>
+          <div class="display-5 fw-bold crm-primary mb-0">{{ pipeline_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <div class="text-muted small fw-semibold mb-2">Recent Deals</div>
+          <div class="display-5 fw-bold crm-primary mb-0">{{ deals|length }}</div>
+          {% if deals %}
+          <div class="small text-muted mt-1">â‚¹{{ deals.0.value|floatformat:0|default:"0" }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-3">
+          <a href="{% url 'crm:deals_kanban' %}" class="text-decoration-none">
+            <div class="display-5 fw-bold crm-primary mb-0"><i class="bi bi-columns-gap"></i></div>
+            <div class="small text-muted mt-1">Open Kanban</div>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-xl-8">
+      <div class="card crm-metric-card">
+        <div class="card-header bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-semibold"><i class="bi bi-person-vcard me-1 crm-primary"></i> Recent Customers</h5>
+          <a href="{% url 'crm:customers_list' %}" class="small text-decoration-none crm-primary">View all &rarr;</a>
+        </div>
+        <div class="card-body p-0">
+          {% if customers %}
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Customer</th><th>Email</th><th>Lifecycle</th><th class="text-end">Last Contacted</th><th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for customer in customers %}
+                <tr>
+                  <td><a href="{% url 'crm:customer_detail' customer.pk %}" class="fw-semibold text-decoration-none">{{ customer.user.get_full_name|default:customer.user.username }}</a></td>
+                  <td class="small text-muted">{{ customer.user.email|default:"â€”" }}</td>
+                  <td>{% if customer.lifecycle_stage %}<span class="badge crm-badge bg-info bg-opacity-10 text-info">{{ customer.lifecycle_stage }}</span>{% else %}<span class="badge crm-badge bg-secondary bg-opacity-10">â€”</span>{% endif %}</td>
+                  <td class="text-end small text-muted">{{ customer.last_contacted_at|date:"M d, Y H:i"|default:"Never" }}</td>
+                  <td class="text-end">
+                    <div class="d-flex gap-1 justify-content-end">
+                      <a href="{% url 'crm:customer_detail' customer.pk %}" class="btn btn-outline-primary btn-sm" title="View 360Â°"><i class="bi bi-eye"></i></a>
+                      {% if customer.user.email %}<a href="mailto:{{ customer.user.email }}" class="btn btn-outline-secondary btn-sm" title="Email"><i class="bi bi-envelope"></i></a>{% endif %}
+                      {% if customer.user.mobile %}<a href="tel:+91{{ customer.user.mobile }}" class="btn btn-outline-secondary btn-sm" title="Call"><i class="bi bi-telephone"></i></a>{% endif %}
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="p-4 text-center text-muted"><i class="bi bi-people fs-1 mb-2 d-block"></i><div>No CRM customers yet.</div></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-4">
+      <div class="card crm-metric-card">
+        <div class="card-header bg-white px-3 py-2">
+          <h6 class="mb-0 fw-semibold"><i class="bi bi-briefcase me-1 crm-primary"></i> Recent Deals</h6>
+        </div>
+        <div class="card-body p-0">
+          {% if deals %}
+            <table class="table crm-table table-hover mb-0">
+              <thead><tr><th>Deal</th><th>Value</th><th>Stage</th></tr></thead>
+              <tbody>
+                {% for deal in deals %}
+                <tr>
+                  <td><a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="fw-semibold text-decoration-none">{{ deal.title }}</a></td>
+                  <td class="deal-value small">â‚¹{{ deal.value|floatformat:0 }}</td>
+                  <td><span class="badge crm-badge" style="background-color:rgba(139,92,246,.1);color:#8b5cf6;">{{ deal.stage.name|default:"â€”" }}</span></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="p-4 text-center text-muted"><i class="bi bi-briefcase fs-1 mb-2 d-block"></i><div>No deals yet.</div></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /active-pipelines card -->
+
+  <!-- =====================================================================
+       ENTERPRISE PANEL 1 — Lead Funnel
+  ====================================================================== -->
+  {% if lead_funnel %}
+  <div class="card crm-metric-card mt-4">
+    <div class="card-header bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-semibold"><i class="bi bi-funnel me-1 crm-primary"></i> Lead Funnel</h5>
+      <div class="d-flex align-items-center gap-3">
+        <span class="small text-muted">Total: <strong>{{ lead_total }}</strong></span>
+        <span class="badge bg-success bg-opacity-10 text-success fw-semibold">{{ lead_conversion_rate }}% Conv.</span>
+        <a href="{% url 'crm:leads_unified' %}" class="small text-decoration-none crm-primary">View Leads →</a>
+      </div>
+    </div>
+    <div class="card-body py-3">
+      <div class="row g-3 align-items-center">
+        <div class="col-xl-8">
+          {% for stage in lead_funnel %}
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="text-muted small" style="width:72px;">{{ stage.label }}</span>
+            <div class="flex-grow-1 bg-light rounded" style="height:18px;overflow:hidden;">
+              <div class="rounded" style="height:18px;width:{{ stage.pct }}%;background:{{ stage.color }};transition:width .5s ease;min-width:{{ stage.count|yesno:'4px,0' }};"></div>
+            </div>
+            <span class="fw-semibold" style="width:36px;text-align:right;font-size:13px;color:{{ stage.color }}">{{ stage.count }}</span>
+            <span class="text-muted" style="width:38px;font-size:11px;">{{ stage.pct }}%</span>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="col-xl-4">
+          <canvas id="leadFunnelChart" height="160"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- =====================================================================
+       ENTERPRISE PANEL 2 — Campaign ROI
+  ====================================================================== -->
+  {% if campaign_roi_rows %}
+  <div class="card crm-metric-card mt-4">
+    <div class="card-header bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-semibold"><i class="bi bi-graph-up-arrow me-1 crm-primary"></i> Campaign ROI</h5>
+      <div class="d-flex gap-3">
+        <span class="small text-muted">Total Revenue: <strong class="text-success">₹{{ total_campaign_revenue|floatformat:0 }}</strong></span>
+        <span class="small text-muted">Total Spend: <strong>₹{{ total_campaign_spend|floatformat:0 }}</strong></span>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table crm-table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Campaign</th>
+              <th class="text-center">Leads</th>
+              <th class="text-center">Conversions</th>
+              <th class="text-end">Revenue</th>
+              <th class="text-end">Spend</th>
+              <th class="text-end">ROI</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in campaign_roi_rows %}
+            <tr>
+              <td class="fw-semibold">{{ row.campaign.name }}</td>
+              <td class="text-center">{{ row.leads_count }}</td>
+              <td class="text-center">
+                <span class="badge bg-purple bg-opacity-10 text-purple">{{ row.conv_count }}</span>
+              </td>
+              <td class="text-end deal-value">₹{{ row.revenue|floatformat:0 }}</td>
+              <td class="text-end small text-muted">₹{{ row.spend|floatformat:0 }}</td>
+              <td class="text-end">
+                {% if row.roi is not None %}
+                  <span class="badge {% if row.roi >= 0 %}bg-success{% else %}bg-danger{% endif %} bg-opacity-10 {% if row.roi >= 0 %}text-success{% else %}text-danger{% endif %} fw-semibold">
+                    {% if row.roi >= 0 %}+{% endif %}{{ row.roi }}%
+                  </span>
+                {% else %}
+                  <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- =====================================================================
+       ENTERPRISE PANEL 3 — Top Performing Channels (Chart.js)
+  ====================================================================== -->
+  {% if lead_funnel %}
+  <div class="card crm-metric-card mt-4">
+    <div class="card-header bg-white px-3 py-2">
+      <h5 class="mb-0 fw-semibold"><i class="bi bi-bar-chart-line me-1 crm-primary"></i> Lead Funnel Breakdown</h5>
+    </div>
+    <div class="card-body">
+      <canvas id="leadSourceChart" height="80"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- =====================================================================
+       ENTERPRISE PANEL 4 — Sales Team Activity
+  ====================================================================== -->
+  <div class="row g-3 mt-2">
+    {% if overdue_followups %}
+    <div class="col-xl-6">
+      <div class="card crm-metric-card border-danger border-opacity-25">
+        <div class="card-header px-3 py-2 d-flex justify-content-between align-items-center" style="background:rgba(239,68,68,.05);">
+          <h6 class="mb-0 fw-semibold text-danger"><i class="bi bi-exclamation-circle me-1"></i> Overdue Follow-ups <span class="badge bg-danger ms-1">{{ overdue_count }}</span></h6>
+          <a href="{% url 'crm:followups_list' %}" class="small text-decoration-none text-danger">View all →</a>
+        </div>
+        <div class="card-body p-0">
+          <ul class="list-group list-group-flush">
+            {% for fu in overdue_followups %}
+            <li class="list-group-item px-3 py-2 d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-semibold small">{{ fu.title|truncatechars:60 }}</div>
+                <div class="text-muted" style="font-size:11px;">{{ fu.customer.user.get_full_name|default:fu.customer.user.username }} · Owner: {{ fu.owner.username|default:"—" }}</div>
+              </div>
+              <span class="badge bg-danger bg-opacity-10 text-danger small">{{ fu.due_at|date:"d M H:i" }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if today_followups %}
+    <div class="col-xl-6">
+      <div class="card crm-metric-card border-warning border-opacity-25">
+        <div class="card-header px-3 py-2 d-flex justify-content-between align-items-center" style="background:rgba(245,158,11,.05);">
+          <h6 class="mb-0 fw-semibold text-warning"><i class="bi bi-calendar-check me-1"></i> Today's Tasks <span class="badge bg-warning ms-1">{{ today_count }}</span></h6>
+          <a href="{% url 'crm:followups_list' %}" class="small text-decoration-none text-warning">View all →</a>
+        </div>
+        <div class="card-body p-0">
+          <ul class="list-group list-group-flush">
+            {% for fu in today_followups %}
+            <li class="list-group-item px-3 py-2 d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-semibold small">{{ fu.title|truncatechars:60 }}</div>
+                <div class="text-muted" style="font-size:11px;">{{ fu.customer.user.get_full_name|default:fu.customer.user.username }} · Owner: {{ fu.owner.username|default:"—" }}</div>
+              </div>
+              <span class="badge bg-warning bg-opacity-10 text-warning small">{{ fu.due_at|date:"H:i" }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if not overdue_followups and not today_followups %}
+    <div class="col-12">
+      <div class="card crm-metric-card">
+        <div class="card-body text-center py-4 text-success">
+          <i class="bi bi-check-circle-fill fs-2 mb-2 d-block"></i>
+          <div class="fw-semibold">No overdue or pending follow-ups today! 🎉</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+</div><!-- /crm-page -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  // --- Lead Funnel Donut Chart ---
+  const funnelCtx = document.getElementById('leadFunnelChart');
+  if (funnelCtx) {
+    new Chart(funnelCtx, {
+      type: 'doughnut',
+      data: {
+        labels: [{% for s in lead_funnel %}'{{ s.label }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+          data: [{% for s in lead_funnel %}{{ s.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+          backgroundColor: [{% for s in lead_funnel %}'{{ s.color }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+          borderWidth: 2,
+          borderColor: '#ffffff',
+        }]
+      },
+      options: {
+        plugins: { legend: { position: 'right', labels: { font: { size: 11 }, boxWidth: 12 } } },
+        cutout: '65%',
+        animation: { duration: 800, easing: 'easeOutQuart' },
+      }
+    });
+  }
+
+  // --- Lead Source Bar Chart (funnel breakdown) ---
+  const srcCtx = document.getElementById('leadSourceChart');
+  if (srcCtx) {
+    new Chart(srcCtx, {
+      type: 'bar',
+      data: {
+        labels: [{% for s in lead_funnel %}'{{ s.label }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+          label: 'Lead Count',
+          data: [{% for s in lead_funnel %}{{ s.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+          backgroundColor: [{% for s in lead_funnel %}'{{ s.color }}33'{% if not forloop.last %},{% endif %}{% endfor %}],
+          borderColor: [{% for s in lead_funnel %}'{{ s.color }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+          borderWidth: 2,
+          borderRadius: 6,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} leads` } }
+        },
+        scales: {
+          y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,.05)' }, ticks: { stepSize: 1 } },
+          x: { grid: { display: false } }
+        },
+        animation: { duration: 600 },
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}
+

@@ -1,0 +1,71 @@
+﻿{% extends "core/base_ui.html" %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <span class="fs-2"><i class="bi bi-shield-lock text-primary"></i></span>
+        <div>
+          <h1 class="h3 mb-1">Enterprise Control Center</h1>
+          <p class="text-muted mb-0">Central administration is online and available to authorized administrators.</p>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <i class="bi bi-people fs-4 text-primary"></i>
+            <h2 class="h6 mt-2">Users &amp; Roles</h2>
+            <p class="small text-muted mb-0">Manage access through the existing admin and RBAC controls.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <i class="bi bi-braces fs-4 text-primary"></i>
+            <h2 class="h6 mt-2">Enterprise APIs</h2>
+            <p class="small text-muted mb-0">Authenticated enterprise API endpoints are registered.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <i class="bi bi-palette fs-4 text-primary"></i>
+            <h2 class="h6 mt-2">Content Studio</h2>
+            <p class="small text-muted mb-0">Design tools are available from Workspace in the sidebar.</p>
+          </div>
+        </div>
+      </div>
+      {% if deal_count %}
+      <hr class="my-4">
+      <h5 class="fw-semibold mb-3"><i class="bi bi-speedometer2 me-2 text-primary"></i>CRM Overview</h5>
+      <div class="row g-3">
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-3 text-center">
+            <div class="display-6 fw-bold text-primary">{{ customer_count }}</div>
+            <div class="small text-muted">Customers</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-3 text-center">
+            <div class="display-6 fw-bold text-primary">{{ deal_count }}</div>
+            <div class="small text-muted">Deals</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-3 text-center">
+            <div class="display-6 fw-bold text-primary">{{ pipelines|length }}</div>
+            <div class="small text-muted">Pipelines</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <a href="{% url 'crm:deals_kanban' %}" class="text-decoration-none">
+            <div class="border rounded p-3 text-center h-100">
+              <div class="display-6 fw-bold text-primary"><i class="bi bi-columns-gap"></i></div>
+              <div class="small text-muted mt-1">Open Kanban</div>
+            </div>
+          </a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,561 @@
+{% extends "core/base_ui.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    .phone-mockup-frame {
+        width: 375px;
+        height: 680px;
+        border-radius: 40px;
+        border: 12px solid #0f172a;
+        box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3);
+        background: #000;
+        overflow: hidden;
+        position: relative;
+    }
+    .phone-iframe {
+        width: 100%;
+        height: 100%;
+        border: none;
+        background: #0a0f1d;
+    }
+    .block-drag-item {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition: background 0.15s;
+    }
+    .block-drag-item:hover {
+        background: #f8fafc;
+    }
+    .color-preview-box {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        cursor: pointer;
+    }
+    .nfc-badge {
+        padding: 0.25rem 0.6rem;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+    .nfc-badge.active { background: #dcfce7; color: #15803d; }
+    .nfc-badge.pending { background: #fef9c3; color: #854d0e; }
+    .nfc-badge.lost { background: #fee2e2; color: #b91c1c; }
+    .nfc-badge.inactive { background: #f1f5f9; color: #475569; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-4">
+    <!-- Top Bar -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 text-muted small mb-1">
+                <a href="{% url 'digital_card:card_list' %}" class="text-muted text-decoration-none">
+                    <i class="bi bi-arrow-left"></i> All Cards
+                </a>
+                <span>/</span>
+                <span>Editor</span>
+            </div>
+            <h2 class="h4 font-weight-bold mb-0 text-dark">{{ card.title }}</h2>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'digital_card:order_physical_card' pk=card.id %}" class="btn btn-dark d-flex align-items-center gap-2">
+                <i class="bi bi-credit-card-2-front"></i>
+                <span>Order Physical NFC Card</span>
+            </a>
+            <a href="{% url 'public_card:card_detail' slug=card.slug %}" target="_blank" class="btn btn-outline-primary d-flex align-items-center gap-2">
+                <i class="bi bi-box-arrow-up-right"></i>
+                <span>Live Card</span>
+            </a>
+            <button type="submit" form="editorSettingsForm" class="btn btn-primary d-flex align-items-center gap-2">
+                <i class="bi bi-check2"></i>
+                <span>Save Changes</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="row g-4">
+        <!-- Left Column: Controls & Tabs -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm border mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <ul class="nav nav-pills card-header-pills" id="editorTabs" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active" id="profile-tab" data-bs-toggle="pill" data-bs-target="#profilePane" type="button">
+                                <i class="bi bi-person"></i> Profile & Info
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="theme-tab" data-bs-toggle="pill" data-bs-target="#themePane" type="button">
+                                <i class="bi bi-palette"></i> Style & Theme
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="blocks-tab" data-bs-toggle="pill" data-bs-target="#blocksPane" type="button">
+                                <i class="bi bi-grid-fill"></i> Blocks ({{ blocks.count }})
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="qr-tab" data-bs-toggle="pill" data-bs-target="#qrPane" type="button">
+                                <i class="bi bi-qr-code"></i> QR & Print
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="nfc-tab" data-bs-toggle="pill" data-bs-target="#nfcPane" type="button">
+                                <i class="bi bi-broadcast"></i> NFC Hardware
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="ai-tab" data-bs-toggle="pill" data-bs-target="#aiPane" type="button">
+                                <i class="bi bi-magic"></i> AI Designer
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card-body p-4">
+                    <form method="post" id="editorSettingsForm" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_settings">
+
+                        <div class="tab-content">
+                            <!-- Tab 1: Profile & Identity -->
+                            <div class="tab-pane fade show active" id="profilePane">
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Display Name</label>
+                                        <input type="text" name="display_name" class="form-control" value="{{ profile.display_name }}" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Headline / Subtitle</label>
+                                        <input type="text" name="headline" class="form-control" value="{{ profile.headline }}" placeholder="e.g. Founder & Architect">
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label font-weight-bold">Bio / About Summary</label>
+                                    <textarea name="bio" class="form-control" rows="3" placeholder="A brief introduction for your profile...">{{ profile.bio }}</textarea>
+                                </div>
+
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Phone Number</label>
+                                        <input type="text" name="phone" class="form-control" value="{{ profile.phone }}" placeholder="+91 9876543210">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">WhatsApp Direct</label>
+                                        <input type="text" name="whatsapp" class="form-control" value="{{ profile.whatsapp }}" placeholder="+91 9876543210">
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Email</label>
+                                        <input type="email" name="email" class="form-control" value="{{ profile.email }}" placeholder="you@business.com">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Website</label>
+                                        <input type="url" name="website" class="form-control" value="{{ profile.website }}" placeholder="https://yourwebsite.com">
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label font-weight-bold">Profile Photo</label>
+                                        <input type="file" name="avatar" class="form-control form-control-sm">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-weight-bold">Brand Logo</label>
+                                        <input type="file" name="logo" class="form-control form-control-sm">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-weight-bold">Cover Banner</label>
+                                        <input type="file" name="cover_image" class="form-control form-control-sm">
+                                    </div>
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Address / Street</label>
+                                        <input type="text" name="address" class="form-control" value="{{ profile.address }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label font-weight-bold">City</label>
+                                        <input type="text" name="city" class="form-control" value="{{ profile.city }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label font-weight-bold">State</label>
+                                        <input type="text" name="state" class="form-control" value="{{ profile.state }}">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab 2: Style & Theme -->
+                            <div class="tab-pane fade" id="themePane">
+                                <div class="mb-4">
+                                    <label class="form-label font-weight-bold">Select Built-In Theme Preset</label>
+                                    <select name="template_id" class="form-select" id="templateSelect">
+                                        {% for t in templates %}
+                                        <option value="{{ t.id }}" {% if card.template_id == t.id %}selected{% endif %}>
+                                            {{ t.name }} ({{ t.get_theme_mode_display }})
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Primary Accent Color</label>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <input type="color" name="primary_color" class="form-control form-control-color" value="{{ card.custom_styles.primary_color|default:card.template.primary_color|default:'#6366f1' }}">
+                                            <span class="small text-muted">Headers & Key Buttons</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Secondary Accent Color</label>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <input type="color" name="accent_color" class="form-control form-control-color" value="{{ card.custom_styles.accent_color|default:card.template.accent_color|default:'#06b6d4' }}">
+                                            <span class="small text-muted">Badges & Highlights</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Typography Font Family</label>
+                                        <select name="font_family" class="form-select">
+                                            <option value="'Inter', -apple-system, sans-serif">Inter (Modern & Clean)</option>
+                                            <option value="'Outfit', -apple-system, sans-serif" {% if card.custom_styles.font_family == "'Outfit', -apple-system, sans-serif" %}selected{% endif %}>Outfit (Bold & Tech)</option>
+                                            <option value="'Plus Jakarta Sans', sans-serif" {% if card.custom_styles.font_family == "'Plus Jakarta Sans', sans-serif" %}selected{% endif %}>Plus Jakarta Sans (Corporate)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label font-weight-bold">Card Background Blur & Style</label>
+                                        <select name="card_bg" class="form-select">
+                                            <option value="rgba(30, 41, 59, 0.70)">Glassmorphic Translucent Dark</option>
+                                            <option value="#050811" {% if card.custom_styles.card_bg == '#050811' %}selected{% endif %}>Obsidian Solid Black</option>
+                                            <option value="#ffffff" {% if card.custom_styles.card_bg == '#ffffff' %}selected{% endif %}>Clean Minimal White</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <hr class="my-4">
+
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" name="is_active" id="isActiveSwitch" {% if card.is_active %}checked{% endif %}>
+                                    <label class="form-check-label font-weight-bold" for="isActiveSwitch">Card Published & Active</label>
+                                    <small class="d-block text-muted">When disabled, visitors see a temporary inactive message.</small>
+                                </div>
+
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" name="enable_vcard" id="enableVcardSwitch" {% if card.enable_vcard %}checked{% endif %}>
+                                    <label class="form-check-label font-weight-bold" for="enableVcardSwitch">Enable 'Save Contact' (vCard .vcf)</label>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label font-weight-bold">Visibility Mode</label>
+                                    <select name="visibility" class="form-select">
+                                        <option value="public" {% if card.visibility == 'public' %}selected{% endif %}>Public (Search engines & Anyone with link)</option>
+                                        <option value="unlisted" {% if card.visibility == 'unlisted' %}selected{% endif %}>Unlisted (Only anyone with direct link)</option>
+                                        <option value="private" {% if card.visibility == 'private' %}selected{% endif %}>Private (Only account owner)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Tab 3: Blocks Management -->
+                            <div class="tab-pane fade" id="blocksPane">
+                                <p class="text-muted small mb-3">
+                                    Toggle block visibility to customize exactly what content appears on your profile card.
+                                </p>
+
+                                <div id="blocksListContainer">
+                                    {% for block in blocks %}
+                                    <div class="block-drag-item" data-id="{{ block.id }}">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="bi bi-grip-vertical text-muted"></i>
+                                            <span class="font-weight-bold text-dark">{{ block.get_block_type_display }}</span>
+                                            <small class="text-muted">({{ block.block_type }})</small>
+                                        </div>
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input block-toggle-switch" type="checkbox" data-block-id="{{ block.id }}" {% if block.is_visible %}checked{% endif %}>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <!-- Tab 4: QR Code & Print -->
+                            <div class="tab-pane fade" id="qrPane">
+                                <div class="text-center py-3">
+                                    <div class="p-3 d-inline-block bg-white rounded-3 shadow-sm mb-3 border">
+                                        <img id="cardQrImage" src="{{ qr_data_uri }}" alt="Card QR" style="width: 180px; height: 180px; display: block;">
+                                    </div>
+                                    <h5 class="h6 font-weight-bold text-dark">Dynamic Visiting Card QR</h5>
+                                    <p class="text-muted small" style="max-width: 400px; margin: 0 auto 1.5rem;">
+                                        This QR points directly to your dynamic live URL: <code>/card/{{ card.slug }}/</code>. It stays valid even when your phone or address changes.
+                                    </p>
+
+                                    <div class="d-flex justify-content-center gap-2 flex-wrap mb-4">
+                                        <a href="{% url 'digital_card:qr_download' pk=card.id %}" class="btn btn-outline-dark btn-sm">
+                                            <i class="bi bi-download"></i> Download PNG
+                                        </a>
+                                        <a href="{% url 'public_card:card_print' slug=card.slug %}" target="_blank" class="btn btn-primary btn-sm">
+                                            <i class="bi bi-printer"></i> Printable Badge View
+                                        </a>
+                                    </div>
+
+                                    <hr class="my-4">
+                                    <div class="text-start bg-light p-3 rounded-3 border">
+                                        <h6 class="font-weight-bold text-danger"><i class="bi bi-shield-lock"></i> Security QR Regeneration</h6>
+                                        <p class="small text-muted mb-2">
+                                            If your QR code was printed or shared in an insecure place, you can regenerate the URL token. This will immediately invalidate old QR prints and generate a new dynamic link.
+                                        </p>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="regenerateQR()">
+                                            <i class="bi bi-arrow-repeat"></i> Regenerate QR & Invalidate Old Links
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab 5: NFC Hardware Management -->
+                            <div class="tab-pane fade" id="nfcPane">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <div>
+                                        <h5 class="h6 font-weight-bold mb-0">Linked Contactless NFC Cards</h5>
+                                        <small class="text-muted">Tap any linked NFC chip to automatically open your live profile.</small>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#linkNfcCollapse">
+                                        <i class="bi bi-plus"></i> Link New NFC Chip
+                                    </button>
+                                </div>
+
+                                <div class="collapse mb-3" id="linkNfcCollapse">
+                                    <div class="card card-body bg-light border p-3">
+                                        <h6 class="font-weight-bold small mb-2">Link Existing NFC Hardware UID</h6>
+                                        <div class="row g-2">
+                                            <div class="col-md-5">
+                                                <input type="text" id="newNfcUid" class="form-control form-control-sm" placeholder="e.g. NFC-A1B2-C3D4">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <input type="text" id="newNfcLabel" class="form-control form-control-sm" placeholder="Label (e.g. Metal Card)">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <button type="button" class="btn btn-primary btn-sm w-100" onclick="linkNfcChip()">
+                                                    Link & Activate
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="nfcCardsList">
+                                    {% if nfc_cards %}
+                                        {% for nfc in nfc_cards %}
+                                        <div class="p-3 border rounded-3 mb-2 bg-white d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <span class="font-weight-bold text-dark">{{ nfc.label|default:"NFC Card" }}</span>
+                                                    <span class="nfc-badge {{ nfc.status }}">{{ nfc.get_status_display }}</span>
+                                                </div>
+                                                <small class="text-muted font-monospace">{{ nfc.card_uid }}</small>
+                                                <div class="small text-muted mt-1">
+                                                    <span>Taps: <strong>{{ nfc.tap_count }}</strong></span>
+                                                    {% if nfc.last_tapped_at %}
+                                                    <span class="ms-2">Last Tap: {{ nfc.last_tapped_at|date:"M d, H:i" }}</span>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                            <div class="d-flex gap-1">
+                                                {% if nfc.status == 'active' %}
+                                                <button type="button" class="btn btn-sm btn-outline-warning" onclick="manageNfc('{{ nfc.card_uid }}', 'deactivate')">Deactivate</button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="manageNfc('{{ nfc.card_uid }}', 'report_lost')">Lost</button>
+                                                {% elif nfc.status == 'inactive' or nfc.status == 'pending' %}
+                                                <button type="button" class="btn btn-sm btn-outline-success" onclick="manageNfc('{{ nfc.card_uid }}', 'activate')">Activate</button>
+                                                {% elif nfc.status == 'lost' %}
+                                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="manageNfc('{{ nfc.card_uid }}', 'replace')">Replace</button>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    {% else %}
+                                    <div class="text-center py-4 text-muted small border rounded-3 bg-light">
+                                        No physical NFC cards linked yet. Order a custom card or link a hardware UID above.
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- Tab 6: AI Card Designer -->
+                            <div class="tab-pane fade" id="aiPane">
+                                <div class="p-3 bg-light rounded-3 border mb-3">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <i class="bi bi-stars text-primary fs-5"></i>
+                                        <h5 class="h6 font-weight-bold mb-0">Natural-Language AI Card Designer</h5>
+                                    </div>
+                                    <p class="small text-muted mb-3">
+                                        Describe your preferred aesthetic (e.g. <em>"Luxury black and gold executive business card"</em> or <em>"Minimal clean white modern tech layout"</em>). The AI translates this safely into structured styling tokens.
+                                    </p>
+                                    <div class="input-group mb-2">
+                                        <input type="text" id="aiPromptInput" class="form-control" placeholder="e.g. Premium black and gold executive card">
+                                        <button type="button" class="btn btn-primary" onclick="applyAiDesign()">
+                                            <i class="bi bi-wand"></i> Generate Style
+                                        </button>
+                                    </div>
+                                    <div id="aiDesignMsg" class="small mt-2" style="display: none;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Live Mobile Mockup Preview -->
+        <div class="col-lg-5 d-flex flex-column align-items-center">
+            <div class="d-flex justify-content-between align-items-center w-100 mb-2" style="max-width: 375px;">
+                <span class="small font-weight-bold text-muted"><i class="bi bi-phone"></i> Live Mobile Preview</span>
+                <button type="button" class="btn btn-sm btn-link text-primary p-0" onclick="reloadPreview()">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh Preview
+                </button>
+            </div>
+            <div class="phone-mockup-frame">
+                <iframe id="previewIframe" src="{% url 'public_card:card_detail' slug=card.slug %}" class="phone-iframe" title="Card Preview"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function reloadPreview() {
+    const iframe = document.getElementById('previewIframe');
+    iframe.src = iframe.src;
+}
+
+// Block Toggle API
+document.querySelectorAll('.block-toggle-switch').forEach(sw => {
+    sw.addEventListener('change', function() {
+        const blockId = this.getAttribute('data-block-id');
+        fetch("{% url 'digital_card:block_toggle' pk=card.id block_id=0 %}".replace('/0/', '/' + blockId + '/'), {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        }).then(r => r.json()).then(data => {
+            reloadPreview();
+        }).catch(err => console.error(err));
+    });
+});
+
+// Regenerate QR API
+function regenerateQR() {
+    if (!confirm("Are you sure? This will generate a new QR token and change your card's web address.")) return;
+    fetch("{% url 'digital_card:qr_regenerate' pk=card.id %}", {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        }
+    }).then(r => r.json()).then(data => {
+        if (data.ok) {
+            document.getElementById('cardQrImage').src = data.new_qr_uri;
+            document.getElementById('previewIframe').src = data.new_url;
+            alert("QR Code and URL regenerated successfully!");
+        } else {
+            alert(data.error || "Failed to regenerate QR.");
+        }
+    }).catch(err => console.error(err));
+}
+
+// Link NFC Chip
+function linkNfcChip() {
+    const uid = document.getElementById('newNfcUid').value.trim();
+    const label = document.getElementById('newNfcLabel').value.trim();
+    fetch("{% url 'digital_card:nfc_manage' pk=card.id %}", {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ action: 'link_new', card_uid: uid, label: label })
+    }).then(r => r.json()).then(data => {
+        if (data.ok) {
+            location.reload();
+        } else {
+            alert(data.error || "Failed to link NFC chip.");
+        }
+    }).catch(err => console.error(err));
+}
+
+// Manage NFC Card (activate, deactivate, report_lost, replace)
+function manageNfc(cardUid, action) {
+    let notes = '';
+    if (action === 'report_lost') {
+        notes = prompt("Enter notes for lost card report (optional):") || '';
+    }
+    fetch("{% url 'digital_card:nfc_manage' pk=card.id %}", {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ action: action, card_uid: cardUid, notes: notes })
+    }).then(r => r.json()).then(data => {
+        if (data.ok) {
+            location.reload();
+        } else {
+            alert(data.error || "Action failed.");
+        }
+    }).catch(err => console.error(err));
+}
+
+// AI Designer API
+function applyAiDesign() {
+    const prompt = document.getElementById('aiPromptInput').value.trim();
+    const msgDiv = document.getElementById('aiDesignMsg');
+    if (!prompt) {
+        alert("Please enter a style prompt.");
+        return;
+    }
+    msgDiv.style.display = 'block';
+    msgDiv.className = 'small text-primary mt-2';
+    msgDiv.innerText = 'Consulting AI style engine...';
+
+    fetch("{% url 'digital_card:ai_designer' pk=card.id %}", {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ prompt: prompt })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) {
+            msgDiv.className = 'small text-success mt-2';
+            msgDiv.innerText = 'AI Style Preset applied successfully!';
+            reloadPreview();
+            setTimeout(() => { location.reload(); }, 1200);
+        } else {
+            msgDiv.className = 'small text-danger mt-2';
+            msgDiv.innerText = data.error || 'Failed to apply style.';
+        }
+    })
+    .catch(err => {
+        msgDiv.className = 'small text-danger mt-2';
+        msgDiv.innerText = 'Error applying AI design.';
+    });
+}
+</script>
+{% endblock %}

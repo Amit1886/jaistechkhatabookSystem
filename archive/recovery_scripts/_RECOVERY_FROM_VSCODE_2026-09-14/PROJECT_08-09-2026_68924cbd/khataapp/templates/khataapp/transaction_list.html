@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load static %}
+{% load feature_tags %}
+
+{% block content %}
+<div class="container-fluid py-2 unified-list-screen" data-ajax-list-wrap data-ajax-url="{% url 'khataapp:transaction_list' %}" data-export-scope>
+  <div class="unified-list-card">
+    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Transactions List</h3>
+        <div class="unified-subtitle">Filterable ledger entries</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        {% if erp_can_edit %}
+          <a href="{% url 'khataapp:add_transaction' %}" class="btn unified-btn-primary">Add Transaction</a>
+          <a href="{% url 'khataapp:transaction_bulk_upload' %}" class="btn unified-btn-outline">Bulk Upload</a>
+          {% feature_allowed 'automation.bank_import' as bank_import_allowed %}
+          {% if bank_import_allowed %}
+            <a href="{% url 'bank_import:import' %}" class="btn unified-btn-outline">Import Bank Statement</a>
+          {% else %}
+            <a href="{% url 'billing:upgrade_plan' %}" class="btn unified-btn-outline locked-feature" data-upgrade-url="{% url 'billing:upgrade_plan' %}" title="Upgrade to unlock">Import Bank Statement</a>
+          {% endif %}
+        {% endif %}
+        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#txnTable" data-export-name="transactions">Print</button>
+        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#txnTable" data-export-name="transactions">CSV</button>
+        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#txnTable">PDF</button>
+      </div>
+    </div>
+
+    <div class="unified-list-body">
+      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="unified-label" for="txnQ">Search</label>
+          <input id="txnQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search party/notes/amount">
+        </div>
+        <div style="min-width:160px;">
+          <label class="unified-label" for="txnType">Type</label>
+          <select id="txnType" name="type" class="form-select">
+            <option value="">All</option>
+            <option value="credit" {% if type == 'credit' %}selected{% endif %}>Credit</option>
+            <option value="debit" {% if type == 'debit' %}selected{% endif %}>Debit</option>
+          </select>
+        </div>
+        <div style="min-width:160px;">
+          <label class="unified-label" for="txnMode">Mode</label>
+          <select id="txnMode" name="mode" class="form-select">
+            <option value="">All</option>
+            <option value="cash" {% if mode == 'cash' %}selected{% endif %}>Cash</option>
+            <option value="upi" {% if mode == 'upi' %}selected{% endif %}>UPI</option>
+            <option value="online" {% if mode == 'online' %}selected{% endif %}>Online</option>
+            <option value="bank" {% if mode == 'bank' %}selected{% endif %}>Bank</option>
+            <option value="cheque" {% if mode == 'cheque' %}selected{% endif %}>Cheque</option>
+          </select>
+        </div>
+        <div style="min-width:160px;">
+          <label class="unified-label" for="fromDate">From</label>
+          <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
+        </div>
+        <div style="min-width:160px;">
+          <label class="unified-label" for="toDate">To</label>
+          <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn unified-btn-primary">Apply</button>
+          <button type="button" class="btn unified-btn-outline" data-ajax-reset>Reset</button>
+        </div>
+      </form>
+
+      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">Loading…</div>
+
+      <div class="unified-table-wrap">
+        <table class="table unified-table" id="txnTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Party</th>
+              <th>Status</th>
+              <th>Type</th>
+              <th>Mode</th>
+              <th class="text-end">Amount</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody data-ajax-tbody>
+            {% include "khataapp/partials/transaction_list_rows.html" %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end mt-2" data-ajax-pagination>
+        {% include "core/includes/ajax_pagination.html" with page_obj=page_obj %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

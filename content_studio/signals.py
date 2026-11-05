@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import logging
 
@@ -7,6 +7,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from .models import DesignProject, DesignVersion
+from .services import build_design_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ def _ensure_initial_version(sender, instance: DesignProject, created: bool, **kw
     DesignVersion.objects.create(
         project=instance,
         version_number="v1",
-        snapshot=instance.metadata or {},
+        snapshot=build_design_snapshot(instance),
         note="Initial version",
         created_by=instance.owner,
     )

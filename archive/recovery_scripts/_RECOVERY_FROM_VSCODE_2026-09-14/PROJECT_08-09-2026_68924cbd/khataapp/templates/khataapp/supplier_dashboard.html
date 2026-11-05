@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Supplier Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="card-title mb-0">Supplier Purchase & Due Management</h4>
+                        <a href="{% url 'khataapp:add_supplier_payment' %}" class="btn btn-success">Add Payment</a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Summary Cards -->
+                    <div class="row mb-4">
+                        <div class="col-md-3">
+                            <div class="card bg-primary text-white">
+                                <div class="card-body text-center">
+                                    <h5>{{ summary.total_purchase|floatformat:2 }}</h5>
+                                    <small>Total Purchased</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-success text-white">
+                                <div class="card-body text-center">
+                                    <h5>{{ summary.total_paid|floatformat:2 }}</h5>
+                                    <small>Total Paid</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-warning text-white">
+                                <div class="card-body text-center">
+                                    <h5>{{ summary.total_outstanding|floatformat:2 }}</h5>
+                                    <small>Outstanding Amount</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-info text-white">
+                                <div class="card-body text-center">
+                                    <h5>{{ summary.suppliers_with_dues }}</h5>
+                                    <small>Suppliers with Dues</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Alerts Section -->
+                    {% if alerts %}
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5>Payment Alerts</h5>
+                            {% for alert in alerts %}
+                            <div class="alert alert-{% if alert.type == 'overdue' %}danger{% elif alert.type == 'due_soon' or alert.type == 'due_very_soon' %}warning{% else %}info{% endif %}">
+                                <strong>{{ alert.supplier }}</strong> - {{ alert.amount|floatformat:2 }}
+                                {% if alert.days_overdue %}
+                                <span class="badge bg-danger">{{ alert.days_overdue }} days overdue</span>
+                                {% elif alert.days_remaining %}
+                                <span class="badge bg-warning">Due in {{ alert.days_remaining }} days</span>
+                                {% endif %}
+                                <br>
+                                <small>Invoice: {{ alert.invoice_number|default:"N/A" }} | Due: {{ alert.due_date|date }}</small>
+                                <a href="{% url 'khataapp:add_supplier_payment' %}?order={{ alert.order_id }}" class="btn btn-sm btn-primary float-end">Pay Now</a>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Suppliers Table -->
+                    <div class="row">
+                        <div class="col-12">
+                            <h5>Supplier Summary</h5>
+                            <div class="table-responsive">
+                                <table class="table table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Supplier Name</th>
+                                            <th>Credit Period</th>
+                                            <th>Total Purchased</th>
+                                            <th>Total Paid</th>
+                                            <th>Outstanding</th>
+                                            <th>Next Due Date</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for supplier in suppliers %}
+                                        <tr>
+                                            <td>{{ supplier.name }}</td>
+                                            <td>{{ supplier.credit_period }} days</td>
+                                            <td>{{ supplier.total_purchase|floatformat:2 }}</td>
+                                            <td>{{ supplier.total_paid|floatformat:2 }}</td>
+                                            <td>{{ supplier.outstanding_amount|floatformat:2 }}</td>
+                                            <td>
+                                                {% if supplier.next_due_date %}
+                                                {{ supplier.next_due_date|date }}
+                                                {% else %}
+                                                N/A
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge {% if supplier.status == 'green' %}bg-success{% elif supplier.status == 'yellow' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                                                    {% if supplier.status == 'green' %}Good{% elif supplier.status == 'yellow' %}Due Soon{% else %}Overdue{% endif %}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <a href="{% url 'khataapp:supplier_detail' supplier.id %}" class="btn btn-sm btn-primary">View Details</a>
+                                                <a href="{% url 'khataapp:add_supplier_payment' %}?supplier={{ supplier.id }}" class="btn btn-sm btn-success">Add Payment</a>
+                                            </td>
+                                        </tr>
+                                        {% empty %}
+                                        <tr>
+                                            <td colspan="8" class="text-center">No suppliers found</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

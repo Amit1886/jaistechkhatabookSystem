@@ -73,18 +73,10 @@ function BillingModule({ invoices, orders }) {
   );
 }
 
+import CRM360Page from "../../pages/crm/CRM360Page";
 function CRMModule({ customers }) {
-  const leads = customers.filter((customer) => customer.type === "customer");
-  return (
-    <div className="module-grid">
-      <DynamicTable title="Customers" rows={customers} />
-      <ERPCard title="Leads And Followups">
-        <div className="feed-list">
-          {leads.map((lead) => <p key={lead.id}><strong>{lead.name}</strong><span>{lead.mobile} | Grade {lead.grade} | Score {lead.credit_score}</span></p>)}
-        </div>
-      </ERPCard>
-    </div>
-  );
+  if (customers.length > 0 && customers[0].id) return <CRM360Page customerId={customers[0].id} />;
+  return <DynamicTable title="Customers" rows={customers} />;
 }
 
 function InventoryModule({ products }) {

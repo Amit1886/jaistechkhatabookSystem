@@ -110,3 +110,39 @@ class LedgerEntryBalanceRecalcTests(TestCase):
         # Running = +100 - 40
         self.assertEqual(e1.balance, Decimal("100.00"))
         self.assertEqual(e2.balance, Decimal("60.00"))
+
+
+class DashboardSmartCardTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            email="owner@example.com",
+            password="pass12345",
+            username="owner",
+            mobile="9000000100",
+        )
+
+    def test_dashboard_renders_smart_card(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        # Core smart card structure
+        self.assertContains(resp, "smartInfoCenter")
+        self.assertContains(resp, "smartGreeting")
+        self.assertContains(resp, "smartClockTime")
+        self.assertContains(resp, "smartClockDay")
+        self.assertContains(resp, "smartClockDate")
+        self.assertContains(resp, "smart-mini-bar")
+        self.assertContains(resp, "smart-mini-weather")
+        self.assertContains(resp, "smart-mini-calendar")
+        self.assertContains(resp, "smart-mini-leave")
+        self.assertContains(resp, "smart-mini-notify")
+        self.assertContains(resp, "smartExpandToggle")
+        # Timezone is projected to the client
+        self.assertContains(resp, "data-project-timezone=")
+
+    def test_dashboard_context_has_project_timezone(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["project_timezone"], "Asia/Kolkata")

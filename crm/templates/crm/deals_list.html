@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Deals{% endblock %}
+{% block content %}
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+</style>
+<div class="crm-page py-4">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Deals</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-briefcase me-2 crm-primary"></i>CRM Deals</h1>
+      <p class="text-muted small mb-0">{{ deals|length }} deal{{ deals|length|pluralize:"s" }} found</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'crm:deals_kanban' %}" class="btn btn-purple btn-sm"><i class="bi bi-columns-gap me-1"></i>Kanban</a>
+      <a href="{% url 'crm:pipeline_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-diagram-3 me-1"></i>Pipelines</a>
+    </div>
+  </div>
+
+  <div class="card crm-metric-card mb-3">
+    <div class="card-body">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold text-muted">Search</label>
+          <input type="text" name="q" class="form-control form-control-sm" placeholder="Deal title..." value="{{ q }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold text-muted">Pipeline</label>
+          <select name="pipeline" class="form-select form-select-sm">
+            <option value="">All Pipelines</option>
+            {% for p in pipelines %}
+            <option value="{{ p.pk }}" {% if pipeline_id|default:"" == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold text-muted">Status</label>
+          <select name="won" class="form-select form-select-sm">
+            <option value="">All</option>
+            <option value="1" {% if won == "1" %}selected{% endif %}>Won</option>
+            <option value="0" {% if won == "0" %}selected{% endif %}>Active</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-purple btn-sm w-100">Apply</button>
+        </div>
+        {% if q or pipeline_id or won %}
+        <div class="col-md-2">
+          <a href="{% url 'crm:deals_list' %}" class="btn btn-outline-secondary btn-sm w-100">Clear</a>
+        </div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="card crm-metric-card">
+    <div class="card-body p-0">
+      {% if deals %}
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Deal</th>
+                <th>Pipeline</th>
+                <th>Stage</th>
+                <th>Customer</th>
+                <th class="text-end">Value</th>
+                <th>Close Date</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for deal in deals %}
+              <tr>
+                <td class="fw-semibold">{{ deal.title }}</td>
+                <td class="small">{{ deal.pipeline.name|default:"—" }}</td>
+                <td>
+                  <span class="badge crm-badge" style="background-color:rgba(139,92,246,.1);color:#8b5cf6;">{{ deal.stage.name|default:"—" }}</span>
+                </td>
+                <td>
+                  <a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="small text-decoration-none">
+                    {{ deal.customer.user.get_full_name|default:deal.customer.user.username }}
+                  </a>
+                </td>
+                <td class="text-end small deal-value">₹{{ deal.value|floatformat:0 }}</td>
+                <td class="small text-muted">{{ deal.expected_close_date|date:"M d, Y"|default:"—" }}</td>
+                <td>
+                  {% if deal.is_won %}
+                    <span class="badge crm-badge bg-success bg-opacity-10 text-success">Won</span>
+                  {% elif deal.is_lost %}
+                    <span class="badge crm-badge bg-danger bg-opacity-10 text-danger">Lost</span>
+                  {% else %}
+                    <span class="badge crm-badge bg-secondary bg-opacity-10">Active</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="btn btn-outline-primary btn-sm" title="View Customer">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-5 text-center text-muted">
+          <i class="bi bi-briefcase fs-1 mb-2 d-block"></i>
+          <div class="fw-semibold mb-1">No deals found</div>
+          <p class="small mb-0">Try adjusting your search or filter criteria.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

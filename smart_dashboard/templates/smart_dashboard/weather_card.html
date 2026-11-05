@@ -1,0 +1,146 @@
+{% load static %}
+{% load weather_tags %}
+<div class="smart-mini-weather-card" id="smartWeatherCard" aria-label="Weather" data-weather="{{ weather|default:'{}'|safe }}">
+  <div class="smart-mini-weather-head">
+    <i class="bi bi-cloud" id="smartWeatherIcon"></i>
+    <span class="smart-weather-temp" id="smartWeatherTemp">--°C</span>
+  </div>
+  <div class="smart-mini-weather-body">
+    <div class="smart-mini-weather-location" id="smartWeatherLocation">--</div>
+    <div class="smart-mini-weather-condition" id="smartWeatherCondition">--</div>
+    <div class="smart-mini-weather-details">
+      <span id="smartWeatherHumidity">--</span>
+      <span id="smartWeatherWind">--</span>
+    </div>
+    <div class="smart-mini-weather-updated" id="smartWeatherUpdated">--</div>
+  </div>
+</div>
+
+<style>
+  .smart-mini-weather-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 140px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+  }
+
+  body.dark .smart-mini-weather-card {
+    background: rgba(15, 23, 42, 0.85);
+    border-color: rgba(71, 85, 105, 0.4);
+  }
+
+  .smart-mini-weather-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .smart-mini-weather-head i {
+    font-size: 22px;
+    color: #0f766e;
+  }
+
+  body.dark .smart-mini-weather-head i {
+    color: #22c55e;
+  }
+
+  .smart-weather-temp {
+    font-size: 20px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  body.dark .smart-weather-temp {
+    color: #e5e7eb;
+  }
+
+  .smart-mini-weather-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .smart-mini-weather-location {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+  }
+
+  body.dark .smart-mini-weather-location {
+    color: #cbd5e1;
+  }
+
+  .smart-mini-weather-condition {
+    font-size: 11px;
+    color: #64748b;
+    text-transform: capitalize;
+  }
+
+  .smart-mini-weather-details {
+    display: flex;
+    gap: 10px;
+    font-size: 10px;
+    color: #94a3b4;
+  }
+
+  .smart-mini-weather-updated {
+    font-size: 9px;
+    color: #94a3b4;
+  }
+</style>
+
+<script>
+  (function initWeatherCard() {
+    var card = document.getElementById('smartWeatherCard');
+    if (!card) return;
+
+    var iconEl = document.getElementById('smartWeatherIcon');
+    var tempEl = document.getElementById('smartWeatherTemp');
+    var locationEl = document.getElementById('smartWeatherLocation');
+    var conditionEl = document.getElementById('smartWeatherCondition');
+    var humidityEl = document.getElementById('smartWeatherHumidity');
+    var windEl = document.getElementById('smartWeatherWind');
+    var updatedEl = document.getElementById('smartWeatherUpdated');
+
+    function render(payload) {
+      if (!payload || !payload.available || !payload.weather) {
+        if (iconEl) iconEl.className = 'bi bi-cloud';
+        if (tempEl) tempEl.textContent = '--°C';
+        if (locationEl) locationEl.textContent = 'Weather unavailable';
+        if (conditionEl) conditionEl.textContent = 'Weather unavailable';
+        if (humidityEl) humidityEl.textContent = '--';
+        if (windEl) windEl.textContent = '--';
+        if (updatedEl) updatedEl.textContent = '--';
+        return;
+      }
+      var w = payload.weather;
+      if (iconEl) iconEl.className = w.icon || 'bi bi-cloud';
+      if (tempEl) tempEl.textContent = (typeof w.temperature === 'number' ? Math.round(w.temperature) : '--') + '°C';
+      if (locationEl) locationEl.textContent = w.location || '--';
+      if (conditionEl) conditionEl.textContent = w.condition || '--';
+      if (humidityEl) humidityEl.textContent = (w.humidity !== undefined ? w.humidity + '%' : '--');
+      if (windEl) windEl.textContent = (w.wind_speed !== undefined ? w.wind_speed + ' km/h' : '--');
+      if (updatedEl && w.last_updated) {
+        try {
+          var d = new Date(w.last_updated);
+          updatedEl.textContent = d.toLocaleTimeString();
+        } catch (e) {
+          updatedEl.textContent = '--';
+        }
+      }
+    }
+
+    // Initial render from server-provided data (cached, no fake data).
+    try {
+      var raw = card.getAttribute('data-weather');
+      render(raw ? JSON.parse(raw) : null);
+    } catch (e) {
+      render(null);
+    }
+  })();
+</script>

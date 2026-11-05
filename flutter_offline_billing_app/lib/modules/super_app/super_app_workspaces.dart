@@ -174,9 +174,10 @@ class _PosWorkspaceState extends State<PosWorkspace> {
                 ],
               ),
             );
-            if (compact)
+            if (compact) {
               return Column(
                   children: [catalog, const SizedBox(height: 14), cart]);
+            }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -308,9 +309,10 @@ class _SelfCheckoutWorkspaceState extends State<SelfCheckoutWorkspace> {
                 ],
               ),
             );
-            if (compact)
+            if (compact) {
               return Column(
                   children: [welcome, const SizedBox(height: 14), cart]);
+            }
             return Row(children: [
               Expanded(child: welcome),
               const SizedBox(width: 14),
@@ -352,7 +354,7 @@ class _AccountingWorkspaceState extends State<AccountingWorkspace> {
                 onTap: () => _toast('Profit and loss PDF generated')),
           ],
         ),
-        _MetricGrid(metrics: const [
+        const _MetricGrid(metrics: [
           _MetricData('Total Income', 'Rs 12,45,320', '+16.2%',
               Icons.trending_up, Color(0xFF22C55E)),
           _MetricData('Expenses', 'Rs 8,25,100', '-3.1%', Icons.trending_down,
@@ -383,7 +385,7 @@ class _AccountingWorkspaceState extends State<AccountingWorkspace> {
                 ],
               ),
             );
-            final reports = _GlassPanel(
+            const reports = _GlassPanel(
               title: 'Financial Reports',
               child: Column(
                 children: [
@@ -398,9 +400,10 @@ class _AccountingWorkspaceState extends State<AccountingWorkspace> {
                 ],
               ),
             );
-            if (compact)
+            if (compact) {
               return Column(
                   children: [journal, const SizedBox(height: 14), reports]);
+            }
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(flex: 7, child: journal),
               const SizedBox(width: 14),
@@ -522,9 +525,9 @@ class _CrmWorkspaceState extends State<CrmWorkspace> {
           const _MetricData('Revenue', 'Rs 25,43,210', '+8%', Icons.payments,
               Color(0xFF6366F1)),
         ]),
-        _Kanban(
-            columns: const ['New', 'Contacted', 'Qualified', 'Won'],
-            accent: const Color(0xFF22C55E)),
+        const _Kanban(
+            columns: ['New', 'Contacted', 'Qualified', 'Won'],
+            accent: Color(0xFF22C55E)),
       ],
     );
   }
@@ -587,7 +590,7 @@ class _EcommerceWorkspaceState extends State<EcommerceWorkspace> {
                 ],
               ),
             );
-            final order = _GlassPanel(
+            const order = _GlassPanel(
               title: 'Live Orders',
               child: Column(
                 children: [
@@ -602,9 +605,10 @@ class _EcommerceWorkspaceState extends State<EcommerceWorkspace> {
                 ],
               ),
             );
-            if (compact)
+            if (compact) {
               return Column(
                   children: [store, const SizedBox(height: 14), order]);
+            }
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(flex: 7, child: store),
               const SizedBox(width: 14),
@@ -632,9 +636,9 @@ class ProcurementWorkspace extends StatelessWidget {
           subtitle:
               'Supplier quotes, purchase orders, invoices, payments, vendor portal and stock receipts.',
         ),
-        _Kanban(
-            columns: const ['Requests', 'Quotes', 'POs', 'Receipts'],
-            accent: const Color(0xFFF59E0B)),
+        const _Kanban(
+            columns: ['Requests', 'Quotes', 'POs', 'Receipts'],
+            accent: Color(0xFFF59E0B)),
         const _GlassPanel(
           title: 'Supplier Price Comparison',
           child: _EnterpriseTable(
@@ -665,7 +669,7 @@ class HrmWorkspace extends StatelessWidget {
             title: 'HRM Workforce',
             subtitle:
                 'Attendance, payroll, roles, permissions, shifts, leave and employee tasks.'),
-        _MetricGrid(metrics: const [
+        const _MetricGrid(metrics: [
           _MetricData('Employees', '86', '+4', Icons.badge, Color(0xFFF472B6)),
           _MetricData(
               'Present', '72', 'live', Icons.how_to_reg, Color(0xFF22C55E)),
@@ -674,9 +678,9 @@ class HrmWorkspace extends StatelessWidget {
           _MetricData('Leave Requests', '9', 'review', Icons.event_busy,
               Color(0xFFF59E0B)),
         ]),
-        _Kanban(
-            columns: const ['Attendance', 'Payroll', 'Hiring', 'Tasks'],
-            accent: const Color(0xFFF472B6)),
+        const _Kanban(
+            columns: ['Attendance', 'Payroll', 'Hiring', 'Tasks'],
+            accent: Color(0xFFF472B6)),
       ],
     );
   }
@@ -709,9 +713,9 @@ class ReportsWorkspace extends StatelessWidget {
         ),
         LayoutBuilder(builder: (context, constraints) {
           final compact = constraints.maxWidth < 980;
-          final chart = const _GlassPanel(
+          const chart = _GlassPanel(
               title: 'Sales By Category', child: _DonutChart());
-          final table = const _GlassPanel(
+          const table = _GlassPanel(
             title: 'Top Reports',
             child: _EnterpriseTable(
               columns: ['Report', 'Period', 'Status', 'Export'],
@@ -723,8 +727,9 @@ class ReportsWorkspace extends StatelessWidget {
               ],
             ),
           );
-          if (compact)
+          if (compact) {
             return Column(children: [chart, const SizedBox(height: 14), table]);
+          }
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(flex: 4, child: chart),
             const SizedBox(width: 14),
@@ -822,20 +827,21 @@ class _AdminBuilderWorkspaceState extends State<AdminBuilderWorkspace> {
                     subtitle: const Text(
                         'Enable leads, followups and customer notes'),
                   ),
-                  _ReportTile(
+                  const _ReportTile(
                       'Theme Builder',
                       'Brand color, radius, density and dark/light mode',
                       Icons.palette),
-                  _ReportTile(
+                  const _ReportTile(
                       'Role Manager',
                       'RBAC permissions and store access',
                       Icons.admin_panel_settings),
                 ],
               ),
             );
-            if (compact)
+            if (compact) {
               return Column(
                   children: [builder, const SizedBox(height: 14), toggles]);
+            }
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(flex: 7, child: builder),
               const SizedBox(width: 14),
@@ -1491,13 +1497,13 @@ class _DonutChart extends StatelessWidget {
           centerSpaceRadius: 58,
           sections: [
             PieChartSectionData(
-                value: 45, color: Color(0xFF6366F1), title: '45%'),
+                value: 45, color: const Color(0xFF6366F1), title: '45%'),
             PieChartSectionData(
-                value: 25, color: Color(0xFF38BDF8), title: '25%'),
+                value: 25, color: const Color(0xFF38BDF8), title: '25%'),
             PieChartSectionData(
-                value: 20, color: Color(0xFFF59E0B), title: '20%'),
+                value: 20, color: const Color(0xFFF59E0B), title: '20%'),
             PieChartSectionData(
-                value: 10, color: Color(0xFF22C55E), title: '10%'),
+                value: 10, color: const Color(0xFF22C55E), title: '10%'),
           ],
         ),
       ),

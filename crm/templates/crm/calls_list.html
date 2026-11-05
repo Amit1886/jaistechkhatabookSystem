@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Call Logs{% endblock %}
+{% block content %}
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+</style>
+<div class="crm-page py-4">
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Calls</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-telephone me-2 crm-primary"></i>CRM Call Logs</h1>
+      <p class="text-muted small mb-0">{{ calls|length }} call log{{ calls|length|pluralize:"s" }} found</p>
+    </div>
+    <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back</a>
+  </div>
+
+  <div class="card crm-metric-card">
+    <div class="card-body p-0">
+      {% if calls %}
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Direction</th>
+                <th>Duration</th>
+                <th>Outcome</th>
+                <th>Agent</th>
+                <th class="text-end">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for call in calls %}
+                <tr>
+                  <td>
+                    <a href="{% url 'crm:customer_detail' call.customer.pk %}" class="fw-semibold text-decoration-none">
+                      {{ call.customer.user.get_full_name|default:call.customer.user.username }}
+                    </a>
+                  </td>
+                  <td>
+                    {% if call.direction == "outbound" %}
+                      <span class="badge crm-badge bg-primary bg-opacity-10 text-primary">Outbound</span>
+                    {% else %}
+                      <span class="badge crm-badge bg-info bg-opacity-10 text-info">Inbound</span>
+                    {% endif %}
+                  </td>
+                  <td class="small">{{ call.duration_seconds }}s</td>
+                  <td class="small">{{ call.outcome|default:"—" }}</td>
+                  <td class="small text-muted">{{ call.agent.get_full_name|default:call.agent.username|default:"—" }}</td>
+                  <td class="text-end small text-muted">{{ call.created_at|date:"M d, Y H:i" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-5 text-center text-muted">
+          <i class="bi bi-telephone fs-1 mb-2 d-block"></i>
+          <div class="fw-semibold mb-1">No call logs found</div>
+          <p class="small mb-0">No call logs have been recorded yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

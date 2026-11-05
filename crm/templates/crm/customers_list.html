@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Customers{% endblock %}
+{% block content %}
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+</style>
+<div class="crm-page py-4">
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Customers</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-people me-2 crm-primary"></i>CRM Customers</h1>
+      <p class="text-muted small mb-0">{{ customers|length }} customer{{ customers|length|pluralize:"s" }} found</p>
+    </div>
+    <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Dashboard</a>
+  </div>
+
+  <!-- Filters -->
+  <div class="card crm-metric-card mb-3">
+    <div class="card-body">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Search</label>
+          <input type="text" name="q" class="form-control form-control-sm" placeholder="Name, username, email..." value="{{ q }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold text-muted">Lifecycle Stage</label>
+          <select name="stage" class="form-select form-select-sm">
+            <option value="">All Stages</option>
+            <option value="lead" {% if stage == "lead" %}selected{% endif %}>Lead</option>
+            <option value="active" {% if stage == "active" %}selected{% endif %}>Active</option>
+            <option value="customer" {% if stage == "customer" %}selected{% endif %}>Customer</option>
+            <option value="churned" {% if stage == "churned" %}selected{% endif %}>Churned</option>
+            <option value="suspended" {% if stage == "suspended" %}selected{% endif %}>Suspended</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-purple btn-sm w-100">Apply</button>
+        </div>
+        {% if q or stage %}
+        <div class="col-md-2">
+          <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm w-100">Clear All</a>
+        </div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card crm-metric-card">
+    <div class="card-body p-0">
+      {% if customers %}
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Company</th>
+                <th>Stage</th>
+                <th>Last Contacted</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for customer in customers %}
+                <tr>
+                  <td>
+                    <a href="{% url 'crm:customer_detail' customer.pk %}" class="fw-semibold text-decoration-none">
+                      {{ customer.user.get_full_name|default:customer.user.username }}
+                    </a>
+                  </td>
+                  <td class="small text-muted">{{ customer.user.email|default:"—" }}</td>
+                  <td class="small">{{ customer.company.name|default:"—" }}</td>
+                  <td>
+                    {% if customer.lifecycle_stage %}
+                      <span class="badge crm-badge bg-info bg-opacity-10 text-info">{{ customer.lifecycle_stage }}</span>
+                    {% else %}
+                      <span class="badge crm-badge bg-secondary bg-opacity-10">—</span>
+                    {% endif %}
+                  </td>
+                  <td class="small text-muted">{{ customer.last_contacted_at|date:"M d, Y H:i"|default:"Never" }}</td>
+                  <td class="text-end">
+                    <div class="d-flex gap-1 justify-content-end">
+                      <a href="{% url 'crm:customer_detail' customer.pk %}" class="btn btn-outline-primary btn-sm" title="View 360°">
+                        <i class="bi bi-eye"></i>
+                      </a>
+                      {% if customer.user.email %}
+                        <a href="mailto:{{ customer.user.email }}" class="btn btn-outline-secondary btn-sm" title="Email">
+                          <i class="bi bi-envelope"></i>
+                        </a>
+                      {% endif %}
+                      {% if customer.user.mobile %}
+                        <a href="tel:+91{{ customer.user.mobile }}" class="btn btn-outline-secondary btn-sm" title="Call">
+                          <i class="bi bi-telephone"></i>
+                        </a>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-5 text-center text-muted">
+          <i class="bi bi-people-fill fs-1 mb-2 d-block"></i>
+          <div class="fw-semibold mb-1">No customers found</div>
+          <p class="small mb-0">Try adjusting your search or filter criteria.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

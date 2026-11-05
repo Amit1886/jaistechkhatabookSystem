@@ -6,3 +6,7 @@ class CrmConfig(AppConfig):
     name = "crm"
     verbose_name = "CRM"
 
+    def ready(self):
+        # The workflow is a services package rather than a separately installed app.
+        # Importing here guarantees Deal conversion/stage signals are registered.
+        from crm_workflow import signals  # noqa: F401

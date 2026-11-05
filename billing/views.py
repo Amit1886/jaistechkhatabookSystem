@@ -1237,7 +1237,7 @@ def commerce_dashboard(request):
         "stocks": Stock.objects.all(),
         "chats": chats_qs,
         "threads": threads_qs,
-        "notifications": Notification.objects.filter(user=user),
+        "notifications": Notification.objects.filter(recipient=user),
         "portals": PartyPortal.objects.all(),
     }
 

@@ -1,34 +1,7 @@
 {% extends "content_studio/base.html" %}
-{% block title %}Create Template{% endblock %}
-{% block header_title %}Create Template{% endblock %}
-{% block content %}
-<div class="container-fluid py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header">New Template</div>
-                <form method="post" class="card-body">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label">Title</label>
-                        <input type="text" name="title" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Category</label>
-                        <input type="text" name="category" class="form-control" list="catList" value="social">
-                        <datalist id="catList">
-                            <option value="social"><option value="poster"><option value="banner">
-                            <option value="flyer"><option value="instagram"><option value="story">
-                            <option value="youtube"><option value="menu"><option value="business">
-                        </datalist>
-                    </div>
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{% url 'content_studio:template_list' %}" class="btn btn-light">Cancel</a>
-                        <button type="submit" class="btn btn-primary">Create</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+{% block title %}Create template{% endblock %}
+{% block header_title %}Create template{% endblock %}
+{% block studio_content %}
+<div class="container-fluid py-4"><div class="row justify-content-center"><div class="col-xl-9"><div class="card shadow-sm border-0"><div class="card-body p-4 p-md-5"><div class="d-flex align-items-start gap-3 mb-4"><span class="rounded-circle bg-primary-subtle text-primary p-3"><i class="bi bi-collection fs-4"></i></span><div><h2 class="h4 mb-1">Create an editable template</h2><p class="text-muted mb-0">Store structured scene JSON so every template opens in the editor—not as a flat image.</p></div></div>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}<div class="row g-3"><div class="col-md-6"><label class="form-label fw-semibold">Template name</label><input type="text" name="title" class="form-control" value="{{ values.title }}" required maxlength="200"></div><div class="col-md-6"><label class="form-label fw-semibold">Category</label><input type="text" name="category" class="form-control" value="{{ values.category|default:'Instagram Post' }}" list="category-list" maxlength="100"><datalist id="category-list">{% for category in values.categories %}<option value="{{ category }}">{% endfor %}</datalist></div><div class="col-md-4"><label class="form-label fw-semibold">Width</label><input type="number" min="64" max="10000" name="width" value="{{ values.width|default:1080 }}" class="form-control" required></div><div class="col-md-4"><label class="form-label fw-semibold">Height</label><input type="number" min="64" max="10000" name="height" value="{{ values.height|default:1080 }}" class="form-control" required></div><div class="col-md-4"><label class="form-label fw-semibold">Language</label><input type="text" name="language" maxlength="16" value="{{ values.language|default:'en' }}" class="form-control" placeholder="en, hi"></div><div class="col-md-6"><label class="form-label fw-semibold">Subcategory</label><input type="text" name="subcategory" maxlength="100" value="{{ values.subcategory }}" class="form-control" placeholder="Sale, food, coaching…"></div><div class="col-md-6"><label class="form-label fw-semibold">Industry</label><input type="text" name="industry" maxlength="100" value="{{ values.industry }}" class="form-control" placeholder="Retail, restaurant, real estate…"></div><div class="col-12"><label class="form-label fw-semibold">Tags</label><input type="text" name="tags" value="{{ values.tags }}" class="form-control" placeholder="festival, offer, hindi (comma separated)"></div><div class="col-12"><label class="form-label fw-semibold">Thumbnail</label><input type="file" name="thumbnail" class="form-control" accept="image/*" required><div class="form-text">Real preview image, maximum 10 MB.</div></div><div class="col-12"><label class="form-label fw-semibold">Scene configuration</label><textarea name="config" class="form-control font-monospace" rows="10" required placeholder='{"scene":{"width":1080,"height":1080,"background_color":"#FFFFFF","elements":[]}}'>{{ values.config }}</textarea><div class="form-text">Paste the JSON export from a design; elements, layers and text remain editable.</div></div>{% if request.user.is_superuser %}<div class="col-12 d-flex flex-wrap gap-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="is_public"><span class="form-check-label">Public library</span></label><label class="form-check"><input class="form-check-input" type="checkbox" name="is_premium"><span class="form-check-label">Premium</span></label><label class="form-check"><input class="form-check-input" type="checkbox" name="is_recommended"><span class="form-check-label">Recommended</span></label></div>{% endif %}</div><div class="d-flex justify-content-end gap-2 mt-4"><a href="{% url 'content_studio:template_list' %}" class="btn btn-light">Cancel</a><button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Create template</button></div></form></div></div></div></div></div>
 {% endblock %}
