@@ -1,7 +1,8 @@
 # full path: ~/myproject/khatapro/billing/urls.py
 
-from django.urls import path
+from django.urls import path, include
 from . import views
+from wallet import dashboard_views as wallet_dashboard_views
 
 app_name = "billing"
 
@@ -30,6 +31,16 @@ urlpatterns = [
     # Admin feature matrix
     path("admin/feature-matrix/", views.feature_matrix, name="feature_matrix"),
     path("admin/feature-matrix/save/", views.feature_matrix_save, name="feature_matrix_save"),
+
+    # Central Wallet (Step 27)
+    path("wallet/", include([
+        path("", wallet_dashboard_views.central_wallet_dashboard, name="wallet_dashboard"),
+        path("recharge/checkout/", wallet_dashboard_views.wallet_recharge_checkout, name="wallet_recharge_checkout"),
+        path("recharge/confirm/", wallet_dashboard_views.wallet_recharge_confirm, name="wallet_recharge_confirm"),
+        path("recharge/webhook/razorpay/", wallet_dashboard_views.wallet_recharge_webhook, name="wallet_recharge_webhook"),
+        path("settings/update/", wallet_dashboard_views.wallet_settings_update, name="wallet_settings_update"),
+        path("statement/export/", wallet_dashboard_views.wallet_statement_export, name="wallet_statement_export"),
+    ])),
 
 
 

@@ -1,0 +1,612 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Central Prepaid Wallet — Billentra Billing{% endblock %}
+
+{% block content %}
+<div class="ds-page">
+  <!-- Top Toolbar / Hero Header -->
+  <div class="ds-toolbar mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center w-100 gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-2 py-1">
+            <i class="bi bi-wallet2 me-1"></i>Prepaid Central Wallet
+          </span>
+          {% if reconciled %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+              <i class="bi bi-shield-check me-1"></i>Ledger Audited & Reconciled
+            </span>
+          {% else %}
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">
+              <i class="bi bi-exclamation-triangle me-1"></i>Reconciliation Pending
+            </span>
+          {% endif %}
+        </div>
+        <h2 class="h4 mb-0 fw-bold text-dark">Central Billing Wallet & Prepaid Services</h2>
+        <p class="text-muted small mb-0">Unified financial ledger powering SMS, WhatsApp, RCS, logistics, and AI services.</p>
+      </div>
+
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addMoneyModal">
+          <i class="bi bi-plus-circle me-1"></i>Add Money
+        </button>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'billing:wallet_statement_export' %}">
+          <i class="bi bi-download me-1"></i>Export Statement (CSV)
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'billing:plan_management' %}">
+          <i class="bi bi-box-seam me-1"></i>Plan Management
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <!-- KPI Metric Cards Grid -->
+  <div class="ds-metric-grid mb-4">
+    <!-- Card 1: Available Balance -->
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">Available Balance</span>
+        <span class="badge {% if wallet.is_low_balance %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+          <i class="bi bi-cash-stack"></i>
+        </span>
+      </div>
+      <div class="h3 fw-bold mb-0 {% if wallet.is_low_balance %}text-danger{% else %}text-success{% endif %}">
+        ₹{{ balance_data.balance_rupees|floatformat:2 }}
+      </div>
+      <div class="text-muted small mt-1">
+        {% if wallet.is_low_balance %}
+          <span class="text-danger fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>Low Balance Alert!</span>
+        {% else %}
+          <span>Currency: {{ wallet.currency }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Card 2: Total Recharged -->
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">Total Recharged</span>
+        <span class="badge bg-primary-subtle text-primary"><i class="bi bi-arrow-down-left"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0 text-dark">
+        ₹{{ balance_data.total_credited_paise|default:0|floatformat:2 }}
+      </div>
+      <div class="text-muted small mt-1">Prepaid payments settled</div>
+    </div>
+
+    <!-- Card 3: Total Service Usage -->
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">Service Usage</span>
+        <span class="badge bg-info-subtle text-info"><i class="bi bi-arrow-up-right"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0 text-dark">
+        ₹{{ usage_summary.total_debit_rupees|default:0|floatformat:2 }}
+      </div>
+      <div class="text-muted small mt-1">SMS, WhatsApp & APIs</div>
+    </div>
+
+    <!-- Card 4: Total Refunds -->
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">Total Refunds</span>
+        <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-arrow-counterclockwise"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0 text-dark">
+        ₹{{ balance_data.total_refunded_paise|default:0|floatformat:2 }}
+      </div>
+      <div class="text-muted small mt-1">
+        {% if pending_recharges_count > 0 %}
+          <span class="text-warning fw-semibold">{{ pending_recharges_count }} recharge pending</span>
+        {% else %}
+          0 pending recharges
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace Tabs & Navigation -->
+  <div class="ds-card mb-4">
+    <div class="card-header bg-white border-bottom p-0">
+      <ul class="nav nav-tabs card-header-tabs m-0 px-3" id="walletTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active py-3 fw-semibold" id="tx-tab" data-bs-toggle="tab" data-bs-target="#txPane" type="button" role="tab">
+            <i class="bi bi-clock-history me-1"></i>Transaction Ledger
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link py-3 fw-semibold" id="usage-tab" data-bs-toggle="tab" data-bs-target="#usagePane" type="button" role="tab">
+            <i class="bi bi-pie-chart me-1"></i>Service Usage Breakdown
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link py-3 fw-semibold" id="recharge-tab" data-bs-toggle="tab" data-bs-target="#rechargePane" type="button" role="tab">
+            <i class="bi bi-receipt me-1"></i>Recharge Orders & Receipts
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link py-3 fw-semibold" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settingsPane" type="button" role="tab">
+            <i class="bi bi-sliders me-1"></i>Wallet Settings & Caps
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card-body p-4">
+      <div class="tab-content" id="walletTabsContent">
+        <!-- ── TAB 1: TRANSACTION HISTORY ── -->
+        <div class="tab-pane fade show active" id="txPane" role="tabpanel">
+          <!-- Filters & Search Toolbar -->
+          <form method="get" class="row g-2 align-items-center mb-3">
+            <div class="col-md-4">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" class="form-control" placeholder="Search reference, description, tx id..." value="{{ q }}">
+              </div>
+            </div>
+            <div class="col-md-2">
+              <select name="entry_type" class="form-select form-select-sm">
+                <option value="">All Types</option>
+                {% for val, label in entry_choices %}
+                  <option value="{{ val }}" {% if entry_type == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <select name="service" class="form-select form-select-sm">
+                <option value="">All Services</option>
+                {% for val, label in service_choices %}
+                  <option value="{{ val }}" {% if service_code == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-2">
+              <select name="status" class="form-select form-select-sm">
+                <option value="">All Statuses</option>
+                {% for val, label in status_choices %}
+                  <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-1 d-flex gap-1">
+              <button type="submit" class="btn btn-outline-primary btn-sm flex-grow-1">Filter</button>
+              {% if q or entry_type or service_code or status_filter %}
+                <a href="{% url 'billing:wallet_dashboard' %}" class="btn btn-outline-secondary btn-sm" title="Clear"><i class="bi bi-x"></i></a>
+              {% endif %}
+            </div>
+          </form>
+
+          <!-- Transaction Table -->
+          <div class="ds-table-wrap">
+            <table class="table ds-table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th style="width: 80px;">Tx ID</th>
+                  <th style="width: 140px;">Timestamp</th>
+                  <th style="width: 110px;">Type</th>
+                  <th style="width: 130px;">Service</th>
+                  <th style="width: 120px;" class="text-end">Amount</th>
+                  <th style="width: 120px;" class="text-end">Balance After</th>
+                  <th style="width: 150px;">Reference</th>
+                  <th style="width: 100px;">Status</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for tx in transactions %}
+                  <tr>
+                    <td class="font-monospace text-muted small">#{{ tx.id }}</td>
+                    <td class="small text-muted">{{ tx.created_at|date:"d M Y, H:i" }}</td>
+                    <td>
+                      {% if tx.entry_type == 'credit' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                          <i class="bi bi-plus-lg me-1"></i>Credit
+                        </span>
+                      {% elif tx.entry_type == 'debit' %}
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                          <i class="bi bi-dash-lg me-1"></i>Debit
+                        </span>
+                      {% elif tx.entry_type == 'refund' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">
+                          <i class="bi bi-arrow-counterclockwise me-1"></i>Refund
+                        </span>
+                      {% elif tx.entry_type == 'reversal' %}
+                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                          <i class="bi bi-arrow-repeat me-1"></i>Reversal
+                        </span>
+                      {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary">{{ tx.entry_type|title }}</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <span class="badge bg-light text-dark border font-monospace small">
+                        {{ tx.get_service_code_display }}
+                      </span>
+                    </td>
+                    <td class="text-end fw-bold {% if tx.entry_type == 'credit' or tx.entry_type == 'refund' %}text-success{% else %}text-danger{% endif %}">
+                      {% if tx.entry_type == 'credit' or tx.entry_type == 'refund' %}+{% else %}-{% endif %}₹{{ tx.amount_paise|floatformat:2 }}
+                    </td>
+                    <td class="text-end font-monospace small text-dark">
+                      ₹{{ tx.balance_after_paise|floatformat:2 }}
+                    </td>
+                    <td class="font-monospace small text-muted" title="{{ tx.reference }}">
+                      {{ tx.reference|truncatechars:18|default:"-" }}
+                    </td>
+                    <td>
+                      {% if tx.status == 'completed' %}
+                        <span class="badge bg-success-subtle text-success">Completed</span>
+                      {% elif tx.status == 'reversed' %}
+                        <span class="badge bg-warning-subtle text-warning">Reversed</span>
+                      {% elif tx.status == 'failed' %}
+                        <span class="badge bg-danger-subtle text-danger">Failed</span>
+                      {% else %}
+                        <span class="badge bg-secondary">{{ tx.status }}</span>
+                      {% endif %}
+                    </td>
+                    <td class="small text-muted" style="max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ tx.description }}">
+                      {{ tx.description }}
+                    </td>
+                  </tr>
+                {% empty %}
+                  <tr>
+                    <td colspan="9" class="text-center py-4 text-muted">
+                      <i class="bi bi-journal-x display-6 d-block mb-2 text-secondary opacity-50"></i>
+                      No wallet transactions recorded yet.
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          {% if page_obj.has_other_pages %}
+            <div class="d-flex justify-content-between align-items-center mt-3">
+              <span class="small text-muted">
+                Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} transactions
+              </span>
+              <nav>
+                <ul class="pagination pagination-sm m-0">
+                  {% if page_obj.has_previous %}
+                    <li class="page-item">
+                      <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if entry_type %}&entry_type={{ entry_type }}{% endif %}{% if service_code %}&service={{ service_code }}{% endif %}">Previous</a>
+                    </li>
+                  {% endif %}
+                  <li class="page-item disabled">
+                    <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                  </li>
+                  {% if page_obj.has_next %}
+                    <li class="page-item">
+                      <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if entry_type %}&entry_type={{ entry_type }}{% endif %}{% if service_code %}&service={{ service_code }}{% endif %}">Next</a>
+                    </li>
+                  {% endif %}
+                </ul>
+              </nav>
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- ── TAB 2: SERVICE USAGE BREAKDOWN ── -->
+        <div class="tab-pane fade" id="usagePane" role="tabpanel">
+          <div class="row g-3">
+            {% for code, data in usage_summary.services.items %}
+              <div class="col-md-4">
+                <div class="p-3 rounded border bg-light h-100">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold text-dark">{{ data.label }}</span>
+                    <span class="badge bg-secondary-subtle text-secondary">{{ data.count }} calls</span>
+                  </div>
+                  <div class="h4 fw-bold mb-1 text-primary">₹{{ data.amount_rupees|floatformat:2 }}</div>
+                  <div class="small text-muted">Cumulative usage debits</div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- ── TAB 3: RECHARGE ORDERS & RECEIPTS ── -->
+        <div class="tab-pane fade" id="rechargePane" role="tabpanel">
+          <div class="ds-table-wrap">
+            <table class="table ds-table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Order Number</th>
+                  <th>Date</th>
+                  <th>Method</th>
+                  <th>Base Amount</th>
+                  <th>GST (18%)</th>
+                  <th>Total Charged</th>
+                  <th>Payment Ref</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in recharges %}
+                  <tr>
+                    <td class="font-monospace fw-semibold text-dark">{{ r.order_number }}</td>
+                    <td class="small text-muted">{{ r.created_at|date:"d M Y, H:i" }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ r.get_payment_method_display }}</span></td>
+                    <td class="font-monospace small">₹{{ r.base_amount_paise|floatformat:2 }}</td>
+                    <td class="font-monospace small text-muted">₹{{ r.tax_amount_paise|floatformat:2 }}</td>
+                    <td class="font-monospace fw-bold text-dark">₹{{ r.total_amount_rupees|floatformat:2 }}</td>
+                    <td class="font-monospace small text-muted">{{ r.gateway_payment_id|default:"-" }}</td>
+                    <td>
+                      {% if r.status == 'success' %}
+                        <span class="badge bg-success-subtle text-success">Settled</span>
+                      {% elif r.status == 'pending' %}
+                        <span class="badge bg-warning-subtle text-warning">Pending</span>
+                      {% else %}
+                        <span class="badge bg-danger-subtle text-danger">{{ r.status|title }}</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% empty %}
+                  <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">No recharge orders generated yet.</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ── TAB 4: SETTINGS & CAPS ── -->
+        <div class="tab-pane fade" id="settingsPane" role="tabpanel">
+          <div class="row justify-content-center">
+            <div class="col-lg-8">
+              <form method="post" action="{% url 'billing:wallet_settings_update' %}" class="ds-card p-4">
+                {% csrf_token %}
+                <h5 class="fw-bold text-dark mb-1">Prepaid Wallet Governance & Alerts</h5>
+                <p class="text-muted small mb-4">Set automated notifications to avoid service disruptions when credits run low.</p>
+
+                <div class="mb-3 form-check form-switch">
+                  <input type="checkbox" name="low_balance_alert_enabled" class="form-check-input" id="id_low_balance_alert" {% if wallet_settings.low_balance_alert_enabled %}checked{% endif %}>
+                  <label class="form-check-label fw-semibold text-dark" for="id_low_balance_alert">
+                    Enable Low Balance Alerts
+                  </label>
+                  <div class="small text-muted">Sends email or SMS alerts when your balance drops below the threshold.</div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold text-secondary">Low Balance Threshold (₹)</label>
+                    <input type="number" step="1" min="0" name="low_balance_threshold" class="form-control" value="{{ wallet_settings.low_balance_threshold_paise|floatformat:2 }}">
+                    <div class="form-text small">Recommended: ₹100.00</div>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold text-secondary">Monthly Spending Cap (₹)</label>
+                    <input type="number" step="1" min="0" name="monthly_spending_limit" class="form-control" value="{{ wallet_settings.monthly_spending_limit_paise|floatformat:2 }}">
+                    <div class="form-text small">0 for unlimited budget.</div>
+                  </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold text-secondary">Alert Notification Email</label>
+                    <input type="email" name="alert_email" class="form-control" value="{{ wallet_settings.alert_email|default:request.user.email }}">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold text-secondary">Alert Notification Mobile</label>
+                    <input type="text" name="alert_mobile" class="form-control" value="{{ wallet_settings.alert_mobile|default:request.user.mobile }}">
+                  </div>
+                </div>
+
+                <div class="p-3 mb-4 rounded bg-light border">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <div class="fw-semibold text-dark">Automated Recurring Top-Up</div>
+                      <div class="small text-muted">Requires active e-Mandate or saved card consent.</div>
+                    </div>
+                    <span class="badge bg-secondary-subtle text-secondary">Not Configured</span>
+                  </div>
+                </div>
+
+                <div class="d-flex justify-content-end">
+                  <button type="submit" class="btn btn-primary btn-sm px-4">
+                    <i class="bi bi-save me-1"></i>Save Settings
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── ADD MONEY / RECHARGE MODAL ── -->
+<div class="modal fade" id="addMoneyModal" tabindex="-1" aria-labelledby="addMoneyModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="addMoneyModalLabel">
+          <i class="bi bi-wallet-fill text-primary me-2"></i>Recharge Central Wallet
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="rechargeForm" method="post" action="{% url 'billing:wallet_recharge_confirm' %}">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold text-secondary">Select or Enter Amount (₹)</label>
+            <div class="input-group mb-2">
+              <span class="input-group-text bg-light fw-bold">₹</span>
+              <input type="number" id="rechargeAmount" name="amount" class="form-control form-control-lg fw-bold" value="500" min="10" step="10" required>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="200">+₹200</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="500">+₹500</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="1000">+₹1,000</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="2500">+₹2,500</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold text-secondary">Payment Method</label>
+            <div class="row g-2">
+              <div class="col-6">
+                <input type="radio" class="btn-check" name="payment_method" id="pay_upi" value="upi" checked>
+                <label class="btn btn-outline-primary btn-sm w-100 text-start p-2" for="pay_upi">
+                  <i class="bi bi-qr-code me-1"></i>UPI / Instant QR
+                </label>
+              </div>
+              <div class="col-6">
+                <input type="radio" class="btn-check" name="payment_method" id="pay_card" value="card">
+                <label class="btn btn-outline-primary btn-sm w-100 text-start p-2" for="pay_card">
+                  <i class="bi bi-credit-card me-1"></i>Debit / Credit Card
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 mb-2 rounded bg-light border small">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Recharge Base:</span>
+              <span class="fw-semibold" id="calcBase">₹500.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">GST Tax (18%):</span>
+              <span class="fw-semibold" id="calcTax">₹90.00</span>
+            </div>
+            <hr class="my-1">
+            <div class="d-flex justify-content-between fw-bold text-dark">
+              <span>Total Payable:</span>
+              <span class="text-primary" id="calcTotal">₹590.00</span>
+            </div>
+          </div>
+
+          <input type="hidden" name="order_number" id="orderNumberInput" value="">
+          <input type="hidden" name="razorpay_order_id" id="razorpayOrderIdInput" value="">
+          <input type="hidden" name="razorpay_payment_id" id="razorpayPaymentIdInput" value="">
+          <input type="hidden" name="razorpay_signature" id="razorpaySignatureInput" value="">
+        </div>
+        <div class="modal-footer bg-light border-0">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="initiateCheckoutBtn" class="btn btn-primary btn-sm px-4">
+            <i class="bi bi-shield-lock me-1"></i>Proceed to Pay
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+  (function () {
+    const amtInput = document.getElementById("rechargeAmount");
+    const calcBase = document.getElementById("calcBase");
+    const calcTax = document.getElementById("calcTax");
+    const calcTotal = document.getElementById("calcTotal");
+    const initBtn = document.getElementById("initiateCheckoutBtn");
+    const rechargeForm = document.getElementById("rechargeForm");
+    const orderInput = document.getElementById("orderNumberInput");
+    const rzpOrderInput = document.getElementById("razorpayOrderIdInput");
+    const rzpPaymentInput = document.getElementById("razorpayPaymentIdInput");
+    const rzpSignatureInput = document.getElementById("razorpaySignatureInput");
+
+    function updateCalc() {
+      const val = parseFloat(amtInput.value) || 0;
+      const tax = val * 0.18;
+      const total = val + tax;
+      calcBase.textContent = "₹" + val.toFixed(2);
+      calcTax.textContent = "₹" + tax.toFixed(2);
+      calcTotal.textContent = "₹" + total.toFixed(2);
+    }
+
+    amtInput.addEventListener("input", updateCalc);
+    document.querySelectorAll(".quick-amt").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        amtInput.value = btn.getAttribute("data-amt");
+        updateCalc();
+      });
+    });
+
+    initBtn.addEventListener("click", function () {
+      initBtn.disabled = true;
+      initBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Contacting Gateway...';
+
+      const formData = new FormData();
+      formData.append("amount", amtInput.value);
+      const selMethod = document.querySelector('input[name="payment_method"]:checked');
+      formData.append("payment_method", selMethod ? selMethod.value : "upi");
+      formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+      fetch("{% url 'billing:wallet_recharge_checkout' %}", {
+        method: "POST",
+        body: formData,
+        headers: { "X-Requested-With": "XMLHttpRequest" }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (!data.ok) {
+          alert("Error initiating payment: " + (data.error || "Payment gateway could not be contacted."));
+          initBtn.disabled = false;
+          initBtn.innerHTML = '<i class="bi bi-shield-lock me-1"></i>Proceed to Pay';
+          return;
+        }
+
+        orderInput.value = data.order_number;
+
+        // If Razorpay credentials and order ID are returned, launch checkout modal
+        if (typeof Razorpay !== "undefined" && data.razorpay_key_id && data.razorpay_order_id) {
+          initBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Awaiting Payment...';
+
+          const options = {
+            key: data.razorpay_key_id,
+            amount: data.amount_paise,
+            currency: data.currency || "INR",
+            name: "Billentra ERP",
+            description: "Central Wallet Recharge #" + data.order_number,
+            order_id: data.razorpay_order_id,
+            prefill: {
+              name: data.customer_name || "",
+              email: data.customer_email || "",
+              contact: data.customer_contact || ""
+            },
+            theme: { color: "#2563eb" },
+            handler: function (response) {
+              // Submit cryptographic proof to authoritative backend verification
+              initBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verifying Signature...';
+              orderInput.value = data.order_number;
+              rzpOrderInput.value = response.razorpay_order_id || data.razorpay_order_id;
+              rzpPaymentInput.value = response.razorpay_payment_id;
+              rzpSignatureInput.value = response.razorpay_signature;
+              rechargeForm.submit();
+            },
+            modal: {
+              ondismiss: function () {
+                initBtn.disabled = false;
+                initBtn.innerHTML = '<i class="bi bi-shield-lock me-1"></i>Proceed to Pay';
+              }
+            }
+          };
+
+          const rzp = new Razorpay(options);
+          rzp.on("payment.failed", function (resp) {
+            alert("Payment failed: " + (resp.error ? resp.error.description : "Transaction declined."));
+            initBtn.disabled = false;
+            initBtn.innerHTML = '<i class="bi bi-shield-lock me-1"></i>Proceed to Pay';
+          });
+          rzp.open();
+        } else {
+          // If Razorpay SDK is blocked or unavailable
+          alert("Payment gateway checkout SDK could not be loaded in this browser window. Please check your network connection.");
+          initBtn.disabled = false;
+          initBtn.innerHTML = '<i class="bi bi-shield-lock me-1"></i>Proceed to Pay';
+        }
+      })
+      .catch(err => {
+        alert("Network communication error: " + err);
+        initBtn.disabled = false;
+        initBtn.innerHTML = '<i class="bi bi-shield-lock me-1"></i>Proceed to Pay';
+      });
+    });
+  })();
+</script>
+{% endblock %}
+
