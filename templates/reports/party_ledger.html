@@ -68,7 +68,7 @@
       <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div style="min-width:240px; flex:2;">
           <label class="form-label fw-semibold mb-1 small text-muted" for="partySelect">Party</label>
-          <select id="partySelect" name="party" class="form-select" required>
+          <select id="partySelect" name="party" class="form-select" required onchange="this.form.submit()">
             <option value="">-- Choose Party --</option>
             {% for p in parties %}
             <option value="{{ p.id }}" {% if selected_party|stringformat:'s' == p.id|stringformat:'s' %}selected{% endif %}>
@@ -111,8 +111,8 @@
           <thead>
             <tr>
               <th style="min-width:100px;">Date</th>
-              <th style="min-width:100px;">Voucher Type</th>
-              <th style="min-width:90px;">Txn #</th>
+              <th style="min-width:110px;">Voucher Type</th>
+              <th style="min-width:130px;">Ref / Txn #</th>
               <th style="min-width:100px;">Mode</th>
               <th class="text-end" style="min-width:110px;">Debit (Dr)</th>
               <th class="text-end" style="min-width:110px;">Credit (Cr)</th>
@@ -134,18 +134,22 @@
 
             {% for item in itemized_entries %}
             <tr>
-              <td>{{ item.txn.date|date:"d M Y" }}</td>
+              <td>{{ item.date|date:"d M Y" }}</td>
               <td>
-                <span class="badge {% if item.txn.txn_type == 'debit' %}bg-warning text-dark{% else %}bg-success{% endif %}">
-                  {{ item.txn.voucher_type|default:item.txn.txn_type|upper }}
+                <span class="badge {% if item.debit > 0 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                  {{ item.voucher_type|upper }}
                 </span>
               </td>
               <td>
-                <a href="{% url 'khataapp:transaction_view' item.txn.id %}" class="fw-semibold font-monospace text-decoration-none">
-                  #{{ item.txn.id }}
-                </a>
+                {% if item.action_url %}
+                  <a href="{{ item.action_url }}" class="fw-semibold font-monospace text-decoration-none text-primary">
+                    {{ item.reference_no|default:item.id }}
+                  </a>
+                {% else %}
+                  <span class="fw-semibold font-monospace">{{ item.reference_no|default:item.id }}</span>
+                {% endif %}
               </td>
-              <td><span class="badge bg-light text-dark font-monospace">{{ item.txn.txn_mode|default:"-" }}</span></td>
+              <td><span class="badge bg-light text-dark font-monospace">{{ item.txn_mode|default:"-"|title }}</span></td>
               <td class="text-end text-danger fw-semibold">
                 {% if item.debit > 0 %}₹{{ item.debit|floatformat:2 }}{% else %}-{% endif %}
               </td>
@@ -156,11 +160,17 @@
                 ₹{{ item.running_balance|floatformat:2 }}
                 <span class="small text-muted">{% if item.running_balance > 0 %}Dr{% elif item.running_balance < 0 %}Cr{% endif %}</span>
               </td>
-              <td>{{ item.txn.notes|default:"-" }}</td>
+              <td>{{ item.notes|default:"-" }}</td>
               <td class="text-end">
-                <a href="{% url 'khataapp:transaction_view' item.txn.id %}" class="btn btn-sm btn-brand-outline" title="View details">
-                  <i class="bi bi-eye"></i>
-                </a>
+                {% if item.action_url %}
+                  <a href="{{ item.action_url }}" class="btn btn-sm btn-brand-outline" title="View details">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                {% else %}
+                  <button type="button" class="btn btn-sm btn-light disabled" title="No details available">
+                    <i class="bi bi-eye text-muted"></i>
+                  </button>
+                {% endif %}
               </td>
             </tr>
             {% empty %}

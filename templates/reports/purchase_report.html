@@ -3,6 +3,17 @@
 
 {% block content %}
 <div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>Reports</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-bag-check me-1"></i>Purchase Report</li>
+      </ol>
+    </nav>
+  </div>
+
   <div class="ds-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
@@ -74,6 +85,7 @@
         <table class="table ds-table align-middle" id="purchaseTable" data-master-list data-page-size="20">
           <thead>
             <tr>
+              <th style="min-width:90px;">Txn #</th>
               <th style="min-width:110px;">Date</th>
               <th style="min-width:180px;">Supplier / Vendor</th>
               <th style="min-width:100px;">Mode</th>
@@ -85,6 +97,11 @@
           <tbody>
             {% for purchase in purchases %}
             <tr>
+              <td>
+                <a href="{% url 'khataapp:transaction_view' purchase.id %}" class="fw-semibold text-decoration-none text-primary">
+                  <i class="bi bi-receipt me-1"></i>#{{ purchase.id }}
+                </a>
+              </td>
               <td>{{ purchase.date|date:"d M Y" }}</td>
               <td>
                 <a href="{% url 'khataapp:party_view' purchase.party.id %}" class="fw-semibold text-decoration-none">
@@ -96,10 +113,10 @@
               <td>{{ purchase.notes|default:"-" }}</td>
               <td class="text-end">
                 <div class="dropdown">
-                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
+                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical me-1"></i>Actions</button>
                   <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' purchase.id %}"><i class="bi bi-eye me-1"></i>View</a></li>
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' purchase.id %}"><i class="bi bi-pencil me-1"></i>Edit</a></li>
+                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' purchase.id %}"><i class="bi bi-eye me-1 text-primary"></i>View</a></li>
+                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' purchase.id %}"><i class="bi bi-pencil me-1 text-secondary"></i>Edit</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
                       <form method="post" action="{% url 'khataapp:transaction_delete' purchase.id %}" onsubmit="return confirm('Delete this transaction?')" style="margin:0;">
@@ -113,7 +130,7 @@
             </tr>
             {% empty %}
             <tr>
-              <td colspan="6" class="text-center py-4 text-muted">
+              <td colspan="7" class="text-center py-4 text-muted">
                 <i class="bi bi-cart-x display-6 d-block mb-2 text-secondary"></i>
                 No purchase transactions found for the selected criteria.
               </td>
@@ -122,7 +139,7 @@
           </tbody>
           <tfoot>
             <tr class="fw-bold bg-light">
-              <td colspan="3" class="text-end">Total Purchase:</td>
+              <td colspan="4" class="text-end">Total Purchase:</td>
               <td class="text-end text-danger">&#8377;{{ total_purchase|floatformat:2 }}</td>
               <td colspan="2"></td>
             </tr>

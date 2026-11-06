@@ -182,7 +182,14 @@ def confirm_recharge_payment(request):
         messages.error(request, "Order reference missing.")
         return redirect("sms_center:dashboard")
 
-    order = get_object_or_404(SMSRechargeOrder, order_number=order_number, user=request.user)
+    order = SMSRechargeOrder.objects.filter(order_number=order_number, user=request.user).first()
+    if not order:
+        messages.error(request, f"Recharge order '{order_number}' not found or belongs to another account.")
+        return redirect("sms_center:dashboard")
+
+    if order.status in ("paid", "success"):
+        messages.info(request, f"Recharge order '{order_number}' has already been settled.")
+        return redirect("sms_center:dashboard")
 
     try:
         sms_tx, central_tx = settle_recharge_order(order, gateway_payment_id=payment_id)
