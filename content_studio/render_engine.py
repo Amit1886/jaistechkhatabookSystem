@@ -134,7 +134,7 @@ def _element_layer(element: dict) -> Image.Image | None:
         if shape in {"circle", "ellipse"}:
             draw.ellipse((0, 0, width - 1, height - 1), fill=fill, outline=stroke if stroke_width else None, width=stroke_width)
         elif shape in {"rounded", "rounded_rectangle"}:
-            radius = min(width, height, max(0, _integer(style.get("border_radius", style.get("radius", 16)))))
+            radius = min(width, height, max(0, _integer(style.get("border_radius", style.get("radius", 16)), 16)))
             draw.rounded_rectangle((0, 0, width - 1, height - 1), radius=radius, fill=fill, outline=stroke if stroke_width else None, width=stroke_width)
         else:
             draw.rectangle((0, 0, width - 1, height - 1), fill=fill, outline=stroke if stroke_width else None, width=stroke_width)
