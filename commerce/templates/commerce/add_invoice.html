@@ -1,44 +1,167 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Add Invoice{% endblock %}
-
-{% block pc_badges %}
-  <span class="badge bg-warning text-dark fw-bold">Billing</span>
-{% endblock %}
-
-{% block pc_actions %}
-  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'commerce:invoice_list' %}" accesskey="l" title="Alt+L">Invoices</a>
-  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
-{% endblock %}
+{% block title %}Add Invoice | Billentra CRM{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+<div class="ds-page smart-page-shell" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Create Invoice" page_subtitle="Create a GST/Non-GST sales invoice with automatic totals and tax." %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> Customer aur items chunein, quantity daalein — tax aur grand total apne aap calculate hoga.
+  </div>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'commerce:invoice_list' %}" class="text-decoration-none"><i class="bi bi-receipt me-1"></i>Invoices</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-plus-circle me-1"></i>Add Invoice</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Standard CRM Header & Toolbar -->
+  <div class="ds-toolbar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <h2 class="h4 fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-file-earmark-plus text-primary"></i>
+        <span>Create Invoice</span>
+      </h2>
+      <p class="text-muted small mb-0">Generate a tax-compliant sales invoice linked to a verified sales order.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'commerce:invoice_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Invoices
+      </a>
+      <a href="{% url 'commerce:order_list' %}" class="btn btn-outline-primary">
+        <i class="bi bi-cart me-1"></i>Sales Orders
+      </a>
+    </div>
+  </div>
+
   {% include "core/includes/messages.html" %}
-  {% include "core/includes/keyboard_help_common.html" %}
 
-  <form method="post" class="row g-3" action="{% url 'commerce:add_invoice' %}">
-    {% csrf_token %}
-
-    <div class="col-12">
-      <div class="card border-primary">
+  <div class="row g-4">
+    <!-- Selected Order Smart Card (if order is selected) -->
+    {% if selected_order %}
+    <div class="col-lg-5 col-12 order-lg-2">
+      <div class="card ds-card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+          <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-box-seam text-primary"></i>
+            <span>Linked Order Overview</span>
+          </h6>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">Order #{{ selected_order.id }}</span>
+        </div>
         <div class="card-body">
-          <label for="order" class="form-label fw-bold">Order</label>
-          <select name="order" id="order" class="form-select form-select-lg fw-bold" required data-kb-primary="1" autofocus>
-            <option value="">-- Select Order --</option>
-            {% for o in orders %}
-              <option value="{{ o.id }}" {% if initial_order_id|stringformat:'s' == o.id|stringformat:'s' %}selected{% endif %}>
-                Order #{{ o.id }} - {{ o.party.name }} - &#8377;{{ o.total_amount }}
-              </option>
-            {% endfor %}
-          </select>
-          <small class="text-muted">Note: an order can have only one invoice.</small>
+          <div class="mb-3">
+            <span class="text-muted small d-block">Party / Customer:</span>
+            {% if selected_order.party %}
+              <a href="{% url 'khataapp:party_view' selected_order.party.id %}" class="fw-bold text-decoration-none text-primary fs-6">
+                <i class="bi bi-person me-1"></i>{{ selected_order.party.name }}
+              </a>
+            {% else %}
+              <span class="fw-bold text-dark fs-6">Direct Walk-in Customer</span>
+            {% endif %}
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="p-2 border rounded bg-light">
+                <span class="text-muted small d-block">Order Date</span>
+                <span class="fw-semibold text-dark">{{ selected_order.created_at|date:"d M Y" }}</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 border rounded bg-light">
+                <span class="text-muted small d-block">Status</span>
+                <span class="badge bg-info text-dark">{{ selected_order.status|upper }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Items preview if available -->
+          {% if selected_order.items.all %}
+          <div class="mb-3">
+            <span class="text-muted small d-block mb-1">Order Line Items:</span>
+            <div class="table-responsive border rounded">
+              <table class="table table-sm table-striped mb-0 small">
+                <thead class="table-light">
+                  <tr>
+                    <th>Item</th>
+                    <th class="text-center">Qty</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for it in selected_order.items.all %}
+                  <tr>
+                    <td>{{ it.product.name|default:"Custom Item" }}</td>
+                    <td class="text-center">{{ it.quantity }}</td>
+                    <td class="text-end">&#8377;{{ it.price }}</td>
+                    <td class="text-end fw-semibold">&#8377;{{ it.line_total }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="p-3 border rounded bg-primary-subtle text-primary-emphasis d-flex align-items-center justify-content-between">
+            <span class="fw-bold">Total Order Value:</span>
+            <span class="fs-5 fw-bold">&#8377;{{ selected_order.total_amount }}</span>
+          </div>
         </div>
       </div>
     </div>
+    {% endif %}
 
-    <div class="col-12 d-flex justify-content-end gap-2">
-      <a id="kbCancel" data-kb-cancel href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
-      <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>Create Invoice</button>
+    <!-- Invoice Creation Form -->
+    <div class="{% if selected_order %}col-lg-7 col-12 order-lg-1{% else %}col-12{% endif %}">
+      <div class="card ds-card shadow-sm border-0">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-receipt-cutoff text-primary"></i>
+            <span>Invoice Generation Details</span>
+          </h6>
+        </div>
+        <div class="card-body p-4">
+          <form method="post" action="{% url 'commerce:add_invoice' %}" class="row g-3">
+            {% csrf_token %}
+
+            <div class="col-12">
+              <label for="order" class="form-label fw-semibold text-dark">
+                <i class="bi bi-cart-check me-1 text-primary"></i>Select Sales Order <span class="text-danger">*</span>
+              </label>
+              <select name="order" id="order" class="form-select form-select-lg" required onchange="if(this.value){window.location.href='{% url 'commerce:add_invoice' %}?order=' + this.value;}">
+                <option value="">-- Choose Sales Order --</option>
+                {% for o in orders %}
+                  <option value="{{ o.id }}" {% if initial_order_id|stringformat:'s' == o.id|stringformat:'s' %}selected{% endif %}>
+                    Order #{{ o.id }} - {% if o.party %}{{ o.party.name }}{% else %}Customer{% endif %} - &#8377;{{ o.total_amount }} ({{ o.created_at|date:"d M Y" }})
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text mt-1 text-muted">
+                <i class="bi bi-info-circle me-1"></i>Selecting an order immediately prepares line items and tax calculations. Each order can only have one invoice.
+              </div>
+            </div>
+
+            <div class="col-12 mt-4 pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <a href="{% url 'commerce:invoice_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Cancel & Back
+              </a>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-receipt me-1"></i>Create Invoice
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
-  </form>
+  </div>
+</div>
 {% endblock %}

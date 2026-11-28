@@ -1,0 +1,130 @@
+/* Billentra Global Smart Page Experience (Beginner / Advanced / Super Advanced) */
+.smart-page-shell {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 2rem;
+}
+
+.smart-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  background: var(--bs-body-bg, #ffffff);
+  border: 1px solid var(--bs-border-color, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.smart-page-breadcrumb {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-bottom: 0.25rem;
+}
+
+.smart-page-breadcrumb a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.smart-page-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 0;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.smart-page-subtitle {
+  font-size: 0.9rem;
+  color: #475569;
+  margin: 0.25rem 0 0;
+}
+
+.smart-record-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.smart-mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 0.25rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  gap: 0.2rem;
+}
+
+.smart-mode-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.smart-mode-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.smart-mode-btn[data-mode="super_advanced"].active {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.smart-helper-callout {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-left: 4px solid #16a34a;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  color: #14532d;
+}
+
+/* Progressive disclosure tiers */
+[data-smart-mode="beginner"] [data-smart-tier="advanced"],
+[data-smart-mode="beginner"] [data-smart-tier="super_advanced"] {
+  display: none !important;
+}
+
+[data-smart-mode="advanced"] [data-smart-tier="super_advanced"] {
+  display: none !important;
+}
+
+@media print {
+  .no-print,
+  .smart-mode-switcher,
+  .smart-page-breadcrumb,
+  .sidebar,
+  .navbar,
+  header.topbar,
+  #omniSearchModal,
+  .floating-search-btn {
+    display: none !important;
+  }
+  .smart-page-shell {
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+}

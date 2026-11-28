@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Calculation Explanation: {{ product.name }} — Billentra ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="smart-page-shell" data-smart-page data-smart-mode="beginner" style="max-width: 1040px;">
+  {% include "core/components/smart_page_header.html" with page_title="Reorder Calculation" page_subtitle="See how much stock to order based on daily sales and lead time." record_badge=product.name %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> Ye sirf ek calculation aur suggestion hai. Is page ko kholne se stock ya Purchase Order apne aap nahi badalta.
+  </div>
+
+  <div class="mb-4">
+    <a href="{% url 'procurement:reorder_dashboard' %}" class="text-decoration-none text-muted small">
+      <i class="bi bi-arrow-left me-1"></i> Back to Reorder Dashboard
+    </a>
+    <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
+      <div>
+        <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-calculator text-primary me-2"></i>Reorder Calculation Trace & Logic</h3>
+        <p class="text-muted small mb-0">Detailed breakdown of demand velocity, buffer thresholds, lead times and effective stock.</p>
+      </div>
+      <div>
+        <span class="badge bg-primary px-3 py-2 fs-6">Status: {{ calc.status }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product & Rule Meta -->
+  <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+    <div class="row g-3">
+      <div class="col-md-6 border-end">
+        <h5 class="fw-bold text-dark">{{ product.name }}</h5>
+        <div class="text-muted small mb-1"><strong>SKU:</strong> {{ product.sku|default:"N/A" }} | <strong>Category:</strong> {{ calc.category_name }}</div>
+        <div class="text-muted small"><strong>Warehouse Scope:</strong> {{ calc.warehouse_name }}</div>
+      </div>
+      <div class="col-md-6">
+        <h6 class="fw-bold text-dark mb-1">Applied Policy Rule</h6>
+        {% if rule %}
+          <div class="text-primary fw-semibold">Rule #{{ rule.id }} (Type: {{ calc.rule_type }})</div>
+          <div class="text-muted small">Priority: {{ rule.priority }} | Review: {{ rule.review_frequency }}</div>
+          <a href="{% url 'procurement:reorder_rule_edit' rule.id %}" class="btn btn-sm btn-link p-0 text-decoration-none">Edit Applied Rule</a>
+        {% else %}
+          <div class="text-muted small">No specific rule matched. Calculated using standard catalog defaults.</div>
+          <a href="{% url 'procurement:reorder_rule_create' %}?product={{ product.id }}" class="btn btn-sm btn-outline-primary mt-1">Create Dedicated Rule</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Primary Math Breakdown -->
+  <div class="row g-3 mb-4">
+    <!-- Effective Stock Card -->
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm rounded-3 bg-white p-4 h-100">
+        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
+          <i class="bi bi-boxes text-info me-2"></i>1. Effective Stock Composition
+        </h6>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">Physical Warehouse Stock:</span>
+          <span class="fw-bold">{{ calc.physical_stock }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">Open Purchase Orders (Unfulfilled):</span>
+          <span class="fw-semibold text-info">+{{ calc.pending_po_stock }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">In-Inspection GRN (Dock Receipt):</span>
+          <span class="fw-semibold text-info">+{{ calc.pending_grn_stock }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">Committed / Reserved Sales Orders:</span>
+          <span class="fw-semibold text-danger">-{{ calc.reserved_stock }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 mt-2 bg-light rounded px-2">
+          <span class="fw-bold text-dark">Effective Available Stock:</span>
+          <span class="fw-bold fs-5 text-primary">{{ calc.effective_stock }}</span>
+        </div>
+        <div class="mt-2 text-muted small fst-italic">
+          Formula: Effective Stock = Physical + Incoming (POs + GRNs) - Committed Sales Orders.
+        </div>
+      </div>
+    </div>
+
+    <!-- Reorder Point Math -->
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm rounded-3 bg-white p-4 h-100">
+        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
+          <i class="bi bi-graph-up text-primary me-2"></i>2. Reorder Point (ROP) & Demand
+        </h6>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">Demand Analysis Window:</span>
+          <span class="fw-semibold">{{ calc.demand_window_days }} Days ({{ calc.sales_count }} sales events)</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">Average Daily Demand (ADD):</span>
+          <span class="fw-bold">{{ calc.average_daily_demand }} units/day</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">Supplier Lead Time:</span>
+          <span class="fw-semibold">{{ calc.supplier_lead_time_days }} Days</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <span class="text-muted">Safety Stock Buffer:</span>
+          <span class="fw-semibold text-warning-emphasis">{{ calc.safety_stock }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-2 mt-2 bg-light rounded px-2">
+          <span class="fw-bold text-dark">Reorder Point (ROP):</span>
+          <span class="fw-bold fs-5 text-warning">{{ calc.reorder_point }}</span>
+        </div>
+        <div class="mt-2 text-muted small fst-italic">
+          Trace: {{ calc.reorder_point_formula }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Replenishment Quantity Recommendation -->
+  <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
+      <i class="bi bi-cart-plus text-success me-2"></i>3. Suggested Replenishment Order
+    </h6>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="p-3 bg-light rounded">
+          <div class="text-muted small">Suggested Reorder Qty</div>
+          <div class="fs-3 fw-bold text-success">{{ calc.suggested_reorder_qty }} units</div>
+          <small class="text-muted">{{ calc.qty_calculation_breakdown }}</small>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-3 bg-light rounded">
+          <div class="text-muted small">Supplier & Commercial Terms</div>
+          <div class="fw-bold text-dark">{{ calc.preferred_supplier_name }}</div>
+          <div class="text-muted small">MOQ: {{ calc.moq }} | Multiple: {{ calc.reorder_multiple }}</div>
+          <small class="text-muted">Unit Rate: ₹{{ calc.estimated_unit_cost }}</small>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-3 bg-light rounded">
+          <div class="text-muted small">Estimated Order Value</div>
+          <div class="fs-4 fw-bold text-dark">₹{{ calc.estimated_reorder_cost }}</div>
+          <small class="text-muted">Based on preferred supplier rate list</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Operational Explanation Note -->
+  <div class="alert alert-info border-0 shadow-sm">
+    <h6 class="fw-bold mb-1"><i class="bi bi-info-circle me-1"></i> Recommendation Rationale:</h6>
+    <p class="mb-0 small">{{ calc.reason }}</p>
+  </div>
+
+  <!-- Advanced Tier: Technical Calculation Breakdown -->
+  <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4 mt-4" data-smart-tier="advanced">
+    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
+      <i class="bi bi-cpu text-secondary me-2"></i>Advanced: Calculation Internals &amp; Data Quality
+    </h6>
+    <div class="row g-3 small text-muted">
+      <div class="col-md-4">
+        <strong class="d-block text-dark">Algorithm Applied</strong>
+        {{ calc.rule_type|default:"Catalog Default (EOQ)" }}
+      </div>
+      <div class="col-md-4">
+        <strong class="d-block text-dark">Historical Window</strong>
+        {{ calc.historical_days|default:"30" }} days
+      </div>
+      <div class="col-md-4">
+        <strong class="d-block text-dark">Calculation ID</strong>
+        <code class="text-secondary">#{{ calc.id }}</code>
+      </div>
+    </div>
+    <div class="mt-3 small text-muted">
+      <strong class="text-dark">Full ROP Formula:</strong> <code>{{ calc.reorder_point_formula }}</code>
+    </div>
+  </div>
+
+  <!-- Super Advanced Tier: Raw Parameters -->
+  <div class="card border-warning border-2 shadow-sm rounded-3 bg-white p-4 mb-4" data-smart-tier="super_advanced">
+    <h6 class="fw-bold text-warning border-bottom pb-2 mb-3">
+      <i class="bi bi-terminal text-warning me-2"></i>Super Advanced: Raw Parameters
+    </h6>
+    <div class="row g-3 small">
+      <div class="col-md-6">
+        <table class="table table-sm table-bordered mb-0">
+          <tbody>
+            <tr><td class="text-muted">Avg Daily Demand</td><td><strong>{{ calc.average_daily_demand }}</strong></td></tr>
+            <tr><td class="text-muted">Safety Stock</td><td><strong>{{ calc.safety_stock }}</strong></td></tr>
+            <tr><td class="text-muted">Lead Time (days)</td><td><strong>{{ calc.supplier_lead_time_days }}</strong></td></tr>
+            <tr><td class="text-muted">MOQ</td><td><strong>{{ calc.moq }}</strong></td></tr>
+            <tr><td class="text-muted">Reorder Multiple</td><td><strong>{{ calc.reorder_multiple }}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-md-6">
+        <div class="alert alert-warning small mb-0">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          Modifying reorder policy parameters affects all future calculations.
+          {% if rule %}<a href="{% url 'procurement:reorder_rule_edit' rule.id %}" class="alert-link">Edit Applied Rule</a>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

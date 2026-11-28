@@ -1,6 +1,7 @@
 # ~/khata_pro/commerce/views.py
 
 from django.shortcuts import render, redirect, get_object_or_404
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.http import JsonResponse
 from django.contrib import messages
@@ -12,7 +13,7 @@ from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from django.core.paginator import Paginator
-from django.db.models import Q, F, Sum, Count, DecimalField, ExpressionWrapper
+from django.db.models import Q, F, Sum, Count, Avg, DecimalField, ExpressionWrapper
 from django.db.utils import OperationalError, ProgrammingError
 from django.template.loader import render_to_string
 from django.utils.dateparse import parse_date
@@ -52,6 +53,7 @@ from .forms import (
     SalesVoucherForm,
     SalesVoucherItemForm,
     BaseSalesVoucherItemFormSet,
+    CouponForm,
 )
 from .forms import OrderForm, OrderItemFormSet
 from decimal import Decimal
@@ -554,6 +556,20 @@ class QuotationListView(LoginRequiredMixin, View):
         if date_to:
             qs = qs.filter(date__lte=date_to)
 
+        # Real database-backed KPI calculation for quotations
+        q_aggregates = qs.aggregate(
+            total_count=Count("id"),
+            accepted_count=Count("id", filter=Q(status__iexact="accepted")),
+            pending_count=Count("id", filter=Q(status__iexact="pending") | Q(status__iexact="draft")),
+            rejected_count=Count("id", filter=Q(status__iexact="rejected") | Q(status__iexact="expired")),
+        )
+        kpis = {
+            "total_count": q_aggregates["total_count"] or 0,
+            "accepted_count": q_aggregates["accepted_count"] or 0,
+            "pending_count": q_aggregates["pending_count"] or 0,
+            "rejected_count": q_aggregates["rejected_count"] or 0,
+        }
+
         paginator = Paginator(qs, 15)
         page_obj = paginator.get_page(request.GET.get("page") or 1)
 
@@ -565,6 +581,7 @@ class QuotationListView(LoginRequiredMixin, View):
             "date_from": date_from,
             "date_to": date_to,
             "today": timezone.localdate(),
+            "kpis": kpis,
         }
 
         if request.GET.get("ajax") == "1":
@@ -591,7 +608,9 @@ class QuotationDetailView(LoginRequiredMixin, View):
             id=pk,
             party__owner=request.user,
         )
-        return render(request, self.template_name, {"quotation": quotation})
+        from bank_import.transaction_lineage import TransactionLineageService
+        lineage = TransactionLineageService.get_lineage_for_quotation(quotation.id, request.user)
+        return render(request, self.template_name, {"quotation": quotation, "lineage": lineage})
 
 
 class QuotationUpdateView(LoginRequiredMixin, View):
@@ -985,7 +1004,30 @@ def add_category(request):
             return redirect("commerce:add_category")
 
     categories = Category.objects.filter(owner=request.user).order_by("name")
-    return render(request, "commerce/add_category.html", {"categories": categories, "can_edit": can_edit, "can_delete": can_delete})
+    
+    # Standardized KPI metrics for Category Master
+    total_categories = categories.count()
+    assigned_cats_count = categories.filter(products__isnull=False).distinct().count()
+    unassigned_cats_count = total_categories - assigned_cats_count
+    total_products_in_cats = Product.objects.filter(owner=request.user, category__isnull=False).count()
+    
+    kpis = {
+        "total_categories": total_categories,
+        "assigned_categories": assigned_cats_count,
+        "unassigned_categories": unassigned_cats_count,
+        "total_products": total_products_in_cats,
+    }
+    
+    return render(
+        request,
+        "commerce/add_category.html",
+        {
+            "categories": categories,
+            "can_edit": can_edit,
+            "can_delete": can_delete,
+            "kpis": kpis,
+        },
+    )
 
 
 @login_required
@@ -1102,6 +1144,20 @@ def product_list(request):
     if date_to:
         qs = qs.filter(created_at__date__lte=date_to)
 
+    # Real database-backed KPI metrics for inventory products
+    prod_aggregates = qs.aggregate(
+        total_count=Count("id"),
+        total_stock=Sum("stock"),
+        low_stock_count=Count("id", filter=Q(stock__gt=0, stock__lte=F("min_stock"))),
+        out_of_stock_count=Count("id", filter=Q(stock__lte=0)),
+    )
+    kpis = {
+        "total_count": prod_aggregates["total_count"] or 0,
+        "total_stock": prod_aggregates["total_stock"] or 0,
+        "low_stock_count": prod_aggregates["low_stock_count"] or 0,
+        "out_of_stock_count": prod_aggregates["out_of_stock_count"] or 0,
+    }
+
     qs = qs.order_by("-created_at", "-id")
     paginator = Paginator(qs, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
@@ -1115,6 +1171,7 @@ def product_list(request):
         "status": status,
         "date_from": date_from,
         "date_to": date_to,
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -1127,10 +1184,36 @@ def product_list(request):
 @login_required
 def product_detail(request, id):
     product = get_object_or_404(Product, id=id, owner=request.user)
+    
+    # Order items for this product
+    order_items = OrderItem.objects.filter(product=product).select_related("order", "order__party").order_by("-order__created_at")[:10]
+    
+    # Stock ledger movements for this product
+    from ledger.models import StockLedger, LedgerAccount
+    stock_qs = StockLedger.objects.filter(product=product)
+    stock_movements = stock_qs.order_by("-date", "-id")[:10]
+    
+    # Associated invoices
+    invoice_ids = list(stock_qs.filter(reference_type="commerce.Invoice").values_list("reference_id", flat=True))
+    invoices = Invoice.objects.filter(id__in=invoice_ids).select_related("order")[:10]
+    
+    # Inventory GL Account & Valuation
+    inventory_gl = LedgerAccount.objects.filter(code="INVENTORY").first() or LedgerAccount.objects.filter(name__icontains="Inventory").first()
+    inventory_valuation = (product.stock or Decimal("0.00")) * (product.price or Decimal("0.00"))
+    
     return render(
         request,
         "commerce/product_detail.html",
-        {"product": product}
+        {
+            "product": product,
+            "order_items": order_items,
+            "stock_movements": stock_movements,
+            "invoices": invoices,
+            "inventory_gl": inventory_gl,
+            "inventory_valuation": inventory_valuation,
+            "erp_can_edit": True,
+            "erp_can_delete": True,
+        }
     )
 
 
@@ -1348,6 +1431,18 @@ def warehouse_list(request):
     if date_to:
         qs = qs.filter(created_at__date__lte=date_to)
 
+    # Real database-backed KPI metrics for warehouses
+    wh_aggregates = qs.aggregate(
+        total_count=Count("id"),
+        active_count=Count("id", filter=Q(is_active=True) if hasattr(Warehouse, "is_active") else Q()),
+    )
+    kpis = {
+        "total_count": wh_aggregates["total_count"] or 0,
+        "active_count": wh_aggregates["active_count"] or wh_aggregates["total_count"] or 0,
+        "groups_count": getattr(Warehouse, "group", None) and qs.values("group").distinct().count() or 1,
+        "locations_count": qs.values("location").distinct().count() or 1,
+    }
+
     qs = qs.order_by("-created_at", "-id")
     paginator = Paginator(qs, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
@@ -1358,6 +1453,7 @@ def warehouse_list(request):
         "q": q,
         "date_from": date_from,
         "date_to": date_to,
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -1686,6 +1782,10 @@ def add_order(request):
             messages.error(request, f"Error while saving order: {e}")
             return redirect("commerce:add_order")
 
+    # Backward-compatible redirect: if user explicitly requests order_type=purchase on generic add_order, redirect to dedicated purchase order create
+    if request.method == "GET" and (request.GET.get("order_type") or "").strip().lower() == "purchase":
+        return redirect("commerce:purchase_order_create")
+
     # GET REQUEST
     parties = Party.objects.filter(owner=request.user).order_by("name")
     products = Product.objects.filter(owner=request.user).order_by("name")
@@ -1697,9 +1797,7 @@ def add_order(request):
     initial_items = []
     initial_warehouse_id = ""
     initial_order_date = ""
-    initial_order_type = (request.GET.get("order_type") or "").strip().lower() or "sale"
-    if initial_order_type not in {"sale", "purchase"}:
-        initial_order_type = "sale"
+    initial_order_type = "sale"
     initial_gst_rate = ""
     initial_gst_enabled = True
     initial_notes = ""
@@ -1864,6 +1962,20 @@ def _order_list_view(request, *, base_filter: dict, page_title: str, template_na
             total = subtotal
         o.list_total = total
 
+    # Real database-backed KPI calculation for orders
+    order_aggregates = qs.aggregate(
+        total_count=Count("id"),
+        confirmed_count=Count("id", filter=Q(status__iexact="confirmed")),
+        pending_count=Count("id", filter=Q(status__iexact="pending")),
+        cancelled_count=Count("id", filter=Q(status__iexact="cancelled")),
+    )
+    kpis = {
+        "total_count": order_aggregates["total_count"] or 0,
+        "confirmed_count": order_aggregates["confirmed_count"] or 0,
+        "pending_count": order_aggregates["pending_count"] or 0,
+        "cancelled_count": order_aggregates["cancelled_count"] or 0,
+    }
+
     context = {
         "orders": page_obj.object_list,
         "page_obj": page_obj,
@@ -1875,6 +1987,7 @@ def _order_list_view(request, *, base_filter: dict, page_title: str, template_na
         "date_from": date_from,
         "date_to": date_to,
         "base_order_type": (base_filter.get("order_type__iexact") or "").upper(),
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -1895,13 +2008,342 @@ def sales_order_list(request):
     )
 
 
+def _resolve_tenant_owner_commerce(user):
+    """Resolves the root tenant user for multi-user enterprise tenants."""
+    return getattr(user, "parent", None) or user
+
+
+def _user_can_purchase_order_action(user, action: str, request=None) -> bool:
+    """
+    Granular permission verification for purchase orders:
+    - Superusers, staff, and tenant root owners always have full access.
+    - Sub-users / employees are verified via APGS / RBAC / ABAC permission nodes:
+      e.g. 'purchase_orders.view', 'purchase_orders.create', 'purchase_orders.edit', 'purchase_orders.confirm'.
+    - Deny rules always take strict precedence: if the specific action is explicitly denied,
+      it returns False immediately.
+    - Missing permissions fail closed: sub-users without the specific action permission are denied.
+    """
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser or user.is_staff or getattr(user, "parent_id", None) is None:
+        return True
+
+    try:
+        from core.access_policy import evaluate_page_access
+        from saas.utils.apgs import apgs_decision, APGS_DENY
+
+        # Explicit deny check on specific purchase order action node
+        for specific_key in (f"purchase_orders_{action}", f"purchase_orders.{action}"):
+            if apgs_decision(user, specific_key) == APGS_DENY:
+                return False
+
+        return bool(
+            evaluate_page_access(user, f"purchase_orders.{action}", request=request)
+            or evaluate_page_access(user, f"purchase_orders_{action}", request=request)
+        )
+    except Exception:
+        return False
+
+
 @login_required
 def purchase_order_list(request):
+    if not _user_can_purchase_order_action(request.user, "view", request=request):
+        raise PermissionDenied("You do not have permission to view purchase orders.")
     return _order_list_view(
         request,
         base_filter={"order_type__iexact": "purchase"},
         page_title="Purchase Orders",
         template_name="commerce/purchase_order_list.html",
+    )
+
+
+@login_required
+def purchase_order_create(request):
+    """
+    Dedicated Purchase Order creation view:
+    - Enforces tenant-scoped supplier-only party selection.
+    - Enforces tenant-scoped product catalogue selection.
+    - Creates commerce.Order (order_type='PURCHASE') and commerce.OrderItem records.
+    - Does NOT mutate inventory or post GL entries.
+    """
+    user = request.user
+    if not _user_can_purchase_order_action(user, "create", request=request):
+        raise PermissionDenied("You do not have permission to create purchase orders.")
+
+    tenant_owner = _resolve_tenant_owner_commerce(user)
+
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                party_id = (request.POST.get("party") or "").strip()
+                if not party_id:
+                    messages.error(request, "Please select a supplier.")
+                    return redirect("commerce:purchase_order_create")
+
+                supplier = Party.objects.filter(id=party_id, owner=tenant_owner, party_type="supplier").first()
+                if not supplier:
+                    messages.error(request, "Invalid supplier selected. Must belong to your account.")
+                    return redirect("commerce:purchase_order_create")
+
+                reference = (request.POST.get("reference") or "").strip()
+                notes = (request.POST.get("notes") or "").strip()
+                if reference:
+                    notes = f"Ref: {reference}\n{notes}".strip()
+
+                warehouse_id = (request.POST.get("warehouse") or "").strip()
+                order_date_raw = (request.POST.get("order_date") or "").strip()
+                warehouse = None
+                if warehouse_id:
+                    warehouse = Warehouse.objects.filter(id=warehouse_id).first()
+
+                order_date = timezone.now()
+                if order_date_raw:
+                    try:
+                        d = parse_date(order_date_raw)
+                        if d:
+                            order_date = timezone.make_aware(datetime.combine(d, datetime.min.time()))
+                    except Exception:
+                        pass
+
+                gst_enabled = bool(request.POST.get("pcGstEnabled") or request.POST.get("gst_enabled"))
+                gst_rate_raw = (request.POST.get("pcGstRate") or request.POST.get("gst_rate") or "0").strip()
+                try:
+                    tax_percent = Decimal(gst_rate_raw).quantize(Decimal("0.01")) if gst_enabled else Decimal("0.00")
+                except Exception:
+                    tax_percent = Decimal("0.00")
+
+                order = Order.objects.create(
+                    owner=tenant_owner,
+                    party=supplier,
+                    order_type="PURCHASE",
+                    status="pending",
+                    warehouse=warehouse,
+                    notes=notes,
+                    tax_percent=tax_percent,
+                    order_source="Manual PO",
+                )
+
+                products = request.POST.getlist("product[]")
+                qtys = request.POST.getlist("qty[]")
+                prices = request.POST.getlist("price[]")
+
+                valid_items = False
+                for p, q, r in zip(products, qtys, prices):
+                    p = (p or "").strip()
+                    q = (q or "").strip()
+                    r = (r or "").strip()
+                    if not (p and q and r):
+                        continue
+
+                    prod = Product.objects.filter(id=p, owner=tenant_owner).first()
+                    if not prod:
+                        continue
+
+                    try:
+                        qty_val = int(float(q))
+                    except Exception:
+                        continue
+                    if qty_val <= 0:
+                        continue
+
+                    try:
+                        price_val = Decimal(str(r)).quantize(Decimal("0.01"))
+                    except Exception:
+                        continue
+                    if price_val < 0:
+                        price_val = Decimal("0.00")
+
+                    valid_items = True
+                    OrderItem.objects.create(
+                        order=order,
+                        product=prod,
+                        qty=qty_val,
+                        price=price_val,
+                        tax_percent=tax_percent,
+                        warehouse=warehouse,
+                    )
+
+                if not valid_items:
+                    messages.error(request, "Purchase Order must contain at least one valid item.")
+                    order.delete()
+                    return redirect("commerce:purchase_order_create")
+
+                order.save()
+                Order.objects.filter(id=order.id).update(created_at=order_date)
+
+                messages.success(request, f"Purchase Order #{order.id} created successfully.")
+                return redirect("commerce:order_detail", pk=order.id)
+
+        except Exception as e:
+            messages.error(request, f"Error while creating Purchase Order: {e}")
+            return redirect("commerce:purchase_order_create")
+
+    # GET
+    parties = Party.objects.filter(owner=tenant_owner, party_type="supplier").order_by("name")
+    products = Product.objects.filter(owner=tenant_owner).order_by("name")
+    warehouses = Warehouse.objects.all().order_by("name")
+
+    return render(
+        request,
+        "commerce/purchase_order_create.html",
+        {
+            "parties": parties,
+            "products": products,
+            "warehouses": warehouses,
+            "initial_party_id": request.GET.get("supplier_id") or "",
+            "initial_items": [],
+            "initial_warehouse_id": "",
+            "initial_order_date": "",
+            "initial_gst_rate": "0",
+            "initial_gst_enabled": True,
+            "initial_notes": "",
+            "is_edit": False,
+        },
+    )
+
+
+@login_required
+def purchase_order_edit(request, order_id: int):
+    """
+    Dedicated Purchase Order editing view:
+    - Allows editing pending/draft Purchase Orders.
+    - Enforces tenant isolation and supplier-only selection.
+    - Does NOT mutate inventory or post GL entries.
+    """
+    user = request.user
+    if not _user_can_purchase_order_action(user, "edit", request=request):
+        raise PermissionDenied("You do not have permission to edit purchase orders.")
+
+    tenant_owner = _resolve_tenant_owner_commerce(user)
+    order = get_object_or_404(Order, id=order_id, owner=tenant_owner, order_type="PURCHASE")
+
+    if (order.status or "").lower() not in {"pending", "draft"}:
+        messages.error(request, f"Purchase Order #{order.id} is {order.status} and cannot be edited.")
+        return redirect("commerce:order_detail", pk=order.id)
+
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                party_id = (request.POST.get("party") or "").strip()
+                if not party_id:
+                    messages.error(request, "Please select a supplier.")
+                    return redirect("commerce:purchase_order_edit", order_id=order.id)
+
+                supplier = Party.objects.filter(id=party_id, owner=tenant_owner, party_type="supplier").first()
+                if not supplier:
+                    messages.error(request, "Invalid supplier selected. Must belong to your account.")
+                    return redirect("commerce:purchase_order_edit", order_id=order.id)
+
+                reference = (request.POST.get("reference") or "").strip()
+                notes = (request.POST.get("notes") or "").strip()
+                if reference:
+                    notes = f"Ref: {reference}\n{notes}".strip()
+
+                warehouse_id = (request.POST.get("warehouse") or "").strip()
+                warehouse = None
+                if warehouse_id:
+                    warehouse = Warehouse.objects.filter(id=warehouse_id).first()
+
+                gst_enabled = bool(request.POST.get("pcGstEnabled") or request.POST.get("gst_enabled"))
+                gst_rate_raw = (request.POST.get("pcGstRate") or request.POST.get("gst_rate") or "0").strip()
+                try:
+                    tax_percent = Decimal(gst_rate_raw).quantize(Decimal("0.01")) if gst_enabled else Decimal("0.00")
+                except Exception:
+                    tax_percent = Decimal("0.00")
+
+                products = request.POST.getlist("product[]")
+                qtys = request.POST.getlist("qty[]")
+                prices = request.POST.getlist("price[]")
+
+                new_items = []
+                for p, q, r in zip(products, qtys, prices):
+                    p = (p or "").strip()
+                    q = (q or "").strip()
+                    r = (r or "").strip()
+                    if not (p and q and r):
+                        continue
+
+                    prod = Product.objects.filter(id=p, owner=tenant_owner).first()
+                    if not prod:
+                        continue
+
+                    try:
+                        qty_val = int(float(q))
+                    except Exception:
+                        continue
+                    if qty_val <= 0:
+                        continue
+
+                    try:
+                        price_val = Decimal(str(r)).quantize(Decimal("0.01"))
+                    except Exception:
+                        continue
+                    if price_val < 0:
+                        price_val = Decimal("0.00")
+
+                    new_items.append((prod, qty_val, price_val))
+
+                if not new_items:
+                    messages.error(request, "Purchase Order must contain at least one valid item.")
+                    return redirect("commerce:purchase_order_edit", order_id=order.id)
+
+                order.party = supplier
+                order.warehouse = warehouse
+                order.notes = notes
+                order.tax_percent = tax_percent
+                order.save()
+
+                order.items.all().delete()
+                for prod, qty_val, price_val in new_items:
+                    OrderItem.objects.create(
+                        order=order,
+                        product=prod,
+                        qty=qty_val,
+                        price=price_val,
+                        tax_percent=tax_percent,
+                        warehouse=warehouse,
+                    )
+
+                order.save()
+                messages.success(request, f"Purchase Order #{order.id} updated successfully.")
+                return redirect("commerce:order_detail", pk=order.id)
+
+        except Exception as e:
+            messages.error(request, f"Error while updating Purchase Order: {e}")
+            return redirect("commerce:purchase_order_edit", order_id=order.id)
+
+    # GET
+    parties = Party.objects.filter(owner=tenant_owner, party_type="supplier").order_by("name")
+    products = Product.objects.filter(owner=tenant_owner).order_by("name")
+    warehouses = Warehouse.objects.all().order_by("name")
+
+    initial_items = [
+        {
+            "product_id": it.product_id,
+            "product_name": it.product.name if it.product else it.raw_name,
+            "qty": it.qty,
+            "rate": it.price,
+        }
+        for it in order.items.select_related("product").all()
+    ]
+
+    return render(
+        request,
+        "commerce/purchase_order_create.html",
+        {
+            "parties": parties,
+            "products": products,
+            "warehouses": warehouses,
+            "initial_party_id": str(order.party_id),
+            "initial_items": initial_items,
+            "initial_warehouse_id": str(order.warehouse_id or ""),
+            "initial_order_date": order.created_at.strftime("%Y-%m-%d") if order.created_at else "",
+            "initial_gst_rate": str(order.tax_percent or "0"),
+            "initial_gst_enabled": (order.tax_percent or Decimal("0.00")) > 0,
+            "initial_notes": order.notes or "",
+            "is_edit": True,
+            "editing_order": order,
+        },
     )
 
 
@@ -1935,7 +2377,18 @@ def view_order(request, order_id):
         .prefetch_related("items__product", "items__warehouse")
         .order_by("-invoice_no")
     )
-    return render(request, "commerce/order_detail.html", {"order": order, "items": items, "vouchers": vouchers})
+    from bank_import.transaction_lineage import TransactionLineageService
+    lineage = TransactionLineageService.get_lineage_for_order(order.id, request.user)
+    return render(
+        request,
+        "commerce/order_detail.html",
+        {
+            "order": order,
+            "items": items,
+            "vouchers": vouchers,
+            "lineage": lineage,
+        },
+    )
 
 # ---------------- Order Details (User Side) ----------------
 @login_required
@@ -1962,7 +2415,18 @@ def order_detail(request, pk):
         .prefetch_related("items__product", "items__warehouse")
         .order_by("-invoice_no")
     )
-    return render(request, "commerce/order_detail.html", {"order": order, "items": items, "vouchers": vouchers})
+    from bank_import.transaction_lineage import TransactionLineageService
+    lineage = TransactionLineageService.get_lineage_for_order(order.id, request.user)
+    return render(
+        request,
+        "commerce/order_detail.html",
+        {
+            "order": order,
+            "items": items,
+            "vouchers": vouchers,
+            "lineage": lineage,
+        },
+    )
 
 
 @login_required
@@ -1986,18 +2450,42 @@ def sales_order_detail(request, order_id):
 # ---------------- Order Action (User Side) ----------------
 @login_required
 def order_action(request, order_id, action):
-    order = get_object_or_404(Order, id=order_id, owner=request.user)
+    tenant_owner = _resolve_tenant_owner_commerce(request.user)
+    order = get_object_or_404(Order, id=order_id, owner=tenant_owner)
 
     valid_actions = ["accept", "reject", "cancel"]
     if action not in valid_actions:
         messages.error(request, "Invalid action.")
         return redirect("commerce:order_list")
 
+    is_purchase = (order.order_type or "").upper() == "PURCHASE"
+
+    # State-changing security rule:
+    # For Purchase Orders, status mutation MUST be executed via POST to protect against CSRF and accidental GET executions.
+    if is_purchase and request.method != "POST":
+        messages.warning(request, f"Purchase Order actions must be submitted via POST request.")
+        return redirect("commerce:order_detail", pk=order.id)
+
+    # For Purchase Orders, enforce granular RBAC
+    if is_purchase:
+        action_perm_map = {
+            "accept": "confirm",
+            "reject": "edit",
+            "cancel": "edit",
+        }
+        required_sub_perm = action_perm_map.get(action, "confirm")
+        if not _user_can_purchase_order_action(request.user, required_sub_perm, request=request):
+            raise PermissionDenied(f"You do not have permission to {action} purchase orders.")
+
     # Accept Logic
     if action == "accept":
         order.status = "accepted"
         order.save()
         messages.success(request, f"Order #{order.id} accepted")
+
+        # For Purchase Orders: NEVER redirect to sales_voucher_create; redirect to PO detail
+        if is_purchase:
+            return redirect("commerce:order_detail", pk=order.id)
 
         # If this order originated from Storefront, keep StoreOrder in sync.
         try:
@@ -2011,7 +2499,7 @@ def order_action(request, order_id, action):
         except Exception:
             pass
 
-        # Accept ke baad automatic Voucher Page
+        # Accept ke baad automatic Voucher Page for sales orders
         return redirect(f"{reverse('commerce:sales_voucher_create')}?order_id={order.id}")
 
     # Reject Logic
@@ -2019,6 +2507,8 @@ def order_action(request, order_id, action):
         order.status = "rejected"
         order.save()
         messages.error(request, f"Order #{order.id} rejected")
+        if is_purchase:
+            return redirect("commerce:order_detail", pk=order.id)
         try:
             from storefront.models import StoreOrder, StoreOrderStatusEvent
 
@@ -2029,12 +2519,15 @@ def order_action(request, order_id, action):
                 StoreOrderStatusEvent.objects.create(order=so, status=so.status, note="Rejected in Billing (central)")
         except Exception:
             pass
+        return redirect("commerce:order_list")
 
     # Cancel Logic
     if action == "cancel":
         order.status = "cancelled"
         order.save()
         messages.warning(request, f"Order #{order.id} cancelled")
+        if is_purchase:
+            return redirect("commerce:order_detail", pk=order.id)
         try:
             from storefront.models import StoreOrder, StoreOrderStatusEvent
 
@@ -2045,7 +2538,10 @@ def order_action(request, order_id, action):
                 StoreOrderStatusEvent.objects.create(order=so, status=so.status, note="Cancelled in Billing (central)")
         except Exception:
             pass
+        return redirect("commerce:order_list")
 
+    if is_purchase:
+        return redirect("commerce:purchase_order_list")
     return redirect("commerce:order_list")
 
 # ---------------- Sales Voucher ----------------
@@ -2685,8 +3181,12 @@ def sales_voucher_detail(request, invoice_no):
         party__owner=request.user,
     )
 
+    from bank_import.transaction_lineage import TransactionLineageService
+    lineage = TransactionLineageService.get_lineage_for_sales_voucher(str(invoice_no), request.user)
+
     context = {
         "voucher": voucher,
+        "lineage": lineage,
         "print_url": f"/commerce/sales/voucher/{invoice_no}/print/",
         "download_url": f"/commerce/sales/voucher/{invoice_no}/download/",
     }
@@ -2797,9 +3297,13 @@ def add_invoice(request):
     orders = (
         Order.objects.filter(owner=request.user)
         .select_related("party")
+        .prefetch_related("items__product")
         .order_by("-created_at")
     )
     initial_order_id = (request.GET.get("order") or "").strip()
+    selected_order = None
+    if initial_order_id and initial_order_id.isdigit():
+        selected_order = orders.filter(id=int(initial_order_id)).first()
 
     if request.method == "POST":
         order_id = request.POST.get("order")
@@ -2807,7 +3311,7 @@ def add_invoice(request):
 
         if not order_id:
             messages.error(request, "⚠️ Please select an order.")
-            return render(request, "commerce/add_invoice.html", {"orders": orders, "initial_order_id": initial_order_id})
+            return render(request, "commerce/add_invoice.html", {"orders": orders, "initial_order_id": initial_order_id, "selected_order": selected_order})
 
         order = get_object_or_404(Order, id=order_id, owner=request.user)
 
@@ -2873,7 +3377,7 @@ def add_invoice(request):
         except Exception as e:
             messages.error(request, f"❌ Error creating invoice: {str(e)}")
 
-    return render(request, "commerce/add_invoice.html", {"orders": orders, "initial_order_id": initial_order_id})
+    return render(request, "commerce/add_invoice.html", {"orders": orders, "initial_order_id": initial_order_id, "selected_order": selected_order})
 
 
 @login_required
@@ -2883,7 +3387,8 @@ def invoice_list(request):
     date_from = parse_date(request.GET.get("from") or "")
     date_to = parse_date(request.GET.get("to") or "")
 
-    qs = Invoice.objects.select_related("order", "order__party").filter(order__owner=request.user)
+    base_qs = Invoice.objects.select_related("order", "order__party").filter(order__owner=request.user)
+    qs = base_qs
     if q:
         qs = qs.filter(Q(number__icontains=q) | Q(order__party__name__icontains=q) | Q(order_id__icontains=q))
     if status in {"unpaid", "paid", "cancelled"}:
@@ -2892,6 +3397,22 @@ def invoice_list(request):
         qs = qs.filter(created_at__date__gte=date_from)
     if date_to:
         qs = qs.filter(created_at__date__lte=date_to)
+
+    # Calculate real module metrics on the filtered queryset
+    aggregates = qs.aggregate(
+        total_count=Count("id"),
+        total_amount=Sum("amount"),
+        paid_amount=Sum("amount", filter=Q(status="paid")),
+        unpaid_count=Count("id", filter=Q(status="unpaid")),
+        unpaid_amount=Sum("amount", filter=Q(status="unpaid")),
+    )
+    kpis = {
+        "total_count": aggregates["total_count"] or 0,
+        "total_amount": aggregates["total_amount"] or Decimal("0.00"),
+        "paid_amount": aggregates["paid_amount"] or Decimal("0.00"),
+        "unpaid_count": aggregates["unpaid_count"] or 0,
+        "unpaid_amount": aggregates["unpaid_amount"] or Decimal("0.00"),
+    }
 
     qs = qs.order_by("-created_at", "-id")
     paginator = Paginator(qs, 15)
@@ -2904,6 +3425,7 @@ def invoice_list(request):
         "status": status,
         "date_from": date_from,
         "date_to": date_to,
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -2934,6 +3456,20 @@ def voucher_list(request):
     if date_to:
         qs = qs.filter(created_at__date__lte=date_to)
 
+    # Real database-backed KPI calculation for vouchers
+    v_aggregates = qs.aggregate(
+        total_count=Count("id"),
+        total_amount=Sum("amount"),
+        paid_amount=Sum("amount", filter=Q(status="paid")),
+        unpaid_count=Count("id", filter=Q(status="unpaid")),
+    )
+    kpis = {
+        "total_count": v_aggregates["total_count"] or 0,
+        "total_amount": v_aggregates["total_amount"] or Decimal("0.00"),
+        "paid_amount": v_aggregates["paid_amount"] or Decimal("0.00"),
+        "unpaid_count": v_aggregates["unpaid_count"] or 0,
+    }
+
     qs = qs.order_by("-created_at", "-id")
     paginator = Paginator(qs, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
@@ -2945,6 +3481,7 @@ def voucher_list(request):
         "status": status,
         "date_from": date_from,
         "date_to": date_to,
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -3014,6 +3551,11 @@ def invoice_view(request, invoice_id):
         )
     except Exception:
         alerts = []
+
+    # Step 73.15: Reverse Financial Traceability
+    from bank_import.transaction_lineage import TransactionLineageService
+    reverse_lineage = TransactionLineageService.get_reverse_lineage_for_invoice(invoice.id, request.user)
+
     return render(
         request,
         "commerce/invoice_view.html",
@@ -3026,6 +3568,7 @@ def invoice_view(request, invoice_id):
             "portal_payment_url": portal_payment_url,
             "smart_alerts": alerts,
             "auto_print": (request.GET.get("print") == "1"),
+            "reverse_lineage": reverse_lineage,
         },
     )
 
@@ -3048,6 +3591,7 @@ def invoice_print(request, invoice_id):
         cgst = (tax / Decimal("2")).quantize(Decimal("0.01"))
         sgst = tax - cgst
 
+    from django.urls import reverse
     context = {
         "invoice": invoice,
         "order": order,
@@ -3064,6 +3608,7 @@ def invoice_print(request, invoice_id):
         "igst": igst,
         "issuer": _get_issuer_profile(request.user),
         "hide_sidebar": True,
+        "invoice_pdf_url": reverse("commerce:invoice_print", args=[invoice_id]) + "?format=pdf",
     }
 
     if (request.GET.get("format") or "").lower() == "pdf":
@@ -3132,7 +3677,29 @@ def add_payment(request):
         .filter(order__owner=request.user)
         .order_by("-created_at", "-id")
     )
-    return render(request, "commerce/add_payment.html", {"invoices": invoices, "initial_invoice_id": initial_invoice_id})
+    selected_invoice = None
+    invoice_paid = Decimal("0.00")
+    invoice_balance = Decimal("0.00")
+    if initial_invoice_id and initial_invoice_id.isdigit():
+        selected_invoice = invoices.filter(id=int(initial_invoice_id)).first()
+        if selected_invoice:
+            paid_agg = Payment.objects.filter(invoice=selected_invoice, is_deleted=False).aggregate(s=Sum("amount"))["s"] or Decimal("0.00")
+            invoice_paid = Decimal(str(paid_agg))
+            invoice_balance = (selected_invoice.amount - invoice_paid) if selected_invoice.amount else Decimal("0.00")
+            if invoice_balance < 0:
+                invoice_balance = Decimal("0.00")
+
+    return render(
+        request,
+        "commerce/add_payment.html",
+        {
+            "invoices": invoices,
+            "initial_invoice_id": initial_invoice_id,
+            "selected_invoice": selected_invoice,
+            "invoice_paid": invoice_paid,
+            "invoice_balance": invoice_balance,
+        },
+    )
 
 
 @login_required
@@ -3160,6 +3727,20 @@ def payment_list(request):
     if date_to:
         qs = qs.filter(created_at__date__lte=date_to)
 
+    # Real database-backed KPI calculation for payments
+    pay_aggregates = qs.aggregate(
+        total_count=Count("id"),
+        total_amount=Sum("amount"),
+        cash_amount=Sum("amount", filter=Q(method__icontains="cash")),
+        online_amount=Sum("amount", filter=~Q(method__icontains="cash")),
+    )
+    kpis = {
+        "total_count": pay_aggregates["total_count"] or 0,
+        "total_amount": pay_aggregates["total_amount"] or Decimal("0.00"),
+        "cash_amount": pay_aggregates["cash_amount"] or Decimal("0.00"),
+        "online_amount": pay_aggregates["online_amount"] or Decimal("0.00"),
+    }
+
     qs = qs.order_by("-created_at", "-id")
     paginator = Paginator(qs, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
@@ -3171,6 +3752,7 @@ def payment_list(request):
         "method": method,
         "date_from": date_from,
         "date_to": date_to,
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -3189,7 +3771,15 @@ def payment_view(request, payment_id):
         invoice__order__owner=request.user,
         is_deleted=False,
     )
-    return render(request, "commerce/payment_view.html", {"payment": payment, "auto_print": (request.GET.get("print") == "1")})
+    # Step 73.15: Reverse Financial Traceability
+    from bank_import.transaction_lineage import TransactionLineageService
+    reverse_lineage = TransactionLineageService.get_reverse_lineage_for_payment(payment.id, request.user)
+
+    return render(request, "commerce/payment_view.html", {
+        "payment": payment,
+        "auto_print": (request.GET.get("print") == "1"),
+        "reverse_lineage": reverse_lineage,
+    })
 
 
 @login_required
@@ -3492,17 +4082,48 @@ def api_whatsapp_order_inbox(request):
     return JsonResponse({"reply": res.reply, "order_id": res.order_id, "invoice_id": res.invoice_id})
 
 
+@login_required
 @require_GET
 def api_orders_live_feed(request):
-    owner_id = request.GET.get("owner_id")
-    owner = None
-    if request.user.is_authenticated:
-        owner = request.user
-    if not owner and owner_id:
-        owner = User.objects.filter(id=owner_id).first()
+    """
+    Live WhatsApp orders feed for dashboard cards.
+    Requires authentication and enforces strict owner, tenant, and role scoping.
+    """
+    user = request.user
+    owner_id_param = request.GET.get("owner_id")
 
-    if not owner:
-        return JsonResponse({"error": "owner not resolved"}, status=400)
+    # Resolve target owner strictly within authorized scope
+    if owner_id_param:
+        try:
+            target_id = int(owner_id_param)
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "Invalid owner_id"}, status=400)
+
+        if target_id == user.id:
+            owner = user
+        elif user.is_superuser:
+            owner = User.objects.filter(id=target_id).first()
+            if not owner:
+                return JsonResponse({"error": "Target owner not found"}, status=404)
+        else:
+            # Check tenant-level authorization for organization managers/admins
+            from apps.platform.identity.models import TenantMembership
+            user_tenants = TenantMembership.objects.filter(
+                user=user, is_active=True
+            ).values_list("tenant_id", flat=True)
+
+            is_co_tenant = TenantMembership.objects.filter(
+                user_id=target_id, tenant_id__in=user_tenants, is_active=True
+            ).exists()
+
+            if is_co_tenant and (user.is_staff or erp_can_edit(user)):
+                owner = User.objects.filter(id=target_id).first()
+                if not owner:
+                    return JsonResponse({"error": "Target owner not found"}, status=404)
+            else:
+                return JsonResponse({"error": "Unauthorized owner access"}, status=403)
+    else:
+        owner = user
 
     today = timezone.now().date()
 
@@ -3547,11 +4168,19 @@ def api_orders_live_feed(request):
 def coupon_list(request):
     """Admin view to list all coupons"""
     coupons = Coupon.objects.all().order_by("-created_at")
-    return render(request, "commerce/coupon_list.html", {"coupons": coupons})
+    return render(request, "commerce/coupon_list.html", {
+        "coupons": coupons,
+        "erp_can_edit": erp_can_edit(request.user),
+        "erp_can_delete": erp_can_delete(request.user),
+    })
 
 @login_required
 def coupon_create(request):
     """Admin view to create new coupon"""
+    if not erp_can_edit(request.user):
+        messages.error(request, "Permission denied: view-only role cannot create coupons.")
+        return redirect("commerce:coupon_list")
+
     if request.method == "POST":
         form = CouponForm(request.POST)
         if form.is_valid():
@@ -3565,6 +4194,10 @@ def coupon_create(request):
 @login_required
 def coupon_edit(request, pk):
     """Admin view to edit coupon"""
+    if not erp_can_edit(request.user):
+        messages.error(request, "Permission denied: view-only role cannot edit coupons.")
+        return redirect("commerce:coupon_list")
+
     coupon = get_object_or_404(Coupon, pk=pk)
     if request.method == "POST":
         form = CouponForm(request.POST, instance=coupon)
@@ -3579,6 +4212,10 @@ def coupon_edit(request, pk):
 @login_required
 def coupon_delete(request, pk):
     """Admin view to delete coupon"""
+    if not erp_can_delete(request.user):
+        messages.error(request, "Permission denied: only Admin can delete coupons.")
+        return redirect("commerce:coupon_list")
+
     coupon = get_object_or_404(Coupon, pk=pk)
     if request.method == "POST":
         coupon.delete()
@@ -3834,12 +4471,25 @@ def warehouse_group_list(request):
     paginator = Paginator(grouped_list, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
 
+    total_groups = len(grouped_list)
+    total_centers = Warehouse.objects.count()
+    active_centers = Warehouse.objects.filter(is_active=True).count() if hasattr(Warehouse, 'is_active') else total_centers
+    total_capacity = Warehouse.objects.aggregate(t=Sum("capacity"))["t"] or 0
+
+    kpis = {
+        "total_groups": total_groups,
+        "total_centers": total_centers,
+        "active_centers": active_centers,
+        "total_capacity": total_capacity,
+    }
+
     return render(request, "commerce/warehouse_group_list.html", {
         "groups": page_obj.object_list,
         "page_obj": page_obj,
         "q": q,
         "erp_can_edit": erp_can_edit(request.user),
         "erp_can_delete": erp_can_delete(request.user),
+        "kpis": kpis,
     })
 
 
@@ -3873,12 +4523,26 @@ def unit_list(request):
     paginator = Paginator(unit_records, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
 
+    from procurement.models import ProductUnit
+    total_base_units = len(unit_records)
+    total_assigned_products = sum(u["item_count"] for u in unit_records)
+    total_stock_all_units = sum(u["total_stock"] for u in unit_records)
+    total_conversions = ProductUnit.objects.filter(owner=request.user).count() if not (request.user.is_staff or request.user.is_superuser) else ProductUnit.objects.count()
+
+    kpis = {
+        "total_units": total_base_units,
+        "assigned_products": total_assigned_products,
+        "total_stock": total_stock_all_units,
+        "conversions_count": total_conversions,
+    }
+
     return render(request, "commerce/unit_list.html", {
         "units": page_obj.object_list,
         "page_obj": page_obj,
         "q": q,
         "erp_can_edit": erp_can_edit(request.user),
         "erp_can_delete": erp_can_delete(request.user),
+        "kpis": kpis,
     })
 
 
@@ -3898,12 +4562,26 @@ def unit_conversion_list(request):
     paginator = Paginator(qs, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
 
+    all_conversions = ProductUnit.objects.filter(owner=request.user) if not (request.user.is_staff or request.user.is_superuser) else ProductUnit.objects.all()
+    total_conversions = all_conversions.count()
+    mapped_products_count = all_conversions.values("product").distinct().count()
+    distinct_secondary_units = all_conversions.values("unit_name").distinct().count()
+    avg_multiplier = all_conversions.aggregate(a=Avg("multiplier"))["a"] or 0
+
+    kpis = {
+        "total_conversions": total_conversions,
+        "mapped_products": mapped_products_count,
+        "distinct_secondary_units": distinct_secondary_units,
+        "avg_multiplier": round(avg_multiplier, 2),
+    }
+
     return render(request, "commerce/unit_conversion_list.html", {
         "conversions": page_obj.object_list,
         "page_obj": page_obj,
         "q": q,
         "erp_can_edit": erp_can_edit(request.user),
         "erp_can_delete": erp_can_delete(request.user),
+        "kpis": kpis,
     })
 
 
@@ -4159,6 +4837,24 @@ def quick_checkout_payment_api(request):
     # UPI verification requirement: simulate verified gateway/bank confirmation
     if method == "upi" and not reference:
         reference = f"UPI-VRF-{timezone.now():%Y%m%d%H%M%S}-{random.randint(1000, 9999)}"
+
+    # Multi-tenant gateway routing resolution (if method is gateway/online)
+    gateway_metadata = {}
+    if method in ("razorpay", "phonepe", "paytm", "payu", "cashfree", "gateway", "online"):
+        from payments.services.gateway_manager import resolve_tenant, get_active_gateway_config, create_tenant_payment_intent
+        try:
+            tenant = resolve_tenant(entity=invoice, user=request.user)
+            pref_provider = method if method in ("razorpay", "phonepe", "paytm", "payu", "cashfree") else None
+            gw_cfg = get_active_gateway_config(tenant, pref_provider)
+            if gw_cfg:
+                method = gw_cfg.provider
+                gateway_metadata = {
+                    "gateway_configured": True,
+                    "provider": gw_cfg.provider,
+                    "environment": gw_cfg.environment,
+                }
+        except Exception as exc:
+            logger.debug("Tenant gateway check for invoice %s: %s", invoice.id, exc)
 
     # Create Payment record atomically
     pmt = Payment.objects.create(

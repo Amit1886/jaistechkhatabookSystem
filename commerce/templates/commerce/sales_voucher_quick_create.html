@@ -2,9 +2,19 @@
 {% load static %}
 
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
 <script src="{% static 'js/add_order_pc_busy.js' %}?v=20260302a" defer></script>
+<script defer src="{% static 'js/keyboard_sales_manager.js' %}"></script>
 
-<div class="container-fluid py-3 ds-page busy-unified-add busy-order-pc busy-voucher-single" id="salesVoucherApp">
+<div class="smart-page-shell p-0 mb-0" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Sales Voucher Entry" page_subtitle="Quick billing, POS and barcode-scanner entry — keyboard-first (F1 for shortcuts)." %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> F2 = Customer chunein | F3 = Product/barcode chunein | F5 = Save | F9 = Confirm &amp; Post. Koi bhi field mouse ke bina keyboard se bhara ja sakta hai.
+  </div>
+</div>
+
+<div class="container-fluid py-3 ds-page busy-unified-add busy-order-pc busy-voucher-single" id="salesVoucherApp" data-billentra-sales-page>
   <div class="ds-card border-0 order-card shadow-sm" id="mainOrderCard">
     <!-- TOOLBAR -->
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">

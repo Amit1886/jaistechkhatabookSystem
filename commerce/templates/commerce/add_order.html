@@ -4,11 +4,21 @@
 
 <link rel="stylesheet" href="{% static 'css/add_order.css' %}?v=20260225">
 <link rel="stylesheet" href="{% static 'css/add_order_busy.css' %}?v=20260302a">
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
 <script src="{% static 'libs/html5-qrcode.min.js' %}"></script>
 <script src="{% static 'js/add_order_pc_busy.js' %}?v=20260302a" defer></script>
 <script src="{% static 'js/add_order_enhanced.js' %}?v=20260223" defer></script>
 <script src="{% static 'js/add_order_search.js' %}?v=20260223" defer></script>
 <script src="{% static 'js/voice_accounting.js' %}?v=20260310a" defer></script>
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+<script defer src="{% static 'js/keyboard_sales_manager.js' %}"></script>
+
+<div class="smart-page-shell p-0 mb-0" data-smart-page data-smart-mode="beginner" data-billentra-sales-page>
+  {% include "core/components/smart_page_header.html" with page_title="Add Order" page_subtitle="Create a sales order with keyboard, barcode scanner, or manual entry (F1 for shortcuts)." %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> F2 = Customer | F3 = Product / Barcode | F4 = Naya Item Row | F5 = Order Save | F6 = Quantity focus | F7 = Print. Mouse zaruri nahi hai.
+  </div>
+</div>
 
 {% if not parties or not products %}
 <div class="container-fluid py-3">
@@ -171,10 +181,7 @@
 
                 <label for="orderType" class="form-label fw-bold">📋 Order Type (F2)</label>
                 <select id="orderType" name="order_type" class="form-select form-select-lg fw-bold" required title="Order Type" aria-label="Order Type">
-                  <option value="">Select Order Type</option>
-                  <option value="sale">💰 Sale Order</option>
-                  <option value="purchase">🛒 Purchase Order</option>
-
+                  <option value="sale" selected>💰 Sale Order</option>
                 </select>
               </div>
             </div>
