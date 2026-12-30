@@ -9,6 +9,8 @@
 
 <h1 align="center">Billentra</h1>
 <p align="center"><strong>Business Management. Reimagined.</strong></p>
+
+<p align="center"><img src="assets/billentra-social-preview.svg" alt="Billentra by JaisTech Innovation — Business Management. Reimagined." width="100%"></p>
 <p align="center">
   A connected business operations platform for commerce, accounting, inventory and digital workflows.
 </p>
