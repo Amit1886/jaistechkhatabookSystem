@@ -152,6 +152,8 @@ def assign_design_to_target(target: str, design_project_id: int, user=None) -> d
         raise PermissionError("You do not have permission to assign this DesignProject.")
 
     if target_type == "channel":
+        if project.owner_id != getattr(user, "id", None):
+            raise PermissionError("Only the project owner may assign a channel screen design.")
         prev = get_assignment_status(raw, user=user).get("assigned_project_id")
         assign_channel_screen_design(effective, project.id, user)
         return {
