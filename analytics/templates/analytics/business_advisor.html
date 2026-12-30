@@ -1,0 +1,44 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block pc_title %}AI Business Advisor & Intelligence{% endblock %}
+
+{% block pc_content %}
+<div class="container-fluid px-0">
+  {% include "analytics/_nav_header.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">AI Business Advisor & Heuristic Forecasting</h5>
+  </div>
+
+  <div class="alert alert-primary border-0 shadow-sm d-flex align-items-center gap-3 mb-4">
+    <div class="fs-1"><i class="bi bi-robot"></i></div>
+    <div>
+      <div class="fw-bold">Deterministic Strategic Intelligence</div>
+      <div class="small">The Business Advisor runs verified heuristic rules across real-time ERP data (margins, liquidity, stock turnover, customer risk) to formulate practical actions.</div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    {% for ins in insights %}
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100 border-start border-{{ ins.level }} border-4">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="badge bg-{{ ins.level }} px-2 py-1"><i class="bi {{ ins.icon }} me-1"></i>{{ ins.category }}</span>
+          </div>
+          <h5 class="fw-bold text-dark mt-2">{{ ins.title }}</h5>
+          <p class="text-muted mt-2 mb-0">{{ ins.description }}</p>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <div class="card border-0 shadow-sm p-4 text-center text-muted">
+        No warnings or risk factors detected for this period.
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

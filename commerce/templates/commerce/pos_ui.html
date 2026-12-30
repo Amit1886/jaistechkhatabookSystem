@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}POS Billing — Billentra{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 ds-page" id="posUiRoot">
+  {% csrf_token %}
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3 class="mb-0">🛒 Point of Sale (POS)</h3>
+        <div class="text-muted small">Fast billing connected to <code>/api/v1/pos/checkout/</code></div>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPosNewSale" onclick="posNewSale()">📝 New Sale</button>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="btnPosPrint" onclick="window.print()">🖨️ Print</button>
+      </div>
+    </div>
+
+    {% if experience_mode == "BEGINNER" %}
+      <div class="alert alert-success py-2 px-3 small m-3 mb-0" id="posBeginnerGuide">
+        <strong>🧭 Guided POS:</strong> 1. Search &amp; click a product → 2. Adjust quantity → 3. Select payment mode &amp; click <strong>Complete Checkout</strong>.
+      </div>
+    {% elif experience_mode == "ADVANCED" %}
+      <div class="alert alert-primary py-2 px-3 small m-3 mb-0" id="posAdvancedBar">
+        <strong>⚡ Advanced POS:</strong> Live search, inline quantity/discount editing, and idempotent checkout active.
+      </div>
+    {% elif experience_mode == "SUPER_ADVANCED" %}
+      <div class="alert alert-dark py-2 px-3 small m-3 mb-0" id="posSuperBar">
+        <strong>🛡️ Super Advanced POS:</strong> Idempotent <code>client_ref</code> protection, stock validation &amp; immutable ledger posting active.
+      </div>
+    {% endif %}
+
+    <div class="row g-3 p-3">
+      <div class="col-lg-7">
+        <div class="mb-2">
+          <input type="text" id="posSearchInput" class="form-control" placeholder="Search product by name or SKU..." oninput="filterPosProducts()">
+        </div>
+        <div class="row g-2" id="posProductGrid">
+          {% for p in catalog_products %}
+          <div class="col-sm-6 col-md-4 pos-product-card" data-name="{{ p.name|lower }}" data-sku="{{ p.sku|lower }}">
+            <div class="border rounded p-2 h-100 d-flex flex-column justify-content-between bg-white">
+              <div>
+                <div class="fw-semibold small">{{ p.name }}</div>
+                <div class="text-muted" style="font-size:0.75rem;">SKU: {{ p.sku }}</div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="fw-bold text-primary">₹{{ p.b2c_price|floatformat:2 }}</span>
+                <button type="button" class="btn btn-sm btn-outline-primary btn-pos-add"
+                        data-id="{{ p.id }}" data-name="{{ p.name }}" data-price="{{ p.b2c_price }}"
+                        onclick="addPosItem(this)">+ Add</button>
+              </div>
+            </div>
+          </div>
+          {% empty %}
+          <div class="col-12 text-muted small">No active catalog products found.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="border rounded p-3 bg-light">
+          <h5 class="mb-3">🧾 Cart &amp; Checkout</h5>
+          <div class="table-responsive">
+            <table class="table table-sm bg-white" id="posCartTable">
+              <thead>
+                <tr><th>Item</th><th style="width:70px;">Qty</th><th>Total</th><th></th></tr>
+              </thead>
+              <tbody id="posCartBody">
+                <tr id="posEmptyRow"><td colspan="4" class="text-muted text-center small">Cart is empty</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2 mb-3">
+            <span>Grand Total</span>
+            <span id="posGrandTotal">₹0.00</span>
+          </div>
+
+          <div class="mb-2">
+            <label for="posPaymentMode" class="form-label small fw-semibold">Payment Method</label>
+            <select id="posPaymentMode" class="form-select form-select-sm">
+              <option value="cash">Cash</option>
+              <option value="upi">UPI</option>
+              <option value="card">Card</option>
+              <option value="bank">Bank Transfer</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-success w-100 fw-bold" id="btnPosCheckout" onclick="submitPosCheckout()">
+            ✅ Complete Checkout
+          </button>
+
+          <div id="posStatusBox" class="mt-3 d-none"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let posCart = [];
+let posClientRef = 'POS-UI-' + Date.now();
+
+function filterPosProducts() {
+  const q = (document.getElementById('posSearchInput').value || '').toLowerCase();
+  document.querySelectorAll('.pos-product-card').forEach(el => {
+    const match = el.dataset.name.includes(q) || el.dataset.sku.includes(q);
+    el.style.display = match ? '' : 'none';
+  });
+}
+
+function addPosItem(btn) {
+  const id = parseInt(btn.dataset.id, 10);
+  const name = btn.dataset.name;
+  const price = parseFloat(btn.dataset.price || '0');
+  const existing = posCart.find(i => i.product_id === id);
+  if (existing) { existing.qty += 1; }
+  else { posCart.push({ product_id: id, name, unit_price: price, qty: 1 }); }
+  renderPosCart();
+}
+
+function updatePosQty(idx, val) {
+  const q = parseInt(val, 10);
+  if (!q || q <= 0) { posCart.splice(idx, 1); }
+  else { posCart[idx].qty = q; }
+  renderPosCart();
+}
+
+function renderPosCart() {
+  const tbody = document.getElementById('posCartBody');
+  if (!posCart.length) {
+    tbody.innerHTML = '<tr id="posEmptyRow"><td colspan="4" class="text-muted text-center small">Cart is empty</td></tr>';
+    document.getElementById('posGrandTotal').textContent = '₹0.00';
+    return;
+  }
+  let total = 0;
+  tbody.innerHTML = posCart.map((item, idx) => {
+    const line = item.unit_price * item.qty;
+    total += line;
+    return `<tr>
+      <td class="small">${item.name}</td>
+      <td><input type="number" min="1" value="${item.qty}" class="form-control form-control-sm pos-qty-input" onchange="updatePosQty(${idx}, this.value)"></td>
+      <td class="small fw-semibold">₹${line.toFixed(2)}</td>
+      <td><button type="button" class="btn btn-xs btn-sm btn-outline-danger" onclick="updatePosQty(${idx}, 0)">×</button></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('posGrandTotal').textContent = '₹' + total.toFixed(2);
+}
+
+function posNewSale() {
+  posCart = [];
+  posClientRef = 'POS-UI-' + Date.now();
+  renderPosCart();
+  const box = document.getElementById('posStatusBox');
+  box.className = 'mt-3 d-none';
+  box.innerHTML = '';
+}
+
+function getCookie(name) {
+  const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+  return m ? m.pop() : '';
+}
+
+async function submitPosCheckout() {
+  const box = document.getElementById('posStatusBox');
+  if (!posCart.length) {
+    box.className = 'mt-3 alert alert-warning small';
+    box.textContent = 'Please add at least one item to the cart.';
+    return;
+  }
+  const btn = document.getElementById('btnPosCheckout');
+  btn.disabled = true;
+  const mode = document.getElementById('posPaymentMode').value;
+  const total = posCart.reduce((s, i) => s + i.unit_price * i.qty, 0).toFixed(2);
+  const payload = {
+    client_ref: posClientRef,
+    payment_mode: mode,
+    payments: [{ mode: mode, amount: total }],
+    items: posCart.map(i => ({ product_id: i.product_id, qty: i.qty, unit_price: i.unit_price.toFixed(2) })),
+  };
+  try {
+    const csrfEl = document.querySelector('[name=csrfmiddlewaretoken]');
+    const res = await fetch('/api/v1/pos/checkout/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfEl ? csrfEl.value : getCookie('csrftoken') },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      box.className = 'mt-3 alert alert-success small';
+      box.innerHTML = `<strong>✅ Sale Completed!</strong><br>Order ID: <strong>${data.order_id || data.id || 'Saved'}</strong> · Amount: <strong>₹${total}</strong>`;
+    } else {
+      box.className = 'mt-3 alert alert-danger small';
+      box.textContent = data.detail || 'Checkout failed.';
+    }
+  } catch (err) {
+    box.className = 'mt-3 alert alert-danger small';
+    box.textContent = 'Network error during checkout.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}

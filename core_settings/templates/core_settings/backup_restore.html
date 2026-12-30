@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Backup &amp; Restore — {{ company.company_name|default:"Company" }}{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 900px;">
+  {% include "company/includes/company_nav.html" %}
+  <h1 class="h3 mb-3">💾 Backup &amp; Restore</h1>
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+      <h2 class="h5 mb-2">Create Company Backup</h2>
+      <p class="text-muted small mb-3">
+        Download a company-scoped ZIP archive containing your business records, manifest, and SHA-256 checksums.
+      </p>
+      <form method="post" action="{% url 'core_settings:company_backup_export' %}">
+        {% csrf_token %}
+        <button type="submit" id="btnDownloadBackup" class="btn btn-primary">
+          ⬇️ Download Backup
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+      <h2 class="h5 mb-2">♻️ Restore Company Backup</h2>
+      <p class="text-muted small mb-3">
+        Upload a previously exported company ZIP archive. Cross-company and corrupted archives are rejected.
+      </p>
+      <form method="post" action="{% url 'core_settings:company_backup_restore' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label for="id_backup_file" class="form-label small fw-semibold">Backup ZIP File</label>
+          <input type="file" name="backup_file" id="id_backup_file" accept=".zip" class="form-control form-control-sm" required>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="confirm_restore" value="1" id="confirmRestoreCheck" required>
+          <label class="form-check-label small" for="confirmRestoreCheck">
+            I confirm restoring this company-scoped backup.
+          </label>
+        </div>
+        <button type="submit" id="btnRestoreBackup" class="btn btn-warning btn-sm">
+          ♻️ Restore Backup
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <h2 class="h5 mb-3">📜 Recent Backup Audit Log</h2>
+      {% if audit_logs %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>User</th>
+              <th>Operation</th>
+              <th>Status</th>
+              <th>Size</th>
+              <th>Checksum</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+            <tr>
+              <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
+              <td>{{ log.user.username }}</td>
+              <td>{{ log.get_operation_display }}</td>
+              <td><span class="badge {% if log.status == 'success' %}bg-success{% else %}bg-danger{% endif %}">{{ log.status }}</span></td>
+              <td>{{ log.archive_size }} B</td>
+              <td><code class="small">{{ log.checksum|truncatechars:16 }}</code></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No backup exports recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

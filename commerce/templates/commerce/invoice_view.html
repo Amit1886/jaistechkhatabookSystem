@@ -1,48 +1,53 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
 <div class="container-fluid py-2 unified-screen busy-unified-add">
   <div class="unified-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Invoice Details</h3>
+        <h3>{% trans "Invoice Details" %}</h3>
         <div class="ds-toolbar-subtitle text-muted small">{{ invoice.number }} • #{{ invoice.order.id }} • {{ invoice.order.party.name }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:invoice_list' %}" class="btn btn-brand-outline">Back</a>
-        <a href="{% url 'commerce:order_detail' invoice.order.id %}" class="btn btn-brand-secondary">View Order</a>
-        <a href="{% url 'commerce:add_payment' %}?invoice_id={{ invoice.id }}" class="btn btn-brand">Add Payment</a>
+        <a href="{% url 'commerce:invoice_list' %}" class="btn btn-brand-outline">{% trans "Back" %}</a>
+        <a href="{% url 'universal_transaction_360' invoice.id %}?type=invoice" class="btn btn-brand" title="View complete 8-stage financial Kundali">
+          <i class="bi bi-search me-1"></i>{% trans "Transaction 360" %}
+        </a>
+        <a href="{% url 'commerce:order_detail' invoice.order.id %}" class="btn btn-brand-secondary">{% trans "View Order" %}</a>
+        <a href="{% url 'commerce:add_payment' %}?invoice_id={{ invoice.id }}" class="btn btn-brand">{% trans "Add Payment" %}</a>
         {% if portal_payment_url and balance > 0 %}
-          <a href="{{ portal_payment_url }}" class="btn btn-brand-outline" target="_blank" rel="noopener">Pay Now</a>
+          <a href="{{ portal_payment_url }}" class="btn btn-brand-outline" target="_blank" rel="noopener">{% trans "Pay Now" %}</a>
         {% endif %}
-        <a href="{% url 'commerce:invoice_print' invoice.id %}" class="btn btn-brand-outline" target="_blank" rel="noopener">Print Invoice</a>
-        <a href="{% url 'commerce:invoice_print' invoice.id %}?format=pdf" class="btn btn-brand-outline" target="_blank" rel="noopener">Invoice PDF</a>
-        <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ invoice.id }}" class="btn btn-brand-outline">Receipt</a>
-        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#invoiceItemsTable" data-export-name="invoice_items"><i class="bi bi-printer me-1"></i>Print</button>
-        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#invoiceItemsTable" data-export-name="invoice_items"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
-        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#invoiceItemsTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+        {% url 'commerce:invoice_print' invoice.id as inv_print_url %}
+        {% url 'commerce:invoice_pdf' invoice.id as inv_pdf_url %}
+        {% include "includes/unified_action_toolbar.html" with print_url=inv_print_url pdf_url=inv_pdf_url %}
+        <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ invoice.id }}" class="btn btn-brand-outline">{% trans "Receipt" %}</a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#invoiceItemsTable" data-export-name="invoice_items"><i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#invoiceItemsTable" data-export-name="invoice_items"><i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#invoiceItemsTable"><i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
       </div>
     </div>
 
     <div class="unified-body">
       {% if smart_alerts %}
-        {% include "validation/partials/alert_banner.html" with alerts=smart_alerts %}
+        {% include "validation/partials/alert_banner.html" with alerts=smart_alerts %}\
       {% endif %}
       <div class="report-summary-grid">
         <div class="report-summary-card">
-          <div class="label">Invoice No</div>
+          <div class="label">{% trans "Invoice No" %}</div>
           <div class="value">{{ invoice.number }}</div>
-          <div class="meta">Created: {{ invoice.created_at|date:"d M Y H:i" }}</div>
+          <div class="meta">{% trans "Created" %}: {{ invoice.created_at|date:"d M Y H:i" }}</div>
         </div>
         <div class="report-summary-card">
-          <div class="label">Status</div>
+          <div class="label">{% trans "Status" %}</div>
           <div class="value">
             {% if invoice.status == 'paid' %}
-              <span class="badge bg-success">Accepted</span>
+              <span class="badge bg-success">{% trans "Accepted" %}</span>
             {% elif invoice.status == 'unpaid' %}
-              <span class="badge bg-warning text-dark">Pending</span>
+              <span class="badge bg-warning text-dark">{% trans "Pending" %}</span>
             {% elif invoice.status == 'cancelled' %}
-              <span class="badge bg-danger">Rejected</span>
+              <span class="badge bg-danger">{% trans "Rejected" %}</span>
             {% else %}
               <span class="badge bg-secondary">{{ invoice.status|title }}</span>
             {% endif %}
@@ -50,41 +55,41 @@
           <div class="meta">GST: {{ invoice.gst_type|default:"NON_GST" }}</div>
         </div>
         <div class="report-summary-card">
-          <div class="label">Amount</div>
+          <div class="label">{% trans "Amount" %}</div>
           <div class="value">{{ invoice.amount }}</div>
-          <div class="meta">Paid: {{ paid_total }}</div>
+          <div class="meta">{% trans "Paid" %}: {{ paid_total }}</div>
           {% if invoice.order.festival_campaign and invoice.order.festival_discount_amount %}
-            <div class="meta text-success">Festival: {{ invoice.order.festival_campaign.name }} (−₹{{ invoice.order.festival_discount_amount }})</div>
+            <div class="meta text-success">{% trans "Festival" %}: {{ invoice.order.festival_campaign.name }} (−₹{{ invoice.order.festival_discount_amount }})</div>
           {% endif %}
         </div>
         <div class="report-summary-card">
-          <div class="label">Balance</div>
+          <div class="label">{% trans "Balance" %}</div>
           <div class="value">{{ balance }}</div>
-          <div class="meta">Payments: {{ payments|length }}</div>
+          <div class="meta">{% trans "Payments" %}: {{ payments|length }}</div>
         </div>
       </div>
 
       <div class="unified-grid cols-2">
         <div class="unified-section">
-          <label class="form-label fw-semibold mb-1 small text-muted">Order</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">{% trans "Order" %}</label>
           <div>#{{ invoice.order.id }}</div>
         </div>
         <div class="unified-section">
-          <label class="form-label fw-semibold mb-1 small text-muted">Party</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">{% trans "Party" %}</label>
           <div>{{ invoice.order.party.name }}</div>
         </div>
         <div class="unified-section">
-          <label class="form-label fw-semibold mb-1 small text-muted">Warehouse</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">{% trans "Warehouse" %}</label>
           <div>{{ invoice.order.warehouse.name|default:"-" }}</div>
         </div>
         <div class="unified-section">
-          <label class="form-label fw-semibold mb-1 small text-muted">Payment Link</label>
+          <label class="form-label fw-semibold mb-1 small text-muted">{% trans "Payment Link" %}</label>
           <div>
             {% if portal_payment_url %}
-              <div><a href="{{ portal_payment_url }}" target="_blank" rel="noopener">Portal Pay Now Link</a></div>
+              <div><a href="{{ portal_payment_url }}" target="_blank" rel="noopener">{% trans "Portal Pay Now Link" %}</a></div>
             {% endif %}
             {% if invoice.payment_link %}
-              <div><a href="{{ invoice.payment_link }}" target="_blank" rel="noopener">UPI Payment Link</a></div>
+              <div><a href="{{ invoice.payment_link }}" target="_blank" rel="noopener">{% trans "UPI Payment Link" %}</a></div>
             {% endif %}
             {% if not portal_payment_url and not invoice.payment_link %}-{% endif %}
           </div>
@@ -94,16 +99,16 @@
       <div class="unified-section mt-2">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <h5 class="mb-0">Items</h5>
-            <div class="ds-toolbar-subtitle text-muted small">Invoice line items</div>
+            <h5 class="mb-0">{% trans "Items" %}</h5>
+            <div class="ds-toolbar-subtitle text-muted small">{% trans "Invoice line items" %}</div>
           </div>
         </div>
       </div>
 
       <div class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="invoiceItemSearch">Search Items</label>
-          <input id="invoiceItemSearch" data-master-search type="text" class="form-control" placeholder="Search product">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="invoiceItemSearch">{% trans "Search Items" %}</label>
+          <input id="invoiceItemSearch" data-master-search type="text" class="form-control" placeholder="{% trans 'Search product' %}">
         </div>
       </div>
 
@@ -112,11 +117,11 @@
           <thead>
             <tr>
               <th>#</th>
-              <th>Product</th>
-              <th class="text-end">Qty</th>
-              <th>Unit</th>
-              <th class="text-end">Price</th>
-              <th class="text-end">Amount</th>
+              <th>{% trans "Product" %}</th>
+              <th class="text-end">{% trans "Qty" %}</th>
+              <th>{% trans "Unit" %}</th>
+              <th class="text-end">{% trans "Price" %}</th>
+              <th class="text-end">{% trans "Amount" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -130,10 +135,87 @@
               <td class="text-end fw-bold">{{ it.line_total|floatformat:2 }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="6" class="text-center">No items.</td></tr>
+            <tr><td colspan="6" class="text-center">{% trans "No items." %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
+      </div>
+
+      <!-- Step 73.15: Reverse Financial Traceability & Connected Banking History -->
+      <div class="mt-4 pt-3 border-top">
+        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-diagram-3-fill text-primary me-2"></i>{% trans "Connected Financial History & Banking Traceability" %}</h5>
+        <div class="row g-3">
+          <!-- Bank Movements -->
+          <div class="col-md-6">
+            <div class="border rounded p-3 bg-white h-100">
+              <h6 class="fw-bold text-dark mb-2"><i class="bi bi-bank text-primary me-2"></i>{% trans "Linked Bank Transactions" %}</h6>
+              {% if reverse_lineage.bank_transactions %}
+                <div class="list-group list-group-flush small">
+                  {% for bt in reverse_lineage.bank_transactions %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                      <div>
+                        <a href="{% url 'bank_import:transaction_lineage' bt.id %}" class="fw-bold text-primary text-decoration-none">
+                          Bank Txn #{{ bt.id }}
+                        </a>
+                        <div class="small text-muted">{{ bt.account.connection.bank.name }} &bull; {{ bt.transaction_date }}</div>
+                        <div class="small font-monospace text-muted">{{ bt.reference_number|default:bt.description|truncatechars:30 }}</div>
+                      </div>
+                      <div class="text-end">
+                        <span class="fw-bold {% if bt.transaction_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                          {% if bt.transaction_type == 'credit' %}+{% else %}-{% endif %}₹{{ bt.amount|floatformat:2 }}
+                        </span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle d-block mt-1">{{ bt.reconciliation_status }}</span>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="alert alert-light border small text-muted mb-0">
+                  <i class="bi bi-info-circle me-1"></i>{% trans "No bank statement transactions reconciled to this invoice yet." %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- General Ledger Postings -->
+          <div class="col-md-6">
+            <div class="border rounded p-3 bg-white h-100">
+              <h6 class="fw-bold text-dark mb-2"><i class="bi bi-journal-check text-success me-2"></i>{% trans "General Ledger Accounting Postings" %}</h6>
+              {% if reverse_lineage.ledger_transactions %}
+                <div class="list-group list-group-flush small">
+                  {% for lt in reverse_lineage.ledger_transactions %}
+                    <div class="list-group-item px-0 py-2">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <a href="{% url 'ledger:receipt' %}?reference_type=ledger.LedgerTransaction&reference_id={{ lt.id }}" class="fw-bold text-success text-decoration-none">
+                          Voucher #{{ lt.id }} ({{ lt.voucher_type|upper }})
+                        </a>
+                        <span class="fw-bold text-dark">₹{{ lt.total_debit|floatformat:2 }}</span>
+                      </div>
+                      <div class="text-muted small mb-1">{{ lt.date }} &bull; {{ lt.narration|default:"General ledger posting" }}</div>
+                      <div class="table-responsive">
+                        <table class="table table-sm table-bordered text-xs mb-0" style="font-size:0.75rem;">
+                          <tbody>
+                            {% for e in lt.entries.all %}
+                              <tr>
+                                <td>{{ e.account.name }}</td>
+                                <td class="text-end text-danger">{% if e.debit > 0 %}₹{{ e.debit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                                <td class="text-end text-success">{% if e.credit > 0 %}₹{{ e.credit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                              </tr>
+                            {% endfor %}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="alert alert-light border small text-muted mb-0">
+                  <i class="bi bi-info-circle me-1"></i>{% trans "No direct ledger transaction posted for this invoice." %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="d-flex justify-content-end mt-2" data-master-pagination></div>

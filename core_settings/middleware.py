@@ -49,6 +49,20 @@ class FeatureGateMiddleware(MiddlewareMixin):
         path = request.path
         upgrade_url = reverse("billing:upgrade_plan")
 
+        # SMS settings have their own authentication, safe read-only tenant
+        # policy, and server-side global-admin write checks.  The broad
+        # `/settings/` paid-feature rule must not turn the management routes
+        # into an upgrade redirect before those controls can run.
+        if path.startswith("/settings/sms/"):
+            return None
+
+        # This endpoint has its own stricter access contract: authenticated
+        # non-superusers must receive its PermissionDenied response rather than
+        # a plan-upgrade redirect from the broad /settings/ feature rule below.
+        # Anonymous users still follow the view's normal login-required flow.
+        if path.startswith("/settings/team-support-mapping/"):
+            return None
+
         # Admin/staff should never be blocked by plan feature gates.
         if request.user.is_superuser or request.user.is_staff:
             return None

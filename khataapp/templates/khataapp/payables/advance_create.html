@@ -1,0 +1,197 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_advances_dashboard' %}">Supplier Advances</a></li>
+    <li class="breadcrumb-item active" aria-current="page">New Advance</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i>Issue Supplier Advance</h2>
+    <p class="text-muted small mb-0">Record an unadjusted advance payment to a supplier with full double-entry General Ledger audit posting</p>
+  </div>
+  <a href="{% url 'khataapp:supplier_advances_dashboard' %}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back to Advances
+  </a>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 border-0">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-cash-stack me-2 text-primary"></i>Advance Disbursement Details</h5>
+      </div>
+      <div class="card-body p-4">
+        <form method="post" id="advanceForm" onsubmit="return validateAdvanceSubmit()">
+          {% csrf_token %}
+          <!-- Stable Idempotency Key -->
+          <input type="hidden" name="idempotency_key" id="idempotency_key" value="">
+
+          <div class="row g-3">
+            <!-- Supplier Selection -->
+            <div class="col-md-12">
+              <label class="form-label fw-bold">Select Supplier <span class="text-danger">*</span></label>
+              <select name="supplier_id" class="form-select select2" required id="supplierSelect">
+                <option value="">-- Choose Supplier --</option>
+                {% for s in suppliers %}
+                <option value="{{ s.id }}" {% if selected_supplier_id == s.id|stringformat:"i" %}selected{% endif %}>
+                  {{ s.name }} {% if s.phone %}({{ s.phone }}){% endif %}
+                </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Choose the verified supplier receiving the advance disbursement.</div>
+            </div>
+
+            <!-- Advance Amount -->
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Advance Amount (₹) <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text fw-bold">₹</span>
+                <input type="number" step="0.01" name="amount" id="advanceAmount" class="form-control form-control-lg fw-bold text-success" required placeholder="0.00" min="0.01">
+              </div>
+              <div class="form-text">Full unadjusted advance amount. Will be credited to Party and debited to Bank/Cash in GL.</div>
+            </div>
+
+            <!-- Payment Date -->
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Disbursement Date <span class="text-danger">*</span></label>
+              <input type="date" name="payment_date" class="form-control form-control-lg" value="{% now 'Y-m-d' %}" required>
+            </div>
+
+            <!-- Payment Mode -->
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Payment Mode <span class="text-danger">*</span></label>
+              <select name="payment_mode" class="form-select" required id="paymentModeSelect" onchange="handlePaymentModeChange()">
+                <option value="bank">Bank Transfer (NEFT / RTGS / IMPS)</option>
+                <option value="upi">UPI / Instant QR</option>
+                <option value="cash">Cash (Disbursed from Cash Register)</option>
+                <option value="cheque">Cheque</option>
+                <option value="card">Corporate Card</option>
+              </select>
+            </div>
+
+            <!-- Bank Account -->
+            <div class="col-md-6" id="bankAccountGroup">
+              <label class="form-label fw-bold">Disbursed From Bank Account</label>
+              <select name="bank_account" class="form-select">
+                <option value="">-- Cash / Default Bank Account --</option>
+                {% for acc in bank_accounts %}
+                <option value="{{ acc.id }}">{{ acc.connection.bank.name }} ({{ acc.account_number_masked }}) - ₹{{ acc.current_balance|floatformat:2 }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Cheque Specific Fields -->
+            <div class="col-md-6 d-none" id="chequeDateGroup">
+              <label class="form-label fw-bold">Cheque Date <span class="text-danger">*</span></label>
+              <input type="date" name="cheque_date" id="chequeDateInput" class="form-control" value="{% now 'Y-m-d' %}">
+              <div class="form-text text-warning"><i class="bi bi-info-circle me-1"></i>Cheque advances require clearing before they can be adjusted against bills.</div>
+            </div>
+
+            <!-- Reference / Cheque No -->
+            <div class="col-md-6">
+              <label class="form-label fw-bold" id="refLabel">Reference / Cheque Number</label>
+              <input type="text" name="reference" class="form-control" placeholder="e.g. CHQ-889922 or Trx-102">
+            </div>
+
+            <!-- UTR Number -->
+            <div class="col-md-6" id="utrGroup">
+              <label class="form-label fw-bold">Bank UTR / Transaction ID</label>
+              <input type="text" name="utr_number" class="form-control" placeholder="e.g. HDFC202611090019283">
+            </div>
+
+            <!-- Notes -->
+            <div class="col-md-12">
+              <label class="form-label fw-bold">Purpose / Narration</label>
+              <textarea name="notes" class="form-control" rows="2" placeholder="e.g. Advance paid against upcoming bulk order shipment"></textarea>
+            </div>
+          </div>
+
+          <hr class="my-4">
+
+          <div class="d-flex justify-content-between align-items-center">
+            <a href="{% url 'khataapp:supplier_advances_dashboard' %}" class="btn btn-outline-secondary">
+              Cancel
+            </a>
+            <button type="submit" class="btn btn-primary btn-lg px-4" id="submitBtn">
+              <i class="bi bi-check-circle me-1"></i>Record & Disburse Advance
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Generate stable UUID for idempotency key on load
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  var keyInput = document.getElementById("idempotency_key");
+  if (keyInput && !keyInput.value) {
+    keyInput.value = "ADV-" + generateUUID();
+  }
+  handlePaymentModeChange();
+});
+
+function handlePaymentModeChange() {
+  var mode = document.getElementById("paymentModeSelect").value;
+  var chequeGroup = document.getElementById("chequeDateGroup");
+  var chequeInput = document.getElementById("chequeDateInput");
+  var refLabel = document.getElementById("refLabel");
+  var utrGroup = document.getElementById("utrGroup");
+  var bankGroup = document.getElementById("bankAccountGroup");
+
+  if (mode === "cheque") {
+    chequeGroup.classList.remove("d-none");
+    chequeInput.required = true;
+    refLabel.innerHTML = 'Cheque Number <span class="text-danger">*</span>';
+    utrGroup.classList.add("d-none");
+    bankGroup.classList.remove("d-none");
+  } else if (mode === "cash") {
+    chequeGroup.classList.add("d-none");
+    chequeInput.required = false;
+    refLabel.innerHTML = 'Receipt / Voucher Number';
+    utrGroup.classList.add("d-none");
+    bankGroup.classList.add("d-none");
+  } else {
+    chequeGroup.classList.add("d-none");
+    chequeInput.required = false;
+    refLabel.innerHTML = 'Reference / Transaction Ref';
+    utrGroup.classList.remove("d-none");
+    bankGroup.classList.remove("d-none");
+  }
+}
+
+function validateAdvanceSubmit() {
+  var amt = parseFloat(document.getElementById("advanceAmount").value);
+  if (isNaN(amt) || amt <= 0) {
+    alert("Please enter a valid advance amount greater than ₹0.00.");
+    return false;
+  }
+  var btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Processing Advance...';
+  return true;
+}
+</script>
+{% endblock %}

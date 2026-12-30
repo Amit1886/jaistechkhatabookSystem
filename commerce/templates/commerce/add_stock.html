@@ -15,6 +15,23 @@
 {% block content %}
   {% include "core/includes/messages.html" %}
   {% include "core/includes/keyboard_help_common.html" %}
+  {% if experience_mode == "BEGINNER" %}
+    <div class="alert alert-success py-2 px-3 small mb-3" id="stockBeginnerGuide">
+      <strong>🧭 Guided Stock Entry:</strong> 1. Select the <strong>Product</strong> → 2. Enter the <strong>Quantity</strong> to add → 3. Save to update available stock.
+    </div>
+  {% elif experience_mode == "ADVANCED" %}
+    <div class="alert alert-primary py-2 px-3 small mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2" id="stockAdvancedBar">
+      <span><strong>⚡ Advanced Stock:</strong> Fast stock entry active.</span>
+      <span class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'commerce:product_list' %}" class="btn btn-xs btn-sm btn-outline-primary">📦 Product List</a>
+      </span>
+    </div>
+  {% elif experience_mode == "SUPER_ADVANCED" %}
+    <div class="alert alert-dark py-2 px-3 small mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2" id="stockSuperBar">
+      <span><strong>🛡️ Super Advanced Stock:</strong> Stock movements are recorded in the immutable stock ledger.</span>
+      <a href="/reports/audit-trail/" class="btn btn-xs btn-sm btn-outline-light">📜 Audit Trail</a>
+    </div>
+  {% endif %}
 
   <form method="post" class="row g-3" action="{% url 'commerce:add_stock' %}">
     {% csrf_token %}

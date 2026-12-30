@@ -174,3 +174,89 @@ def process_paid_ad_runs(limit: int = 30):
             except Exception:
                 pass
     return progressed
+
+
+# ---------------------------------------------------------------------------
+# Phase 21 — Provider metrics sync tasks
+# ---------------------------------------------------------------------------
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+def sync_provider_metrics_task(self, campaign_id: int, date_from_iso: str, date_to_iso: str):
+    """
+    Sync provider (Meta / Google Ads) metrics for one campaign.
+    Retries up to 3 times with 60-second initial delay (Celery doubles on each retry).
+
+    Arguments:
+        campaign_id    -- pk of the Campaign to sync
+        date_from_iso  -- ISO date string "YYYY-MM-DD" (inclusive)
+        date_to_iso    -- ISO date string "YYYY-MM-DD" (inclusive)
+    """
+    from marketing.sync_service import sync_campaign_metrics
+    from marketing.providers.base import ProviderRateLimitError
+
+    try:
+        campaign = Campaign.objects.get(pk=campaign_id)
+    except Campaign.DoesNotExist:
+        logger.warning("sync_provider_metrics_task: campaign %s not found; skipping.", campaign_id)
+        return {"error": "campaign_not_found", "campaign_id": campaign_id}
+
+    date_from = date.fromisoformat(date_from_iso)
+    date_to = date.fromisoformat(date_to_iso)
+
+    try:
+        result = sync_campaign_metrics(campaign, date_from, date_to)
+    except ProviderRateLimitError as exc:
+        logger.warning("Rate limit on campaign %s; retrying. %s", campaign_id, exc)
+        raise self.retry(exc=exc, countdown=120 * (2 ** self.request.retries))
+    except Exception as exc:
+        logger.error("Unexpected error syncing campaign %s: %s", campaign_id, exc)
+        raise self.retry(exc=exc)
+
+    return {
+        "campaign_id": campaign_id,
+        "synced_rows": result.synced_rows,
+        "skipped_rows": result.skipped_rows,
+        "errors": result.errors,
+        "success": result.success,
+    }
+
+
+@shared_task
+def sync_all_active_campaign_metrics(days_back: int = 7):
+    """
+    Periodic task: enqueue sync for all campaigns that have a provider_campaign_id
+    and an active IntegrationConnection.  Covers the last `days_back` days.
+
+    Recommended schedule: every 6 hours via Celery Beat.
+    """
+    from marketing.sync_service import get_provider_campaign_id
+
+    today = date.today()
+    date_from = today - timedelta(days=days_back)
+    date_to = today
+
+    active_channels = {"facebook", "instagram", "meta", "google", "youtube"}
+    campaigns = (
+        Campaign.objects.filter(
+            channel__in=active_channels,
+            status__in=[Campaign.Status.ACTIVE, Campaign.Status.RUNNING, "active", "running"],
+        )
+        .select_related("company")
+        .order_by("id")
+    )
+
+    enqueued = 0
+    skipped = 0
+    for campaign in campaigns:
+        pid = get_provider_campaign_id(campaign)
+        if not pid:
+            skipped += 1
+            continue
+        sync_provider_metrics_task.delay(campaign.id, date_from.isoformat(), date_to.isoformat())
+        enqueued += 1
+
+    logger.info(
+        "sync_all_active_campaign_metrics: enqueued=%d skipped=%d (no provider_campaign_id)",
+        enqueued, skipped,
+    )
+    return {"enqueued": enqueued, "skipped": skipped}

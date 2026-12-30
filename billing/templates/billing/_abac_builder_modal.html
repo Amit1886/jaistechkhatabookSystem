@@ -1,0 +1,102 @@
+{% comment %}
+  STEP 2C-B — Visual ABAC rule builder.
+
+  There is NO textarea for conditions anywhere in this UI.  Every condition is
+  assembled from four friendly controls (object / attribute / operator / value)
+  plus one-click presets, and submitted as a *visual descriptor* that
+  enterprise_control/abac_service.py validates and stores.
+{% endcomment %}
+<div class="modal fade acc-modal" id="accBuilderModal" tabindex="-1"
+     aria-labelledby="accBuilderTitle" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <div>
+          <h6 class="modal-title mb-0" id="accBuilderTitle">Condition</h6>
+          <div class="small text-muted">
+            Applies to <span id="accBuilderPermission" class="fw-semibold"></span>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close the condition builder"></button>
+      </div>
+
+      <div class="modal-body">
+
+        {% comment %} ---------- Rule header: effect / logic / priority / target ---------- {% endcomment %}
+        <div class="acc-builder-head mb-3">
+          <div>
+            <label class="acc-f-label" for="accBuilderEffect">Rule effect</label>
+            <select class="form-select form-select-sm" id="accBuilderEffect"
+                    aria-describedby="accBuilderEffectHelp"></select>
+            <div class="form-text" id="accBuilderEffectHelp"></div>
+          </div>
+
+          <div>
+            <span class="acc-f-label d-block">Match</span>
+            <div class="acc-logic" role="radiogroup" aria-label="How conditions are combined">
+              <input type="radio" name="accLogic" id="accBuilderLogicAll" value="all" checked>
+              <label for="accBuilderLogicAll">ALL</label>
+              <input type="radio" name="accLogic" id="accBuilderLogicAny" value="any">
+              <label for="accBuilderLogicAny">ANY</label>
+            </div>
+            <div class="form-text">ALL = every condition must pass. ANY = at least one.</div>
+          </div>
+
+          <div>
+            <label class="acc-f-label" for="accBuilderPriority">Priority</label>
+            <div class="acc-priority">
+              <input class="form-control form-control-sm" id="accBuilderPriority"
+                     type="number" min="0" max="100000" step="1" value="100"
+                     data-bs-toggle="tooltip"
+                     title="Higher priority rules are evaluated before lower priority rules. Explicit deny remains authoritative according to the ABAC precedence contract."
+                     aria-describedby="accBuilderPriorityHelp">
+            </div>
+            <div class="form-text" id="accBuilderPriorityHelp">Higher runs first. Deny always wins.</div>
+          </div>
+
+          <div>
+            <label class="acc-f-label" for="accBuilderTargetScope">Applies to</label>
+            <select class="form-select form-select-sm" id="accBuilderTargetScope">
+              <option value="user">This user only</option>
+              <option value="role">Anyone holding a role</option>
+              <option value="company">Everyone in this company</option>
+            </select>
+            <div class="mt-1" id="accBuilderTargetRoleWrap" style="display:none">
+              <label class="visually-hidden" for="accBuilderTargetRole">Role</label>
+              <select class="form-select form-select-sm acc-target-role" id="accBuilderTargetRole"></select>
+            </div>
+          </div>
+        </div>
+
+        {% comment %} ---------- Conditions ---------- {% endcomment %}
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+          <h6 class="mb-0 small fw-bold text-uppercase text-muted">Conditions</h6>
+          <span class="acc-hint" id="accCondCount">1 condition</span>
+        </div>
+        <div class="acc-cond__join" id="accJoiner">AND — every condition above must pass</div>
+        <div id="accCondList"></div>
+
+        <div class="d-flex gap-2 mt-2 flex-wrap">
+          <button type="button" class="btn btn-outline-primary btn-sm" id="accAddCondition">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Add condition
+          </button>
+          <span class="acc-hint align-self-center">
+            Groups are flat and validated by the backend — a malformed or nested structure cannot be saved.
+          </span>
+        </div>
+
+        <div class="alert alert-light border small mt-3 mb-0">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          This rule can only <b>restrict</b> a permission the role already grants. It can never grant access on its own.
+        </div>
+      </div>
+
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="accBuilderCancel">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="accBuilderSave">
+          <i class="bi bi-save" aria-hidden="true"></i> Save Rule
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

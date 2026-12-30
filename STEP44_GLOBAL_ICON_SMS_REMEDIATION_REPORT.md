@@ -73,3 +73,4 @@ Target Route: `/settings/sms/recharge/confirm/` (`sms_center:recharge_confirm`)
    - `templates/reports/voucher_report.html`
 4. Automated Test Script:
    - `scripts/verify_step44_global_icon_sms.py` — Complete test suite for all 14 pages and SMS security/reconciliation requirements.
+

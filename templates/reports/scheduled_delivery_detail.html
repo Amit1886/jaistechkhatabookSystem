@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{{ schedule.name }} — {% trans "Schedule Details — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumbs -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_delivery_list' %}" class="text-decoration-none"><i class="bi bi-calendar-event me-1"></i>{% trans "Schedules" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ schedule.name }}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Header Banner -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h4 class="fw-bold mb-0">{{ schedule.name }}</h4>
+          {% if schedule.is_active %}
+            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>{% trans "Active" %}</span>
+          {% else %}
+            <span class="badge bg-secondary"><i class="bi bi-pause-circle me-1"></i>{% trans "Paused" %}</span>
+          {% endif %}
+          <span class="badge bg-light text-dark border">{{ schedule.get_frequency_display }}</span>
+          <span class="badge bg-primary-subtle text-primary border border-primary">{{ schedule.get_channel_display }}</span>
+        </div>
+        <p class="text-muted mb-0 small">
+          {% trans "Owner:" %} <strong>{{ schedule.owner.username }}</strong> &bull; {% trans "Timezone:" %} {{ schedule.timezone_name }} &bull; {% trans "Execution Time:" %} {{ schedule.execution_time }}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'reports:scheduled_delivery_execute_now' schedule.id %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-play-circle me-1"></i>{% trans "Send Test / Execute Now" %}
+        </a>
+        <a href="{% url 'reports:scheduled_delivery_toggle' schedule.id %}" class="btn btn-outline-warning btn-sm">
+          <i class="bi bi-power me-1"></i>{% if schedule.is_active %}{% trans "Pause" %}{% else %}{% trans "Resume" %}{% endif %}
+        </a>
+        <a href="{% url 'reports:scheduled_delivery_edit' schedule.id %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-pencil me-1"></i>{% trans "Edit Schedule" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- Config Summary -->
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-sliders text-primary me-2"></i>{% trans "Delivery Channels & Recipients" %}</h5>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="small text-muted text-uppercase fw-bold">{% trans "Email Recipients" %}</label>
+            <div class="p-2 bg-light border rounded small font-monospace">
+              {{ schedule.recipient_emails|default:"None configured" }}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="small text-muted text-uppercase fw-bold">{% trans "WhatsApp Recipients (E.164)" %}</label>
+            <div class="p-2 bg-light border rounded small font-monospace">
+              {{ schedule.recipient_whatsapps|default:"None configured" }}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="small text-muted text-uppercase fw-bold">{% trans "Attachments" %}</label>
+            <div>
+              {% if schedule.attach_pdf %}<span class="badge bg-danger-subtle text-danger border border-danger me-1">PDF Attachment</span>{% endif %}
+              {% if schedule.attach_excel %}<span class="badge bg-success-subtle text-success border border-success">Excel Spreadsheet</span>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Governance & Safeguards -->
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-shield-check text-primary me-2"></i>{% trans "Financial Safeguards & Policy" %}</h5>
+        </div>
+        <div class="card-body">
+          <ul class="list-group list-group-flush small">
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span>{% trans "Zero-Variance Safeguard" %}</span>
+              {% if schedule.require_zero_variance %}
+                <span class="badge bg-success">{% trans "Enforced (Blocks on discrepancy)" %}</span>
+              {% else %}
+                <span class="badge bg-warning text-dark">{% trans "Disabled" %}</span>
+              {% endif %}
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span>{% trans "Policy Enforcement" %}</span>
+              <span class="badge bg-light text-dark border">{{ schedule.get_policy_mode_display }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span>{% trans "Automatic Retries" %}</span>
+              <span>{{ schedule.max_retries }} {% trans "attempts with backoff" %}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span>{% trans "Last Run Status" %}</span>
+              <span class="badge bg-light text-primary border">{{ schedule.last_status }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Execution Logs -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0 fw-bold"><i class="bi bi-journal-text text-primary me-2"></i>{% trans "Recent Execution & Delivery Logs" %}</h5>
+      <span class="badge bg-light text-dark border">{{ recent_logs.count }} {% trans "Runs Recorded" %}</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small">
+            <tr>
+              <th>{% trans "Executed At" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th>{% trans "Variance" %}</th>
+              <th>{% trans "Email" %}</th>
+              <th>{% trans "WhatsApp" %}</th>
+              <th>{% trans "Details / Notice" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for l in recent_logs %}
+            <tr>
+              <td class="small">{{ l.executed_at|date:"d M Y H:i:s" }}</td>
+              <td>
+                {% if l.status == 'success' %}
+                  <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>{% trans "Success" %}</span>
+                {% elif l.status == 'failed_reconciliation' %}
+                  <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>{% trans "Variance Block" %}</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark">{{ l.status }}</span>
+                {% endif %}
+              </td>
+              <td class="fw-bold">₹{{ l.variance_amount|floatformat:2 }}</td>
+              <td>
+                {% if l.email_delivered %}
+                  <span class="text-success small"><i class="bi bi-check2"></i> Delivered</span>
+                {% else %}
+                  <span class="text-muted small">&mdash;</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if l.whatsapp_delivered %}
+                  <span class="text-success small"><i class="bi bi-check2"></i> Delivered</span>
+                {% else %}
+                  <span class="text-muted small">&mdash;</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ l.error_details|default:l.email_response|truncatechars:60 }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                {% trans "No execution logs yet for this schedule." %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

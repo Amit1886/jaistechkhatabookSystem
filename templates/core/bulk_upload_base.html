@@ -40,14 +40,27 @@
           {% endif %}
 
           {% if not preview_rows %}
+            {% if form.account %}
+            <div class="col-12">
+              <div class="card border-info mb-2">
+                <div class="card-body">
+                  <label class="form-label fw-bold">Target Bank Account</label>
+                  {{ form.account }}
+                  {% if form.account.errors %}<div class="text-danger small mt-1">{{ form.account.errors }}</div>{% endif %}
+                  <div class="small text-muted mt-1">{{ form.account.help_text }}</div>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
             <div class="col-12">
               <div class="card border-primary">
                 <div class="card-body">
-                  <label class="form-label fw-bold">CSV File</label>
+                  <label class="form-label fw-bold">Statement File (CSV / XLSX)</label>
                   {{ form.file }}
                   {% if form.file.errors %}<div class="text-danger small mt-1">{{ form.file.errors }}</div>{% endif %}
                   <div class="small text-muted mt-2">
-                    Tip: Upload CSV, preview errors, then confirm import.
+                    Tip: Upload CSV or XLSX statement, preview mapped transactions & duplicate detection, then confirm import.
                   </div>
                 </div>
               </div>
@@ -57,6 +70,9 @@
               <button type="submit" class="btn btn-brand">Preview Import</button>
             </div>
           {% else %}
+            {% if selected_account_id %}
+              <input type="hidden" name="target_account_id" value="{{ selected_account_id }}">
+            {% endif %}
             <div class="col-12">
               <div class="card border-info">
                 <div class="card-body">

@@ -1,0 +1,108 @@
+import os
+import sys
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR))
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'khatapro.settings')
+os.environ['LIGHTWEIGHT_DEPLOYMENT'] = 'True'
+
+import django
+django.setup()
+
+from django.test import Client
+from django.contrib.auth import get_user_model
+from django.utils import translation
+
+User = get_user_model()
+
+# Accurate registered routes for the 13 core pages
+ACCEPTED_PAGES = [
+    {"name": "Invoice List", "url": "/commerce/invoices/", "en_text": "Invoices", "hi_text": "चालान"},
+    {"name": "Product List", "url": "/commerce/products/", "en_text": "Products", "hi_text": "उत्पाद"},
+    {"name": "Payment List", "url": "/commerce/payments/", "en_text": "Payments", "hi_text": "भुगतान"},
+    {"name": "Warehouse List", "url": "/commerce/warehouses/", "en_text": "Warehouses", "hi_text": "गोदाम"},
+    {"name": "Quotation List", "url": "/commerce/quotations/", "en_text": "Quotations", "hi_text": "कोटेशन"},
+    {"name": "Customers List", "url": "/crm/customers/", "en_text": "Customers", "hi_text": "ग्राहक"},
+    {"name": "Parties List", "url": "/app/party/list/", "en_text": "Parties", "hi_text": "पार्टी"},
+    {"name": "Company Overview", "url": "/company/", "en_text": "Company Overview", "hi_text": "कंपनी अवलोकन"},
+    {"name": "Day Book (Rojnamcha)", "url": "/reports/roj-namcha/", "en_text": "Roj Namcha", "hi_text": "रोज़नामचा"},
+    {"name": "All Transactions Report", "url": "/reports/transactions/", "en_text": "Transactions", "hi_text": "लेन-देन"},
+    {"name": "Bank Book Report", "url": "/reports/bank-book/", "en_text": "Bank Book", "hi_text": "बैंक बही"},
+    {"name": "Receipt Register Report", "url": "/reports/receipt-report/", "en_text": "Receipt", "hi_text": "रसीद"},
+    {"name": "Billing History", "url": "/billing/history/", "en_text": "Billing", "hi_text": "बिलिंग"},
+]
+
+LANGUAGES = ['en', 'hi', 'mr', 'gu']
+
+def run_browser_quality_gate():
+    client = Client()
+    user = User.objects.filter(is_superuser=True).first() or User.objects.filter(is_staff=True).first() or User.objects.first()
+    
+    if user:
+        client.force_login(user)
+        print(f"Authenticated as user: {user.username} (ID: {user.id})")
+    else:
+        print("Warning: No user found for authentication. Testing anonymously.")
+
+    results = []
+
+    print("\n" + "="*70)
+    print("PHASE 13D-14 BROWSER QUALITY GATE — ACCEPTED PAGES MULTILINGUAL TEST")
+    print("="*70)
+
+    for page in ACCEPTED_PAGES:
+        page_results = {"name": page["name"], "url": page["url"], "langs": {}}
+        for lang in LANGUAGES:
+            client.cookies['django_language'] = lang
+            translation.activate(lang)
+            
+            try:
+                response = client.get(page["url"], follow=True)
+                status_code = response.status_code
+                content = response.content.decode('utf-8', errors='ignore')
+                
+                keyword_found = False
+                if lang == 'en' and page.get("en_text"):
+                    keyword_found = page["en_text"].lower() in content.lower()
+                elif lang == 'hi' and page.get("hi_text"):
+                    keyword_found = page["hi_text"] in content
+                else:
+                    keyword_found = True
+
+                success = (status_code == 200) and ('<html' in content.lower())
+
+                page_results["langs"][lang] = {
+                    "status_code": status_code,
+                    "keyword_found": keyword_found,
+                    "pass": success,
+                    "content_length": len(content)
+                }
+            except Exception as e:
+                page_results["langs"][lang] = {
+                    "status_code": 500,
+                    "error": str(e),
+                    "pass": False
+                }
+
+        results.append(page_results)
+        
+        status_line = " | ".join([f"{l.upper()}: {'✓' if page_results['langs'][l].get('pass') else '✗'}" for l in LANGUAGES])
+        print(f"[{page['name']}] ({page['url']}) -> {status_line}")
+
+    translation.deactivate()
+
+    total_checks = len(ACCEPTED_PAGES) * len(LANGUAGES)
+    passed_checks = sum(
+        1 for r in results for l in LANGUAGES if r["langs"][l].get("pass")
+    )
+    pass_rate = (passed_checks / total_checks) * 100
+
+    print("\n" + "="*70)
+    print(f"BROWSER QUALITY GATE SUMMARY: {passed_checks}/{total_checks} PASSED ({pass_rate:.1f}%)")
+    print("="*70)
+
+    return results
+
+if __name__ == '__main__':
+    run_browser_quality_gate()

@@ -1,0 +1,124 @@
+{% if request.GET.saved == "1" %}
+<div class="modal fade show d-block" id="postSaveActionModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="postSaveActionModalLabel" style="background:rgba(15,23,42,0.55);z-index:1065;">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0">
+      <div class="modal-header bg-primary text-white d-flex justify-content-between align-items-center">
+        <h5 class="modal-title fw-bold mb-0" id="postSaveActionModalLabel">Document Saved Successfully</h5>
+        <button type="button" class="btn-close btn-close-white" id="btnPostSaveCloseX" aria-label="Close (ESC)" title="ESC — Close Panel"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-2">Choose an action for this saved document. Print, Download PDF, or Share keeps this panel open.</p>
+        <div class="small text-muted mb-3">Shortcuts: <kbd>F2</kbd> Print · <kbd>F3</kbd> Preview · <kbd>ESC</kbd> Close</div>
+        <div class="d-grid gap-2">
+          {% if post_save_print_url %}
+          <a href="{{ post_save_print_url }}" target="_blank" class="btn btn-outline-primary" id="btnPostSavePrint" title="Print document">🖨️ Print</a>
+          {% endif %}
+          {% if post_save_pdf_url %}
+          <a href="{{ post_save_pdf_url }}" target="_blank" class="btn btn-outline-success" id="btnPostSavePdf" title="Download PDF">📥 Download PDF</a>
+          {% endif %}
+          <button type="button" class="btn btn-outline-info" id="btnPostSaveShare" title="Share / Copy document link" onclick="(function(btn){var u=window.location.href;function fb(){var t=document.createElement('textarea');t.value=u;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy');btn.textContent='🔗 Link Copied';}catch(e){}document.body.removeChild(t);}if(navigator.share){navigator.share({title:document.title,url:u}).catch(fb);}else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){btn.textContent='🔗 Link Copied';}).catch(fb);}else{fb();}})(this);">🔗 Share / Copy Link</button>
+          <button type="button" class="btn btn-success" id="btnPostSaveWhatsAppPdf" data-doc-type="{{ post_save_doc_type|default:'voucher' }}" data-doc-id="{{ request.GET.saved_id|default:'' }}" title="Send PDF via WhatsApp">📲 WhatsApp PDF</button>
+          <div id="waPdfStatusBox" class="small text-muted d-none" role="status" aria-live="polite"></div>
+          {% if post_save_view_url %}
+          <a href="{{ post_save_view_url }}" class="btn btn-outline-dark" id="btnPostSaveView" title="View saved document">👁️ View Saved Document</a>
+          {% endif %}
+          {% if post_save_next_url %}
+          <a href="{{ post_save_next_url }}" class="btn btn-primary" id="btnPostSaveNext" title="Continue to next workflow step">➡️ {{ post_save_next_label|default:"Open Approval / Next Workflow" }}</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-footer d-flex flex-wrap gap-2 justify-content-between">
+        <button type="button" class="btn btn-success" id="btnPostSaveStay" title="Continue here with a new blank entry">📝 Continue Here — New Blank Entry</button>
+        <div class="d-flex gap-2">
+          <a href="{{ post_save_list_url|default:'/' }}" class="btn btn-secondary" id="btnPostSaveList" title="Go to list page">📋 Go to List Page</a>
+          <button type="button" class="btn btn-light border" id="btnPostSaveEsc" title="Close panel (ESC)">ESC — Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var modal = document.getElementById('postSaveActionModal');
+  if (!modal) return;
+  var prevFocus = document.activeElement;
+  function closePanel() {
+    modal.classList.remove('show', 'd-block');
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden', 'true');
+    if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
+  }
+  ['btnPostSaveCloseX', 'btnPostSaveStay', 'btnPostSaveEsc'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('click', closePanel);
+  });
+  document.addEventListener('keydown', function(e){
+    if (modal.style.display === 'none') return;
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    var isEditing = (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable));
+    if (e.key === 'Escape') { closePanel(); return; }
+    if (!isEditing && e.key === 'F2') {
+      var pBtn = document.getElementById('btnPostSavePrint');
+      if (pBtn) { e.preventDefault(); pBtn.click(); }
+      return;
+    }
+    if (!isEditing && e.key === 'F3') {
+      var vBtn = document.getElementById('btnPostSaveView') || document.getElementById('btnPostSavePrint');
+      if (vBtn) { e.preventDefault(); vBtn.click(); }
+      return;
+    }
+    if (e.altKey) {
+      var k = e.key.toLowerCase();
+      var targetId = k === 'n' ? 'btnPostSaveStay' : k === 'v' ? 'btnPostSaveView' : k === 'p' ? 'btnPostSavePrint' : k === 'l' ? 'btnPostSaveList' : null;
+      if (targetId) {
+        var btn = document.getElementById(targetId);
+        if (btn) { e.preventDefault(); btn.click(); }
+      }
+    }
+  });
+  var firstBtn = modal.querySelector('a.btn, button.btn');
+  if (firstBtn) firstBtn.focus();
+})();
+</script>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var waBtn = document.getElementById('btnPostSaveWhatsAppPdf');
+  var statusBox = document.getElementById('waPdfStatusBox');
+  if (!waBtn) return;
+  function getCookie(name) {
+    var m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  waBtn.addEventListener('click', function () {
+    var docType = waBtn.getAttribute('data-doc-type') || 'voucher';
+    var docId = waBtn.getAttribute('data-doc-id');
+    if (!docId || waBtn.disabled) return;
+    waBtn.disabled = true;
+    waBtn.textContent = '⏳ Sending WhatsApp PDF...';
+    if (statusBox) { statusBox.classList.remove('d-none'); statusBox.textContent = 'Pending...'; }
+    fetch('/ai-tools/whatsapp/share-pdf/' + encodeURIComponent(docType) + '/' + encodeURIComponent(docId) + '/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') },
+      credentials: 'same-origin'
+    })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+      .then(function (res) {
+        if (res.data && res.data.ok) {
+          waBtn.textContent = '✅ WhatsApp PDF Submitted';
+          if (statusBox) statusBox.textContent = 'Status: ' + res.data.status + ' (' + (res.data.masked_recipient || '') + ')';
+        } else {
+          waBtn.disabled = false;
+          waBtn.textContent = '📲 Retry WhatsApp PDF';
+          if (statusBox) statusBox.textContent = 'Failed: ' + ((res.data && res.data.error) || 'Send failed');
+        }
+      })
+      .catch(function () {
+        waBtn.disabled = false;
+        waBtn.textContent = '📲 Retry WhatsApp PDF';
+        if (statusBox) statusBox.textContent = 'Failed: Network error';
+      });
+  });
+});
+</script>

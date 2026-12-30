@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Reorder Exception Queue — Billentra ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-exclamation-triangle text-danger me-2"></i>Replenishment Exception Queue</h3>
+      <p class="text-muted small mb-0">Products requiring managerial attention: Stockouts, Critical breaches, Supplier bottlenecks, Overstocks & Missing rules.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'procurement:reorder_dashboard' %}" class="btn btn-outline-secondary px-3">
+        <i class="bi bi-arrow-left me-1"></i> Reorder Dashboard
+      </a>
+      <a href="{% url 'procurement:reorder_rules_list' %}" class="btn btn-outline-primary px-3">
+        <i class="bi bi-sliders me-1"></i> Manage Rules
+      </a>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-bell me-2 text-danger"></i>Active Exceptions ({{ total_exceptions }})</h6>
+      <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">Action Required</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light small text-uppercase text-muted">
+          <tr>
+            <th>Product & SKU</th>
+            <th>Warehouse</th>
+            <th>Exception Type</th>
+            <th>Physical / Effective</th>
+            <th>Buffer Breach Details</th>
+            <th>Supplier Bottleneck</th>
+            <th class="text-end">Resolution Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in exceptions %}
+          <tr>
+            <td>
+              <div class="fw-bold text-dark">{{ row.product_name }}</div>
+              <small class="text-muted">SKU: {{ row.product_sku|default:"-" }}</small>
+            </td>
+            <td>
+              <span class="badge bg-light text-dark border">{{ row.warehouse_name }}</span>
+            </td>
+            <td>
+              {% if row.status == 'OUT_OF_STOCK' %}
+                <span class="badge bg-danger text-white">Out of Stock</span>
+              {% elif row.status == 'CRITICAL' %}
+                <span class="badge bg-warning text-dark">Critical Breach</span>
+              {% elif row.status == 'SUPPLIER_UNAVAILABLE' %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Supplier Inactive</span>
+              {% elif row.status == 'OVERSTOCK' %}
+                <span class="badge bg-purple text-white" style="background-color: #6f42c1;">Overstock</span>
+              {% elif row.status == 'INSUFFICIENT_HISTORY' %}
+                <span class="badge bg-secondary text-white">New / Low Demand</span>
+              {% else %}
+                <span class="badge bg-secondary text-white">{{ row.status }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="fw-semibold">Phys: {{ row.physical_stock }}</div>
+              <small class="text-muted">Eff: {{ row.effective_stock }}</small>
+            </td>
+            <td>
+              <small class="text-dark d-block">{{ row.reason }}</small>
+              <small class="text-muted">Safety: {{ row.safety_stock }} | ROP: {{ row.reorder_point }}</small>
+            </td>
+            <td>
+              {% if not row.is_supplier_active or not row.preferred_supplier_id %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Supplier Missing / Inactive</span>
+              {% else %}
+                <span class="text-muted small">{{ row.preferred_supplier_name }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'procurement:reorder_calculation_detail' row.product_id %}{% if row.warehouse_id %}?warehouse={{ row.warehouse_id }}{% endif %}" class="btn btn-outline-secondary">
+                  <i class="bi bi-eye"></i> Details
+                </a>
+                <a href="{% url 'procurement:reorder_rule_create' %}?product={{ row.product_id }}" class="btn btn-outline-primary">
+                  <i class="bi bi-wrench"></i> Configure Rule
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-check-circle fs-1 text-success d-block mb-2"></i>
+              No active replenishment exceptions. Inventory levels are healthy!
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,12 +1,13 @@
 {% extends "printer/_base_print.html" %}
+{% load i18n %}
 {% block print_body %}
 <table>
-  <thead><tr><th>Item</th><th>Qty</th><th>Unit</th></tr></thead>
+  <thead><tr><th>{% trans "Item" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Unit" %}</th></tr></thead>
   <tbody>
     {% for item in items %}
     <tr><td>{{ item.name|default:'-' }}</td><td>{{ item.qty|default:1 }}</td><td>{{ item.unit|default:'Nos' }}</td></tr>
     {% empty %}
-    <tr><td colspan="3">No delivery items.</td></tr>
+    <tr><td colspan="3">{% trans "No delivery items." %}</td></tr>
     {% endfor %}
   </tbody>
 </table>

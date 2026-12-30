@@ -63,6 +63,31 @@ def _company(user):
     return getattr(getattr(user, "userprofile", None), "company", None)
 
 
+class MarketingPermission(permissions.BasePermission):
+    action_keys = {
+        "list": "campaign.view", "retrieve": "campaign.view", "create": "campaign.create",
+        "update": "campaign.edit", "partial_update": "campaign.edit", "destroy": "campaign.edit",
+        "start": "campaign.manage", "pause": "campaign.manage", "resume": "campaign.manage",
+        "duplicate": "campaign.create", "generate_copy": "campaign.manage",
+        "command_center": "campaign.view", "metrics": "campaign.metrics.view",
+    }
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_superuser or user.is_staff:
+            return True
+        key = self.action_keys.get(getattr(view, "action", "list"), "campaign.view")
+        try:
+            if not user.has_permission(key):
+                return False
+            from enterprise_control.abac_service import get_effective_abac_decision
+            return get_effective_abac_decision("allow", user, key).final_decision == "allow"
+        except Exception:
+            return False
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 #  API ViewSets
 # ══════════════════════════════════════════════════════════════════════════════
@@ -71,7 +96,7 @@ class CampaignViewSet(viewsets.ModelViewSet):
     """Full enterprise campaign management API."""
     queryset           = Campaign.objects.prefetch_related("metrics", "ad_sets").all()
     serializer_class   = CampaignSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [MarketingPermission]
 
     def get_queryset(self):
         qs   = super().get_queryset()
@@ -204,7 +229,7 @@ class CampaignViewSet(viewsets.ModelViewSet):
 class CampaignMetricsViewSet(viewsets.ReadOnlyModelViewSet):
     queryset           = CampaignMetrics.objects.select_related("campaign").all()
     serializer_class   = CampaignMetricsSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [MarketingPermission]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -217,7 +242,7 @@ class CampaignMetricsViewSet(viewsets.ReadOnlyModelViewSet):
 class AdSetViewSet(viewsets.ModelViewSet):
     queryset           = AdSet.objects.select_related("campaign").prefetch_related("creatives").all()
     serializer_class   = AdSetSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [MarketingPermission]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -230,7 +255,7 @@ class AdSetViewSet(viewsets.ModelViewSet):
 class AdCreativeViewSet(viewsets.ModelViewSet):
     queryset           = AdCreative.objects.select_related("ad_set__campaign", "creative_asset", "lead_form").all()
     serializer_class   = AdCreativeSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [MarketingPermission]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -243,7 +268,7 @@ class AdCreativeViewSet(viewsets.ModelViewSet):
 class CampaignMessageViewSet(viewsets.ReadOnlyModelViewSet):
     queryset           = CampaignMessage.objects.select_related("campaign", "lead", "user").all()
     serializer_class   = CampaignMessageSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [MarketingPermission]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -256,7 +281,7 @@ class CampaignMessageViewSet(viewsets.ReadOnlyModelViewSet):
 class IntegrationConnectionViewSet(viewsets.ModelViewSet):
     queryset           = IntegrationConnection.objects.all()
     serializer_class   = IntegrationConnectionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [MarketingPermission]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -340,6 +365,7 @@ class CampaignBuilderView(LoginRequiredMixin, View):
     def get(self, request):
         company = _company(request.user)
         return render(request, "marketing/campaign_builder.html", {
+            "hide_sidebar": True,
             "channels":   Campaign.Channel.choices,
             "objectives": Campaign.Objective.choices,
             "statuses":   Campaign.Status.choices,
@@ -361,11 +387,20 @@ class CampaignBuilderView(LoginRequiredMixin, View):
             messages.error(request, "Campaign name and a valid platform are required.")
             return redirect("marketing:campaign_builder")
 
+        publish_action = request.POST.get("publish", "draft")
+        status_map = {
+            "draft": Campaign.Status.DRAFT,
+            "schedule": Campaign.Status.SCHEDULED,
+            "launch": Campaign.Status.RUNNING
+        }
+        campaign_status = status_map.get(publish_action, Campaign.Status.DRAFT)
+
         campaign = Campaign.objects.create(
             company    = company,
             created_by = request.user,
             name       = name,
             channel    = channel,
+            status     = campaign_status,
             objective  = objective,
             ad_copy    = (request.POST.get("primary_text") or "").strip(),
             budget_daily  = request.POST.get("budget_daily")  or 0,
@@ -387,7 +422,14 @@ class CampaignBuilderView(LoginRequiredMixin, View):
                 "utm_campaign": request.POST.get("utm_campaign", ""),
             },
         )
-        messages.success(request, f"✅ Campaign '{campaign.name}' saved as Draft.")
+        
+        if campaign.status == Campaign.Status.RUNNING:
+            messages.success(request, f"🚀 Campaign '{campaign.name}' launched successfully.")
+        elif campaign.status == Campaign.Status.SCHEDULED:
+            messages.success(request, f"📅 Campaign '{campaign.name}' scheduled successfully.")
+        else:
+            messages.success(request, f"✅ Campaign '{campaign.name}' saved as Draft.")
+            
         return redirect("marketing:command_center")
 
 
@@ -512,7 +554,7 @@ class AdVariantViewSet(viewsets.ModelViewSet):
     """
     queryset         = AdVariant.objects.select_related("campaign", "created_by", "approved_by").all()
     serializer_class = AdVariantSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [MarketingPermission]
 
     def get_queryset(self):
         qs = super().get_queryset()

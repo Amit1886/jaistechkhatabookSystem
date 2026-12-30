@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Create Delivery Challan{% endblock %}
+{% block content %}
+{% include "core/components/smart_form_mode_start.html" with page_title="Delivery Challan" page_subtitle="Prepare and manage delivery challans with a guided or expanded workspace." %}
+<div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0 fw-bold">Create Delivery Challan</h4>
+    <a href="{% url 'commerce:delivery_challan_list' %}" class="btn btn-outline-secondary btn-sm">Back to Challan List</a>
+  </div>
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Challan Number *</label>
+            <input type="text" name="challan_number" class="form-control" required placeholder="e.g. 0001">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Customer / Party</label>
+            <select name="party" class="form-select">
+              <option value="">— Select Party —</option>
+              {% for p in parties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Sales Order (Optional)</label>
+            <select name="sales_order" class="form-select">
+              <option value="">— None —</option>
+              {% for o in orders %}<option value="{{ o.id }}">Order #{{ o.id }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Product (Optional)</label>
+            <select name="product" class="form-select">
+              <option value="">— Custom Item —</option>
+              {% for pr in products %}<option value="{{ pr.id }}">{{ pr.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Item Description *</label>
+            <input type="text" name="description" class="form-control" required placeholder="Item description">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Dispatched Qty *</label>
+            <input type="number" step="0.01" min="0.01" name="dispatched_qty" class="form-control" required value="1.00">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Unit</label>
+            <input type="text" name="unit" class="form-control" value="PCS">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Vehicle Number</label>
+            <input type="text" name="vehicle_number" class="form-control" placeholder="Optional">
+          </div>
+          <div class="col-md-4" data-smart-tier="advanced">
+            <label class="form-label">Transporter Name</label>
+            <input type="text" name="transporter_name" class="form-control" placeholder="Optional">
+          </div>
+          <div class="col-md-4" data-smart-tier="advanced">
+            <label class="form-label">Delivery Address</label>
+            <input type="text" name="delivery_address" class="form-control" placeholder="Optional">
+          </div>
+          <div class="col-12" data-smart-tier="advanced">
+            <label class="form-label">Notes</label>
+            <textarea name="notes" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="mt-3">
+          <button type="submit" id="btnSaveDraftChallan" class="btn btn-primary">Save Draft</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% include "core/components/smart_form_mode_end.html" %}
+{% endblock %}

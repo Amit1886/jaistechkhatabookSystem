@@ -3,72 +3,81 @@
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<link rel="stylesheet" href="{% static 'css/smart_form_modes.css' %}">
+<link rel="stylesheet" href="{% static 'css/sales_voucher_entry.css' %}">
 <script defer src="{% static 'js/smart_page.js' %}"></script>
 <script src="{% static 'js/add_order_pc_busy.js' %}?v=20260302a" defer></script>
 <script defer src="{% static 'js/keyboard_sales_manager.js' %}"></script>
 
-<div class="smart-page-shell p-0 mb-0" data-smart-page data-smart-mode="beginner">
-  {% include "core/components/smart_page_header.html" with page_title="Sales Voucher Entry" page_subtitle="Quick billing, POS and barcode-scanner entry — keyboard-first (F1 for shortcuts)." %}
+<div class="smart-page-shell smart-form-mode-page p-0 mb-0" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Sales Voucher Entry" page_subtitle="Quick billing, POS and barcode-scanner entry — keyboard-first (F1 for shortcuts)." allow_super_advanced=True %}
   <div class="smart-helper-callout" data-smart-tier="beginner">
-    <strong>Asaan Guide:</strong> F2 = Customer chunein | F3 = Product/barcode chunein | F5 = Save | F9 = Confirm &amp; Post. Koi bhi field mouse ke bina keyboard se bhara ja sakta hai.
+    <strong><i class="bi bi-lightbulb me-1"></i>Quick guide:</strong>
+    F2 Customer · F3 Item · F5 Save · F6 Save &amp; Print. Scanner auto-add is available in Advanced modes.
   </div>
 </div>
 
-<div class="container-fluid py-3 ds-page busy-unified-add busy-order-pc busy-voucher-single" id="salesVoucherApp" data-billentra-sales-page>
+<div class="container-fluid ds-page smart-form-mode-page busy-unified-add busy-order-pc busy-voucher-single voucher-entry-page"
+     id="salesVoucherApp"
+     data-smart-page
+     data-smart-mode="beginner"
+     data-billentra-sales-page
+     data-scanner-enabled="{% if scanner_enabled %}true{% else %}false{% endif %}">
   <div class="ds-card border-0 order-card shadow-sm" id="mainOrderCard">
     <!-- TOOLBAR -->
-    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar voucher-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <h3 class="mb-0 fw-bold"><i class="bi bi-upc-scan text-primary me-2"></i>Sales Voucher Entry</h3>
         <span class="badge bg-primary text-white fw-bold">Smart Scanner & POS</span>
-        <span class="badge bg-light text-dark border" id="billingModeIndicator">Mode: Manual</span>
+        <span class="badge bg-light text-dark border" id="billingModeIndicator" role="status" aria-live="polite">Beginner · Manual Entry</span>
       </div>
-      <div class="d-flex gap-2 flex-wrap align-items-center">
-        <!-- Billing Mode Switcher -->
-        <div class="btn-group" role="group" aria-label="Billing Mode Switcher">
-          <button type="button" class="btn btn-sm btn-primary active" id="btnModeManual" title="Manual Entry Mode (F4 to switch)">
-            <i class="bi bi-keyboard me-1"></i>Manual
-          </button>
-          <button type="button" class="btn btn-sm btn-outline-primary" id="btnModeScanner" title="Barcode Scanner Billing Mode (F4 to switch)">
-            <i class="bi bi-upc-scan me-1"></i>Scanner
-          </button>
-        </div>
+      <div class="voucher-toolbar-actions d-flex gap-2 flex-wrap align-items-center">
+        {% if scanner_enabled %}
         <button type="button" class="btn btn-brand-outline btn-sm" id="btnOpenScannerSettings" title="Configure Scanner & POS Settings">
-          <i class="bi bi-gear me-1"></i>Settings
+          <i class="bi bi-sliders me-1" aria-hidden="true"></i>Scanner settings
         </button>
+        {% endif %}
         <a class="btn btn-brand-outline btn-sm" href="{% url 'pos:dashboard' %}" title="Open POS Dashboard & Counters">
-<i class="bi bi-speedometer2 me-1"></i>POS Dashboard
-</a>
-<a class="btn btn-brand-outline btn-sm" href="{% url 'commerce:voucher_list' %}">
-          <i class="bi bi-arrow-left me-1"></i>Voucher List
+          <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>POS dashboard
+        </a>
+        <a class="btn btn-brand-outline btn-sm" href="{% url 'commerce:voucher_list' %}">
+          <i class="bi bi-receipt me-1" aria-hidden="true"></i>Voucher list
         </a>
       </div>
     </div>
 
     <!-- SCANNER INTERFACE BAR (Visible when scanner mode is active) -->
-    <div id="scannerBar" class="p-3 bg-light border-bottom" style="display:none;">
+    {% if scanner_enabled %}
+    <div id="scannerBar" class="voucher-scanner-bar p-3 border-bottom" data-smart-tier="advanced" style="display:none;">
       <div class="row g-2 align-items-center">
-        <div class="col-md-5">
+        <div class="col-md-6">
           <div class="input-group input-group-lg shadow-sm">
-            <span class="input-group-text bg-primary text-white fw-bold"><i class="bi bi-upc-scan me-1"></i>SCAN</span>
-            <input type="text" id="barcodeScannerInput" class="form-control fw-bold fs-5" placeholder="Scan barcode or type SKU (e.g. CHOCO001)..." autocomplete="off" autofocus>
-            <button class="btn btn-primary px-3 fw-bold" type="button" id="btnProcessScan">
-              <i class="bi bi-plus-circle me-1"></i>Add
+            <span class="input-group-text bg-primary text-white fw-bold"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i>SCAN</span>
+            <input type="text" id="barcodeScannerInput" class="form-control fw-bold fs-5" placeholder="Scan barcode or enter SKU (auto-add)..." autocomplete="off" aria-label="Scan barcode or enter SKU">
+            <button class="btn btn-primary px-3 fw-bold" type="button" id="btnProcessScan" title="Add the entered SKU now">
+              <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Add now
             </button>
           </div>
+          <div class="form-text text-white-50">Scans are added automatically. Press Enter or use Add now if needed.</div>
         </div>
         <div class="col-md-4">
-          <div id="scanFeedback" class="alert alert-secondary py-2 px-3 mb-0 d-flex align-items-center gap-2 small fw-semibold" style="min-height:48px;">
-            <i class="bi bi-info-circle text-primary fs-5"></i>
+          <div id="scanFeedback" class="alert alert-secondary py-2 px-3 mb-0 d-flex align-items-center gap-2 small fw-semibold" style="min-height:48px;" role="status" aria-live="polite">
+            <i class="bi bi-info-circle text-primary fs-5" aria-hidden="true"></i>
             <span id="scanFeedbackText">Scanner ready. Aim barcode scanner and scan items.</span>
           </div>
         </div>
-        <div class="col-md-3 text-end">
-          <span class="badge bg-success-subtle text-success border px-2 py-1 me-1"><i class="bi bi-check-circle me-1"></i>Auto-Increment Dup</span>
-          <span class="badge bg-info-subtle text-info border px-2 py-1"><i class="bi bi-volume-up me-1"></i>Sound ON</span>
+        <div class="col-md-2 d-flex flex-wrap justify-content-md-end gap-1">
+          <span class="badge bg-success-subtle text-success border px-2 py-2"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Auto-add</span>
+          <span class="badge bg-info-subtle text-info border px-2 py-2" id="duplicateScanBadge"><i class="bi bi-plus-slash-minus me-1" aria-hidden="true"></i>Repeat SKU +Qty</span>
         </div>
       </div>
     </div>
+    {% else %}
+    <div class="alert alert-info m-3 mb-0" data-smart-tier="advanced" role="status">
+      <i class="bi bi-lock me-1" aria-hidden="true"></i>
+      Barcode scanning is not included in this account's plan. Manual item entry is still available.
+    </div>
+    {% endif %}
 
     <form method="POST" id="orderForm" autocomplete="off">
       {% csrf_token %}
@@ -90,7 +99,7 @@
           </div>
 
           <div class="col-lg-9">
-            <div style="display:grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items:end;">
+            <div class="voucher-meta-grid">
               <div>
                 <label class="form-label fw-bold">Voucher Type</label>
                 <select id="orderType" name="voucher_type" class="form-select form-select-lg fw-bold">
@@ -127,7 +136,7 @@
 
               <div>
                 <label class="form-label fw-bold">Payment</label>
-                <div style="display:grid; grid-template-columns: 1fr 140px; gap: 8px; align-items:end;">
+                <div class="voucher-payment-inputs">
                   <select name="payment_mode" id="voucherPaymentMode" class="form-select form-select-lg fw-bold" aria-label="Payment mode">
                     <option value="">Unpaid</option>
                     <option value="cash">Cash</option>
@@ -143,12 +152,12 @@
               <div>
                 <label class="form-label fw-bold">Reference / Notes</label>
                 <input type="text" name="payment_reference" id="paymentRef" class="form-control form-control-lg fw-bold" placeholder="UTR / Ref no.">
-                <input type="text" name="notes" class="form-control form-control-lg fw-bold" placeholder="Notes (optional)" style="margin-top:6px;">
+                <input type="text" name="notes" class="form-control form-control-lg fw-bold voucher-notes" placeholder="Notes (optional)">
               </div>
             </div>
 
             <!-- TOTALS & QUICK CHECKOUT ACTION BAR -->
-            <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="voucher-checkout-bar mt-3 pt-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div class="d-flex gap-4 flex-wrap align-items-center">
                 <div class="fs-6 fw-bold">Sub: &#8377; <span id="subTotal" class="text-primary">0.00</span></div>
                 <div class="fs-6 fw-bold" id="pcGstLabel">GST: &#8377; <span id="tax" class="text-info">0.00</span></div>
@@ -156,18 +165,18 @@
                 <div class="fs-6 fw-bold">Bal: &#8377; <span id="balanceAmount" class="text-danger">0.00</span></div>
               </div>
 
-              <div class="d-flex gap-2 flex-wrap align-items-center">
+              <div class="voucher-action-buttons d-flex gap-2 flex-wrap align-items-center">
                 <button type="submit" class="btn btn-success fw-bold px-3 shadow-sm" id="btnSaveVoucher">
-                  <i class="bi bi-check2-circle me-1"></i>Save (F5)
+                  <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Save <kbd>F5</kbd>
                 </button>
                 <button type="button" class="btn btn-primary fw-bold px-3 shadow-sm" id="btnSavePrint">
-                  <i class="bi bi-printer me-1"></i>Save & Print (F6)
+                  <i class="bi bi-printer me-1" aria-hidden="true"></i>Save &amp; Print <kbd>F6</kbd>
                 </button>
                 <button type="button" class="btn btn-warning fw-bold text-dark px-3 shadow-sm" id="btnQuickPaymentModal">
-                  <i class="bi bi-lightning-charge-fill me-1"></i>Quick Pay (F7)
+                  <i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>Quick Pay <kbd>F7</kbd>
                 </button>
                 <a class="btn btn-outline-secondary fw-bold" href="{% url 'accounts:dashboard' %}">
-                  <i class="bi bi-x-circle me-1"></i><i class="bi bi-x-circle me-1"></i>Cancel</a>
+                  <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel</a>
               </div>
             </div>
           </div>
@@ -240,10 +249,10 @@
 
         <div class="d-flex justify-content-between align-items-center mt-2 p-2 bg-light rounded border">
           <div class="small text-muted">
-            <kbd>F2</kbd> Party &bull; <kbd>F3</kbd> Item Search &bull; <kbd>F4</kbd> Switch Mode &bull; <kbd>F5</kbd> Save &bull; <kbd>F6</kbd> Save &amp; Print &bull; <kbd>F7</kbd> Quick Pay &bull; <kbd>Esc</kbd> Close
+            <kbd>F2</kbd> Party &bull; <kbd>F3</kbd> Item &bull; <kbd>F4</kbd> Add row &bull; <kbd>F5</kbd> Save &bull; <kbd>F6</kbd> Save &amp; Print &bull; <kbd>F7</kbd> Quick Pay &bull; <kbd>Ctrl+Enter</kbd> Save
           </div>
           <button type="button" class="btn btn-sm btn-outline-primary fw-bold" id="btnManualAddRow">
-            <i class="bi bi-plus-lg me-1"></i>Add Row
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add row
           </button>
         </div>
       </div>
@@ -392,9 +401,7 @@
   </div>
 </div>
 
-<!-- ========================================== -->
-<!-- SCANNER BILLING SETTINGS MODAL (PHASE 1)   -->
-<!-- ========================================== -->
+{% if scanner_enabled %}
 <div class="modal fade" id="scannerSettingsModal" tabindex="-1" aria-labelledby="scannerSettingsModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content shadow-lg border-0">
@@ -405,20 +412,6 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4">
-        <div class="form-check form-switch mb-3">
-          <input class="form-check-input" type="checkbox" id="cfgScannerBillingEnabled">
-          <label class="form-check-label fw-bold" for="cfgScannerBillingEnabled">Enable Barcode Scanner Billing</label>
-          <div class="text-muted small">Activates USB/Bluetooth keyboard-wedge scanner engine in sales vouchers.</div>
-        </div>
-
-        <div class="mb-3">
-          <label class="form-label fw-bold">Default Billing Mode</label>
-          <select class="form-select" id="cfgDefaultBillingMode">
-            <option value="manual">Manual Entry</option>
-            <option value="scanner">Barcode Scanner</option>
-          </select>
-        </div>
-
         <div class="form-check form-switch mb-3">
           <input class="form-check-input" type="checkbox" id="cfgAutoIncrementDup" checked>
           <label class="form-check-label fw-bold" for="cfgAutoIncrementDup">Auto-increment duplicate scan qty</label>
@@ -455,6 +448,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <!-- ========================================== -->
 <!-- CLIENT-SIDE HIGH-SPEED SCANNER & POS LOGIC -->
@@ -510,66 +504,80 @@
   }
 
   // --- SCANNER STATE & CONFIG ---
-  let currentMode = "manual"; // 'manual' or 'scanner'
+  const salesApp = document.getElementById("salesVoucherApp");
+  const scannerAllowed = salesApp?.dataset.scannerEnabled === "true";
+  let currentMode = "manual";
   let cfg = {
-    scanner_billing_enabled: false,
-    default_billing_mode: "manual",
     scanner_auto_increment_duplicate: true,
     scanner_auto_focus_input: true,
     scanner_sound_feedback: true,
     scanner_low_stock_warning: true,
-    quick_checkout_enabled: true
+    quick_checkout_enabled: true,
+    scanner_debounce_ms: 250
   };
 
-  function setBillingMode(mode) {
-    currentMode = mode;
-    const scannerBar = document.getElementById("scannerBar");
-    const indicator = document.getElementById("billingModeIndicator");
-    const btnManual = document.getElementById("btnModeManual");
-    const btnScanner = document.getElementById("btnModeScanner");
+  const scannerBar = document.getElementById("scannerBar");
+  const scannerInput = document.getElementById("barcodeScannerInput");
+  const feedbackEl = document.getElementById("scanFeedback");
+  const feedbackText = document.getElementById("scanFeedbackText");
+  let scanTimer = null;
+  const scanQueue = [];
+  let scanInProgress = false;
 
-    if (mode === "scanner") {
-      scannerBar.style.display = "block";
-      indicator.textContent = "Mode: Scanner (Active)";
-      indicator.className = "badge bg-success text-white border";
-      btnScanner.classList.add("btn-primary", "active");
-      btnScanner.classList.remove("btn-outline-primary");
-      btnManual.classList.remove("btn-primary", "active");
-      btnManual.classList.add("btn-outline-primary");
-      document.getElementById("barcodeScannerInput")?.focus();
-    } else {
-      scannerBar.style.display = "none";
-      indicator.textContent = "Mode: Manual";
-      indicator.className = "badge bg-light text-dark border";
-      btnManual.classList.add("btn-primary", "active");
-      btnManual.classList.remove("btn-outline-primary");
-      btnScanner.classList.remove("btn-primary", "active");
-      btnScanner.classList.add("btn-outline-primary");
+  function setBillingModeForExperience(mode) {
+    currentMode = scannerAllowed && mode !== "beginner" ? "scanner" : "manual";
+
+    const indicator = document.getElementById("billingModeIndicator");
+
+    if (scannerBar) {
+      scannerBar.style.display = currentMode === "scanner" ? "block" : "none";
+    }
+    if (indicator) {
+      const experienceLabel = mode === "super_advanced" ? "Super Advanced" :
+        mode.charAt(0).toUpperCase() + mode.slice(1);
+      indicator.textContent = `${experienceLabel} · ${currentMode === "scanner" ? "Auto Scanner" : "Manual Entry"}`;
+      indicator.className = currentMode === "scanner"
+        ? "badge bg-success text-white border"
+        : "badge bg-light text-dark border";
+    }
+    if (currentMode !== "scanner" && scannerInput) {
+      window.clearTimeout(scanTimer);
+      scannerInput.value = "";
+    } else if (currentMode === "scanner" && scannerInput) {
+      window.setTimeout(() => {
+        if (currentMode === "scanner") scannerInput.focus();
+      }, 0);
     }
   }
 
-  document.getElementById("btnModeManual")?.addEventListener("click", () => setBillingMode("manual"));
-  document.getElementById("btnModeScanner")?.addEventListener("click", () => setBillingMode("scanner"));
+  salesApp?.addEventListener("billentra:smart-mode-change", (event) => {
+    const mode = event.detail?.mode;
+    if (mode === "beginner" || mode === "advanced" || mode === "super_advanced") {
+      setBillingModeForExperience(mode);
+    }
+  });
 
   // --- FETCH PERSISTED SETTINGS ---
-  fetch("{% url 'commerce:voucher_scanner_settings_api' %}")
-    .then(r => r.json())
-    .then(data => {
-      if (data.ok && data.settings) {
-        cfg = Object.assign(cfg, data.settings);
-        document.getElementById("cfgScannerBillingEnabled").checked = !!cfg.scanner_billing_enabled;
-        document.getElementById("cfgDefaultBillingMode").value = cfg.default_billing_mode || "manual";
+  if (scannerAllowed) {
+    fetch("{% url 'commerce:voucher_scanner_settings_api' %}")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || "Unable to load scanner preferences.");
+        }
+        cfg = Object.assign(cfg, data.settings || {});
         document.getElementById("cfgAutoIncrementDup").checked = cfg.scanner_auto_increment_duplicate !== false;
         document.getElementById("cfgAutoFocus").checked = cfg.scanner_auto_focus_input !== false;
         document.getElementById("cfgSoundFeedback").checked = cfg.scanner_sound_feedback !== false;
         document.getElementById("cfgLowStockWarning").checked = cfg.scanner_low_stock_warning !== false;
         document.getElementById("cfgQuickCheckout").checked = cfg.quick_checkout_enabled !== false;
-
-        if (cfg.scanner_billing_enabled && cfg.default_billing_mode === "scanner") {
-          setBillingMode("scanner");
-        }
-      }
-    }).catch(() => {});
+        updateDuplicateScanBadge();
+      })
+      .catch((error) => {
+        console.error("Could not load barcode settings.", error);
+        showFeedback("Scanner preferences could not load; built-in defaults are active.", false);
+      });
+  }
 
   // --- SAVE SETTINGS MODAL ---
   document.getElementById("btnOpenScannerSettings")?.addEventListener("click", () => {
@@ -579,8 +587,6 @@
 
   document.getElementById("btnSaveScannerSettings")?.addEventListener("click", () => {
     const newCfg = {
-      scanner_billing_enabled: document.getElementById("cfgScannerBillingEnabled").checked,
-      default_billing_mode: document.getElementById("cfgDefaultBillingMode").value,
       scanner_auto_increment_duplicate: document.getElementById("cfgAutoIncrementDup").checked,
       scanner_auto_focus_input: document.getElementById("cfgAutoFocus").checked,
       scanner_sound_feedback: document.getElementById("cfgSoundFeedback").checked,
@@ -595,187 +601,253 @@
         "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value
       },
       body: JSON.stringify(newCfg)
-    }).then(r => r.json()).then(res => {
-      if (res.ok) {
-        cfg = Object.assign(cfg, newCfg);
-        bootstrap.Modal.getInstance(document.getElementById("scannerSettingsModal"))?.hide();
-        if (cfg.scanner_billing_enabled && cfg.default_billing_mode === "scanner") {
-          setBillingMode("scanner");
-        } else {
-          setBillingMode("manual");
-        }
+    }).then(async (response) => {
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "Unable to save scanner preferences.");
       }
+      cfg = Object.assign(cfg, newCfg);
+      updateDuplicateScanBadge();
+      bootstrap.Modal.getInstance(document.getElementById("scannerSettingsModal"))?.hide();
+      showFeedback("Scanner preferences saved.", true);
+    }).catch((error) => {
+      console.error("Could not save barcode settings.", error);
+      showFeedback(error.message || "Scanner preferences could not be saved.", false);
     });
   });
 
   // --- HIGH-SPEED BARCODE LOOKUP & INJECTION ENGINE (PHASE 2, 3, 4) ---
-  const scannerInput = document.getElementById("barcodeScannerInput");
-  const feedbackEl = document.getElementById("scanFeedback");
-  const feedbackText = document.getElementById("scanFeedbackText");
-
-  function showFeedback(msg, isSuccess) {
+  function showFeedback(msg, isSuccess, isWarning = false) {
     if (feedbackText) feedbackText.textContent = msg;
     if (feedbackEl) {
-      feedbackEl.className = isSuccess 
-        ? "alert alert-success py-2 px-3 mb-0 d-flex align-items-center gap-2 small fw-semibold" 
-        : "alert alert-danger py-2 px-3 mb-0 d-flex align-items-center gap-2 small fw-semibold";
+      const stateClass = isWarning ? "warning" : isSuccess ? "success" : "danger";
+      feedbackEl.className = `alert alert-${stateClass} py-2 px-3 mb-0 d-flex align-items-center gap-2 small fw-semibold`;
     }
     if (cfg.scanner_sound_feedback) playBeep(isSuccess);
   }
 
-  function handleBarcodeScan(barcode) {
-    barcode = barcode.trim();
-    if (!barcode) return;
+  function updateDuplicateScanBadge() {
+    const badge = document.getElementById("duplicateScanBadge");
+    if (!badge) return;
+    badge.innerHTML = cfg.scanner_auto_increment_duplicate
+      ? '<i class="bi bi-plus-slash-minus me-1" aria-hidden="true"></i>Repeat SKU +Qty'
+      : '<i class="bi bi-copy me-1" aria-hidden="true"></i>Repeat SKU as line';
+  }
 
-    fetch(`{% url 'commerce:voucher_barcode_lookup_api' %}?barcode=${encodeURIComponent(barcode)}`)
-      .then(r => r.json().then(data => ({ status: r.status, data })))
-      .then(({ status, data }) => {
-        if (status !== 200 || !data.ok) {
-          showFeedback(data.error || `Barcode '${barcode}' not found in catalog.`, false);
+  function createBlankVoucherRow() {
+    const tbody = document.getElementById("orderBody");
+    const firstRow = tbody?.querySelector("tr.item-row");
+    if (!tbody || !firstRow) return null;
+
+    const row = firstRow.cloneNode(true);
+    const select = row.querySelector(".product");
+    const search = row.querySelector(".product-search");
+    const dropdown = row.querySelector(".product-dropdown");
+    if (select) select.value = "";
+    if (search) search.value = "";
+    if (dropdown) {
+      dropdown.innerHTML = "";
+      dropdown.style.display = "none";
+    }
+    row.querySelector(".qty").value = "1";
+    row.querySelector(".unit").value = "pcs";
+    row.querySelector(".price").value = "";
+    row.querySelector(".amount").value = "";
+    row.querySelectorAll(".discount_percent, .discount_amount").forEach((input) => {
+      input.value = "0";
+    });
+    tbody.appendChild(row);
+
+    tbody.querySelectorAll("tr.item-row").forEach((item, index) => {
+      const serial = item.querySelector(".pc-sno-text");
+      if (serial) serial.textContent = String(index + 1);
+    });
+    return row;
+  }
+
+  async function processBarcodeQueue() {
+    if (scanInProgress || !scanQueue.length || currentMode !== "scanner") return;
+    scanInProgress = true;
+    const barcode = scanQueue.shift();
+
+    try {
+      const response = await fetch(`{% url 'commerce:voucher_barcode_lookup_api' %}?barcode=${encodeURIComponent(barcode)}`);
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        showFeedback(data.error || `Barcode '${barcode}' was not found.`, false);
+        return;
+      }
+
+      const product = data.product;
+      const rows = Array.from(document.querySelectorAll("#orderBody tr.item-row"));
+      const duplicateRow = cfg.scanner_auto_increment_duplicate
+        ? rows.find((row) => String(row.querySelector(".product")?.value || "") === String(product.id))
+        : null;
+
+      if (duplicateRow) {
+        const qtyInput = duplicateRow.querySelector(".qty");
+        if (qtyInput) {
+          qtyInput.value = String((Number.parseInt(qtyInput.value, 10) || 0) + 1);
+          qtyInput.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        showFeedback(`${product.name} quantity is now ${qtyInput?.value || 1}.`, true);
+      } else {
+        const targetRow = rows.find((row) => !row.querySelector(".product")?.value) || createBlankVoucherRow();
+        const select = targetRow?.querySelector(".product");
+        if (!select) {
+          showFeedback("Could not add a row. Use Add row and scan again.", false);
           return;
         }
-
-        const prod = data.product;
-        // Check for duplicate line in existing table
-        let duplicateRow = null;
-        const rows = Array.from(document.querySelectorAll("#orderBody tr.item-row"));
-        for (const row of rows) {
-          const sel = row.querySelector(".product");
-          if (sel && String(sel.value) === String(prod.id)) {
-            duplicateRow = row;
-            break;
-          }
+        select.value = String(product.id);
+        if (select.value !== String(product.id)) {
+          showFeedback("This item is not available in your business catalog.", false);
+          return;
         }
-
-        if (duplicateRow && cfg.scanner_auto_increment_duplicate) {
-          const qtyInput = duplicateRow.querySelector(".qty");
-          if (qtyInput) {
-            qtyInput.value = (Number.parseInt(qtyInput.value) || 0) + 1;
-            qtyInput.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          showFeedback(`Scanned ${prod.name} again (Qty -> ${qtyInput.value})`, true);
-        } else {
-          // Find first empty row or clone a new row
-          let targetRow = null;
-          for (const row of rows) {
-            const sel = row.querySelector(".product");
-            if (sel && !sel.value) {
-              targetRow = row;
-              break;
-            }
-          }
-          if (!targetRow && rows.length > 0) {
-            const clone = rows[0].cloneNode(true);
-            clone.querySelector(".product").value = "";
-            clone.querySelector(".product-search").value = "";
-            clone.querySelector(".qty").value = "1";
-            clone.querySelector(".price").value = "";
-            clone.querySelector(".amount").value = "";
-            document.getElementById("orderBody").appendChild(clone);
-            targetRow = clone;
-          }
-
-          if (targetRow) {
-            const sel = targetRow.querySelector(".product");
-            const searchInp = targetRow.querySelector(".product-search");
-            const priceInp = targetRow.querySelector(".price");
-            const unitInp = targetRow.querySelector(".unit");
-            const qtyInp = targetRow.querySelector(".qty");
-
-            if (sel) sel.value = prod.id;
-            if (searchInp) searchInp.value = `${prod.name} (${prod.sku})`;
-            if (priceInp) priceInp.value = prod.price.toFixed(2);
-            if (unitInp) unitInp.value = prod.unit;
-            if (qtyInp) qtyInp.value = 1;
-
-            qtyInp?.dispatchEvent(new Event("input", { bubbles: true }));
-            priceInp?.dispatchEvent(new Event("input", { bubbles: true }));
-            showFeedback(`Added ${prod.name} (₹${prod.price.toFixed(2)})`, true);
-          }
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        const searchInput = targetRow.querySelector(".product-search");
+        const priceInput = targetRow.querySelector(".price");
+        const unitInput = targetRow.querySelector(".unit");
+        const qtyInput = targetRow.querySelector(".qty");
+        if (searchInput) searchInput.value = `${product.name} (${product.sku})`;
+        if (priceInput) {
+          priceInput.value = Number(product.price).toFixed(2);
+          priceInput.dispatchEvent(new Event("input", { bubbles: true }));
         }
-
-        // Low stock warning notification
-        if (cfg.scanner_low_stock_warning && prod.is_low_stock) {
-          showFeedback(`Warning: ${prod.name} is at low stock level (${prod.stock} ${prod.unit} remaining).`, true);
+        if (unitInput) unitInput.value = product.unit || "pcs";
+        if (qtyInput) {
+          qtyInput.value = "1";
+          qtyInput.dispatchEvent(new Event("input", { bubbles: true }));
         }
+        showFeedback(`Added ${product.name} · ₹${Number(product.price).toFixed(2)}.`, true);
+      }
 
-        // Refocus scanner input
-        if (cfg.scanner_auto_focus_input) {
-          scannerInput.value = "";
-          scannerInput.focus();
-        }
-      }).catch(err => {
-        showFeedback("Network lookup error while scanning.", false);
-      });
+      if (cfg.scanner_low_stock_warning && product.is_low_stock) {
+        showFeedback(`${product.name} is low on stock (${product.stock} ${product.unit}).`, false, true);
+      }
+    } catch (error) {
+      console.error("Barcode lookup failed.", error);
+      showFeedback("Network error while checking the barcode. Scan again or use Add now.", false);
+    } finally {
+      scanInProgress = false;
+      if (currentMode === "scanner" && cfg.scanner_auto_focus_input && scannerInput) {
+        scannerInput.focus();
+      }
+      if (scanQueue.length && currentMode === "scanner") {
+        void processBarcodeQueue();
+      }
+    }
   }
+
+  function submitScannerValue() {
+    if (!scannerInput || currentMode !== "scanner") return;
+    window.clearTimeout(scanTimer);
+    const barcode = scannerInput.value.trim();
+    scannerInput.value = "";
+    if (!barcode) return;
+    scanQueue.push(barcode);
+    void processBarcodeQueue();
+  }
+
+  scannerInput?.addEventListener("input", () => {
+    if (currentMode !== "scanner") return;
+    window.clearTimeout(scanTimer);
+    const debounce = Number.parseInt(cfg.scanner_debounce_ms, 10);
+    const delay = Number.isFinite(debounce) ? Math.min(800, Math.max(100, debounce)) : 250;
+    scanTimer = window.setTimeout(submitScannerValue, delay);
+  });
 
   scannerInput?.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
-      handleBarcodeScan(scannerInput.value);
-      scannerInput.value = "";
+      submitScannerValue();
     }
   });
 
-  document.getElementById("btnProcessScan")?.addEventListener("click", () => {
-    handleBarcodeScan(scannerInput.value);
-    scannerInput.value = "";
-  });
+  document.getElementById("btnProcessScan")?.addEventListener("click", submitScannerValue);
 
   // Manual Add Row Button
   document.getElementById("btnManualAddRow")?.addEventListener("click", () => {
-    const rows = document.querySelectorAll("#orderBody tr.item-row");
-    if (rows.length > 0) {
-      const clone = rows[0].cloneNode(true);
-      clone.querySelector(".product").value = "";
-      clone.querySelector(".product-search").value = "";
-      clone.querySelector(".qty").value = "1";
-      clone.querySelector(".price").value = "";
-      clone.querySelector(".amount").value = "";
-      document.getElementById("orderBody").appendChild(clone);
-    }
+    const row = createBlankVoucherRow();
+    row?.querySelector(".product-search")?.focus();
+  });
+
+  const initialExperienceMode = document.querySelector(".smart-page-shell[data-smart-page]")?.dataset.smartMode || "beginner";
+  setBillingModeForExperience(initialExperienceMode);
+  document.getElementById("btnSaveVoucher")?.addEventListener("click", () => {
+    const action = document.getElementById("submitAction");
+    if (action) action.value = "";
   });
 
   // --- FAST BILLING KEYBOARD SHORTCUTS (PHASE 5) ---
   document.addEventListener("keydown", (e) => {
+    const form = document.getElementById("orderForm");
+    const saveButton = document.getElementById("btnSaveVoucher");
+    const submitAction = document.getElementById("submitAction");
+
+    if (e.ctrlKey && e.shiftKey && e.key === "Enter") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (submitAction) submitAction.value = "print";
+      if (form?.requestSubmit) form.requestSubmit(saveButton);
+      else form?.submit();
+      return;
+    }
+
+    if (e.ctrlKey && e.key === "Enter") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (submitAction) submitAction.value = "";
+      if (form?.requestSubmit) form.requestSubmit(saveButton);
+      else form?.submit();
+      return;
+    }
+
     // F2: Focus Party
     if (e.key === "F2") {
       e.preventDefault();
+      e.stopImmediatePropagation();
       document.getElementById("partySearch")?.focus();
       return;
     }
     // F3: Focus Product Search on active or first row
     if (e.key === "F3") {
       e.preventDefault();
+      e.stopImmediatePropagation();
       const search = document.querySelector("#orderBody .product-search");
       search?.focus();
       return;
     }
-    // F4: Switch Billing Mode (Manual <-> Scanner)
+    // F4: Add a blank item row
     if (e.key === "F4") {
       e.preventDefault();
-      setBillingMode(currentMode === "manual" ? "scanner" : "manual");
+      e.stopImmediatePropagation();
+      document.getElementById("btnManualAddRow")?.click();
       return;
     }
     // F5: Save Voucher
     if (e.key === "F5") {
       e.preventDefault();
-      document.getElementById("orderForm")?.submit();
+      e.stopImmediatePropagation();
+      if (submitAction) submitAction.value = "";
+      if (form?.requestSubmit) form.requestSubmit(saveButton);
+      else form?.submit();
       return;
     }
     // F6: Save & Print
     if (e.key === "F6") {
       e.preventDefault();
+      e.stopImmediatePropagation();
       document.getElementById("btnSavePrint")?.click();
       return;
     }
     // F7: Open Quick Payment Modal
     if (e.key === "F7") {
       e.preventDefault();
+      e.stopImmediatePropagation();
       document.getElementById("btnQuickPaymentModal")?.click();
       return;
     }
-  });
+  }, true);
 
   // Save & Print button handler
   document.getElementById("btnSavePrint")?.addEventListener("click", function () {
@@ -783,7 +855,7 @@
     if (action) action.value = "print";
     const form = document.getElementById("orderForm");
     if (!form) return;
-    if (form.requestSubmit) form.requestSubmit();
+    if (form.requestSubmit) form.requestSubmit(document.getElementById("btnSaveVoucher"));
     else form.submit();
   });
 

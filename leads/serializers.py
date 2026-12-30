@@ -85,12 +85,21 @@ class LeadSerializer(serializers.ModelSerializer):
             "metadata",
             "next_followup_at",
             "last_contacted_at",
+            "is_archived",
+            "archived_at",
+            "archived_by",
+            "crm_sync_status",
+            "crm_sync_attempts",
+            "crm_sync_last_error",
+            "crm_sync_at",
             "created_at",
             "updated_at",
         ]
         read_only_fields = [
             "created_at", "updated_at", "last_contacted_at",
             "interaction_count", "first_touch",
+            "is_archived", "archived_at", "archived_by",
+            "crm_sync_status", "crm_sync_attempts", "crm_sync_last_error", "crm_sync_at",
             "source_display", "status_display", "lead_stage_display",
             "conversion_status_display", "priority_display",
         ]

@@ -1,7 +1,8 @@
+{% load i18n %}
 {% if page_obj and page_obj.paginator.num_pages > 1 %}
 <nav class="d-flex gap-1 flex-wrap justify-content-end" data-ajax-pagination>
-  <button type="button" class="btn btn-brand-outline btn-sm" data-page="1" {% if page_obj.number == 1 %}disabled{% endif %}>First</button>
-  <button type="button" class="btn btn-brand-outline btn-sm" data-page="{% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}" {% if not page_obj.has_previous %}disabled{% endif %}>Prev</button>
+  <button type="button" class="btn btn-brand-outline btn-sm" data-page="1" {% if page_obj.number == 1 %}disabled{% endif %}>{% trans "First" %}</button>
+  <button type="button" class="btn btn-brand-outline btn-sm" data-page="{% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}" {% if not page_obj.has_previous %}disabled{% endif %}>{% trans "Prev" %}</button>
 
   {% for num in page_obj.paginator.page_range %}
     {% if num == 1 or num == page_obj.paginator.num_pages or num|add:'-2' <= page_obj.number and num|add:'2' >= page_obj.number %}
@@ -13,7 +14,7 @@
     {% endif %}
   {% endfor %}
 
-  <button type="button" class="btn btn-brand-outline btn-sm" data-page="{% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.paginator.num_pages }}{% endif %}" {% if not page_obj.has_next %}disabled{% endif %}>Next</button>
-  <button type="button" class="btn btn-brand-outline btn-sm" data-page="{{ page_obj.paginator.num_pages }}" {% if page_obj.number == page_obj.paginator.num_pages %}disabled{% endif %}>Last</button>
+  <button type="button" class="btn btn-brand-outline btn-sm" data-page="{% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.paginator.num_pages }}{% endif %}" {% if not page_obj.has_next %}disabled{% endif %}>{% trans "Next" %}</button>
+  <button type="button" class="btn btn-brand-outline btn-sm" data-page="{{ page_obj.paginator.num_pages }}" {% if page_obj.number == page_obj.paginator.num_pages %}disabled{% endif %}>{% trans "Last" %}</button>
 </nav>
 {% endif %}

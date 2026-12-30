@@ -10,12 +10,16 @@
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a href="{% url 'commerce:payment_list' %}" class="btn btn-brand-outline">Back</a>
+        <a href="{% url 'universal_transaction_360' payment.id %}?type=payment" class="btn btn-brand" title="View complete 8-stage financial Kundali">
+          <i class="bi bi-search me-1"></i>Transaction 360
+        </a>
         {% if erp_can_edit %}
           <a href="{% url 'commerce:payment_edit' payment.id %}" class="btn btn-brand-outline">Edit</a>
         {% endif %}
         <a href="{% url 'commerce:invoice_view' payment.invoice.id %}" class="btn btn-brand-secondary">View Invoice</a>
         <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Payment&reference_id={{ payment.id }}" class="btn btn-brand-outline">Receipt</a>
-        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#paymentInfoTable" data-export-name="payment"><i class="bi bi-printer me-1"></i>Print</button>
+        {% url 'commerce:payment_receipt_print' payment.id as pay_print_url %}
+        {% include "includes/unified_action_toolbar.html" with print_url=pay_print_url pdf_url=pay_print_url %}
         <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#paymentInfoTable" data-export-name="payment"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
         <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#paymentInfoTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
@@ -52,12 +56,100 @@
               <tr><th>Order</th><td>#{{ payment.invoice.order.id }}</td></tr>
               <tr><th>Party</th><td>{{ payment.invoice.order.party.name }}</td></tr>
               <tr><th>Amount</th><td>{{ payment.amount }}</td></tr>
+              {% if financial_breakdown %}
+              <tr><th>Gross Subtotal</th><td>{{ financial_breakdown.gross_subtotal }}</td></tr>
+              {% if financial_breakdown.total_discount > 0 %}
+              <tr><th>Discount</th><td class="text-danger">-{{ financial_breakdown.total_discount }}</td></tr>
+              {% endif %}
+              {% if financial_breakdown.tax_amount > 0 %}
+              <tr><th>Tax</th><td>{{ financial_breakdown.tax_amount }}</td></tr>
+              {% endif %}
+              <tr><th>Net Payable</th><td>{{ financial_breakdown.net_payable }}</td></tr>
+              <tr><th>Balance Due</th><td>{{ financial_breakdown.balance_due }}</td></tr>
+              {% endif %}
               <tr><th>Method</th><td>{{ payment.method|default:'-' }}</td></tr>
               <tr><th>Reference</th><td>{{ payment.reference|default:'-' }}</td></tr>
               <tr><th>Date</th><td>{{ payment.created_at|date:"d M Y H:i" }}</td></tr>
               <tr><th>Notes</th><td>{{ payment.note|default:'-' }}</td></tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Step 73.15: Reverse Financial Traceability & Connected Banking History -->
+      <div class="mt-4 pt-3 border-top">
+        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-diagram-3-fill text-primary me-2"></i>Connected Banking & Financial Traceability</h5>
+        <div class="row g-3">
+          <!-- Bank Movements -->
+          <div class="col-md-6">
+            <div class="border rounded p-3 bg-white h-100">
+              <h6 class="fw-bold text-dark mb-2"><i class="bi bi-bank text-primary me-2"></i>Linked Bank Transactions</h6>
+              {% if reverse_lineage.bank_transactions %}
+                <div class="list-group list-group-flush small">
+                  {% for bt in reverse_lineage.bank_transactions %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                      <div>
+                        <a href="{% url 'bank_import:transaction_lineage' bt.id %}" class="fw-bold text-primary text-decoration-none">
+                          Bank Txn #{{ bt.id }}
+                        </a>
+                        <div class="small text-muted">{{ bt.account.connection.bank.name }} &bull; {{ bt.transaction_date }}</div>
+                        <div class="small font-monospace text-muted">{{ bt.reference_number|default:bt.description|truncatechars:30 }}</div>
+                      </div>
+                      <div class="text-end">
+                        <span class="fw-bold {% if bt.transaction_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                          {% if bt.transaction_type == 'credit' %}+{% else %}-{% endif %}₹{{ bt.amount|floatformat:2 }}
+                        </span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle d-block mt-1">{{ bt.reconciliation_status }}</span>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="alert alert-light border small text-muted mb-0">
+                  <i class="bi bi-info-circle me-1"></i>No bank transaction reconciled directly to this payment yet.
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- General Ledger Postings -->
+          <div class="col-md-6">
+            <div class="border rounded p-3 bg-white h-100">
+              <h6 class="fw-bold text-dark mb-2"><i class="bi bi-journal-check text-success me-2"></i>General Ledger Accounting Postings</h6>
+              {% if reverse_lineage.ledger_transactions %}
+                <div class="list-group list-group-flush small">
+                  {% for lt in reverse_lineage.ledger_transactions %}
+                    <div class="list-group-item px-0 py-2">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <a href="{% url 'ledger:receipt' %}?reference_type=ledger.LedgerTransaction&reference_id={{ lt.id }}" class="fw-bold text-success text-decoration-none">
+                          Voucher #{{ lt.id }} ({{ lt.voucher_type|upper }})
+                        </a>
+                        <span class="fw-bold text-dark">₹{{ lt.total_debit|floatformat:2 }}</span>
+                      </div>
+                      <div class="text-muted small mb-1">{{ lt.date }} &bull; {{ lt.narration|default:"Payment ledger entry" }}</div>
+                      <div class="table-responsive">
+                        <table class="table table-sm table-bordered text-xs mb-0" style="font-size:0.75rem;">
+                          <tbody>
+                            {% for e in lt.entries.all %}
+                              <tr>
+                                <td>{{ e.account.name }}</td>
+                                <td class="text-end text-danger">{% if e.debit > 0 %}₹{{ e.debit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                                <td class="text-end text-success">{% if e.credit > 0 %}₹{{ e.credit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                              </tr>
+                            {% endfor %}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="alert alert-light border small text-muted mb-0">
+                  <i class="bi bi-info-circle me-1"></i>No direct ledger transaction posted for this payment.
+                </div>
+              {% endif %}
+            </div>
+          </div>
         </div>
       </div>
 

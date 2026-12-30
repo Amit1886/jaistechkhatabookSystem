@@ -1,1 +1,379 @@
-{% extends "base.html" %}{% block pc_title %}Lead Forms{% endblock %}{% block content %}<div class="container py-4"><div class="d-flex justify-content-between align-items-center mb-4"><div><h1 class="h2 mb-1">Lead form builder</h1><p class="text-muted mb-0">Every submission goes directly to the duplicate-safe CRM pipeline.</p></div></div><div class="row g-4"><div class="col-lg-5"><form method="post" class="card shadow-sm border-0"><div class="card-body p-4">{% csrf_token %}<h5>Create a capture form</h5><div class="mb-3"><label class="form-label">Form name</label><input required name="name" class="form-control" placeholder="Demo request form"></div><div class="mb-3"><label class="form-label">Campaign attribution</label><select name="campaign" class="form-select"><option value="">No campaign</option>{% for campaign in campaigns %}<option value="{{ campaign.pk }}">{{ campaign.name }}</option>{% endfor %}</select></div><div class="mb-3"><label class="form-label">Intro text</label><textarea name="description" class="form-control" rows="3"></textarea></div><button class="btn btn-primary w-100">Create public form</button></div></form></div><div class="col-lg-7"><div class="card shadow-sm border-0"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Name</th><th>Campaign</th><th>Submissions</th><th></th></tr></thead><tbody>{% for form in forms %}<tr><td><strong>{{ form.name }}</strong><br><small class="text-muted">/marketing/forms/{{ form.slug }}/</small></td><td>{{ form.campaign.name|default:"Direct" }}</td><td>{{ form.submissions_count }}</td><td><a target="_blank" class="btn btn-sm btn-outline-primary" href="{% url 'marketing:public_lead_form' form.slug %}">Preview</a></td></tr>{% empty %}<tr><td colspan="4" class="text-center text-muted py-5">No lead forms yet.</td></tr>{% endfor %}</tbody></table></div></div></div></div></div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}Lead Form Builder — Capture & Convert{% endblock %}
+{% block content %}
+<style>
+  /* ── Premium Lead Form Builder ─────────────────────────────────────── */
+  :root {
+    --lf-purple: #7c3aed;
+    --lf-purple-light: rgba(124,58,237,.1);
+    --lf-border: #e8ecf4;
+    --lf-bg: #f4f6fb;
+    --lf-card: #fff;
+    --lf-shadow: 0 2px 16px rgba(0,0,0,.07);
+  }
+
+  .lf-page { min-height: calc(100vh - 180px); background: var(--lf-bg); }
+
+  /* Hero */
+  .lf-hero {
+    background: linear-gradient(135deg, #3730a3 0%, #7c3aed 55%, #a855f7 100%);
+    border-radius: 20px;
+    padding: 32px 36px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .lf-hero::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 80% 20%, rgba(255,255,255,.15) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .lf-hero-content { position: relative; z-index: 1; }
+  .lf-hero h1 { font-size: 1.7rem; font-weight: 800; margin: 0 0 4px; }
+  .lf-hero p { opacity: .75; font-size: 0.88rem; margin: 0; }
+
+  .lf-stat-pill {
+    background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 20px; padding: 5px 14px; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+
+  /* Builder card */
+  .lf-builder-card {
+    background: var(--lf-card);
+    border: 1.5px solid var(--lf-border);
+    border-radius: 18px;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: var(--lf-shadow);
+  }
+  .lf-builder-header {
+    background: linear-gradient(135deg, var(--lf-purple), #a855f7);
+    color: #fff; padding: 18px 24px;
+    font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .lf-builder-body { padding: 24px; }
+
+  /* Form styling */
+  .lf-form-label { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; }
+  .lf-form-control {
+    border: 1.5px solid var(--lf-border); border-radius: 10px;
+    font-size: 13px; padding: 9px 14px;
+    transition: border-color .2s, box-shadow .2s;
+    width: 100%;
+  }
+  .lf-form-control:focus {
+    outline: none;
+    border-color: var(--lf-purple);
+    box-shadow: 0 0 0 3px rgba(124,58,237,.12);
+  }
+  .lf-form-select {
+    border: 1.5px solid var(--lf-border); border-radius: 10px;
+    font-size: 13px; padding: 9px 14px;
+    background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 12px center/16px 12px;
+    -webkit-appearance: none; appearance: none;
+    transition: border-color .2s, box-shadow .2s;
+    width: 100%;
+  }
+  .lf-form-select:focus {
+    outline: none;
+    border-color: var(--lf-purple);
+    box-shadow: 0 0 0 3px rgba(124,58,237,.12);
+  }
+
+  .btn-lf-primary {
+    background: linear-gradient(135deg, var(--lf-purple), #a855f7);
+    color: #fff; border: none; border-radius: 10px;
+    font-size: 13px; font-weight: 700; padding: 10px 20px;
+    cursor: pointer; transition: all .2s; width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-lf-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(124,58,237,.4); }
+
+  /* Forms table */
+  .lf-forms-card {
+    background: var(--lf-card);
+    border: 1.5px solid var(--lf-border);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: var(--lf-shadow);
+  }
+  .lf-forms-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--lf-border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .lf-forms-header h5 { margin: 0; font-weight: 700; color: #111827; font-size: 15px; }
+
+  .lf-table { width: 100%; border-collapse: collapse; }
+  .lf-table thead th {
+    background: #f9fafb;
+    border-bottom: 2px solid var(--lf-border);
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .06em; color: #6b7280; padding: 12px 20px;
+  }
+  .lf-table tbody tr { border-bottom: 1px solid #f3f4f6; transition: background .12s; }
+  .lf-table tbody tr:last-child { border-bottom: none; }
+  .lf-table tbody tr:hover { background: #f8f6ff; }
+  .lf-table tbody td { padding: 14px 20px; vertical-align: middle; font-size: 13px; color: #374151; }
+
+  /* Submission count badge */
+  .lf-count-badge {
+    background: var(--lf-purple-light);
+    color: var(--lf-purple);
+    border-radius: 20px; padding: 2px 10px;
+    font-size: 12px; font-weight: 700;
+  }
+
+  /* Status badge */
+  .lf-active-badge { background: rgba(16,185,129,.1); color: #059669; border-radius: 20px; padding: 2px 10px; font-size: 11px; font-weight: 700; }
+  .lf-inactive-badge { background: rgba(107,114,128,.1); color: #6b7280; border-radius: 20px; padding: 2px 10px; font-size: 11px; font-weight: 700; }
+
+  /* URL display */
+  .lf-url-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #f3f4f6; border-radius: 6px; padding: 3px 10px;
+    font-size: 11px; color: #6b7280; font-family: monospace;
+    max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Action buttons */
+  .btn-lf-sm {
+    display: inline-flex; align-items: center; gap: 5px;
+    border-radius: 8px; padding: 5px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: 1.5px solid var(--lf-border); background: transparent;
+    color: #374151; transition: all .15s; text-decoration: none;
+  }
+  .btn-lf-sm:hover { border-color: var(--lf-purple); color: var(--lf-purple); background: var(--lf-purple-light); }
+  .btn-lf-sm-primary { background: var(--lf-purple-light); color: var(--lf-purple); border-color: transparent; }
+  .btn-lf-sm-primary:hover { background: var(--lf-purple); color: #fff; }
+
+  /* Empty state */
+  .lf-empty { text-align: center; padding: 50px 20px; color: #d1d5db; }
+  .lf-empty i { font-size: 40px; margin-bottom: 12px; display: block; }
+
+  /* Field preview */
+  .lf-field-preview { background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 10px; padding: 14px 16px; margin-top: 12px; }
+  .lf-field-tag { display: inline-flex; align-items: center; gap: 5px; background: var(--lf-purple-light); color: var(--lf-purple); border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 700; margin: 3px; }
+</style>
+
+<div class="lf-page py-4">
+
+  <!-- Hero -->
+  <div class="lf-hero">
+    <div class="lf-hero-content">
+      <nav aria-label="breadcrumb" class="mb-2" style="font-size:12px;opacity:.65;">
+        <ol class="breadcrumb mb-0">
+          <li class="breadcrumb-item"><a href="/marketing/" class="text-white text-decoration-none">Marketing</a></li>
+          <li class="breadcrumb-item active text-white">Lead Forms</li>
+        </ol>
+      </nav>
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+          <h1><i class="bi bi-ui-checks-grid me-2" style="color:#ddd6fe;"></i>Lead Form Builder</h1>
+          <p>Create public capture forms. Every submission flows directly into the duplicate-safe CRM pipeline with campaign attribution preserved.</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap align-items-start">
+          <span class="lf-stat-pill"><i class="bi bi-file-earmark-text"></i> {{ forms|length }} Form{{ forms|length|pluralize }}</span>
+          <a href="/marketing/" class="btn btn-sm" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;font-size:12px;font-weight:600;">
+            <i class="bi bi-arrow-left me-1"></i>Back
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Builder Panel -->
+    <div class="col-lg-4">
+      <div class="lf-builder-card">
+        <div class="lf-builder-header">
+          <i class="bi bi-magic"></i>Create a Capture Form
+        </div>
+        <div class="lf-builder-body">
+          <form method="post" id="lead-form-builder">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="lf-form-label">Form Name <span class="text-danger">*</span></label>
+              <input required name="name" class="lf-form-control" placeholder="e.g. Demo Request Form" id="form-name-input" oninput="updateSlug(this.value)">
+            </div>
+            <div class="mb-3">
+              <label class="lf-form-label">URL Slug</label>
+              <input name="slug" class="lf-form-control" placeholder="demo-request-form" id="form-slug-input" style="font-family:monospace;font-size:12px;">
+              <div style="font-size:11px;color:#9ca3af;margin-top:4px;">/marketing/forms/<span id="slug-preview" style="color:#7c3aed;">demo-request</span>/</div>
+            </div>
+            <div class="mb-3">
+              <label class="lf-form-label">Campaign Attribution</label>
+              <select name="campaign" class="lf-form-select">
+                <option value="">No campaign (direct)</option>
+                {% for campaign in campaigns %}
+                <option value="{{ campaign.pk }}">{{ campaign.name }}</option>
+                {% endfor %}
+              </select>
+              <div style="font-size:11px;color:#9ca3af;margin-top:4px;">Leads from this form will be tagged to the selected campaign.</div>
+            </div>
+            <div class="mb-3">
+              <label class="lf-form-label">Intro / Description</label>
+              <textarea name="description" class="lf-form-control" rows="3" placeholder="Tell visitors what this form is for..."></textarea>
+            </div>
+
+            <!-- Default Fields Preview -->
+            <div class="lf-field-preview">
+              <div style="font-size:11px;font-weight:700;color:#6b7280;margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em;">Included Fields</div>
+              <span class="lf-field-tag"><i class="bi bi-person"></i> Full Name *</span>
+              <span class="lf-field-tag"><i class="bi bi-telephone"></i> Mobile *</span>
+              <span class="lf-field-tag"><i class="bi bi-envelope"></i> Email</span>
+              <span class="lf-field-tag"><i class="bi bi-chat-square-text"></i> Requirement</span>
+            </div>
+
+            <button type="submit" class="btn-lf-primary mt-4">
+              <i class="bi bi-plus-circle-fill"></i>Create Public Form
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="card border-0 mt-3" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border-radius:14px;">
+        <div class="card-body p-4">
+          <div style="font-weight:700;color:#15803d;margin-bottom:8px;"><i class="bi bi-lightbulb-fill me-1"></i>Pro Tips</div>
+          <ul class="small text-muted mb-0" style="padding-left:18px;">
+            <li class="mb-1">Set <strong>Campaign Attribution</strong> to track which campaign drives conversions.</li>
+            <li class="mb-1">Share the public URL on WhatsApp, email, or social media.</li>
+            <li class="mb-1">Embed the form using an <code>&lt;iframe&gt;</code> on any website.</li>
+            <li>Each submission creates a CRM lead with duplicate detection.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Forms List -->
+    <div class="col-lg-8">
+      <div class="lf-forms-card">
+        <div class="lf-forms-header">
+          <h5><i class="bi bi-list-ul me-2 text-purple" style="color:#7c3aed;"></i>All Lead Forms</h5>
+          <div style="font-size:12px;color:#9ca3af;">{{ forms|length }} form{{ forms|length|pluralize }}</div>
+        </div>
+        {% if forms %}
+        <div class="table-responsive">
+          <table class="lf-table">
+            <thead>
+              <tr>
+                <th>Form Name</th>
+                <th>Campaign</th>
+                <th>URL Slug</th>
+                <th>Submissions</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for form in forms %}
+              <tr>
+                <td>
+                  <div style="font-weight:700;color:#111827;">{{ form.name }}</div>
+                  {% if form.description %}<div style="font-size:12px;color:#9ca3af;margin-top:2px;">{{ form.description|truncatewords:8 }}</div>{% endif %}
+                </td>
+                <td>
+                  {% if form.campaign %}
+                  <a href="/marketing/?campaign={{ form.campaign.pk }}" class="text-decoration-none" style="color:#7c3aed;font-size:12px;font-weight:600;">
+                    <i class="bi bi-megaphone me-1"></i>{{ form.campaign.name|truncatewords:4 }}
+                  </a>
+                  {% else %}
+                  <span style="color:#9ca3af;font-size:12px;">Direct</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="lf-url-chip" title="/marketing/forms/{{ form.slug }}/">
+                    <i class="bi bi-link-45deg"></i>/forms/{{ form.slug }}/
+                  </span>
+                </td>
+                <td>
+                  <span class="lf-count-badge">{{ form.submissions_count }}</span>
+                </td>
+                <td>
+                  {% if form.is_active %}
+                  <span class="lf-active-badge"><i class="bi bi-circle-fill me-1" style="font-size:7px;"></i>Active</span>
+                  {% else %}
+                  <span class="lf-inactive-badge">Inactive</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="d-flex gap-2">
+                    <a href="{% url 'marketing:public_lead_form' form.slug %}" target="_blank" class="btn-lf-sm btn-lf-sm-primary" title="Preview form">
+                      <i class="bi bi-eye"></i>Preview
+                    </a>
+                    <button class="btn-lf-sm" onclick="copyFormUrl('{{ request.scheme }}://{{ request.get_host }}{% url 'marketing:public_lead_form' form.slug %}')" title="Copy URL">
+                      <i class="bi bi-clipboard"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="lf-empty">
+          <i class="bi bi-ui-checks-grid"></i>
+          <div style="font-weight:700;font-size:14px;color:#6b7280;margin-bottom:6px;">No lead forms yet</div>
+          <p class="small" style="color:#9ca3af;max-width:280px;margin:0 auto;">Create your first capture form using the panel on the left. Forms are instantly live and shareable.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- How it works -->
+      <div class="card border-0 mt-3" style="border-radius:14px;background:#fff;border:1.5px solid #e8ecf4 !important;">
+        <div class="card-body p-4">
+          <div style="font-weight:700;color:#111827;margin-bottom:16px;font-size:14px;"><i class="bi bi-diagram-3 me-2 text-purple" style="color:#7c3aed;"></i>Lead Journey — Form to CRM</div>
+          <div class="d-flex align-items-start gap-3 flex-wrap">
+            {% for step in "123456"|make_list %}
+            {% if forloop.counter == 1 %}<div style="text-align:center;flex:1;min-width:80px;"><div class="mx-auto mb-1" style="width:34px;height:34px;border-radius:50%;background:rgba(124,58,237,.12);color:#7c3aed;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">1</div><div style="font-size:11px;color:#6b7280;line-height:1.4;">Visitor fills form</div></div><div style="color:#d1d5db;font-size:14px;align-self:center;">→</div>{% endif %}
+            {% if forloop.counter == 2 %}<div style="text-align:center;flex:1;min-width:80px;"><div class="mx-auto mb-1" style="width:34px;height:34px;border-radius:50%;background:rgba(59,130,246,.12);color:#3b82f6;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">2</div><div style="font-size:11px;color:#6b7280;line-height:1.4;">Duplicate check</div></div><div style="color:#d1d5db;font-size:14px;align-self:center;">→</div>{% endif %}
+            {% if forloop.counter == 3 %}<div style="text-align:center;flex:1;min-width:80px;"><div class="mx-auto mb-1" style="width:34px;height:34px;border-radius:50%;background:rgba(16,185,129,.12);color:#10b981;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">3</div><div style="font-size:11px;color:#6b7280;line-height:1.4;">Lead created in CRM</div></div><div style="color:#d1d5db;font-size:14px;align-self:center;">→</div>{% endif %}
+            {% if forloop.counter == 4 %}<div style="text-align:center;flex:1;min-width:80px;"><div class="mx-auto mb-1" style="width:34px;height:34px;border-radius:50%;background:rgba(245,158,11,.12);color:#f59e0b;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">4</div><div style="font-size:11px;color:#6b7280;line-height:1.4;">Campaign attributed</div></div><div style="color:#d1d5db;font-size:14px;align-self:center;">→</div>{% endif %}
+            {% if forloop.counter == 5 %}<div style="text-align:center;flex:1;min-width:80px;"><div class="mx-auto mb-1" style="width:34px;height:34px;border-radius:50%;background:rgba(139,92,246,.12);color:#8b5cf6;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">5</div><div style="font-size:11px;color:#6b7280;line-height:1.4;">Lead inbox updated</div></div><div style="color:#d1d5db;font-size:14px;align-self:center;">→</div>{% endif %}
+            {% if forloop.counter == 6 %}<div style="text-align:center;flex:1;min-width:80px;"><div class="mx-auto mb-1" style="width:34px;height:34px;border-radius:50%;background:rgba(236,72,153,.12);color:#ec4899;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">6</div><div style="font-size:11px;color:#6b7280;line-height:1.4;">Agent follows up</div></div>{% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateSlug(name) {
+  const slug = name.toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .substring(0, 60);
+  const slugInput = document.getElementById('form-slug-input');
+  const slugPreview = document.getElementById('slug-preview');
+  if (slugInput && !slugInput._manually_edited) slugInput.value = slug;
+  if (slugPreview) slugPreview.textContent = slug || 'your-form';
+}
+
+document.getElementById('form-slug-input').addEventListener('input', function() {
+  this._manually_edited = true;
+  document.getElementById('slug-preview').textContent = this.value || 'your-form';
+});
+
+function copyFormUrl(url) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => {
+      // Brief visual feedback
+      const btn = event.currentTarget;
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<i class="bi bi-check-lg"></i> Copied!';
+      btn.style.color = '#10b981';
+      setTimeout(() => { btn.innerHTML = orig; btn.style.color = ''; }, 1800);
+    });
+  }
+}
+</script>
+{% endblock %}

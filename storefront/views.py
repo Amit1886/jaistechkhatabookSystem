@@ -71,10 +71,12 @@ def vendor_storefront_home(request):
     from .services.session_cart import build_cart_view
 
     cart_view = build_cart_view(vendor=vendor, session=request.session)
+    from content_studio.channel_runtime import resolve_channel_screen_design
+    channel_design = resolve_channel_screen_design("storefront", user=request.user, store=vendor)
     return render(
         request,
         "storefront/store_home.html",
-        {"vendor": vendor, "listings": listings, "cart": cart_view, "hide_sidebar": True},
+        {"vendor": vendor, "listings": listings, "cart": cart_view, "hide_sidebar": True, "channel_screen_design": channel_design},
     )
 
 
@@ -566,6 +568,12 @@ class ShippingViewSet(viewsets.ViewSet):
 
         # Demo mode: allow offline testing when credentials are placeholders.
         cfg = vendor.shipping_providers.filter(provider="shiprocket", is_active=True).first()
+        if cfg and bool((cfg.config or {}).get("sandbox_mode")):
+            return HttpResponse(
+                "Label unavailable: read-only sandbox serviceability does not create Shiprocket shipments or labels.",
+                status=409,
+                content_type="text/plain",
+            )
         demo_mode = False
         if cfg:
             try:
@@ -763,6 +771,12 @@ class ShippingViewSet(viewsets.ViewSet):
             return HttpResponse("Shiprocket shipment not found", status=404, content_type="text/plain")
 
         cfg = vendor.shipping_providers.filter(provider="shiprocket", is_active=True).first()
+        if cfg and bool((cfg.config or {}).get("sandbox_mode")):
+            return HttpResponse(
+                "Manifest unavailable: read-only sandbox serviceability does not create Shiprocket orders or manifests.",
+                status=409,
+                content_type="text/plain",
+            )
         demo_mode = False
         if cfg:
             try:

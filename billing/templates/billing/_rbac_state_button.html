@@ -1,0 +1,35 @@
+{% comment %}
+  Renders the actual tri-state control. Expects:
+    row, rbac_state_label, rbac_state_icon, rbac_state_btn
+{% endcomment %}
+<div class="btn-group btn-group-sm" role="group" aria-label="Permission state for {{ row.label }} ({{ row.key }})">
+  <button type="button"
+          class="btn btn-{{ rbac_state_btn }} rbac-state-label"
+          data-rbac-cycle="{{ row.key }}">
+    <span aria-hidden="true">{{ rbac_state_icon }}</span> {{ rbac_state_label }}
+  </button>
+  <button type="button"
+          class="btn btn-{{ rbac_state_btn }} dropdown-toggle dropdown-toggle-split"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          aria-label="Choose permission state for {{ row.label }}">
+    <span class="visually-hidden">Choose permission state for {{ row.label }}</span>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end" tabindex="-1">
+    <li>
+      <button type="button" class="dropdown-item" data-rbac-set="none" data-key="{{ row.key }}">
+        ○ Inherit / Reset
+      </button>
+    </li>
+    <li>
+      <button type="button" class="dropdown-item" data-rbac-set="allow" data-key="{{ row.key }}">
+        ● Allow
+      </button>
+    </li>
+    <li>
+      <button type="button" class="dropdown-item" data-rbac-set="deny" data-key="{{ row.key }}">
+        ● Deny
+      </button>
+    </li>
+  </ul>
+</div>

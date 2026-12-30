@@ -15,24 +15,43 @@ class GatewayResponse:
     data: Any
 
 
+from django.conf import settings
+
+
 def _base_url() -> str:
-    return (os.getenv("WA_GATEWAY_BASE_URL") or "").rstrip("/")
+    url = str(
+        getattr(settings, "WA_GATEWAY_BASE_URL", "")
+        or os.getenv("WA_GATEWAY_BASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    if "ultramsg.com" in url.lower():
+        return ""
+    return url
 
 
 def _api_key() -> str:
-    return (os.getenv("WA_GATEWAY_API_KEY") or "").strip()
+    return str(
+        getattr(settings, "WA_GATEWAY_API_KEY", "")
+        or os.getenv("WA_GATEWAY_API_KEY")
+        or os.getenv("GATEWAY_API_KEY")
+        or ""
+    ).strip()
 
 
 def _session_id() -> str:
-    return (os.getenv("WA_SESSION_ID") or "default").strip()
+    return str(
+        getattr(settings, "WA_SESSION_ID", "")
+        or os.getenv("WA_SESSION_ID")
+        or "default"
+    ).strip()
 
 
 def _headers() -> dict[str, str]:
     key = _api_key()
-    return {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {key}" if key else "",
-    }
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
 
 
 def request_qr(*, webhook_url: str = "", webhook_secret: str = "", timeout_ms: int = 25000) -> GatewayResponse:

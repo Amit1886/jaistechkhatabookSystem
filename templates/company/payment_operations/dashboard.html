@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% load static humanize %}
+{% load i18n %}
+
+{% block title %}{% blocktrans with cname=company.name|default:"Company" %}Payment Operations Center — {{ cname }} — Billentra ERP{% endblocktrans %}{% endblock %}
+
+{% block content %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> {% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> {% trans "Company" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-speedometer2"></i> {% trans "Payment Operations Center" %}</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:payment_gateways' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-brand">
+        <i class="bi bi-credit-card-2-front"></i> {% trans "Manage Gateways" %}
+      </a>
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> {% trans "Overview" %}
+      </a>
+    </div>
+  </div>
+
+  <!-- Operations Header -->
+  <div class="ds-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-activity text-primary me-2"></i>{% trans "Global Payment Operations Center" %}</h4>
+        <p class="text-muted mb-0 small">
+          {% trans "Real-time transaction monitors, gateway health checks, reconciliation discrepancy detection, and refund audits." %}
+        </p>
+      </div>
+      <div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+          {% trans "Tenant:" %} <strong>{{ tenant.name }}</strong>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Metrics Grid -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-3 col-sm-6">
+      <div class="ds-card p-3 border-start border-primary border-4">
+        <span class="text-muted small text-uppercase fw-bold">{% trans "Total Transactions" %}</span>
+        <div class="fs-3 fw-bold text-dark mt-1">{{ metrics.total_count|intcomma }}</div>
+        <div class="small text-muted mt-1">{% trans "Lifecycle payment records" %}</div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-sm-6">
+      <div class="ds-card p-3 border-start border-success border-4">
+        <span class="text-muted small text-uppercase fw-bold">{% trans "Settled Success" %}</span>
+        <div class="fs-3 fw-bold text-success mt-1">{{ metrics.success_count|intcomma }}</div>
+        <div class="small text-muted mt-1">{% trans "Collected:" %} ₹{{ metrics.success_amount|floatformat:2|intcomma }}</div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-sm-6">
+      <div class="ds-card p-3 border-start border-warning border-4">
+        <span class="text-muted small text-uppercase fw-bold">{% trans "Pending Reconcile" %}</span>
+        <div class="fs-3 fw-bold text-warning mt-1">{{ metrics.pending_count|intcomma }}</div>
+        <div class="small text-muted mt-1">{% trans "Awaiting webhook or polling" %}</div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-sm-6">
+      <div class="ds-card p-3 border-start border-danger border-4">
+        <span class="text-muted small text-uppercase fw-bold">{% trans "Failed / Cancelled" %}</span>
+        <div class="fs-3 fw-bold text-danger mt-1">{{ metrics.failed_count|intcomma }}</div>
+        <div class="small text-muted mt-1">{% trans "Declined or aborted" %}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gateway Distribution & Active Health Cards -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-4">
+      <div class="ds-card h-100">
+        <div class="ds-card-header">
+          <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart text-primary me-2"></i>{% trans "Gateway Volume Share" %}</h6>
+        </div>
+        <div class="ds-card-body">
+          <ul class="list-group list-group-flush">
+            {% for g in gateway_stats %}
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span class="fw-semibold text-capitalize">{{ g.provider|default:_("Manual / Cash") }}</span>
+              <span class="badge bg-light text-dark border">{{ g.count }} {% trans "txns" %} (₹{{ g.total_amount|floatformat:2|intcomma }})</span>
+            </li>
+            {% empty %}
+            <li class="list-group-item text-center text-muted py-3">{% trans "No transactions recorded yet." %}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="ds-card h-100">
+        <div class="ds-card-header d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>{% trans "Live Payment Transaction Monitor" %}</h6>
+          <span class="badge bg-secondary-subtle text-secondary small">{% trans "Latest 20" %}</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>{% trans "ID" %}</th>
+                <th>{% trans "Provider / Mode" %}</th>
+                <th>{% trans "Amount" %}</th>
+                <th>{% trans "Status" %}</th>
+                <th>{% trans "Gateway Order / Ref" %}</th>
+                <th>{% trans "Settled At" %}</th>
+                <th>{% trans "Action" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in recent_transactions %}
+              <tr>
+                <td class="fw-bold">#{{ t.id }}</td>
+                <td>
+                  <span class="badge bg-light text-dark border text-uppercase">{{ t.provider|default:t.mode }}</span>
+                  <span class="badge bg-secondary-subtle text-secondary small">{{ t.environment|default:"live" }}</span>
+                </td>
+                <td class="fw-bold">₹{{ t.amount|floatformat:2|intcomma }}</td>
+                <td>
+                  {% if t.status == 'success' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">{% trans "Success" %}</span>
+                  {% elif t.status == 'pending' %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{% trans "Pending" %}</span>
+                  {% elif t.status == 'failed' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{% trans "Failed" %}</span>
+                  {% elif t.status == 'refunded' %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle">{% trans "Refunded" %}</span>
+                  {% else %}
+                    <span class="badge bg-secondary">{{ t.status }}</span>
+                  {% endif %}
+                </td>
+                <td class="small text-muted font-monospace">{{ t.gateway_order_id|default:t.provider_payment_id|default:"-"|truncatechars:18 }}</td>
+                <td class="small text-muted">{{ t.settled_at|default:t.created_at|date:"d M Y H:i" }}</td>
+                <td>
+                  {% if t.status == 'pending' and t.gateway_config %}
+                  <form method="POST" action="{% url 'company:payment_reconcile_txn' t.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-primary py-0" title="{% trans 'Reconcile with Gateway' %}">
+                      <i class="bi bi-arrow-repeat"></i>
+                    </button>
+                  </form>
+                  {% endif %}
+                  {% if t.status == 'success' and t.gateway_config %}
+                  <button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="promptRefund({{ t.id }});" title="{% trans 'Refund' %}">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                  </button>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="7" class="text-center text-muted py-3">{% trans "No payment transactions recorded for this tenant." %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Webhook Inbound Ledger Monitor -->
+  <div class="ds-card mb-4">
+    <div class="ds-card-header d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0"><i class="bi bi-broadcast-pin text-primary me-2"></i>{% trans "Inbound Webhook Event Audit Ledger" %}</h6>
+      <span class="badge bg-light text-dark border">{% trans "Idempotent Protection" %}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>{% trans "Event ID" %}</th>
+            <th>{% trans "Provider" %}</th>
+            <th>{% trans "Payload Hash" %}</th>
+            <th>{% trans "Processed" %}</th>
+            <th>{% trans "HTTP Code" %}</th>
+            <th>{% trans "Received Timestamp" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for w in webhook_events %}
+          <tr>
+            <td class="font-monospace small fw-bold">{{ w.event_id }}</td>
+            <td class="text-uppercase fw-semibold">{{ w.provider }}</td>
+            <td class="font-monospace small text-muted">{{ w.payload_hash|truncatechars:20 }}</td>
+            <td>
+              {% if w.processed %}
+                <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle"></i> {% trans "Succeeded" %}</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-circle"></i> {% trans "Rejected" %}</span>
+              {% endif %}
+            </td>
+            <td><code>{{ w.response_code }}</code></td>
+            <td class="small text-muted">{{ w.created_at|date:"d M Y H:i:s" }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-3">{% trans "No inbound webhook notifications recorded yet." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function promptRefund(txnId) {
+  var reason = prompt("{% trans 'Enter reason for refunding Transaction #' %}" + txnId + ":");
+  if (reason !== null && reason.trim() !== "") {
+    var form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/company/payment-operations/refund/" + txnId + "/";
+    var csrf = document.createElement("input");
+    csrf.type = "hidden";
+    csrf.name = "csrfmiddlewaretoken";
+    csrf.value = "{{ csrf_token }}";
+    form.appendChild(csrf);
+    var reasonInput = document.createElement("input");
+    reasonInput.type = "hidden";
+    reasonInput.name = "reason";
+    reasonInput.value = reason;
+    form.appendChild(reasonInput);
+    document.body.appendChild(form);
+    form.submit();
+  }
+}
+</script>
+{% endblock %}

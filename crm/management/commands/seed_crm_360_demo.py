@@ -19,6 +19,7 @@ class Command(BaseCommand):
         post_save.send = lambda *args, **kwargs: []
 
         CompanySettings = self._import("core_settings.models", "CompanySettings")
+        UserProfile = self._import("accounts.models", "UserProfile")
         Campaign = self._import("marketing.models", "Campaign")
         Lead = self._import("leads.models", "Lead")
         LeadActivity = self._import("leads.models", "LeadActivity")
@@ -53,10 +54,10 @@ class Command(BaseCommand):
                 admin.save(update_fields=["password"])
 
         with transaction.atomic():
-            try:
-                admin.userprofile.update(company=company, full_name="Aarav Sharma", mobile=admin.mobile)
-            except Exception:
-                pass
+            UserProfile.objects.update_or_create(
+                user=admin,
+                defaults={"company": company, "full_name": "Aarav Sharma", "mobile": admin.mobile or "9000000100"},
+            )
 
         with transaction.atomic():
             customer_user, _ = User.objects.get_or_create(username="rahul-demo-customer", defaults={"email": "rahul@example.com", "mobile": "9876543210", "first_name": "Rahul", "last_name": "Verma"})
@@ -68,8 +69,57 @@ class Command(BaseCommand):
         with transaction.atomic():
             campaign, _ = Campaign.objects.get_or_create(company=company, name="Billing Suite - Google Lead Campaign", defaults={"created_by": admin, "channel": Campaign.Channel.GOOGLE, "status": Campaign.Status.RUNNING, "budget_daily": Decimal("1500"), "budget_spent": Decimal("8400"), "ad_copy": "Upgrade your billing workflow in minutes."})
 
+        test1 = User.objects.get(username="Test1")
         with transaction.atomic():
-            Lead.objects.update_or_create(company=company, mobile="9876543210", defaults={"name": "Rahul Verma", "email": "rahul@example.com", "source": Lead.Source.GOOGLE, "source_platform": "Google Lead Form", "assigned_to": admin, "status": Lead.Status.QUALIFIED, "score": 82, "priority": "high", "city": "Gorakhpur", "state": "Uttar Pradesh", "interaction_count": 4, "consent": True})
+            test1_profile, _ = CustomerProfile.objects.get_or_create(
+                user=test1,
+                defaults={"company": company, "lifecycle_stage": "prospect", "metadata": {"demo": "phase1"}},
+            )
+            if test1_profile.company_id != company.id:
+                test1_profile.company = company
+                test1_profile.save(update_fields=["company"])
+            demo_campaign, _ = Campaign.objects.get_or_create(
+                company=company,
+                name="Billentra ERP Demo Campaign",
+                defaults={"created_by": admin, "channel": Campaign.Channel.FACEBOOK, "status": Campaign.Status.RUNNING, "budget_daily": Decimal("1000")},
+            )
+            demo_lead, _ = Lead.objects.update_or_create(
+                company=company,
+                mobile="9000000001",
+                defaults={
+                    "created_by": test1,
+                    "assigned_to": admin,
+                    "crm_customer": test1_profile,
+                    "name": "Rahul Sharma",
+                    "company_name": "Sharma General Store",
+                    "email": "demo@example.com",
+                    "city": "Basti",
+                    "state": "Uttar Pradesh",
+                    "source": Lead.Source.FACEBOOK,
+                    "source_platform": "Facebook Ads",
+                    "campaign": demo_campaign,
+                    "ad_set": "Retail Business Owners",
+                    "ad": "Smart Billing Ad 01",
+                    "landing_page": "Billentra ERP Demo",
+                    "utm_source": "facebook",
+                    "utm_medium": "paid_social",
+                    "utm_campaign": "billentra_erp_demo",
+                    "utm_content": "retail_ad_01",
+                    "score": 87,
+                    "status": Lead.Status.NEW,
+                    "lead_stage": Lead.LeadStage.AWARENESS,
+                    "priority": "high",
+                    "next_followup_at": timezone.now() + timezone.timedelta(days=1),
+                    "consent": True,
+                    "metadata": {"requirement": "Retail billing + inventory + GST + CRM", "expected_value": "50000", "demo": "phase1"},
+                },
+            )
+            for activity_type, note in (("created", "Phase 1 demo lead created"), ("form_submission", "Facebook lead form submitted"), ("assignment", "Assigned to CRM sales owner")):
+                LeadActivity.objects.get_or_create(lead=demo_lead, activity_type=activity_type, defaults={"actor": admin, "note": note})
+            FollowUp.objects.get_or_create(customer=test1_profile, title="Rahul Sharma follow-up", completed_at__isnull=True, defaults={"owner": admin, "due_at": timezone.now() + timezone.timedelta(days=1)})
+
+        with transaction.atomic():
+            Lead.objects.update_or_create(company=company, mobile="9876543210", defaults={"name": "Rahul Verma", "email": "rahul@example.com", "source": Lead.Source.GOOGLE, "source_platform": "Google Lead Form", "campaign": campaign, "ad_set": "Retail Business Owners", "ad": "Smart Billing Ad 01", "landing_page": "https://billentra.example/demo", "utm_source": "google", "utm_medium": "paid_search", "utm_campaign": "billentra_erp_demo", "utm_content": "retail_ad_01", "assigned_to": admin, "status": Lead.Status.QUALIFIED, "score": 82, "priority": "high", "city": "Gorakhpur", "state": "Uttar Pradesh", "interaction_count": 4, "consent": True})
 
         with transaction.atomic():
             lead = Lead.objects.get(company=company, mobile="9876543210")
@@ -116,7 +166,10 @@ class Command(BaseCommand):
             Payment.objects.get_or_create(invoice=invoice, defaults={"amount": Decimal("36000"), "method": "upi", "reference": "UPI-DEMO-001", "is_deleted": False, "created_at": timezone.now()})
 
         with transaction.atomic():
-            Quotation.objects.get_or_create(party=party, defaults={"quotation_number": "QUO-DEMO-001", "date": timezone.now(), "valid_till": timezone.now() + timezone.timedelta(days=14), "status": "accepted", "total_amount": Decimal("36000"), "remarks": "Demo quotation", "warehouse": warehouse, "created_at": timezone.now()})
+            quotation, _ = Quotation.objects.get_or_create(party=party, defaults={"quotation_number": "QUO-DEMO-001", "date": timezone.now(), "valid_till": timezone.now() + timezone.timedelta(days=14), "status": "accepted", "total_amount": Decimal("36000"), "remarks": "Demo quotation", "warehouse": warehouse, "created_by": admin, "created_at": timezone.now()})
+            if quotation.created_by_id != admin.id:
+                quotation.created_by = admin
+                quotation.save(update_fields=["created_by"])
 
         with transaction.atomic():
             Plan.objects.get_or_create(name="Business Plan", defaults={"price": Decimal("2999"), "price_monthly": Decimal("2999"), "price_yearly": Decimal("29999"), "discount_percent": 0, "trial_days": 14, "active": True})

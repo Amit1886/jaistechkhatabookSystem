@@ -500,7 +500,8 @@ applyTheme(savedTheme);
 // Enhanced action buttons
 document.getElementById('saveDraft')?.addEventListener('click', () => {
     // Save as draft functionality
-    alert('Draft saved successfully! You can continue editing later.');
+    const msg = (typeof gettext === "function") ? gettext("Draft saved successfully! You can continue editing later.") : "Draft saved successfully! You can continue editing later.";
+    alert(msg);
 });
 
 document.getElementById('shareWhatsApp')?.addEventListener('click', () => {
@@ -520,12 +521,14 @@ document.getElementById('shareEmail')?.addEventListener('click', () => {
 
 document.getElementById('downloadPDF')?.addEventListener('click', () => {
     // PDF generation would require additional library like jsPDF
-    alert('PDF download feature coming soon! Use Print (F7) for now.');
+    const msg = (typeof gettext === "function") ? gettext("PDF download feature coming soon! Use Print (F7) for now.") : "PDF download feature coming soon! Use Print (F7) for now.";
+    alert(msg);
 });
 
 document.getElementById('downloadExcel')?.addEventListener('click', () => {
     // Excel generation would require additional library
-    alert('Excel download feature coming soon! Use Print (F7) for now.');
+    const msg = (typeof gettext === "function") ? gettext("Excel download feature coming soon! Use Print (F7) for now.") : "Excel download feature coming soon! Use Print (F7) for now.";
+    alert(msg);
 });
 
 function getOrderData() {

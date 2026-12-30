@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Confirm Disconnect & Consent Revocation" %} — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Banking" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-shield-x me-1"></i>{% trans "Disconnect Bank" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="card border-0 shadow-sm mx-auto" style="max-width: 760px;">
+    <div class="card-header bg-white py-3 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <div class="p-2 bg-danger-subtle text-danger rounded">
+          <i class="bi bi-exclamation-triangle-fill fs-3"></i>
+        </div>
+        <div>
+          <h5 class="fw-bold mb-0 text-danger">{% trans "Confirm Bank Disconnection & Consent Revocation" %}</h5>
+          <small class="text-muted">{% trans "RBI Regulated Electronic Consent Cancellation & Automated Feed Termination" %}</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-body p-4">
+      <!-- Warning Banner -->
+      <div class="alert alert-warning border border-warning-subtle shadow-sm mb-4">
+        <div class="d-flex align-items-start gap-2">
+          <i class="bi bi-shield-lock text-warning fs-4 mt-1"></i>
+          <div>
+            <strong>{% trans "Important Data Preservation Guarantee:" %}</strong>
+            <p class="small mb-0 text-muted">
+              {% trans "Disconnecting this bank halts future automated transaction fetches and revokes consent at the aggregator provider. However, in strict accordance with statutory accounting standards, your historical statements, imported transactions, and General Ledger vouchers will NOT be deleted or altered." %}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connection Details Summary -->
+      <div class="bg-light p-3 rounded border mb-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-bank2 me-2 text-primary"></i>{% trans "Connection Summary:" %}</h6>
+        <div class="row g-2 small">
+          <div class="col-sm-4 text-muted">{% trans "Institution Name:" %}</div>
+          <div class="col-sm-8 fw-semibold text-dark">{{ conn.bank.name }} ({{ conn.bank.bank_code }})</div>
+
+          <div class="col-sm-4 text-muted">{% trans "Integration Channel:" %}</div>
+          <div class="col-sm-8 font-monospace">{{ conn.bank.get_provider_type_display }}</div>
+
+          <div class="col-sm-4 text-muted">{% trans "Consent Reference ID:" %}</div>
+          <div class="col-sm-8 font-monospace text-secondary">{{ conn.consent_id|default:"N/A" }}</div>
+
+          <div class="col-sm-4 text-muted">{% trans "Active Linked Accounts:" %}</div>
+          <div class="col-sm-8">
+            {% if accounts %}
+              {% for acc in accounts %}
+                <span class="badge bg-secondary me-1 font-monospace">{{ acc.account_number_masked }} ({{ acc.get_account_type_display }})</span>
+              {% endfor %}
+            {% else %}
+              <span class="text-muted">{% trans "No accounts linked" %}</span>
+            {% endif %}
+          </div>
+
+          <div class="col-sm-4 text-muted">{% trans "Current Status:" %}</div>
+          <div class="col-sm-8">
+            <span class="badge {% if conn.status == 'active' %}bg-success{% else %}bg-secondary{% endif %}">
+              {{ conn.get_status_display }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Disconnect Form -->
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-4">
+          <label for="disconnect_reason" class="form-label fw-bold">
+            {% trans "Reason for Disconnecting / Consent Revocation" %} <span class="text-danger">*</span>
+          </label>
+          <select name="disconnect_reason" id="disconnect_reason" class="form-select mb-2" required>
+            <option value="Switching to a different bank account" selected>{% trans "Switching to a different bank account" %}</option>
+            <option value="Completed financial audit / No longer required">{% trans "Completed financial audit / No longer required" %}</option>
+            <option value="Security or privacy preference">{% trans "Security or privacy preference" %}</option>
+            <option value="Provider connection issues / Reconnecting">{% trans "Provider connection issues / Reconnecting" %}</option>
+            <option value="Other administrative reason">{% trans "Other administrative reason" %}</option>
+          </select>
+          <div class="form-text small text-muted">
+            {% trans "This reason is transmitted to the Account Aggregator audit log during consent revocation." %}
+          </div>
+        </div>
+
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="confirmRevocation" required>
+          <label class="form-check-label small" for="confirmRevocation">
+            {% trans "I confirm that I want to revoke electronic consent for" %} <strong>{{ conn.bank.name }}</strong> {% trans "and stop automated statement synchronizations." %}
+          </label>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center border-top pt-3">
+          <a href="{% url 'bank_import:connected_dashboard' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>{% trans "Cancel & Keep Connected" %}
+          </a>
+          <button type="submit" class="btn btn-danger px-4">
+            <i class="bi bi-shield-x me-1"></i>{% trans "Revoke Consent & Disconnect" %}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

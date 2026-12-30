@@ -177,8 +177,11 @@ def calendar_view(request):
             start_datetime__gte=first_day,
             start_datetime__lte=last_day,
         )
-        .order_by("start_datetime")
     )
+
+    # Lifetime perpetual guarantee: auto-populate holidays & festivals for any year
+    from smart_dashboard.lifetime_calendar import ensure_lifetime_calendar_data
+    ensure_lifetime_calendar_data(year)
 
     # Holidays for this month (national + company + branch)
     user_company = None
@@ -217,6 +220,45 @@ def calendar_view(request):
     # Weekday names
     weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
+    import json
+    holidays_json = json.dumps([
+        {
+            "name": h.name,
+            "date": h.date.strftime("%Y-%m-%d"),
+            "day": h.date.day,
+            "type": h.holiday_type,
+            "display_type": h.get_holiday_type_display(),
+            "description": getattr(h, "description", "") or "",
+        }
+        for h in holidays
+    ])
+
+    festivals_json = json.dumps([
+        {
+            "name": f.name,
+            "date": f.date.strftime("%Y-%m-%d"),
+            "day": f.date.day,
+            "type": f.festival_type,
+            "display_type": f.get_festival_type_display(),
+            "icon": f.get_icon_class(),
+            "description": getattr(f, "description", "") or "",
+        }
+        for f in festivals
+    ])
+
+    events_json = json.dumps([
+        {
+            "title": e.title,
+            "date": e.start_datetime.strftime("%Y-%m-%d"),
+            "day": e.start_datetime.day,
+            "time": e.start_datetime.strftime("%I:%M %p"),
+            "color": getattr(e, "color", "#16a34a"),
+            "is_reminder": getattr(e, "is_reminder", False),
+            "description": getattr(e, "description", "") or "",
+        }
+        for e in events
+    ])
+
     return render(
         request,
         "smart_dashboard/calendar_view.html",
@@ -233,6 +275,9 @@ def calendar_view(request):
             "events": events,
             "holidays": holidays,
             "festivals": festivals,
+            "holidays_json": holidays_json,
+            "festivals_json": festivals_json,
+            "events_json": events_json,
             "weekday_names": weekday_names,
         },
     )

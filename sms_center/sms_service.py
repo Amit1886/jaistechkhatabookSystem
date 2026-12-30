@@ -246,6 +246,8 @@ def send_sms(
     - google (Verified SMS via gateway)
     - custom_http
     """
+    from khatapro.test_safety import require_outbound_dispatch
+    require_outbound_dispatch("SMS")
     try:
         from core_settings.customer_login_link import maybe_append_customer_login_link
 

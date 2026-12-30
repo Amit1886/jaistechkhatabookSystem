@@ -91,22 +91,38 @@
                   <thead class="table-primary text-center fw-bold">
                     <tr>
                       <th>Supplier</th>
+                      <th>Preference</th>
                       <th class="text-end">Price</th>
                       <th class="text-center">MOQ</th>
                       <th class="text-center">Delivery Time</th>
+                      <th class="text-center">Credit Days</th>
                       <th>Last Update</th>
                       <th class="text-center">Rating</th>
-                      <th class="text-center">Best Option</th>
+                      <th class="text-center">Status</th>
                       <th class="text-end">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {% for o in ranked %}
                     <tr class="{% if best and o.supplier_product_id == best.supplier_product_id %}table-success{% endif %}">
-                      <td class="fw-bold">{{ o.supplier_name }}</td>
-                      <td class="text-end fw-bold">₹{{ o.price }}</td>
+                      <td class="fw-bold">
+                        {{ o.supplier_name }}
+                        {% if o.supplier_sku %}<div class="text-muted small">SKU: {{ o.supplier_sku }}</div>{% endif %}
+                      </td>
+                      <td class="text-center">
+                        {% if o.is_preferred %}
+                          <span class="badge bg-primary">★ Preferred</span>
+                        {% else %}
+                          <span class="text-muted small">-</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-end fw-bold">
+                        {{ o.currency }} {{ o.price }}
+                        {% if o.tax_inclusive %}<div class="badge bg-light text-dark small">Incl. Tax</div>{% endif %}
+                      </td>
                       <td class="text-center">{{ o.moq }}</td>
                       <td class="text-center">{{ o.delivery_days }} d</td>
+                      <td class="text-center">{{ o.credit_days }} d</td>
                       <td>{{ o.last_updated|date:"Y-m-d" }}</td>
                       <td class="text-center">
                         <span class="fw-bold">{{ o.avg_rating|floatformat:2 }}</span>
@@ -133,7 +149,7 @@
                           Rate
                         </button>
                         <a class="btn btn-sm btn-outline-success"
-                           href="{% url 'commerce:add_order' %}?order_type=purchase&party_id={{ o.supplier_id }}&product_id={{ product.id }}&qty={{ o.moq }}&price={{ o.price }}">
+                           href="{% url 'commerce:purchase_order_create' %}?supplier_id={{ o.supplier_id }}&product_id={{ product.id }}&qty={{ o.moq }}&price={{ o.price }}">
                           PO
                         </a>
                       </td>

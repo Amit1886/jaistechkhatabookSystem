@@ -3,6 +3,7 @@
 
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'css/vendor_admin.css' %}">
+  <script src="{% url 'javascript-catalog' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -15,6 +16,7 @@
         <div class="va-title">{{ vendor.name }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap align-items-center">
+        {% include "core/_language_selector.html" %}
         <form class="d-none d-md-block" method="get" action="{% url 'vendor-products' vendor.subdomain %}" style="min-width: 260px;">
           <div class="input-group input-group-sm">
             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>

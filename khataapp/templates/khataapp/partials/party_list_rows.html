@@ -1,11 +1,12 @@
+{% load i18n %}
 {% for party in parties %}
 <tr>
   <td class="fw-semibold"><a href="{% url 'khataapp:party_view' party.id %}" class="text-decoration-none text-dark"><i class="bi bi-person-fill text-muted me-1"></i>{{ party.name }}</a></td>
   <td>
     {% if party.party_type == 'customer' %}
-      <span class="ds-badge ds-badge-purple">Customer</span>
+      <span class="ds-badge ds-badge-purple">{% trans "Customer" %}</span>
     {% else %}
-      <span class="ds-badge ds-badge-info">Supplier</span>
+      <span class="ds-badge ds-badge-info">{% trans "Supplier" %}</span>
     {% endif %}
   </td>
   <td>{{ party.mobile|default:"-" }}</td>
@@ -30,34 +31,47 @@
   <td>{{ party.created_at|date:"d M Y" }}</td>
   <td>
     {% if party.is_active %}
-      <span class="ds-badge ds-badge-success">Accepted</span>
+      <span class="ds-badge ds-badge-success">{% trans "Accepted" %}</span>
     {% else %}
-      <span class="ds-badge ds-badge-danger">Rejected</span>
+      <span class="ds-badge ds-badge-danger">{% trans "Rejected" %}</span>
     {% endif %}
   </td>
   <td class="text-end">
-    <div class="dropdown">
-      <button class="btn btn-sm btn-brand-outline dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical me-1"></i>Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'khataapp:party_view' party.id %}"><i class="bi bi-eye me-2 text-primary"></i>View Party</a></li>
-        {% if erp_can_edit %}
-          <li><a class="dropdown-item" href="{% url 'khataapp:edit_party' party.id %}"><i class="bi bi-pencil me-2 text-secondary"></i>Edit Party</a></li>
-        {% endif %}
-        <li><a class="dropdown-item" href="{% url 'reports:party_ledger' %}?party={{ party.id }}"><i class="bi bi-journal-text me-2 text-purple"></i>Party Ledger</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:sales_voucher_quick_create' %}?party={{ party.id }}"><i class="bi bi-lightning-charge me-2 text-info"></i>Create Voucher</a></li>
-        {% if erp_can_delete %}
-          <li><hr class="dropdown-divider"></li>
-          <li>
-            <form method="post" action="{% url 'khataapp:delete_party' party.id %}" data-confirm data-confirm-title="Delete Party" data-confirm-message="Delete this party? This action cannot be undone." data-confirm-ok-text="Delete" style="margin:0;">
-              {% csrf_token %}
-              <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Delete Party</button>
-            </form>
-          </li>
-        {% endif %}
-      </ul>
+    <div class="action-icon-group">
+      <a href="{% url 'khataapp:party_view' party.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'View Party' %}" aria-label="{% trans 'View Party' %} {{ party.name }}">
+        <i class="bi bi-eye"></i>
+      </a>
+      {% if erp_can_edit %}
+        <a href="{% url 'khataapp:edit_party' party.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Edit Party' %}" aria-label="{% trans 'Edit Party' %} {{ party.name }}">
+          <i class="bi bi-pencil"></i>
+        </a>
+      {% endif %}
+      {% if party.party_type == 'supplier' %}
+        <a href="{% url 'khataapp:supplier_outstanding_ledger' party.id %}" class="btn btn-outline-info btn-sm action-icon-btn" title="{% trans 'Supplier Ledger' %}" aria-label="{% trans 'Supplier Ledger for' %} {{ party.name }}">
+          <i class="bi bi-journal-text"></i>
+        </a>
+        <a href="{% url 'khataapp:supplier_payment_entry' %}?supplier_id={{ party.id }}" class="btn btn-outline-success btn-sm action-icon-btn" title="{% trans 'Record Payment' %}" aria-label="{% trans 'Record Payment for' %} {{ party.name }}">
+          <i class="bi bi-cash-coin"></i>
+        </a>
+      {% else %}
+        <a href="{% url 'reports:party_ledger' %}?party={{ party.id }}" class="btn btn-outline-info btn-sm action-icon-btn" title="{% trans 'Party Ledger' %}" aria-label="{% trans 'Party Ledger for' %} {{ party.name }}">
+          <i class="bi bi-journal-text"></i>
+        </a>
+        <a href="{% url 'commerce:sales_voucher_quick_create' %}?party={{ party.id }}" class="btn btn-outline-success btn-sm action-icon-btn" title="{% trans 'Create Voucher' %}" aria-label="{% trans 'Create Voucher for' %} {{ party.name }}">
+          <i class="bi bi-lightning-charge"></i>
+        </a>
+      {% endif %}
+      {% if erp_can_delete %}
+        <form method="post" action="{% url 'khataapp:delete_party' party.id %}" data-confirm data-confirm-title="{% trans 'Delete Party' %}" data-confirm-message="{% trans 'Delete this party? This action cannot be undone.' %}" data-confirm-ok-text="{% trans 'Delete' %}" class="d-inline m-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="{% trans 'Delete Party' %}" aria-label="{% trans 'Delete Party' %} {{ party.name }}">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      {% endif %}
     </div>
   </td>
 </tr>
 {% empty %}
-<tr><td colspan="8" class="text-center text-muted py-4">No parties found.</td></tr>
+<tr><td colspan="8" class="text-center text-muted py-4">{% trans "No parties found." %}</td></tr>
 {% endfor %}

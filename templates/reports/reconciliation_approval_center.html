@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Reconciliation Approval Center — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="text-decoration-none"><i class="bi bi-robot me-1"></i>Reconciliation</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-check2-circle me-1"></i>Approvals</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+      <div>
+        <h4 class="mb-0"><i class="bi bi-check2-circle text-primary me-2"></i>Reconciliation Approval Center</h4>
+        <small class="text-muted">Managerial governance &amp; formal sign-off for exceptions and reconciliation policy waivers</small>
+      </div>
+      <a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Dashboard
+      </a>
+    </div>
+
+    <!-- Approvals Table -->
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>ID</th>
+            <th>Action Type</th>
+            <th>Requested By</th>
+            <th>Justification</th>
+            <th>Status</th>
+            <th>Requested At</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in approvals %}
+          <tr>
+            <td class="fw-bold">#{{ app.id }}</td>
+            <td><code>{{ app.action_type }}</code></td>
+            <td>{{ app.requested_by.username }}</td>
+            <td style="max-width: 320px;">
+              <div>{{ app.justification }}</div>
+              {% if app.approval_notes %}
+                <small class="text-muted d-block mt-1">Approver notes: {{ app.approval_notes }}</small>
+              {% endif %}
+            </td>
+            <td>
+              {% if app.status == 'pending' %}
+                <span class="badge bg-warning text-dark">Pending</span>
+              {% elif app.status == 'approved' %}
+                <span class="badge bg-success">Approved</span>
+              {% else %}
+                <span class="badge bg-danger">Rejected</span>
+              {% endif %}
+            </td>
+            <td class="small text-muted">{{ app.created_at|date:"d M Y H:i" }}</td>
+            <td class="text-end">
+              {% if app.status == 'pending' and is_admin %}
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="approval_id" value="{{ app.id }}">
+                  <input type="hidden" name="action" value="approve">
+                  <button type="submit" class="btn btn-sm btn-success me-1">
+                    <i class="bi bi-check-lg"></i> Approve
+                  </button>
+                </form>
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="approval_id" value="{{ app.id }}">
+                  <input type="hidden" name="action" value="reject">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-x-lg"></i> Reject
+                  </button>
+                </form>
+              {% elif app.status == 'approved' %}
+                <span class="badge bg-success-subtle text-success border">Signed Off</span>
+              {% elif app.status == 'rejected' %}
+                <span class="badge bg-danger-subtle text-danger border">Declined</span>
+              {% else %}
+                <span class="text-muted small">Awaiting Admin</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-4 text-muted">
+              <i class="bi bi-check2-circle text-primary fs-2 d-block mb-2"></i>
+              No pending approval requests.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

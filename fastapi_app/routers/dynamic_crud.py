@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from core.dynamic_api.service import CRUDService
 from core.metadata.scanner import resolve_model
 from core.permissions.engine import permission_engine
+from enterprise_control.abac_service import evaluate_abac
 from fastapi_app.dependencies.auth import company_context, current_access_user
 from fastapi_app.schemas.common import CRUDPayload
 
@@ -19,6 +20,30 @@ def _service_or_404(model_key: str) -> CRUDService:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+def _abac_check(user, perm_key: str, seller_id):
+    """Run ABAC narrowing and fail-closed (deny) on any evaluation error.
+
+    Sensitive write/read paths must never fail open: if the ABAC backend
+    raises an unexpected exception (DB error, rule corruption, etc.) the
+    request is denied rather than allowed.
+
+    Staff / superusers bypass ABAC narrowing entirely, consistent with the
+    documented policy in ``saas.utils.apgs.apgs_has_permission`` and
+    ``accounts.roles``.
+    """
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        return None
+    try:
+        decision = evaluate_abac(user, perm_key, seller_id=seller_id)
+        if decision.final_decision != "allow":
+            raise HTTPException(status_code=403, detail="abac_forbidden")
+        return decision
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=403, detail="abac_error")
+
+
 @router.get("/{model_key}")
 def list_records(
     request: Request,
@@ -31,8 +56,10 @@ def list_records(
     context: dict[str, str] = Depends(company_context),
 ):
     service = _service_or_404(model_key)
+    perm_key = service.meta["permissions"]["view"]
     if not permission_engine.can_model_action(user=user, model=service.model, action="view"):
         raise HTTPException(status_code=403, detail="view_forbidden")
+    _abac_check(user, perm_key, getattr(user, "seller_id", None))
     return service.list(
         user=user,
         search=q,
@@ -56,12 +83,19 @@ def _filters_from_query(service: CRUDService, request: Request) -> dict:
 
 
 @router.get("/{model_key}/{pk}")
-def detail_record(model_key: str, pk: str, user=Depends(current_access_user)):
+def detail_record(
+    model_key: str,
+    pk: str,
+    user=Depends(current_access_user),
+    context: dict[str, str] = Depends(company_context),
+):
     service = _service_or_404(model_key)
+    perm_key = service.meta["permissions"]["view"]
     if not permission_engine.can_model_action(user=user, model=service.model, action="view"):
         raise HTTPException(status_code=403, detail="view_forbidden")
+    _abac_check(user, perm_key, getattr(user, "seller_id", None))
     try:
-        return service.serialize(service.get(pk))
+        return service.serialize(service.get(pk, user=user))
     except ObjectDoesNotExist as exc:
         raise HTTPException(status_code=404, detail="not_found") from exc
 
@@ -69,8 +103,10 @@ def detail_record(model_key: str, pk: str, user=Depends(current_access_user)):
 @router.post("/{model_key}")
 def create_record(model_key: str, payload: CRUDPayload, user=Depends(current_access_user)):
     service = _service_or_404(model_key)
+    perm_key = service.meta["permissions"]["add"]
     if not permission_engine.can_model_action(user=user, model=service.model, action="add"):
         raise HTTPException(status_code=403, detail="add_forbidden")
+    _abac_check(user, perm_key, getattr(user, "seller_id", None))
     try:
         return service.serialize(service.create(data=payload.data, user=user))
     except ValidationError as exc:
@@ -80,8 +116,10 @@ def create_record(model_key: str, payload: CRUDPayload, user=Depends(current_acc
 @router.patch("/{model_key}/{pk}")
 def update_record(model_key: str, pk: str, payload: CRUDPayload, user=Depends(current_access_user)):
     service = _service_or_404(model_key)
+    perm_key = service.meta["permissions"]["change"]
     if not permission_engine.can_model_action(user=user, model=service.model, action="change"):
         raise HTTPException(status_code=403, detail="change_forbidden")
+    _abac_check(user, perm_key, getattr(user, "seller_id", None))
     try:
         return service.serialize(service.update(pk=pk, data=payload.data, partial=True, user=user))
     except ObjectDoesNotExist as exc:
@@ -93,9 +131,11 @@ def update_record(model_key: str, pk: str, payload: CRUDPayload, user=Depends(cu
 @router.delete("/{model_key}/{pk}")
 def delete_record(model_key: str, pk: str, user=Depends(current_access_user)):
     service = _service_or_404(model_key)
+    perm_key = service.meta["permissions"]["delete"]
     if not permission_engine.can_model_action(user=user, model=service.model, action="delete"):
         raise HTTPException(status_code=403, detail="delete_forbidden")
+    _abac_check(user, perm_key, getattr(user, "seller_id", None))
     try:
-        return service.delete(pk=pk)
+        return service.delete(pk=pk, user=user)
     except ObjectDoesNotExist as exc:
         raise HTTPException(status_code=404, detail="not_found") from exc

@@ -1,183 +1,179 @@
-{% extends "accounts/base.html" %}
+{% extends "base.html" %}
+{% load static %}
 
-{% block title %}{% if mode == "edit" %}Agent Control Center{% else %}Create Agent{% endif %}{% endblock %}
+{% block pc_title %}{% if mode == "edit" %}Agent Control Center{% else %}Create Field Agent{% endif %}{% endblock %}
 
 {% block content %}
 <style>
-  .agent-shell { padding: 24px; background: #f6f8fb; min-height: calc(100vh - 80px); }
-  .agent-hero { background: linear-gradient(135deg, #0f172a 0%, #164e63 52%, #2563eb 100%); color: #fff; border-radius: 18px; padding: 24px; box-shadow: 0 18px 50px rgba(15, 23, 42, .20); }
-  .agent-hero h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: 0; }
-  .agent-hero p { margin: 8px 0 0; color: rgba(255,255,255,.78); }
-  .agent-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .agent-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 9px 14px; border-radius: 10px; border: 1px solid #d8e0ea; background: #fff; color: #0f172a; font-weight: 700; font-size: 13px; text-decoration: none; cursor: pointer; }
-  .agent-btn.primary { background: #0f172a; border-color: #0f172a; color: #fff; }
-  .agent-btn.light { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.28); color: #fff; }
-  .agent-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); gap: 18px; margin-top: 18px; }
-  .agent-card { background: #fff; border: 1px solid #e4e9f0; border-radius: 14px; box-shadow: 0 12px 28px rgba(15, 23, 42, .06); overflow: hidden; }
-  .agent-card-head { padding: 16px 18px; border-bottom: 1px solid #eef2f6; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
-  .agent-card-title { font-size: 15px; font-weight: 800; color: #101827; }
-  .agent-card-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
-  .agent-card-body { padding: 18px; }
-  .agent-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .agent-field.full { grid-column: 1 / -1; }
-  .agent-label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin-bottom: 7px; text-transform: uppercase; letter-spacing: .03em; }
-  .agent-input { width: 100%; border: 1px solid #d9e2ec; border-radius: 10px; min-height: 42px; padding: 9px 11px; background: #fff; color: #0f172a; outline: none; }
-  .agent-input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
-  .agent-multi { min-height: 230px; }
-  .agent-check { width: 18px; height: 18px; accent-color: #2563eb; }
-  .agent-tabs { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px; background: #eef3f8; border-radius: 12px; margin-bottom: 14px; }
-  .agent-tab { border: 0; border-radius: 9px; padding: 9px 12px; background: transparent; color: #475569; font-weight: 800; font-size: 13px; cursor: pointer; }
-  .agent-tab.active { background: #fff; color: #0f172a; box-shadow: 0 6px 18px rgba(15, 23, 42, .08); }
-  .agent-pane { display: none; }
-  .agent-pane.active { display: block; }
-  .agent-search { width: 100%; border: 1px solid #d9e2ec; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
-  .toggle-list { display: grid; gap: 9px; max-height: 460px; overflow: auto; padding-right: 4px; }
-  .toggle-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid #e8edf3; border-radius: 12px; background: #fbfdff; }
-  .toggle-title { font-size: 13px; font-weight: 800; color: #111827; }
-  .toggle-key { font-size: 11px; color: #64748b; margin-top: 2px; word-break: break-word; }
-  .switch { position: relative; width: 44px; height: 24px; }
+  .agent-multi select, select[multiple] { min-height: 180px; width: 100%; }
+  .toggle-list { display: grid; gap: 8px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+  .toggle-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border: 1px solid #eef2f6; border-radius: 8px; background: #fbfdff; }
+  .toggle-title { font-size: 13px; font-weight: 600; color: #1e293b; }
+  .toggle-key { font-size: 11px; color: #64748b; margin-top: 1px; word-break: break-word; }
+  .switch { position: relative; width: 40px; height: 22px; display: inline-block; }
   .switch input { opacity: 0; width: 0; height: 0; }
   .slider { position: absolute; cursor: pointer; inset: 0; background: #cbd5e1; border-radius: 999px; transition: .18s; }
-  .slider:before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .18s; box-shadow: 0 1px 4px rgba(15,23,42,.25); }
+  .slider:before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .18s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
   .switch input:checked + .slider { background: #2563eb; }
-  .switch input:checked + .slider:before { transform: translateX(20px); }
-  .metric-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .metric { border: 1px solid #e8edf3; border-radius: 12px; padding: 12px; background: #fbfdff; }
-  .metric b { display: block; font-size: 20px; color: #0f172a; }
-  .metric span { font-size: 12px; color: #64748b; }
-  .agent-error { color: #b91c1c; font-size: 12px; margin-top: 6px; }
-  @media (max-width: 980px) { .agent-grid, .agent-fields { grid-template-columns: 1fr; } .agent-hero { border-radius: 14px; } }
+  .switch input:checked + .slider:before { transform: translateX(18px); }
+  .agent-nav-tabs .nav-link { color: #64748b; font-weight: 600; font-size: 0.85rem; border: none; border-bottom: 2px solid transparent; padding: 8px 16px; }
+  .agent-nav-tabs .nav-link.active { color: #2563eb; border-bottom: 2px solid #2563eb; background: transparent; }
+  .metric-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc; text-align: center; }
+  .metric-box b { display: block; font-size: 20px; color: #0f172a; }
+  .metric-box span { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
 </style>
 
-<div class="agent-shell">
+<div class="ds-page container-fluid py-2">
   <form method="post" id="agentControlForm">
     {% csrf_token %}
 
-    <div class="agent-hero">
-      <div class="flex items-start justify-between gap-4 flex-wrap">
+    <div class="ds-card mb-3">
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
-          <h1>{% if mode == "edit" %}Agent Control Center{% else %}Create Agent Control Center{% endif %}</h1>
-          <p>Agent profile, assigned parties, login status, permissions, features, and linked-user controls in one dashboard.</p>
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 small text-muted">
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}">Home</a></li>
+              <li class="breadcrumb-item"><a href="{% url 'khataapp:field_agent_list' %}">Field Agents</a></li>
+              <li class="breadcrumb-item active" aria-current="page">{% if mode == "edit" %}Edit Agent{% else %}New Agent{% endif %}</li>
+            </ol>
+          </nav>
+          <h3 class="mb-0">{% if mode == "edit" %}Agent Control Center{% else %}Create Field Agent{% endif %}</h3>
+          <div class="ds-toolbar-subtitle text-muted small">Configure agent profile, assigned parties, permissions and linked-user access controls</div>
         </div>
-        <div class="agent-actions">
-          <a href="{% url 'khataapp:field_agent_list' %}" class="agent-btn light">Back</a>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{% url 'khataapp:field_agent_list' %}" class="btn btn-brand-outline">Back</a>
           {% if selected_member and selected_member.parent_id == request.user.id %}
-            <a href="{% url 'billing:users_edit' selected_member.id %}" class="agent-btn light">Linked User Center</a>
+            <a href="{% url 'billing:users_edit' selected_member.id %}" class="btn btn-brand-outline">Linked User Center</a>
           {% endif %}
-          <button type="submit" class="agent-btn primary">{% if mode == "edit" %}Save Agent{% else %}Create Agent{% endif %}</button>
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-check2 me-1"></i>{% if mode == "edit" %}Save Agent{% else %}Create Agent{% endif %}
+          </button>
         </div>
       </div>
     </div>
 
     {% if form.non_field_errors %}
-      <div class="agent-card mt-4"><div class="agent-card-body agent-error">{{ form.non_field_errors }}</div></div>
+      <div class="alert alert-danger mb-3">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <div class="agent-grid">
-      <div class="space-y-4">
-        <div class="agent-card">
-          <div class="agent-card-head">
-            <div>
-              <div class="agent-card-title">Identity & Role</div>
-              <div class="agent-card-sub">Choose the linked user and define how this agent works.</div>
-            </div>
+    <div class="row g-3">
+      <!-- Left Column: Form Details -->
+      <div class="col-lg-7">
+        <div class="ds-card mb-3">
+          <div class="ds-toolbar pb-2 border-bottom">
+            <h5 class="mb-0 fw-bold">Identity & Role</h5>
+            <div class="text-muted small">Choose the linked user and define how this agent functions</div>
           </div>
-          <div class="agent-card-body">
-            <div class="agent-fields">
-              <div class="agent-field">
-                <label class="agent-label">User</label>
+          <div class="ds-card-body p-3">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small text-muted">User Account</label>
                 {{ form.user }}
-                {% if form.user.errors %}<div class="agent-error">{{ form.user.errors }}</div>{% endif %}
+                {% if form.user.errors %}<div class="text-danger small mt-1">{{ form.user.errors }}</div>{% endif %}
               </div>
-              <div class="agent-field">
-                <label class="agent-label">Role</label>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small text-muted">Role</label>
                 {{ form.role }}
-                {% if form.role.errors %}<div class="agent-error">{{ form.role.errors }}</div>{% endif %}
+                {% if form.role.errors %}<div class="text-danger small mt-1">{{ form.role.errors }}</div>{% endif %}
               </div>
-              <div class="agent-field">
-                <label class="agent-label">Mobile</label>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small text-muted">Mobile Number</label>
                 {{ form.mobile }}
-                {% if form.mobile.errors %}<div class="agent-error">{{ form.mobile.errors }}</div>{% endif %}
+                {% if form.mobile.errors %}<div class="text-danger small mt-1">{{ form.mobile.errors }}</div>{% endif %}
               </div>
-              <div class="agent-field">
-                <label class="agent-label">Login Status</label>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small text-muted">Login Status</label>
                 <div class="toggle-row">
                   <div>
-                    <div class="toggle-title">Agent active</div>
-                    <div class="toggle-key">Controls FieldAgent and linked user login state.</div>
+                    <div class="toggle-title">Agent Active</div>
+                    <div class="toggle-key">Controls login and operation state</div>
                   </div>
-                  {{ form.is_active }}
+                  <div>
+                    {{ form.is_active }}
+                  </div>
                 </div>
-                {% if form.is_active.errors %}<div class="agent-error">{{ form.is_active.errors }}</div>{% endif %}
+                {% if form.is_active.errors %}<div class="text-danger small mt-1">{{ form.is_active.errors }}</div>{% endif %}
               </div>
             </div>
           </div>
         </div>
 
-        <div class="agent-card">
-          <div class="agent-card-head">
-            <div>
-              <div class="agent-card-title">Work Assignment</div>
-              <div class="agent-card-sub">Map customers/suppliers for collection and follow-up workflows.</div>
-            </div>
+        <div class="ds-card mb-3">
+          <div class="ds-toolbar pb-2 border-bottom">
+            <h5 class="mb-0 fw-bold">Work Assignment</h5>
+            <div class="text-muted small">Map customers and suppliers for collection and follow-up visits</div>
           </div>
-          <div class="agent-card-body">
-            <div class="agent-field full">
-              <label class="agent-label">Assigned Parties</label>
-              {{ form.assigned_parties }}
-              {% if form.assigned_parties.errors %}<div class="agent-error">{{ form.assigned_parties.errors }}</div>{% endif %}
-            </div>
+          <div class="ds-card-body p-3 agent-multi">
+            <label class="form-label fw-semibold small text-muted">Assigned Parties (Hold Ctrl/Cmd to select multiple)</label>
+            {{ form.assigned_parties }}
+            {% if form.assigned_parties.errors %}<div class="text-danger small mt-1">{{ form.assigned_parties.errors }}</div>{% endif %}
           </div>
         </div>
 
-        <div class="agent-card">
-          <div class="agent-card-head">
-            <div>
-              <div class="agent-card-title">Internal Notes</div>
-              <div class="agent-card-sub">Private operating notes for admin reference.</div>
-            </div>
+        <div class="ds-card">
+          <div class="ds-toolbar pb-2 border-bottom">
+            <h5 class="mb-0 fw-bold">Internal Operating Notes</h5>
+            <div class="text-muted small">Private reference notes for administrative tracking</div>
           </div>
-          <div class="agent-card-body">
-            <label class="agent-label">Notes</label>
+          <div class="ds-card-body p-3">
+            <label class="form-label fw-semibold small text-muted">Notes</label>
             {{ form.notes }}
-            {% if form.notes.errors %}<div class="agent-error">{{ form.notes.errors }}</div>{% endif %}
+            {% if form.notes.errors %}<div class="text-danger small mt-1">{{ form.notes.errors }}</div>{% endif %}
           </div>
         </div>
       </div>
 
-      <div class="space-y-4">
-        <div class="agent-card">
-          <div class="agent-card-head">
-            <div>
-              <div class="agent-card-title">Access Summary</div>
-              <div class="agent-card-sub">Live control matrix for this linked user.</div>
-            </div>
+      <!-- Right Column: Live Access Matrix & Permissions -->
+      <div class="col-lg-5">
+        <div class="ds-card mb-3">
+          <div class="ds-toolbar pb-2 border-bottom">
+            <h5 class="mb-0 fw-bold">Access Summary</h5>
+            <div class="text-muted small">Active entitlement matrix for this user</div>
           </div>
-          <div class="agent-card-body">
-            <div class="metric-row">
-              <div class="metric"><b>{{ perm_enabled_count }}</b><span>Permissions on</span></div>
-              <div class="metric"><b>{{ feature_enabled_count }}</b><span>Features on</span></div>
-              <div class="metric"><b>{{ form.assigned_parties.value|length|default:"0" }}</b><span>Assigned parties</span></div>
+          <div class="ds-card-body p-3">
+            <div class="row g-2">
+              <div class="col-4">
+                <div class="metric-box">
+                  <b>{{ perm_enabled_count }}</b>
+                  <span>Permissions</span>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="metric-box">
+                  <b>{{ feature_enabled_count }}</b>
+                  <span>Features</span>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="metric-box">
+                  <b>{{ form.assigned_parties.value|length|default:"0" }}</b>
+                  <span>Parties</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="agent-card">
-          <div class="agent-card-head">
-            <div>
-              <div class="agent-card-title">Permissions & Settings</div>
-              <div class="agent-card-sub">Same linked-user access engine, embedded here.</div>
-            </div>
+        <div class="ds-card">
+          <div class="ds-toolbar pb-2 border-bottom">
+            <h5 class="mb-0 fw-bold">Permissions & Settings</h5>
+            <div class="text-muted small">Embedded role and granular permission switches</div>
           </div>
-          <div class="agent-card-body">
-            <div class="agent-tabs" role="tablist">
-              <button class="agent-tab active" type="button" data-pane="permissionsPane">Permissions</button>
-              <button class="agent-tab" type="button" data-pane="featuresPane">Features</button>
-              <button class="agent-tab" type="button" data-pane="presetsPane">Quick Setup</button>
-            </div>
+          <div class="ds-card-body p-3">
+            <ul class="nav nav-tabs agent-nav-tabs mb-3" role="tablist">
+              <li class="nav-item">
+                <button class="nav-link active" type="button" data-pane="permissionsPane">Permissions</button>
+              </li>
+              <li class="nav-item">
+                <button class="nav-link" type="button" data-pane="featuresPane">Features</button>
+              </li>
+              <li class="nav-item">
+                <button class="nav-link" type="button" data-pane="presetsPane">Quick Setup</button>
+              </li>
+            </ul>
 
-            <div id="permissionsPane" class="agent-pane active">
-              <input class="agent-search" data-filter-target="permRows" placeholder="Search permissions...">
+            <div id="permissionsPane" class="agent-pane">
+              <input class="form-control form-control-sm mb-2" data-filter-target="permRows" placeholder="Search permissions...">
               <div id="permRows" class="toggle-list">
                 {% for p in permission_toggles %}
                   <label class="toggle-row" data-search="{{ p.label|lower }} {{ p.key|lower }}">
@@ -191,18 +187,18 @@
                     </span>
                   </label>
                 {% empty %}
-                  <div class="toggle-key">No permission controls configured.</div>
+                  <div class="text-muted small p-2">No permission controls configured.</div>
                 {% endfor %}
               </div>
             </div>
 
-            <div id="featuresPane" class="agent-pane">
-              <input class="agent-search" data-filter-target="featureRows" placeholder="Search features...">
+            <div id="featuresPane" class="agent-pane d-none">
+              <input class="form-control form-control-sm mb-2" data-filter-target="featureRows" placeholder="Search features...">
               <div id="featureRows" class="toggle-list">
                 {% for f in feature_rows %}
                   <label class="toggle-row" data-search="{{ f.label|lower }} {{ f.key|lower }} {{ f.group|lower }}">
                     <div>
-                      <div class="toggle-title">{{ f.label }} {% if f.recommended %}<span class="toggle-key">recommended</span>{% endif %}</div>
+                      <div class="toggle-title">{{ f.label }} {% if f.recommended %}<span class="badge bg-primary text-white ms-1" style="font-size:0.65rem;">Recommended</span>{% endif %}</div>
                       <div class="toggle-key">{{ f.group }} - {{ f.key }}</div>
                     </div>
                     <span class="switch">
@@ -212,18 +208,24 @@
                     {% if f.key == "field.agents" %}<input type="hidden" name="feature__{{ f.id }}" value="on">{% endif %}
                   </label>
                 {% empty %}
-                  <div class="toggle-key">Feature registry is empty or unavailable.</div>
+                  <div class="text-muted small p-2">Feature registry is empty or unavailable.</div>
                 {% endfor %}
               </div>
             </div>
 
-            <div id="presetsPane" class="agent-pane">
-              <div class="toggle-list">
-                <button class="agent-btn" type="button" data-preset="collector">Collector Basic</button>
-                <button class="agent-btn" type="button" data-preset="staff">Staff Operations</button>
-                <button class="agent-btn" type="button" data-preset="readonly">Read Only</button>
+            <div id="presetsPane" class="agent-pane d-none">
+              <div class="d-grid gap-2">
+                <button class="btn btn-outline-secondary btn-sm text-start" type="button" data-preset="collector">
+                  <i class="bi bi-wallet2 me-2"></i><strong>Collector Basic</strong>: Portal payments + WhatsApp alerts
+                </button>
+                <button class="btn btn-outline-secondary btn-sm text-start" type="button" data-preset="staff">
+                  <i class="bi bi-briefcase me-2"></i><strong>Staff Operations</strong>: Invoices, Reports & Orders
+                </button>
+                <button class="btn btn-outline-secondary btn-sm text-start" type="button" data-preset="readonly">
+                  <i class="bi bi-eye me-2"></i><strong>Read Only</strong>: View invoices and summaries
+                </button>
               </div>
-              <div class="toggle-key mt-3">Preset apply karne ke baad top Save button press karein.</div>
+              <div class="text-muted small mt-3">After selecting a preset, click "Save Agent" to persist your changes.</div>
             </div>
           </div>
         </div>
@@ -234,14 +236,14 @@
 
 <script>
   (function () {
-    const tabs = document.querySelectorAll(".agent-tab");
+    const tabs = document.querySelectorAll(".agent-nav-tabs .nav-link");
     tabs.forEach((tab) => {
       tab.addEventListener("click", () => {
         tabs.forEach((t) => t.classList.remove("active"));
-        document.querySelectorAll(".agent-pane").forEach((p) => p.classList.remove("active"));
+        document.querySelectorAll(".agent-pane").forEach((p) => p.classList.add("d-none"));
         tab.classList.add("active");
         const pane = document.getElementById(tab.dataset.pane);
-        if (pane) pane.classList.add("active");
+        if (pane) pane.classList.remove("d-none");
       });
     });
 

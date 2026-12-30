@@ -384,45 +384,171 @@ class DesignProjectCreateFromProductView(LoginRequiredMixin, View):
         return redirect("content_studio:design_editor", pk=project.pk)
 
 
+GALLERY_CATEGORIES = [
+    ("all", "All Templates", "bi-grid-fill"),
+    ("recommended", "Recommended", "bi-star-fill"),
+    ("social-posts", "Social Media Posts", "bi-share"),
+    ("instagram-posts", "Instagram Posts", "bi-instagram"),
+    ("stories-reels", "Instagram Stories and Reels", "bi-play-circle"),
+    ("youtube-thumbnails", "YouTube Thumbnails", "bi-youtube"),
+    ("flyers", "Flyers", "bi-file-earmark-text"),
+    ("posters", "Posters", "bi-image"),
+    ("restaurant-food", "Restaurant and Food", "bi-cup-hot"),
+    ("product-promotions", "Product Promotions", "bi-bag-check"),
+    ("sale-discount", "Sale and Discount", "bi-tag"),
+    ("events-festivals", "Events and Festivals", "bi-calendar-event"),
+    ("business-branding", "Business and Branding", "bi-briefcase"),
+    ("web-banners", "Web Banners", "bi-window"),
+    ("video-ads", "Video Ads", "bi-camera-video"),
+    ("whatsapp-promotions", "WhatsApp Promotions", "bi-whatsapp"),
+    ("blank", "Blank Design", "bi-plus-square"),
+    ("my-designs", "My Designs", "bi-folder"),
+]
+
+CANVAS_SIZE_OPTIONS = [
+    ("all", "All Sizes", None, None),
+    ("1080x1080", "Instagram Post (1080 × 1080)", 1080, 1080),
+    ("1080x1920", "Story / Reel (1080 × 1920)", 1080, 1920),
+    ("1280x720", "YouTube Thumbnail (1280 × 720)", 1280, 720),
+    ("1080x1350", "Portrait Flyer (1080 × 1350)", 1080, 1350),
+    ("1200x630", "Facebook Banner (1200 × 630)", 1200, 630),
+]
+
+
 class DesignTemplateListView(LoginRequiredMixin, TemplateView):
     template_name = "content_studio/template_list.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         request = self.request
-        qs = _available_templates(request.user)
-        filters = {key: request.GET.get(key, "").strip() for key in ("q", "category", "subcategory", "tag", "orientation", "industry", "language", "tier", "scope")}
-        filters["scope"] = filters["scope"] or "recent"
-        if filters["q"]:
-            qs = qs.filter(Q(title__icontains=filters["q"]) | Q(category__icontains=filters["q"]) | Q(subcategory__icontains=filters["q"]) | Q(tags__icontains=filters["q"]))
-        for field in ("category", "subcategory", "orientation", "industry", "language"):
-            if filters[field]:
-                qs = qs.filter(**{field: filters[field]})
-        if filters["tag"]:
-            qs = qs.filter(tags__icontains=filters["tag"])
-        if filters["tier"] == "free":
-            qs = qs.filter(is_premium=False)
-        elif filters["tier"] == "premium":
-            qs = qs.filter(is_premium=True)
-        if filters["scope"] == "favorites":
-            qs = qs.filter(favorites__user=request.user)
-        elif filters["scope"] == "mine":
-            qs = qs.filter(owner=request.user)
-        elif filters["scope"] == "popular":
-            qs = qs.order_by("-usage_count", "-created_at")
-        elif filters["scope"] == "recommended":
-            qs = qs.filter(is_recommended=True).order_by("-usage_count", "-created_at")
+
+        # Ensure seed templates exist if database is fresh
+        if not DesignTemplate.objects.filter(is_public=True).exists():
+            try:
+                from .seed_data import seed_starter_templates
+                seed_starter_templates(request.user if request.user.is_superuser else None)
+            except Exception as e:
+                logger.warning("Auto-seed templates skipped: %s", e)
+
+        media_type = request.GET.get("type", "designs").lower()  # designs | videos
+        category_slug = request.GET.get("cat", "all")
+        size_filter = request.GET.get("size", "all")
+        q = request.GET.get("q", "").strip()
+        service_filter = request.GET.get("service", "").strip().lower()
+        scope = request.GET.get("scope", "")
+
+        video_templates = []
+        page_obj = None
+
+        if media_type == "videos":
+            from video_studio.models import VideoStudioTemplate
+            vqs = VideoStudioTemplate.objects.filter(is_active=True)
+            if not request.user.is_superuser:
+                vqs = vqs.filter(Q(visibility="public") | Q(owner=request.user))
+            if q:
+                vqs = vqs.filter(Q(name__icontains=q) | Q(category__icontains=q) | Q(description__icontains=q))
+            if size_filter and size_filter != "all":
+                try:
+                    w, h = map(int, size_filter.split("x"))
+                    vqs = vqs.filter(width=w, height=h)
+                except ValueError:
+                    pass
+            paginator = Paginator(vqs.order_by("-popularity_count", "-updated_at"), 18)
+            page_obj = paginator.get_page(request.GET.get("page"))
         else:
-            qs = qs.order_by("-created_at")
-        visible = _available_templates(request.user)
+            qs = _available_templates(request.user)
+            if q:
+                qs = qs.filter(Q(title__icontains=q) | Q(category__icontains=q) | Q(subcategory__icontains=q) | Q(tags__icontains=q) | Q(description__icontains=q))
+
+            SERVICE_EXACT = {
+                "sales": ["erp-invoice", "erp-tax-invoice", "erp-quotation", "erp-estimate", "erp-sales-order", "erp-sales-voucher", "erp-delivery-challan", "erp-credit-note", "erp-debit-note"],
+                "purchase": ["erp-purchase-order", "erp-purchase-bill", "erp-purchase-voucher", "erp-purchase-return", "erp-supplier-receipt", "erp-supplier-statement"],
+                "payments": ["erp-customer-receipt", "erp-payment-receipt", "erp-receipt-voucher", "erp-payment-voucher", "erp-cash-voucher", "erp-bank-voucher"],
+                "accounting": ["erp-party-ledger", "erp-customer-ledger", "erp-supplier-ledger", "erp-general-ledger", "erp-cash-book", "erp-bank-book", "erp-day-book", "erp-journal-register", "erp-trial-balance", "erp-profit-loss", "erp-balance-sheet"],
+                "inventory": ["erp-stock-register", "erp-stock-ledger", "erp-stock-movement", "erp-stock-valuation", "erp-low-stock-report", "erp-product-wise-sales-report"],
+                "gst": ["erp-gst-summary", "erp-gstr-1-working", "erp-gstr-3b-working", "erp-tax-register", "erp-sales-register"],
+            }
+            SERVICE_PREFIX = {"pos": "pos-", "selfcheckout": "sc-", "ecommerce": "ecom-"}
+            if service_filter in SERVICE_EXACT:
+                qs = qs.filter(category__in=SERVICE_EXACT[service_filter])
+            elif service_filter in SERVICE_PREFIX:
+                qs = qs.filter(category__startswith=SERVICE_PREFIX[service_filter])
+            context["service_filter"] = service_filter
+            context["service_pills"] = [
+                ("sales", "Sales"), ("purchase", "Purchase"), ("payments", "Payments"),
+                ("accounting", "Accounting"), ("inventory", "Inventory"), ("gst", "GST"),
+                ("pos", "POS"), ("selfcheckout", "Self-Checkout"), ("ecommerce", "E-Commerce"),
+            ]
+
+            # Category filter mapping
+            cat_map = {
+                "recommended": lambda q_: q_.filter(is_recommended=True),
+                "social-posts": lambda q_: q_.filter(Q(category__icontains="Social") | Q(category__icontains="Post") | Q(category__icontains="Instagram")),
+                "instagram-posts": lambda q_: q_.filter(Q(category__icontains="Instagram") | Q(category__icontains="Post")),
+                "stories-reels": lambda q_: q_.filter(Q(category__icontains="Story") | Q(category__icontains="Reel")),
+                "youtube-thumbnails": lambda q_: q_.filter(Q(category__icontains="YouTube") | Q(category__icontains="Thumbnail")),
+                "flyers": lambda q_: q_.filter(category__icontains="Flyer"),
+                "posters": lambda q_: q_.filter(category__icontains="Poster"),
+                "restaurant-food": lambda q_: q_.filter(Q(category__icontains="Restaurant") | Q(category__icontains="Food")),
+                "product-promotions": lambda q_: q_.filter(Q(category__icontains="Product") | Q(tags__icontains="product")),
+                "sale-discount": lambda q_: q_.filter(Q(category__icontains="Sale") | Q(category__icontains="Discount")),
+                "events-festivals": lambda q_: q_.filter(Q(category__icontains="Event") | Q(category__icontains="Festival")),
+                "business-branding": lambda q_: q_.filter(Q(category__icontains="Business") | Q(category__icontains="Branding")),
+                "web-banners": lambda q_: q_.filter(Q(category__icontains="Banner") | Q(category__icontains="Web")),
+                "whatsapp-promotions": lambda q_: q_.filter(Q(category__icontains="WhatsApp") | Q(tags__icontains="whatsapp")),
+                "my-designs": lambda q_: q_.filter(owner=request.user),
+            }
+
+            if category_slug in cat_map:
+                qs = cat_map[category_slug](qs)
+
+            # Dimensions filter
+            if size_filter and size_filter != "all":
+                try:
+                    w, h = map(int, size_filter.split("x"))
+                    qs = qs.filter(width=w, height=h)
+                except ValueError:
+                    pass
+
+            if scope == "favorites":
+                qs = qs.filter(favorites__user=request.user)
+            elif scope == "popular":
+                qs = qs.order_by("-usage_count", "-created_at")
+            elif scope == "recommended":
+                qs = qs.filter(is_recommended=True).order_by("-usage_count", "-created_at")
+            else:
+                qs = qs.order_by("-created_at")
+
+            paginator = Paginator(qs.distinct(), 18)
+            page_obj = paginator.get_page(request.GET.get("page"))
+
+        favorite_ids = set(DesignTemplateFavorite.objects.filter(user=request.user).values_list("template_id", flat=True))
+
+        from content_studio.erp_catalogue import ERP_CATEGORIES, ERP_DEPARTMENTS, ERP_VARIANTS
+
+        dept_filter = request.GET.get("dept", "all").strip().lower()
+        variant_filter = request.GET.get("variant", "all").strip().lower()
+        filtered_erp_categories = [
+            c for c in ERP_CATEGORIES if dept_filter in ("", "all") or c["department"] == dept_filter
+        ]
+
         context.update({
-            "page_obj": Paginator(qs.distinct(), 18).get_page(request.GET.get("page")),
-            "filters": filters,
-            "categories": sorted(set(visible.values_list("category", flat=True)) | set(TEMPLATE_CATEGORIES)),
-            "subcategories": sorted(set(visible.exclude(subcategory="").values_list("subcategory", flat=True))),
-            "industries": sorted(set(visible.exclude(industry="").values_list("industry", flat=True))),
-            "languages": sorted(set(visible.exclude(language="").values_list("language", flat=True))),
-            "favorite_ids": set(DesignTemplateFavorite.objects.filter(user=request.user).values_list("template_id", flat=True)),
+            "page_obj": page_obj,
+            "media_type": media_type,
+            "category_slug": category_slug,
+            "size_filter": size_filter,
+            "q": q,
+            "scope": scope,
+            "dept_filter": dept_filter,
+            "variant_filter": variant_filter,
+            "erp_departments": ERP_DEPARTMENTS,
+            "erp_categories": filtered_erp_categories,
+            "erp_all_categories": ERP_CATEGORIES,
+            "erp_variants": ERP_VARIANTS,
+            "gallery_categories": GALLERY_CATEGORIES,
+            "size_options": CANVAS_SIZE_OPTIONS,
+            "favorite_ids": favorite_ids,
+            "total_templates_count": DesignTemplate.objects.filter(is_active=True).count(),
         })
         return context
 
@@ -643,18 +769,203 @@ class DesignAdvancedEditorView(LoginRequiredMixin, View):
         return redirect("content_studio:design_editor", pk=pk)
 
 
+BLANK_DESIGN_CATEGORIES = [
+    ("popular", "Popular", "bi-fire"),
+    ("social-media", "Social Media", "bi-share"),
+    ("marketing", "Marketing", "bi-megaphone"),
+    ("menus", "Menus", "bi-journal-text"),
+    ("documents", "Documents", "bi-file-earmark-richtext"),
+    ("digital", "Digital", "bi-laptop"),
+    ("videos", "Videos", "bi-camera-video"),
+    ("online-ads", "Online Ads", "bi-badge-ad"),
+]
+
+BLANK_SIZE_PRESETS = [
+    {
+        "id": "instagram-square",
+        "name": "Instagram Post",
+        "category": "social-media",
+        "popular": True,
+        "width": 1080,
+        "height": 1080,
+        "unit": "px",
+        "dimensions_label": "1080 × 1080 px",
+        "aspect_ratio": "1/1",
+        "description": "Standard square post for Instagram feed & Facebook",
+        "icon": "bi-instagram",
+        "gradient": "linear-gradient(135deg, #F58529 0%, #DD2A7B 50%, #8134AF 100%)",
+    },
+    {
+        "id": "story",
+        "name": "Instagram Story / Reel",
+        "category": "social-media",
+        "popular": True,
+        "width": 1080,
+        "height": 1920,
+        "unit": "px",
+        "dimensions_label": "1080 × 1920 px",
+        "aspect_ratio": "9/16",
+        "description": "Full-screen vertical story, Reel, TikTok & Shorts",
+        "icon": "bi-phone",
+        "gradient": "linear-gradient(135deg, #833AB4 0%, #FD1D1D 50%, #FCB045 100%)",
+    },
+    {
+        "id": "youtube-thumbnail",
+        "name": "YouTube Thumbnail",
+        "category": "videos",
+        "popular": True,
+        "width": 1280,
+        "height": 720,
+        "unit": "px",
+        "dimensions_label": "1280 × 720 px",
+        "aspect_ratio": "16/9",
+        "description": "High CTR video cover for YouTube & web streams",
+        "icon": "bi-youtube",
+        "gradient": "linear-gradient(135deg, #FF0000 0%, #990000 100%)",
+    },
+    {
+        "id": "portrait-flyer",
+        "name": "Portrait Flyer",
+        "category": "marketing",
+        "popular": True,
+        "width": 1080,
+        "height": 1350,
+        "unit": "px",
+        "dimensions_label": "1080 × 1350 px",
+        "aspect_ratio": "4/5",
+        "description": "High-impact 4:5 portrait flyer for social feeds & printing",
+        "icon": "bi-file-earmark-text",
+        "gradient": "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)",
+    },
+    {
+        "id": "poster-print",
+        "name": "Poster",
+        "category": "documents",
+        "popular": False,
+        "width": 2480,
+        "height": 3508,
+        "unit": "print",
+        "dimensions_label": 'A4 (8.27" × 11.69" · 2480 × 3508 px @ 300 DPI)',
+        "aspect_ratio": "1/1.414",
+        "description": "Print-ready high-resolution poster with physical print margins",
+        "icon": "bi-printer",
+        "gradient": "linear-gradient(135deg, #059669 0%, #047857 100%)",
+    },
+    {
+        "id": "banner-facebook",
+        "name": "Banner",
+        "category": "online-ads",
+        "popular": True,
+        "width": 1200,
+        "height": 630,
+        "unit": "px",
+        "dimensions_label": "1200 × 630 px",
+        "aspect_ratio": "1.91/1",
+        "description": "Landscape social banner, website hero & display ad",
+        "icon": "bi-aspect-ratio",
+        "gradient": "linear-gradient(135deg, #4F46E5 0%, #3730A3 100%)",
+    },
+    {
+        "id": "album-cover",
+        "name": "Album Cover",
+        "category": "digital",
+        "popular": False,
+        "width": 1600,
+        "height": 1600,
+        "unit": "px",
+        "dimensions_label": "1600 × 1600 px",
+        "aspect_ratio": "1/1",
+        "description": "High-resolution square artwork for music, podcasts & streaming",
+        "icon": "bi-disc",
+        "gradient": "linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%)",
+    },
+    {
+        "id": "logo-square",
+        "name": "Logo",
+        "category": "marketing",
+        "popular": False,
+        "width": 600,
+        "height": 600,
+        "unit": "px",
+        "dimensions_label": "600 × 600 px",
+        "aspect_ratio": "1/1",
+        "description": "Compact square branding, favicon & corporate emblem",
+        "icon": "bi-award",
+        "gradient": "linear-gradient(135deg, #EA580C 0%, #C2410C 100%)",
+    },
+    {
+        "id": "restaurant-menu",
+        "name": "Restaurant Menu",
+        "category": "menus",
+        "popular": False,
+        "width": 1080,
+        "height": 1920,
+        "unit": "px",
+        "dimensions_label": "1080 × 1920 px",
+        "aspect_ratio": "9/16",
+        "description": "Digital & WhatsApp contactless food menu layout",
+        "icon": "bi-card-list",
+        "gradient": "linear-gradient(135deg, #D97706 0%, #B45309 100%)",
+    },
+]
+
+
 class ThemesView(LoginRequiredMixin, TemplateView):
     template_name = "content_studio/themes.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        user_kits = list(BrandKit.objects.filter(owner=self.request.user).values("name", "primary_color", "secondary_color"))
-        context["palettes"] = user_kits or [
-            {"name": "Classic", "primary": "#0F172A", "secondary": "#F1F5F9"},
-            {"name": "Vibrant", "primary": "#FF6B6B", "secondary": "#4ECDC4"},
-            {"name": "Minimal", "primary": "#000000", "secondary": "#FFFFFF"},
-            {"name": "Ocean", "primary": "#0EA5E9", "secondary": "#0F172A"},
-        ]
+        request = self.request
+        cat = request.GET.get("cat", "popular").strip()
+        q = request.GET.get("q", "").strip()
+
+        # Filter size presets
+        presets = BLANK_SIZE_PRESETS
+        if cat == "popular":
+            presets = [p for p in presets if p["popular"]]
+        elif cat != "all":
+            presets = [p for p in presets if p["category"] == cat]
+
+        if q:
+            q_lower = q.lower()
+            presets = [p for p in presets if q_lower in p["name"].lower() or q_lower in p["dimensions_label"].lower() or q_lower in p["description"].lower()]
+
+        # Filter applicable templates for this category or search
+        templates_qs = _available_templates(request.user)
+        if q:
+            templates_qs = templates_qs.filter(
+                Q(title__icontains=q) | Q(category__icontains=q) | Q(tags__icontains=q) | Q(description__icontains=q)
+            )
+        elif cat == "menus":
+            templates_qs = templates_qs.filter(Q(category__icontains="Restaurant") | Q(category__icontains="Food"))
+        elif cat == "videos":
+            templates_qs = templates_qs.filter(Q(category__icontains="YouTube") | Q(category__icontains="Reel"))
+        elif cat == "online-ads":
+            templates_qs = templates_qs.filter(Q(category__icontains="Sale") | Q(category__icontains="Discount") | Q(category__icontains="Banner"))
+        elif cat == "documents":
+            templates_qs = templates_qs.filter(Q(category__icontains="Flyer") | Q(category__icontains="Poster") | Q(category__icontains="Corporate"))
+        elif cat == "marketing":
+            templates_qs = templates_qs.filter(Q(category__icontains="Business") | Q(category__icontains="Product") | Q(category__icontains="Opening"))
+        elif cat == "social-media":
+            templates_qs = templates_qs.filter(Q(category__icontains="Social") | Q(category__icontains="Instagram") | Q(category__icontains="YouTube"))
+
+        applicable_templates = list(templates_qs.order_by("-usage_count", "-created_at")[:12])
+
+        user_kits = list(BrandKit.objects.filter(owner=request.user).values("name", "primary_color", "secondary_color"))
+        context.update({
+            "categories": BLANK_DESIGN_CATEGORIES,
+            "active_category": cat,
+            "q": q,
+            "presets": presets,
+            "applicable_templates": applicable_templates,
+            "palettes": user_kits or [
+                {"name": "Classic", "primary": "#0F172A", "secondary": "#F1F5F9"},
+                {"name": "Vibrant", "primary": "#FF6B6B", "secondary": "#4ECDC4"},
+                {"name": "Minimal", "primary": "#000000", "secondary": "#FFFFFF"},
+                {"name": "Ocean", "primary": "#0EA5E9", "secondary": "#0F172A"},
+            ],
+            "brand_kits": BrandKit.objects.filter(owner=request.user).order_by("-updated_at"),
+        })
         return context
 
 
@@ -718,3 +1029,376 @@ class StudioAISuggestionsView(LoginRequiredMixin, View):
 
 class StudioSPAView(LoginRequiredMixin, TemplateView):
     template_name = "content_studio/spa.html"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  PHASE 19 — Marketing Intelligence Dashboard
+# ─────────────────────────────────────────────────────────────────────────────
+
+class MarketingIntelligenceView(LoginRequiredMixin, TemplateView):
+    """
+    Phase 19: Marketing Intelligence Engine dashboard.
+    Shows campaign performance, source attribution and AI recommendations.
+    All metrics are scoped to the authenticated user's company (tenant isolation).
+    """
+    template_name = "content_studio/intelligence_dashboard.html"
+
+    def _resolve_company(self):
+        """
+        Resolve the company (tenant) for the current user.
+        Checks: request.user.profile.company, then core_settings.CompanySettings.
+        Returns None if no company context is available.
+        """
+        user = self.request.user
+        try:
+            from core_settings.models import CompanySettings
+            # Try common profile patterns
+            for attr in ("profile", "employee", "crm_profile"):
+                profile = getattr(user, attr, None)
+                if profile and hasattr(profile, "company"):
+                    co = profile.company
+                    if co is not None:
+                        return co
+            # Superusers default to the first company
+            if user.is_superuser:
+                return CompanySettings.objects.first()
+        except Exception:
+            pass
+        return None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from .intelligence_engine import (
+            calculate_campaign_performance,
+            calculate_source_attribution,
+            generate_marketing_recommendations,
+        )
+        from datetime import date, timedelta
+
+        # ── Date / filter params ────────────────────────────────────────────
+        try:
+            date_from = date.fromisoformat(self.request.GET.get("date_from", ""))
+        except (ValueError, TypeError):
+            date_from = date.today() - timedelta(days=30)
+
+        try:
+            date_to = date.fromisoformat(self.request.GET.get("date_to", ""))
+        except (ValueError, TypeError):
+            date_to = date.today()
+
+        channel_filter = self.request.GET.get("channel", "").strip().lower()
+        campaign_id_filter = self.request.GET.get("campaign_id", "").strip()
+
+        company = self._resolve_company()
+
+        # ── Fetch metrics ───────────────────────────────────────────────────
+        try:
+            campaign_perf = calculate_campaign_performance(date_from, date_to, company=company)
+        except Exception as exc:
+            logger.exception("Intelligence engine error in campaign_performance: %s", exc)
+            campaign_perf = []
+
+        # Apply channel / campaign_id filters (client-side filters on the result list)
+        if channel_filter:
+            campaign_perf = [r for r in campaign_perf if r.get("channel", "").lower() == channel_filter]
+        if campaign_id_filter and campaign_id_filter.isdigit():
+            campaign_perf = [r for r in campaign_perf if r.get("campaign_id") == int(campaign_id_filter)]
+
+        try:
+            source_attribution = calculate_source_attribution(company=company)
+        except Exception as exc:
+            logger.exception("Intelligence engine error in source_attribution: %s", exc)
+            source_attribution = []
+
+        try:
+            recommendations = generate_marketing_recommendations(company=company)
+        except Exception as exc:
+            logger.exception("Intelligence engine error in recommendations: %s", exc)
+            recommendations = []
+
+        # ── Available channels for filter dropdown ──────────────────────────
+        from marketing.models import Campaign as MarketingCampaign
+        campaigns_qs = MarketingCampaign.objects.all()
+        if company is not None:
+            campaigns_qs = campaigns_qs.filter(company=company)
+        available_channels = sorted(set(
+            c for c in campaigns_qs.values_list("channel", flat=True) if c
+        ))
+        available_campaigns = list(
+            campaigns_qs.values("id", "name").order_by("name")
+        )
+
+        # ── Phase 21: Provider connection status ────────────────────────────
+        integration_status = []
+        try:
+            from marketing.models import IntegrationConnection
+            qs = IntegrationConnection.objects.all()
+            if company is not None:
+                qs = qs.filter(company=company)
+            for conn in qs.order_by("platform"):
+                integration_status.append({
+                    "platform": conn.platform,
+                    "status": conn.status,
+                    "last_synced_at": conn.last_synced_at,
+                    "last_error": conn.last_error or "",
+                    "ad_account_id": (conn.metadata or {}).get("ad_account_id", ""),
+                    "customer_id": (conn.metadata or {}).get("customer_id", ""),
+                })
+        except Exception as exc:
+            logger.warning("Could not fetch integration status: %s", exc)
+
+        context.update({
+            "campaign_perf": campaign_perf,
+            "source_attribution": source_attribution,
+            "recommendations": recommendations,
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
+            "channel_filter": channel_filter,
+            "campaign_id_filter": campaign_id_filter,
+            "available_channels": available_channels,
+            "available_campaigns": available_campaigns,
+            "company": company,
+            "rec_counts": {
+                "success": len([r for r in recommendations if r.get("severity") == "success"]),
+                "warning": len([r for r in recommendations if r.get("severity") == "warning"]),
+                "info": len([r for r in recommendations if r.get("severity") == "info"]),
+            },
+            "integration_status": integration_status,  # Phase 21: provider connections
+        })
+        return context
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  PHASE 16 — Bulk Creative Factory
+# ─────────────────────────────────────────────────────────────────────────────
+
+class BulkCreativeFactoryView(LoginRequiredMixin, TemplateView):
+    """
+    Phase 16: Bulk Creative Factory — select ERP products and a template,
+    then generate one DesignProject per product with auto-bound fields.
+    """
+    template_name = "content_studio/bulk_factory.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        products = Product.objects.filter(is_active=True).order_by("name")[:200]
+        templates = _available_templates(self.request.user).order_by("-usage_count", "-created_at")[:50]
+        context.update({
+            "products": products,
+            "templates": templates,
+            "canvas_presets": CANVAS_PRESETS,
+        })
+        return context
+
+
+class BulkCreativeGenerateView(LoginRequiredMixin, View):
+    """
+    Phase 16: POST endpoint — generate DesignProject records for selected products.
+    Request body (JSON or form-data):
+        template_id: int          — DesignTemplate PK
+        product_ids: list[int]    — Product PKs (max 50)
+        canvas_preset: str        — optional CANVAS_PRESETS key
+    Returns JSON with {generated: [...], errors: [...]}
+    """
+
+    MAX_BATCH = 50
+
+    def post(self, request):
+        import json as _json
+        from .render_engine import render_design, render_project
+
+        # ── Parse input ─────────────────────────────────────────────────────
+        try:
+            if request.content_type and "application/json" in request.content_type:
+                body = _json.loads(request.body)
+            else:
+                body = request.POST
+            template_id = int(body.get("template_id", 0))
+            raw_ids = body.get("product_ids", [])
+            if isinstance(raw_ids, str):
+                raw_ids = [x.strip() for x in raw_ids.split(",") if x.strip()]
+            product_ids = [int(x) for x in raw_ids][:self.MAX_BATCH]
+            canvas_preset = body.get("canvas_preset", "instagram-square")
+        except (ValueError, TypeError, _json.JSONDecodeError) as exc:
+            return JsonResponse({"error": f"Invalid request: {exc}"}, status=400)
+
+        template = get_object_or_404(DesignTemplate, pk=template_id, is_active=True)
+        products = Product.objects.filter(pk__in=product_ids, is_active=True)
+
+        preset = CANVAS_PRESETS.get(canvas_preset, ("Instagram Square", 1080, 1080))
+        width, height = preset[1], preset[2]
+
+        generated = []
+        errors = []
+
+        for product in products:
+            try:
+                # Create DesignProject
+                project = DesignProject.objects.create(
+                    owner=request.user,
+                    title=f"{product.name} — {template.title}",
+                    template=template,
+                    status="draft",
+                    canvas_width=width,
+                    canvas_height=height,
+                    metadata={
+                        "product_id": product.pk,
+                        "product_name": product.name,
+                        "bulk_factory": True,
+                        "canvas_preset": canvas_preset,
+                    },
+                )
+                # Bind product fields to template elements
+                scene_data = template.scene_data or {}
+                for elem in scene_data.get("elements", []):
+                    tag = (elem.get("tag") or elem.get("name") or "").lower()
+                    bound_value = None
+                    if "name" in tag or "title" in tag:
+                        bound_value = product.name
+                    elif "price" in tag:
+                        bound_value = str(product.price) if hasattr(product, "price") else ""
+                    elif "desc" in tag:
+                        bound_value = getattr(product, "description", "") or ""
+                    elif "sku" in tag or "code" in tag:
+                        bound_value = getattr(product, "sku", "") or getattr(product, "code", "") or ""
+                    if bound_value is not None:
+                        DesignElement.objects.create(
+                            project=project,
+                            element_type=elem.get("type", "text"),
+                            position_x=elem.get("x", 0),
+                            position_y=elem.get("y", 0),
+                            width=elem.get("width", 200),
+                            height=elem.get("height", 50),
+                            content={"text": bound_value, "bound_field": tag},
+                        )
+
+                # Try thumbnail render (best-effort)
+                try:
+                    pdata = render_project(project)
+                    png_bytes = render_design(pdata, "PNG")
+                    thumb_size = len(png_bytes)
+                except Exception:
+                    thumb_size = 0
+
+                generated.append({
+                    "project_id": project.pk,
+                    "product_id": product.pk,
+                    "product_name": product.name,
+                    "title": project.title,
+                    "thumbnail_bytes": thumb_size,
+                })
+            except Exception as exc:
+                logger.exception("Bulk factory error for product %s: %s", product.pk, exc)
+                errors.append({"product_id": product.pk, "error": str(exc)})
+
+        return JsonResponse({
+            "generated": generated,
+            "errors": errors,
+            "total": len(generated),
+            "failed": len(errors),
+        })
+
+
+from django.contrib.auth.decorators import login_required as _login_required
+from django.views.decorators.http import require_POST as _require_POST
+
+
+@_login_required
+@_require_POST
+def assign_channel_screen_view(request, pk):
+    from django.http import JsonResponse
+    from content_studio.channel_runtime import (
+        assign_channel_screen_design,
+        unassign_channel_screen_design,
+    )
+
+    channel = (request.POST.get("channel") or "").strip().lower()
+    action = (request.POST.get("action") or "assign").strip().lower()
+    try:
+        if action == "unassign":
+            proj = unassign_channel_screen_design(channel, pk, request.user)
+            return JsonResponse({"ok": True, "action": "unassign", "channel": channel, "project_id": proj.id})
+        proj = assign_channel_screen_design(channel, pk, request.user)
+        return JsonResponse({"ok": True, "action": "assign", "channel": channel, "project_id": proj.id})
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    except PermissionError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=403)
+    except Exception:
+        return JsonResponse({"ok": False, "error": "Project not found or inaccessible"}, status=404)
+
+
+@_login_required
+def design_versions_list_view(request, pk):
+    from django.http import JsonResponse
+    from content_studio.models import DesignProject, DesignVersion
+
+    project = DesignProject.objects.filter(pk=pk, owner=request.user).first()
+    if not project:
+        return JsonResponse({"ok": False, "error": "Project not found"}, status=404)
+    versions = [
+        {
+            "id": v.id,
+            "version_number": v.version_number,
+            "note": v.note or "",
+            "created_at": v.created_at.strftime("%Y-%m-%d %H:%M") if v.created_at else "",
+            "created_by": getattr(v.created_by, "username", "") if v.created_by else "",
+            "snapshot": v.snapshot or {},
+        }
+        for v in DesignVersion.objects.filter(project=project).select_related("created_by").order_by("-version_number", "-id")[:30]
+    ]
+    return JsonResponse({"ok": True, "versions": versions})
+
+
+@_login_required
+def unified_assignment_status_view(request):
+    from django.http import JsonResponse
+    from content_studio.models import DesignProject
+    from content_studio.unified_assignment import ALL_ASSIGNMENT_TARGETS, get_assignment_status
+
+    statuses = {}
+    for target in ALL_ASSIGNMENT_TARGETS:
+        statuses[target] = get_assignment_status(target, user=request.user)
+
+    template_id = request.GET.get("template_id")
+    resolved_project_id = None
+    if template_id and str(template_id).isdigit():
+        proj = DesignProject.objects.filter(owner=request.user, metadata__template_id=int(template_id)).order_by("-updated_at").first()
+        if proj:
+            resolved_project_id = proj.id
+    return JsonResponse({"ok": True, "targets": statuses, "resolved_project_id": resolved_project_id})
+
+
+@_login_required
+@_require_POST
+def unified_assignment_mutate_view(request):
+    from django.http import JsonResponse
+    from content_studio.models import DesignProject
+    from content_studio.unified_assignment import assign_design_to_target, unassign_design_from_target
+
+    action = (request.POST.get("action") or "assign").strip().lower()
+    target = (request.POST.get("target") or "").strip().lower()
+    project_id = request.POST.get("project_id")
+    template_id = request.POST.get("template_id")
+
+    try:
+        if action == "unassign":
+            res = unassign_design_from_target(target, user=request.user)
+            return JsonResponse(res, status=200 if res.get("success") else 400)
+
+        pid = int(project_id) if project_id and str(project_id).isdigit() else None
+        if not pid and template_id and str(template_id).isdigit():
+            proj = DesignProject.objects.filter(owner=request.user, metadata__template_id=int(template_id)).order_by("-updated_at").first()
+            pid = proj.id if proj else None
+        if not pid:
+            return JsonResponse({
+                "success": False,
+                "error": "No DesignProject found for this template. Click 'Use Template' first to create an editable project.",
+            }, status=400)
+
+        res = assign_design_to_target(target, pid, user=request.user)
+        return JsonResponse(res, status=200 if res.get("success") else 400)
+    except ValueError as exc:
+        return JsonResponse({"success": False, "error": str(exc)}, status=400)
+    except PermissionError as exc:
+        return JsonResponse({"success": False, "error": str(exc)}, status=403)

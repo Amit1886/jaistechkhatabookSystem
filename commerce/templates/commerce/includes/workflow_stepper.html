@@ -1,0 +1,23 @@
+<nav aria-label="Order to Ledger Workflow" class="card shadow-sm border-0 mb-3" id="orderToLedgerStepper">
+  <div class="card-body py-2 px-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 small">
+      <a href="{% url 'commerce:quotation_list' %}" class="badge text-decoration-none {% if active_step == 'quotation' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Quotations">1. Quotation</a>
+      <span class="text-muted">→</span>
+      <a href="{% url 'commerce:order_list' %}" class="badge text-decoration-none {% if active_step == 'order' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Orders">2. Order</a>
+      <span class="text-muted">→</span>
+      <a href="{% url 'commerce:delivery_challan_list' %}" class="badge text-decoration-none {% if active_step == 'delivery' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Delivery Challans">3. Dispatch/Delivery</a>
+      <span class="text-muted">→</span>
+      <a href="{% url 'commerce:invoice_list' %}" class="badge text-decoration-none {% if active_step == 'invoice' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Invoices">4. Invoice</a>
+      <span class="text-muted">→</span>
+      <a href="{% url 'commerce:payment_list' %}" class="badge text-decoration-none {% if active_step == 'payment' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Payments & Receipts">5. Payment/Receipt</a>
+      <span class="text-muted">→</span>
+      <a href="{% url 'reports:voucher_report' %}" class="badge text-decoration-none {% if active_step == 'voucher' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Sales Vouchers">6. Voucher</a>
+      <span class="text-muted">→</span>
+      {% if stepper_party_id %}
+      <a href="{% url 'khataapp:party_view' stepper_party_id %}?statement=1" class="badge text-decoration-none {% if active_step == 'statement' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Party Ledger & Statement">7. Ledger</a>
+      {% else %}
+      <a href="{% url 'reports:party_ledger' %}" class="badge text-decoration-none {% if active_step == 'statement' %}bg-primary text-white{% else %}bg-light text-dark border{% endif %}" title="Party Ledger">7. Ledger</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>

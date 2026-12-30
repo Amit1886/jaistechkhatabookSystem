@@ -1,6 +1,34 @@
+/* ==========================================================================
+   DASHBOARD CALENDAR — 100% FULL-WIDTH ENTERPRISE SPECIFICATION
+   Ensures the entire calendar interface occupies 100% of the available main
+   content width across all desktop, tablet, and mobile viewports.
+   ========================================================================== */
+
+/* Enforce 100% full width on container, wrapper, and calendar components */
+.page-content:has(.calendar-page),
+.dashboard-wrap:has(.calendar-page),
+.calendar-page,
+.calendar-card,
+.calendar-grid,
+.calendar-weekdays,
+.calendar-days,
+.calendar-details-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.dashboard-wrap:has(.calendar-page) {
+  padding: clamp(12px, 1.5vw, 24px) !important;
+  margin: 0 !important;
+}
+
 .calendar-page {
-  max-width: 1200px;
-  margin: 0 auto;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .calendar-header {
@@ -118,6 +146,14 @@
   border-bottom: 1px solid #f1f5f9;
   position: relative;
   vertical-align: top;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.calendar-day:hover {
+  background-color: #f8fafc;
+  box-shadow: inset 0 0 0 2px #0284c7;
+  z-index: 2;
 }
 
 .calendar-day:nth-child(7n + 0) {
@@ -175,31 +211,38 @@
 
 .calendar-item {
   display: block;
-  font-size: 10px;
-  padding: 1px 4px;
-  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 1px;
+  margin-bottom: 3px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  transition: transform 0.1s ease;
+}
+
+.calendar-item:hover {
+  transform: scale(1.02);
 }
 
 .calendar-item-holiday {
   background: #fef2f2;
-  color: #dc2626;
-  border-left: 2px solid #ef4444;
+  color: #b91c1c;
+  border-left: 3px solid #ef4444;
 }
 
 .calendar-item-festival {
-  background: #fef3c7;
-  color: #d97706;
-  border-left: 2px solid #f59e0b;
+  background: #fffbeb;
+  color: #b45309;
+  border-left: 3px solid #f59e0b;
 }
 
 .calendar-item-event {
-  background: #f0fdf4;
-  color: #16a34a;
-  border-left: 2px solid #22c55e;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-left: 3px solid #3b82f6;
 }
 
 .calendar-details-card {

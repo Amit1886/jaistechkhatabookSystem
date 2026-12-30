@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Document Templates" %}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .studio-shell { max-width: 1560px; margin: 0 auto; }
+  .studio-header { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; }
+  .studio-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  .studio-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+  .studio-panel-head { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-weight: 600; font-size: .9rem; display: flex; justify-content: space-between; align-items: center; }
+  .studio-panel-body { padding: 12px 14px; max-height: 76vh; overflow-y: auto; }
+  .tpl-card { border: 2px solid #e2e8f0; border-radius: 10px; padding: 10px; cursor: pointer; transition: all .15s ease; background: #fff; }
+  .tpl-card:hover { border-color: #94a3b8; }
+  .tpl-card.selected { border-color: #4953CF; box-shadow: 0 0 0 3px rgba(73,83,207,.14); }
+  .tpl-thumb { height: 74px; border-radius: 6px; background: #f8fafc; border: 1px solid #e2e8f0; padding: 6px; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 8px; }
+  .tpl-thumb-bar { height: 8px; border-radius: 3px; width: 60%; background: var(--studio-accent, #4953CF); }
+  .tpl-thumb-lines div { height: 4px; background: #cbd5e1; border-radius: 2px; margin-top: 4px; }
+  .preview-workspace { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 12px; min-height: 76vh; display: flex; flex-direction: column; }
+  .preview-toolbar { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 12px 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+  .preview-stage { flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 20px; }
+  .a4-frame-wrap { background: #fff; width: 794px; height: 1123px; box-shadow: 0 12px 32px rgba(15,23,42,.14); border-radius: 4px; transform-origin: top center; transition: transform .15s ease; overflow: hidden; flex-shrink: 0; }
+  .a4-iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+  .color-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #cbd5e1; cursor: pointer; }
+  .color-swatch.active { box-shadow: 0 0 0 2px #4953CF; }
+  .studio-mobile-tabs { display: none; }
+  @media (max-width: 1199px) {
+    .studio-grid { grid-template-columns: 1fr; }
+    .studio-mobile-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .studio-col[data-tab-hidden="true"] { display: none; }
+    .preview-workspace { min-height: 82vh; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 studio-shell">
+  <!-- A. Header -->
+  <div class="studio-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <h2 class="fw-bold mb-0 fs-4">{% trans "Document Templates" %}</h2>
+        <span id="saveStateBadge" class="badge bg-success-subtle text-success border border-success-subtle">{% trans "Saved" %}</span>
+      </div>
+      <p class="text-muted small mb-0">{% trans "Customize how your business documents look." %}</p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <select id="headerCategorySelect" class="form-select form-select-sm" style="min-width: 210px;" aria-label="{% trans 'Document Category' %}">
+        {% for cat in categories %}
+          <option value="{{ cat.code }}" {% if forloop.first %}selected{% endif %}>{{ cat.label }}</option>
+        {% endfor %}
+      </select>
+      <button type="button" id="btnOpenPreviewModal" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-eye"></i> {% trans "Preview" %}
+      </button>
+      <button type="button" id="btnSaveChanges" class="btn btn-primary btn-sm" style="background:#4953CF;border-color:#4953CF;">
+        <i class="bi bi-check2-circle"></i> {% trans "Save Changes" %}
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile/Tablet Tabs -->
+  <div class="studio-mobile-tabs">
+    <button type="button" class="btn btn-sm btn-primary flex-fill mobile-tab-btn" data-tab="templates">{% trans "Templates" %}</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary flex-fill mobile-tab-btn" data-tab="preview">{% trans "Preview" %}</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary flex-fill mobile-tab-btn" data-tab="customize">{% trans "Customize" %}</button>
+  </div>
+
+  <!-- 3-Area Studio Grid -->
+  <div class="studio-grid">
+    <!-- Left: Categories & Template Gallery -->
+    <div class="studio-panel studio-col" data-tab-panel="templates">
+      <div class="studio-panel-head">
+        <span>{% trans "Template Gallery" %}</span>
+        <span class="badge bg-light text-dark border" id="galleryCountBadge">0</span>
+      </div>
+      <div class="studio-panel-body">
+        <input type="text" id="categorySearchInput" class="form-control form-control-sm mb-2" placeholder="{% trans 'Search category or template...' %}" aria-label="{% trans 'Search category or template' %}">
+        <div id="templateGalleryList" class="d-flex flex-column gap-2"></div>
+      </div>
+    </div>
+
+    <!-- Center: Full-Page A4 Preview -->
+    <div class="preview-workspace studio-col" data-tab-panel="preview">
+      <div class="preview-toolbar">
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+          <button type="button" class="btn btn-outline-secondary btn-sm zoom-preset active" data-zoom="fit-page">{% trans "Fit Page" %}</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm zoom-preset" data-zoom="fit-width">{% trans "Fit Width" %}</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm zoom-preset" data-zoom="0.75">75%</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm zoom-preset" data-zoom="1">100%</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm zoom-preset" data-zoom="1.25">125%</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm zoom-preset" data-zoom="1.5">150%</button>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" id="btnZoomOut" class="btn btn-outline-secondary btn-sm" title="Zoom Out"><i class="bi bi-zoom-out"></i></button>
+          <span id="zoomLabel" class="small fw-semibold text-muted">Fit</span>
+          <button type="button" id="btnZoomIn" class="btn btn-outline-secondary btn-sm" title="Zoom In"><i class="bi bi-zoom-in"></i></button>
+          <span class="badge bg-light text-dark border" id="pageCountBadge">Page 1 of 1</span>
+          <button type="button" id="btnFullscreenPreview" class="btn btn-outline-secondary btn-sm" title="Fullscreen"><i class="bi bi-arrows-fullscreen"></i></button>
+        </div>
+      </div>
+      <div class="preview-stage" id="previewStage">
+        <div class="a4-frame-wrap" id="a4FrameWrap">
+          <iframe id="studioPreviewIframe" class="a4-iframe" title="Document A4 Preview"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Brand Color & Advanced Customization -->
+    <div class="studio-panel studio-col" data-tab-panel="customize">
+      <div class="studio-panel-head">
+        <span>{% trans "Customize" %}</span>
+        <button type="button" id="btnResetColors" class="btn btn-link btn-sm p-0 text-decoration-none">{% trans "Reset" %}</button>
+      </div>
+      <div class="studio-panel-body">
+        <!-- Brand Color -->
+        <div class="mb-3">
+          <label for="primaryColorPicker" class="form-label small fw-semibold mb-1">{% trans "Primary Brand Color" %}</label>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <input type="color" id="primaryColorPicker" class="form-control form-control-color form-control-sm" value="#4953CF" aria-label="{% trans 'Primary Brand Color Picker' %}">
+            <input type="text" id="primaryColorHex" class="form-control form-control-sm font-monospace" value="#4953CF" maxlength="7" aria-label="{% trans 'Primary Brand Color HEX' %}">
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="color-swatch active" data-color="#4953CF" style="background:#4953CF;"></button>
+            <button type="button" class="color-swatch" data-color="#0F766E" style="background:#0F766E;"></button>
+            <button type="button" class="color-swatch" data-color="#1D4ED8" style="background:#1D4ED8;"></button>
+            <button type="button" class="color-swatch" data-color="#B91C1C" style="background:#B91C1C;"></button>
+            <button type="button" class="color-swatch" data-color="#7C3AED" style="background:#7C3AED;"></button>
+            <button type="button" class="color-swatch" data-color="#0F172A" style="background:#0F172A;"></button>
+          </div>
+          <div id="hexErrorMsg" class="text-danger small mt-1 d-none">{% trans "Enter a valid 6-digit HEX color (e.g. #4953CF)." %}</div>
+        </div>
+
+        <!-- Organized Settings Groups -->
+        <div class="accordion accordion-flush" id="studioSettingsAccordion">
+          <div class="accordion-item">
+            <h2 class="accordion-header"><button class="accordion-button py-2 px-0 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#grpCompany">{% trans "Company details" %}</button></h2>
+            <div id="grpCompany" class="accordion-collapse collapse show">
+              <div class="accordion-body px-0 py-2 small">
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optLogo" checked><label class="form-check-label" for="optLogo">{% trans "Company name & logo" %}</label></div>
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optGstin" checked><label class="form-check-label" for="optGstin">{% trans "GSTIN & address" %}</label></div>
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header"><button class="accordion-button collapsed py-2 px-0 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#grpHeader">{% trans "Document header" %}</button></h2>
+            <div id="grpHeader" class="accordion-collapse collapse">
+              <div class="accordion-body px-0 py-2 small">
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optDocNo" checked><label class="form-check-label" for="optDocNo">{% trans "Document number & dates" %}</label></div>
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optRefStatus" checked><label class="form-check-label" for="optRefStatus">{% trans "Reference & status label" %}</label></div>
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header"><button class="accordion-button collapsed py-2 px-0 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#grpParty">{% trans "Party information" %}</button></h2>
+            <div id="grpParty" class="accordion-collapse collapse">
+              <div class="accordion-body px-0 py-2 small">
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optBillTo" checked><label class="form-check-label" for="optBillTo">{% trans "Bill To & Ship To" %}</label></div>
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optPartyGstin" checked><label class="form-check-label" for="optPartyGstin">{% trans "Party GSTIN & address" %}</label></div>
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header"><button class="accordion-button collapsed py-2 px-0 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#grpItems">{% trans "Items table & Totals" %}</button></h2>
+            <div id="grpItems" class="accordion-collapse collapse">
+              <div class="accordion-body px-0 py-2 small">
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optHsn" checked><label class="form-check-label" for="optHsn">{% trans "HSN/SAC, Qty, Rate, Tax, Amount" %}</label></div>
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optTotals" checked><label class="form-check-label" for="optTotals">{% trans "Subtotal, Tax, Grand Total, Balance" %}</label></div>
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header"><button class="accordion-button collapsed py-2 px-0 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#grpExtra">{% trans "Additional sections" %}</button></h2>
+            <div id="grpExtra" class="accordion-collapse collapse">
+              <div class="accordion-body px-0 py-2 small">
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optWords" checked><label class="form-check-label" for="optWords">{% trans "Amount in words, Bank & UPI QR" %}</label></div>
+                <div class="form-check"><input class="form-check-input studio-opt" type="checkbox" id="optSign" checked><label class="form-check-label" for="optSign">{% trans "Terms, Signature & Footer" %}</label></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Fullscreen / Mobile 90-95vh Preview Modal -->
+<div class="modal fade" id="fullscreenPreviewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen-md-down modal-xl modal-dialog-centered">
+    <div class="modal-content" style="height: 92vh;">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold mb-0">{% trans "Full-Page Document Preview" %}</h6>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="modalZoomOut">-</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="modalZoomFit">{% trans "Fit Page" %}</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="modalZoomIn">+</button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body p-2 bg-light overflow-auto d-flex justify-content-center align-items-start" id="modalPreviewStage">
+        <div class="a4-frame-wrap" id="modalA4Wrap">
+          <iframe id="modalPreviewIframe" class="a4-iframe" title="Fullscreen A4 Preview"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden POST form for CSRF-safe Save -->
+<form id="studioSaveForm" method="post" class="d-none">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="save_studio">
+  <input type="hidden" name="document_type" id="saveDocType">
+  <input type="hidden" name="template_id" id="saveTemplateId">
+  <input type="hidden" name="primary_color" id="savePrimaryColor">
+  <input type="hidden" name="studio_options" id="saveStudioOptions">
+</form>
+
+<script>
+(function() {
+  const studioData = {
+    {% for cat in categories %}
+    "{{ cat.code|escapejs }}": {
+      label: "{{ cat.label|escapejs }}",
+      activeId: {% if cat.active %}{{ cat.active.id }}{% else %}null{% endif %},
+      savedColor: "{{ cat.active.json_config.studio.primary_color|default:'#4953CF'|escapejs }}",
+      templates: [
+        {% for tpl in cat.available %}
+        { id: {{ tpl.id }}, name: "{{ tpl.name|escapejs }}", isDefault: {{ tpl.is_default|yesno:"true,false" }} },
+        {% endfor %}
+      ]
+    },
+    {% endfor %}
+  };
+
+  let currentCategory = document.getElementById("headerCategorySelect").value;
+  let selectedTemplateId = studioData[currentCategory]?.activeId || studioData[currentCategory]?.templates[0]?.id || null;
+  let currentColor = studioData[currentCategory]?.savedColor || "#4953CF";
+  document.getElementById("primaryColorPicker").value = currentColor;
+  document.getElementById("primaryColorHex").value = currentColor;
+  let isDirty = false;
+  let currentZoomMode = "fit-page";
+  let currentScale = 1;
+
+  function setDirty(dirty) {
+    isDirty = dirty;
+    const badge = document.getElementById("saveStateBadge");
+    if (dirty) {
+      badge.className = "badge bg-warning-subtle text-warning-emphasis border border-warning-subtle";
+      badge.textContent = "Unsaved changes";
+    } else {
+      badge.className = "badge bg-success-subtle text-success border border-success-subtle";
+      badge.textContent = "Saved";
+    }
+  }
+
+  window.addEventListener("beforeunload", function(e) {
+    if (isDirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  function renderGallery() {
+    const list = document.getElementById("templateGalleryList");
+    const q = (document.getElementById("categorySearchInput").value || "").toLowerCase();
+    const tpls = (studioData[currentCategory]?.templates || []).filter(t => !q || t.name.toLowerCase().includes(q));
+    document.getElementById("galleryCountBadge").textContent = tpls.length;
+    if (!tpls.length) {
+      list.innerHTML = '<div class="text-muted small py-3 text-center">No templates found for this category.</div>';
+      return;
+    }
+    list.innerHTML = tpls.map(t => {
+      const sel = Number(t.id) === Number(selectedTemplateId) ? "selected" : "";
+      return `
+        <div class="tpl-card ${sel}" data-tpl-id="${t.id}" style="--studio-accent:${currentColor};">
+          <div class="tpl-thumb" style="overflow:hidden;position:relative;padding:0;">
+            <iframe src="?preview=1&document_type=${encodeURIComponent(currentCategory)}&template_id=${t.id}&primary_color=${encodeURIComponent(currentColor)}" loading="lazy" tabindex="-1" title="${t.name} thumbnail" style="width:794px;height:280px;border:0;transform:scale(0.32);transform-origin:top left;pointer-events:none;"></iframe>
+          </div>
+          <div class="d-flex justify-content-between align-items-center gap-1">
+            <span class="fw-semibold small text-truncate">${t.name}</span>
+            <div class="d-flex align-items-center gap-1">
+              ${t.isDefault ? '<span class="badge bg-light text-dark border" style="font-size:.65rem;">Default</span>' : ''}
+              <a href="/settings/document-templates/designer/?category=${encodeURIComponent(currentCategory)}&template_id=${t.id}" class="btn btn-outline-secondary btn-sm py-0 px-1" style="font-size:.7rem;" onclick="event.stopPropagation();">Edit</a>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+    list.querySelectorAll(".tpl-card").forEach(card => {
+      card.addEventListener("click", function() {
+        selectedTemplateId = Number(this.dataset.tplId);
+        setDirty(true);
+        renderGallery();
+        refreshPreview();
+      });
+    });
+  }
+
+  function refreshPreview() {
+    const url = `?preview=1&document_type=${encodeURIComponent(currentCategory)}&template_id=${encodeURIComponent(selectedTemplateId || "")}&primary_color=${encodeURIComponent(currentColor)}`;
+    document.getElementById("studioPreviewIframe").src = url;
+    document.getElementById("modalPreviewIframe").src = url;
+    applyZoom();
+  }
+
+  function applyZoom() {
+    const stage = document.getElementById("previewStage");
+    const wrap = document.getElementById("a4FrameWrap");
+    if (!stage || !wrap) return;
+    const availW = Math.max(260, stage.clientWidth - 40);
+    const availH = Math.max(360, stage.clientHeight - 40);
+    if (currentZoomMode === "fit-page") {
+      currentScale = Math.min(availW / 794, availH / 1123, 1);
+      document.getElementById("zoomLabel").textContent = "Fit";
+    } else if (currentZoomMode === "fit-width") {
+      currentScale = Math.min(availW / 794, 1.25);
+      document.getElementById("zoomLabel").textContent = "Width";
+    } else {
+      document.getElementById("zoomLabel").textContent = Math.round(currentScale * 100) + "%";
+    }
+    wrap.style.transform = `scale(${currentScale})`;
+    wrap.style.marginBottom = `${Math.round((1123 * currentScale) - 1123)}px`;
+  }
+
+  document.querySelectorAll(".zoom-preset").forEach(btn => {
+    btn.addEventListener("click", function() {
+      document.querySelectorAll(".zoom-preset").forEach(b => b.classList.remove("active"));
+      this.classList.add("active");
+      const z = this.dataset.zoom;
+      if (z === "fit-page" || z === "fit-width") {
+        currentZoomMode = z;
+      } else {
+        currentZoomMode = "custom";
+        currentScale = parseFloat(z);
+      }
+      applyZoom();
+    });
+  });
+
+  document.getElementById("btnZoomIn").addEventListener("click", () => { currentZoomMode = "custom"; currentScale = Math.min(1.75, currentScale + 0.15); applyZoom(); });
+  document.getElementById("btnZoomOut").addEventListener("click", () => { currentZoomMode = "custom"; currentScale = Math.max(0.35, currentScale - 0.15); applyZoom(); });
+  window.addEventListener("resize", applyZoom);
+
+  document.getElementById("headerCategorySelect").addEventListener("change", function() {
+    currentCategory = this.value;
+    selectedTemplateId = studioData[currentCategory]?.activeId || studioData[currentCategory]?.templates[0]?.id || null;
+    setDirty(false);
+    renderGallery();
+    refreshPreview();
+  });
+
+  document.getElementById("categorySearchInput").addEventListener("input", renderGallery);
+
+  function setBrandColor(hex) {
+    if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+      document.getElementById("hexErrorMsg").classList.remove("d-none");
+      return;
+    }
+    document.getElementById("hexErrorMsg").classList.add("d-none");
+    currentColor = hex.toUpperCase();
+    document.getElementById("primaryColorPicker").value = currentColor;
+    document.getElementById("primaryColorHex").value = currentColor;
+    document.querySelectorAll(".color-swatch").forEach(s => s.classList.toggle("active", s.dataset.color.toUpperCase() === currentColor));
+    setDirty(true);
+    renderGallery();
+    refreshPreview();
+  }
+
+  document.getElementById("primaryColorPicker").addEventListener("input", e => setBrandColor(e.target.value));
+  document.getElementById("primaryColorHex").addEventListener("input", e => setBrandColor(e.target.value));
+  document.querySelectorAll(".color-swatch").forEach(s => s.addEventListener("click", () => setBrandColor(s.dataset.color)));
+  document.getElementById("btnResetColors").addEventListener("click", () => setBrandColor("#4953CF"));
+  document.querySelectorAll(".studio-opt").forEach(cb => cb.addEventListener("change", () => setDirty(true)));
+
+  // Mobile tabs
+  document.querySelectorAll(".mobile-tab-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+      const tab = this.dataset.tab;
+      document.querySelectorAll(".mobile-tab-btn").forEach(b => b.className = b === this ? "btn btn-sm btn-primary flex-fill mobile-tab-btn" : "btn btn-sm btn-outline-secondary flex-fill mobile-tab-btn");
+      document.querySelectorAll(".studio-col").forEach(col => col.setAttribute("data-tab-hidden", col.dataset.tabPanel === tab ? "false" : "true"));
+      if (tab === "preview") applyZoom();
+    });
+  });
+
+  // Fullscreen / Mobile Preview Modal
+  const previewModalEl = document.getElementById("fullscreenPreviewModal");
+  let lastPreviewTrigger = null;
+  if (previewModalEl) {
+    previewModalEl.addEventListener("hide.bs.modal", () => {
+      if (document.activeElement && previewModalEl.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+    });
+    previewModalEl.addEventListener("hidden.bs.modal", () => {
+      if (lastPreviewTrigger && typeof lastPreviewTrigger.focus === "function") {
+        lastPreviewTrigger.focus();
+      }
+    });
+  }
+  function openPreviewModal() {
+    lastPreviewTrigger = document.activeElement || document.getElementById("btnFullscreenPreview");
+    const modal = bootstrap.Modal.getOrCreateInstance(previewModalEl);
+    modal.show();
+    setTimeout(() => {
+      const st = document.getElementById("modalPreviewStage");
+      const wr = document.getElementById("modalA4Wrap");
+      const sc = Math.min(Math.max(260, st.clientWidth - 24) / 794, Math.max(320, st.clientHeight - 24) / 1123, 1);
+      wr.style.transform = `scale(${sc})`;
+      wr.style.marginBottom = `${Math.round((1123 * sc) - 1123)}px`;
+    }, 200);
+  }
+  document.getElementById("btnFullscreenPreview").addEventListener("click", openPreviewModal);
+  document.getElementById("btnOpenPreviewModal").addEventListener("click", openPreviewModal);
+
+  // Save Changes
+  document.getElementById("btnSaveChanges").addEventListener("click", function() {
+    if (!selectedTemplateId) return;
+    const opts = {};
+    document.querySelectorAll(".studio-opt").forEach(cb => { opts[cb.id] = cb.checked; });
+    document.getElementById("saveDocType").value = currentCategory;
+    document.getElementById("saveTemplateId").value = selectedTemplateId;
+    document.getElementById("savePrimaryColor").value = currentColor;
+    document.getElementById("saveStudioOptions").value = JSON.stringify(opts);
+    setDirty(false);
+    document.getElementById("studioSaveForm").submit();
+  });
+
+  renderGallery();
+  refreshPreview();
+})();
+</script>
+{% endblock %}

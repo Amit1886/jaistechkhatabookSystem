@@ -1,1 +1,314 @@
-{% extends "base.html" %}{% block pc_title %}Integration Hub{% endblock %}{% block content %}<div class="container py-4"><h1 class="h2">Integration hub</h1><p class="text-muted mb-4">Connections are configured with a secret reference; API tokens are never stored in the browser or database fields.</p><div class="row g-3">{% for item in platforms %}<div class="col-md-6 col-xl-4"><div class="card h-100 shadow-sm border-0"><div class="card-body p-4"><div class="d-flex justify-content-between"><h5>{{ item.label }}</h5><span class="badge text-bg-{% if item.connection.status == 'connected' %}success{% elif item.connection.status == 'configured' %}warning{% else %}secondary{% endif %}">{{ item.connection.status|default:"Disconnected"|title }}</span></div><p class="small text-muted">Set a deployment secret reference; then complete platform OAuth/server-side verification.</p><form method="post">{% csrf_token %}<input type="hidden" name="platform" value="{{ item.key }}"><input name="credential_reference" class="form-control form-control-sm mb-2" value="{{ item.connection.credential_reference }}" placeholder="e.g. MARKETING_META_SECRET"><button class="btn btn-outline-primary btn-sm">Save configuration</button></form></div></div></div>{% endfor %}</div></div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}Integration Hub — Marketing Connections{% endblock %}
+{% block content %}
+<style>
+  /* ── Premium Integration Hub ────────────────────────────────────────── */
+  :root {
+    --ih-bg: #f4f6fb;
+    --ih-card-bg: #fff;
+    --ih-border: #e8ecf4;
+    --ih-purple: #7c3aed;
+    --ih-blue: #3b82f6;
+    --ih-green: #10b981;
+    --ih-orange: #f59e0b;
+    --ih-red: #ef4444;
+    --ih-shadow: 0 2px 16px rgba(0,0,0,.07);
+  }
+
+  .ih-page { min-height: calc(100vh - 180px); background: var(--ih-bg); }
+
+  /* Hero */
+  .ih-hero {
+    background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+    border-radius: 20px;
+    padding: 36px 40px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+  .ih-hero::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Ccircle cx='40' cy='40' r='38'/%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Ccircle cx='70' cy='70' r='8'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+  .ih-hero-content { position: relative; z-index: 1; }
+  .ih-hero h1 { font-size: 1.8rem; font-weight: 800; margin: 0 0 4px; }
+  .ih-hero p { opacity: .75; font-size: 0.9rem; margin: 0; }
+  .ih-status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 20px; padding: 5px 14px; font-size: 12px; font-weight: 600;
+  }
+  .ih-status-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Stats bar */
+  .ih-stats-bar { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+  .ih-stat-item { background: rgba(255,255,255,.1); border-radius: 12px; padding: 12px 20px; min-width: 100px; }
+  .ih-stat-item .val { font-size: 1.5rem; font-weight: 800; }
+  .ih-stat-item .lbl { font-size: 11px; opacity: .65; text-transform: uppercase; letter-spacing: .06em; }
+
+  /* Platform grid */
+  .ih-platform-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+
+  /* Platform card */
+  .ih-platform-card {
+    background: var(--ih-card-bg);
+    border: 1.5px solid var(--ih-border);
+    border-radius: 16px;
+    padding: 24px;
+    transition: box-shadow .2s, transform .15s, border-color .2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .ih-platform-card:hover { box-shadow: var(--ih-shadow); transform: translateY(-2px); border-color: #c4b5fd; }
+  .ih-platform-card::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--platform-color, #8b5cf6);
+    opacity: 0; transition: opacity .2s;
+  }
+  .ih-platform-card:hover::before { opacity: 1; }
+
+  .ih-platform-logo {
+    width: 48px; height: 48px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; margin-bottom: 14px;
+    background: var(--platform-bg, rgba(139,92,246,.1));
+    color: var(--platform-color, #8b5cf6);
+  }
+  .ih-platform-name { font-size: 16px; font-weight: 700; color: #111827; margin-bottom: 4px; }
+  .ih-platform-desc { font-size: 12px; color: #6b7280; margin-bottom: 16px; line-height: 1.5; }
+
+  /* Status pill */
+  .ih-status-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .ih-status-pill .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .status-connected   { background: rgba(16,185,129,.1); color: #059669; }
+  .status-connected .dot  { background: #10b981; box-shadow: 0 0 6px #10b981; }
+  .status-configured  { background: rgba(245,158,11,.1); color: #d97706; }
+  .status-configured .dot { background: #f59e0b; }
+  .status-disconnected { background: rgba(107,114,128,.1); color: #6b7280; }
+  .status-disconnected .dot { background: #d1d5db; }
+
+  /* Config form */
+  .ih-config-form { margin-top: 16px; border-top: 1px solid var(--ih-border); padding-top: 16px; display: none; }
+  .ih-config-form.open { display: block; }
+  .ih-config-form input { font-size: 13px; }
+
+  /* Buttons */
+  .btn-ih-connect { background: var(--ih-purple); color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; padding: 6px 14px; cursor: pointer; transition: background .15s; }
+  .btn-ih-connect:hover { background: #6d28d9; }
+  .btn-ih-outline { background: transparent; border: 1.5px solid var(--ih-border); color: #374151; border-radius: 8px; font-size: 12px; font-weight: 600; padding: 6px 14px; cursor: pointer; transition: all .15s; }
+  .btn-ih-outline:hover { border-color: var(--ih-purple); color: var(--ih-purple); }
+  .btn-ih-danger { background: rgba(239,68,68,.08); border: 1.5px solid rgba(239,68,68,.2); color: #dc2626; border-radius: 8px; font-size: 12px; font-weight: 600; padding: 6px 14px; cursor: pointer; transition: all .15s; }
+  .btn-ih-danger:hover { background: rgba(239,68,68,.15); }
+
+  /* Security note */
+  .ih-security-banner {
+    background: linear-gradient(135deg, #ecfdf5, #f0fdf4);
+    border: 1px solid #a7f3d0;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .ih-security-icon { color: #059669; font-size: 22px; flex-shrink: 0; }
+  .ih-security-text { font-size: 13px; color: #065f46; }
+  .ih-security-text strong { display: block; margin-bottom: 2px; }
+
+  /* Section header */
+  .ih-section-header { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: #9ca3af; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .ih-section-header::after { content: ""; flex: 1; height: 1px; background: var(--ih-border); }
+</style>
+
+<div class="ih-page py-4">
+  <!-- Hero -->
+  <div class="ih-hero">
+    <div class="ih-hero-content">
+      <nav aria-label="breadcrumb" class="mb-2" style="font-size:12px;opacity:.6;">
+        <ol class="breadcrumb mb-0">
+          <li class="breadcrumb-item"><a href="/marketing/" class="text-white text-decoration-none">Marketing</a></li>
+          <li class="breadcrumb-item active text-white">Integration Hub</li>
+        </ol>
+      </nav>
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+          <h1><i class="bi bi-plug-fill me-2" style="color:#a78bfa;"></i>Integration Hub</h1>
+          <p>Connect your marketing platforms. Tokens are stored only as environment references — never in the browser or database.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/marketing/" class="btn btn-sm" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;font-size:12px;font-weight:600;">
+            <i class="bi bi-arrow-left me-1"></i>Back
+          </a>
+        </div>
+      </div>
+      <!-- Stats -->
+      <div class="ih-stats-bar">
+        {% with total=platforms|length connected=0 configured=0 %}
+        <div class="ih-stat-item">
+          <div class="val">{{ platforms|length }}</div>
+          <div class="lbl">Platforms</div>
+        </div>
+        <div class="ih-stat-item">
+          <div class="val" id="stat-connected">0</div>
+          <div class="lbl">Connected</div>
+        </div>
+        <div class="ih-stat-item">
+          <div class="val" id="stat-configured">0</div>
+          <div class="lbl">Configured</div>
+        </div>
+        {% endwith %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Security Banner -->
+  <div class="ih-security-banner">
+    <i class="bi bi-shield-lock-fill ih-security-icon"></i>
+    <div class="ih-security-text">
+      <strong>🔐 Zero-secret-storage policy</strong>
+      We store only a <em>reference name</em> (e.g. <code>META_ACCESS_TOKEN</code>) pointing to your server-side secret manager.
+      API keys, OAuth tokens, and app secrets are <strong>never</strong> stored in the database or sent to the browser.
+    </div>
+  </div>
+
+  <!-- Platform Cards -->
+  <div class="ih-section-header">Marketing Platforms</div>
+  <div class="ih-platform-grid" id="platform-grid">
+    {% for item in platforms %}
+    {% with status=item.connection.status|default:"disconnected" %}
+    <div class="ih-platform-card" id="card-{{ item.key }}"
+         style="--platform-color: {% if item.key == 'meta' %}#1877F2{% elif item.key == 'google_ads' %}#EA4335{% elif item.key == 'whatsapp' %}#25D366{% elif item.key == 'instagram' %}#E1306C{% elif item.key == 'youtube' %}#FF0000{% elif item.key == 'tiktok' %}#000000{% elif item.key == 'linkedin' %}#0A66C2{% elif item.key == 'twitter' %}#1DA1F2{% elif item.key == 'email' %}#8B5CF6{% elif item.key == 'sms' %}#F59E0B{% else %}#6B7280{% endif %}; --platform-bg: {% if item.key == 'meta' %}rgba(24,119,242,.1){% elif item.key == 'google_ads' %}rgba(234,67,53,.1){% elif item.key == 'whatsapp' %}rgba(37,211,102,.1){% elif item.key == 'instagram' %}rgba(225,48,108,.1){% elif item.key == 'youtube' %}rgba(255,0,0,.1){% elif item.key == 'tiktok' %}rgba(0,0,0,.06){% elif item.key == 'linkedin' %}rgba(10,102,194,.1){% elif item.key == 'twitter' %}rgba(29,161,242,.1){% elif item.key == 'email' %}rgba(139,92,246,.1){% elif item.key == 'sms' %}rgba(245,158,11,.1){% else %}rgba(107,114,128,.1){% endif %};">
+      <div class="d-flex justify-content-between align-items-start mb-1">
+        <div class="ih-platform-logo">
+          <i class="bi {% if item.key == 'meta' %}bi-facebook{% elif item.key == 'google_ads' %}bi-google{% elif item.key == 'whatsapp' %}bi-whatsapp{% elif item.key == 'instagram' %}bi-instagram{% elif item.key == 'youtube' %}bi-youtube{% elif item.key == 'linkedin' %}bi-linkedin{% elif item.key == 'twitter' %}bi-twitter-x{% elif item.key == 'email' %}bi-envelope-fill{% elif item.key == 'sms' %}bi-chat-dots-fill{% else %}bi-plug-fill{% endif %}"></i>
+        </div>
+        <span class="ih-status-pill status-{{ status }}" id="pill-{{ item.key }}">
+          <span class="dot"></span>{{ item.connection.status|default:"Disconnected"|title }}
+        </span>
+      </div>
+      <div class="ih-platform-name">{{ item.label }}</div>
+      <div class="ih-platform-desc">
+        {% if item.key == 'meta' %}Facebook & Instagram Ads — Lead forms, retargeting, lookalike audiences.
+        {% elif item.key == 'google_ads' %}Google Ads — Search, display, and YouTube campaigns with conversion tracking.
+        {% elif item.key == 'whatsapp' %}WhatsApp Business API — Broadcast messages, OTP, transactional alerts.
+        {% elif item.key == 'instagram' %}Instagram Shopping & Reels ads with direct lead capture integration.
+        {% elif item.key == 'youtube' %}YouTube video campaigns with view-through conversion attribution.
+        {% elif item.key == 'tiktok' %}TikTok Ads Manager — Spark Ads and lead generation forms.
+        {% elif item.key == 'linkedin' %}LinkedIn Lead Gen Forms — B2B targeting with company & job title filters.
+        {% elif item.key == 'twitter' %}X (Twitter) Ads — Promoted tweets, follower campaigns, website clicks.
+        {% elif item.key == 'email' %}Email Service Provider — Transactional and bulk email delivery.
+        {% elif item.key == 'sms' %}SMS Gateway — Bulk SMS, OTP, and promotional messaging.
+        {% else %}Configure {{ item.label }} integration credentials.{% endif %}
+      </div>
+
+      <form method="post" class="ih-config-form{% if item.connection %} open{% endif %}" id="form-{{ item.key }}">
+        {% csrf_token %}
+        <input type="hidden" name="platform" value="{{ item.key }}">
+        <div class="mb-2">
+          <label class="form-label" style="font-size:12px;font-weight:600;color:#374151;">Secret Reference Key</label>
+          <input type="text" name="credential_reference" class="form-control form-control-sm"
+                 value="{{ item.connection.credential_reference|default:'' }}"
+                 placeholder="e.g. MARKETING_{{ item.key|upper }}_TOKEN">
+          <div style="font-size:11px;color:#9ca3af;margin-top:4px;">Store this key in your server environment or secret manager. Never paste actual tokens here.</div>
+        </div>
+        <div class="d-flex gap-2 mt-3 flex-wrap">
+          <button type="submit" class="btn-ih-connect"><i class="bi bi-check-circle me-1"></i>Save Configuration</button>
+          {% if item.connection %}
+          <button type="button" class="btn-ih-danger" onclick="disconnectPlatform('{{ item.key }}')"><i class="bi bi-x-circle me-1"></i>Disconnect</button>
+          {% endif %}
+          <button type="button" class="btn-ih-outline" onclick="toggleConfig('{{ item.key }}')">Cancel</button>
+        </div>
+      </form>
+
+      {% if not item.connection %}
+      <div class="d-flex gap-2 mt-2" id="actions-{{ item.key }}">
+        <button class="btn-ih-connect" onclick="toggleConfig('{{ item.key }}')"><i class="bi bi-plug me-1"></i>Connect</button>
+      </div>
+      {% else %}
+      <div class="d-flex gap-2 mt-2" id="actions-{{ item.key }}">
+        <button class="btn-ih-outline" onclick="toggleConfig('{{ item.key }}')"><i class="bi bi-pencil me-1"></i>Edit Config</button>
+        {% if item.connection.status == 'connected' %}
+        <span class="badge bg-success bg-opacity-10 text-success" style="font-size:11px;padding:4px 10px;border-radius:20px;"><i class="bi bi-activity me-1"></i>Live</span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endwith %}
+    {% endfor %}
+  </div>
+
+  <!-- Usage guide -->
+  <div class="mt-4">
+    <div class="ih-section-header">How to Connect</div>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="card border-0 h-100" style="background:linear-gradient(135deg,#f0f4ff,#e8edff);border-radius:14px;">
+          <div class="card-body p-4">
+            <div class="fw-bold mb-2" style="color:#4338ca;"><i class="bi bi-1-circle-fill me-2"></i>Add Secret to Environment</div>
+            <p class="small text-muted mb-0">Add your actual API token as an environment variable on your server (e.g. <code>META_ACCESS_TOKEN=your_actual_token</code>). Never put the real token here.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card border-0 h-100" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border-radius:14px;">
+          <div class="card-body p-4">
+            <div class="fw-bold mb-2" style="color:#15803d;"><i class="bi bi-2-circle-fill me-2"></i>Enter Reference Name Here</div>
+            <p class="small text-muted mb-0">Click "Connect" on any platform, then type only the <em>variable name</em> (e.g. <code>META_ACCESS_TOKEN</code>) — not the value. Click Save Configuration.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card border-0 h-100" style="background:linear-gradient(135deg,#fff7ed,#ffedd5);border-radius:14px;">
+          <div class="card-body p-4">
+            <div class="fw-bold mb-2" style="color:#c2410c;"><i class="bi bi-3-circle-fill me-2"></i>Platform Reads Secret Server-Side</div>
+            <p class="small text-muted mb-0">When sending campaigns, the backend reads the referenced environment variable. The token is used server-side only — never exposed to clients.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleConfig(key) {
+  const form = document.getElementById('form-' + key);
+  const actions = document.getElementById('actions-' + key);
+  if (form) form.classList.toggle('open');
+}
+
+function disconnectPlatform(key) {
+  if (!confirm('Disconnect ' + key + '? This will remove the credential reference.')) return;
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '';
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]');
+  if (csrf) form.appendChild(csrf.cloneNode());
+  const hiddenPlatform = document.createElement('input');
+  hiddenPlatform.type = 'hidden'; hiddenPlatform.name = 'platform'; hiddenPlatform.value = key;
+  form.appendChild(hiddenPlatform);
+  const hiddenRef = document.createElement('input');
+  hiddenRef.type = 'hidden'; hiddenRef.name = 'credential_reference'; hiddenRef.value = '';
+  form.appendChild(hiddenRef);
+  document.body.appendChild(form);
+  form.submit();
+}
+
+// Update stats counters
+document.addEventListener('DOMContentLoaded', function() {
+  const pills = document.querySelectorAll('.ih-status-pill');
+  let connected = 0, configured = 0;
+  pills.forEach(p => {
+    if (p.classList.contains('status-connected')) connected++;
+    if (p.classList.contains('status-configured')) configured++;
+  });
+  document.getElementById('stat-connected').textContent = connected;
+  document.getElementById('stat-configured').textContent = configured;
+});
+</script>
+{% endblock %}

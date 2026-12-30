@@ -16,6 +16,7 @@ from django.db.models import Q, Sum
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -33,6 +34,7 @@ from wallet.services import (
     debit_wallet,
     refund_wallet,
 )
+from wallet.demo_provider import catalog as demo_service_catalog, execute_demo
 
 logger = logging.getLogger(__name__)
 
@@ -113,8 +115,28 @@ def central_wallet_dashboard(request):
         "service_choices": WalletTransaction.ServiceCode.choices,
         "entry_choices": WalletTransaction.EntryType.choices,
         "status_choices": WalletTransaction.Status.choices,
+        "demo_services": demo_service_catalog(),
     }
     return render(request, "wallet/central_dashboard.html", context)
+
+
+@login_required
+@require_POST
+def demo_service_execute(request):
+    """Execute a non-financial Demo Provider workflow; never touches the wallet."""
+    try:
+        payload = json.loads(request.body.decode("utf-8")) if request.body else request.POST.dict()
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid request payload.")
+        result = execute_demo(
+            user_id=request.user.id,
+            service_code=str(payload.pop("service", "")).strip(),
+            payload=payload,
+            idempotency_key=str(request.headers.get("Idempotency-Key") or payload.pop("idempotency_key", "")).strip(),
+        )
+        return JsonResponse(result)
+    except (ValueError, json.JSONDecodeError) as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
 
 
 @login_required
@@ -379,15 +401,15 @@ def wallet_statement_export(request):
 
     writer = csv.writer(response)
     writer.writerow([
-        "Transaction ID",
-        "Timestamp",
-        "Type",
-        "Service",
-        "Amount (INR)",
-        "Balance After (INR)",
-        "Reference",
-        "Status",
-        "Description",
+        _("Transaction ID"),
+        _("Timestamp"),
+        _("Type"),
+        _("Service"),
+        _("Amount (INR)"),
+        _("Balance After (INR)"),
+        _("Reference"),
+        _("Status"),
+        _("Description"),
     ])
 
     for tx in transactions:

@@ -55,11 +55,13 @@
           : Number.parseInt(minResultsRaw, 10)
         : 0;
 
+      const modalParent = select.closest(".modal");
       $el.select2({
         width: "100%",
         placeholder: placeholder || undefined,
         allowClear: hasEmptyOption,
         minimumResultsForSearch: Number.isFinite(minResults) ? minResults : 0,
+        dropdownParent: modalParent ? jQuery(modalParent) : undefined,
       });
   }
 

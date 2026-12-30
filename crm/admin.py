@@ -7,6 +7,7 @@ from crm.models import (
     CRMInteraction,
     Deal,
     FollowUp,
+    LeadConversion,
     LocalShop,
     Pipeline,
     PipelineStage,
@@ -64,3 +65,11 @@ class CRMInteractionAdmin(admin.ModelAdmin):
     list_display = ("customer", "channel", "subject", "owner", "scheduled_at", "status", "created_at")
     list_filter = ("channel", "status")
     search_fields = ("subject", "body", "customer__user__username")
+
+
+@admin.register(LeadConversion)
+class LeadConversionAdmin(admin.ModelAdmin):
+    list_display = ("id", "customer", "lead", "deal", "campaign", "revenue", "converted_at")
+    list_filter = ("campaign", "converted_at")
+    search_fields = ("customer__user__username", "lead__name")
+    date_hierarchy = "converted_at"

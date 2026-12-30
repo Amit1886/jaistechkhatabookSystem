@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Company Users — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+{% include "company/includes/company_nav.html" %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> {% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> {% trans "Company" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{% trans "Company Users" %}</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> {% trans "Overview" %}</a>
+      <a href="{% url 'billing:users_create' %}" class="btn btn-sm btn-brand"><i class="bi bi-person-plus"></i> {% trans "Invite / Add Billing User" %}</a>
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Company Scope Bar -->
+  <div class="ds-card p-3 border rounded bg-white mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <div class="rounded-circle p-2 bg-success-subtle text-success fs-4">
+          <i class="bi bi-people"></i>
+        </div>
+        <div>
+          <h5 class="fw-bold mb-0">{% blocktrans with cname=company.name %}Authorized Users Scoped to {{ cname }}{% endblocktrans %}</h5>
+          <span class="text-muted small">{% trans "Manage team access, branch assignments, and membership states under this company context." %}</span>
+        </div>
+      </div>
+      <div>
+        {% if allowed_companies|length > 1 %}
+        <form method="GET" action="{% url 'company:users' %}" class="d-flex align-items-center gap-2">
+          <label for="companySelectUser" class="small fw-semibold text-nowrap mb-0">{% trans "Company:" %}</label>
+          <select id="companySelectUser" name="company_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for c in allowed_companies %}
+            <option value="{{ c.id }}" {% if c.id == company.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Total Members" %}</span>
+        <i class="bi bi-people-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_members|default:memberships|length }}</div>
+      <div class="ds-kpi-description">{% trans "Authorized Team Members" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Active Users" %}</span>
+        <i class="bi bi-person-check-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">{{ kpis.active_members|default:0 }}</div>
+      <div class="ds-kpi-description">{% trans "Active Unrestricted Access" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Owners & Admins" %}</span>
+        <i class="bi bi-shield-lock-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.owners_admins|default:0 }}</div>
+      <div class="ds-kpi-description">{% trans "Administrative Privilege Level" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <a href="{% url 'company:branches' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Branch Mapped" %}</span>
+          <i class="bi bi-geo-alt-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.branch_assigned|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Assigned to Physical Branches" %}</div>
+      </a>
+    </div>
+  </div>
+
+  <!-- Users Table -->
+  <div class="ds-card p-4 border rounded bg-white shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>{% trans "User / Team Member" %}</th>
+            <th>{% trans "Email" %}</th>
+            <th>{% trans "Role / Ownership" %}</th>
+            <th>{% trans "Assigned Branch" %}</th>
+            <th>{% trans "Status" %}</th>
+            {% if is_authorized %}<th class="text-end">{% trans "Actions" %}</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in memberships %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-circle bg-primary text-white p-2">{{ m.user.username|slice:":1"|upper }}</span>
+                <div>
+                  <div class="fw-bold text-dark">{{ m.user.get_full_name|default:m.user.username }}</div>
+                  <small class="text-muted font-monospace">@{{ m.user.username }}</small>
+                </div>
+              </div>
+            </td>
+            <td class="small">{{ m.user.email|default:"No email registered" }}</td>
+            <td>
+              {% if m.is_owner %}
+              <span class="badge bg-primary-subtle text-primary border"><i class="bi bi-star-fill"></i> {% trans "Company Owner" %}</span>
+              {% elif m.user.is_superuser %}
+              <span class="badge bg-danger-subtle text-danger border">{% trans "Superadmin" %}</span>
+              {% elif m.user.is_staff %}
+              <span class="badge bg-info-subtle text-info border">{% trans "Staff Member" %}</span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-secondary border">{% trans "Member" %}</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="POST" action="{% url 'company:users' %}?company_id={{ company.id }}" class="d-flex align-items-center gap-1">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="assign_branch">
+                <input type="hidden" name="membership_id" value="{{ m.id }}">
+                <select name="branch_id" class="form-select form-select-sm" {% if not is_authorized %}disabled{% endif %} onchange="this.form.submit()">
+                  <option value="">{% trans "-- All Branches --" %}</option>
+                  {% for b in branches %}
+                  <option value="{{ b.id }}" {% if m.branch_id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+            </td>
+            <td>
+              {% if m.is_active %}
+              <span class="badge bg-success-subtle text-success">{% trans "Active" %}</span>
+              {% else %}
+              <span class="badge bg-danger-subtle text-danger">{% trans "Deactivated" %}</span>
+              {% endif %}
+            </td>
+            {% if is_authorized %}
+            <td class="text-end">
+              <form method="POST" action="{% url 'company:users' %}?company_id={{ company.id }}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_active">
+                <input type="hidden" name="membership_id" value="{{ m.id }}">
+                <button type="submit" class="btn btn-sm {% if m.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}" {% if m.is_owner and m.user == request.user %}disabled title="Cannot deactivate self"{% endif %}>
+                  {% if m.is_active %}<i class="bi bi-person-x"></i> {% trans "Deactivate" %}{% else %}<i class="bi bi-person-check"></i> {% trans "Activate" %}{% endif %}
+                </button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              {% trans "No memberships configured for this company." %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

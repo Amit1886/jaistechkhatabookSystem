@@ -1,59 +1,116 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
 {% block content %}
 <div class="ds-page container-fluid py-2" data-export-scope>
   <div class="ds-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Journal Vouchers</h3>
-        <div class="ds-toolbar-subtitle text-muted small">Manual double-entry vouchers (Draft → Posted)</div>
+        <h3>{% trans "Journal Vouchers" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Manual double-entry vouchers (Draft → Posted)" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         {% if erp_can_edit %}
-          <a href="{% url 'ledger:journal_voucher_create' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>New Voucher</a>
+          <a href="{% url 'ledger:journal_voucher_create' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>{% trans "New Voucher" %}</a>
         {% endif %}
-        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#jvTable" data-export-name="journal_vouchers"><i class="bi bi-file-earmark-excel me-1"></i>CSV</button>
-        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#jvTable" data-export-name="journal_vouchers"><i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#jvTable" data-export-name="journal_vouchers"><i class="bi bi-file-earmark-excel me-1"></i>{% trans "CSV" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#jvTable" data-export-name="journal_vouchers"><i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
       </div>
     </div>
 
     <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Journal Vouchers" %}</span>
+            <i class="bi bi-journal-text ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">{% trans "Manual Ledger Adjustment Vouchers" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Posted Vouchers" %}</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">{{ kpis.posted_count }}</div>
+          <div class="ds-kpi-description">{% trans "Finalized Double-Entry Postings" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--warning">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Draft Vouchers" %}</span>
+            <i class="bi bi-pencil-square ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-warning">{{ kpis.draft_count }}</div>
+          <div class="ds-kpi-description">{% trans "Unposted Adjustments Pending Approval" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Audit Posture" %}</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">{{ kpis.status_posture }}</div>
+          <div class="ds-kpi-description">{% trans "General Ledger Alignment State" %}</div>
+        </div>
+      </div>
+
       <div class="ds-table-wrap table-responsive">
         <table class="table ds-table align-middle" id="jvTable">
           <thead>
             <tr>
               <th>#</th>
-              <th>Date</th>
-              <th>Status</th>
-              <th>Narration</th>
-              <th class="text-end">Actions</th>
+              <th>{% trans "Date" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th>{% trans "Narration" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
             </tr>
           </thead>
           <tbody>
             {% for v in vouchers %}
               <tr>
                 <td>
-                  <a href="{% url 'ledger:journal_voucher_detail' v.id %}" class="fw-bold text-decoration-none text-primary">#{{ v.id }}</a>
+                  <a href="{% url 'ledger:journal_voucher_detail' v.id %}" class="fw-bold text-decoration-none text-primary" title="Click to view Voucher details">#{{ v.id }}</a>
+                  <a href="/transactions/{{ v.id }}/360/?type=ledger_transaction" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+                    360
+                  </a>
                 </td>
-                <td>{{ v.date|date:"d M Y" }}</td>
+                <td>
+                  <a href="/transactions/{{ v.id }}/360/?type=ledger_transaction" class="fw-bold text-decoration-none text-dark" title="Click to view full voucher Kundali">
+                    <i class="bi bi-calendar-event me-1 text-primary"></i>{{ v.date|date:"d M Y" }}
+                  </a>
+                </td>
                 <td>
                   {% if v.status == 'posted' %}
-                    <span class="badge bg-success">Posted</span>
+                    <button type="button" class="btn btn-sm btn-outline-success fw-bold clickable-source-btn py-0 px-2" data-ref-type="ledger_transaction" data-ref-id="{{ v.id }}" title="Click to inspect posted ledger entries">
+                      <i class="bi bi-journal-check me-1"></i>{% trans "Posted" %}
+                    </button>
                   {% elif v.status == 'draft' %}
-                    <span class="badge bg-warning text-dark">Draft</span>
+                    <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-bold clickable-source-btn py-0 px-2" data-ref-type="ledger_transaction" data-ref-id="{{ v.id }}" title="Click to inspect draft voucher">
+                      <i class="bi bi-hourglass-split me-1"></i>{% trans "Draft" %}
+                    </button>
                   {% else %}
-                    <span class="badge bg-danger">Cancelled</span>
+                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold clickable-source-btn py-0 px-2" data-ref-type="ledger_transaction" data-ref-id="{{ v.id }}" title="Click to inspect cancelled voucher">
+                      <i class="bi bi-x-circle me-1"></i>{% trans "Cancelled" %}
+                    </button>
                   {% endif %}
                 </td>
-                <td class="text-muted">{{ v.narration|default:"-" }}</td>
+                <td>
+                  <a href="{% url 'ledger:journal_voucher_detail' v.id %}" class="text-decoration-none text-dark fw-semibold" title="Click to view details">
+                    {{ v.narration|default:"Journal double-entry" }}
+                  </a>
+                </td>
                 <td class="text-end">
                   <div class="d-flex gap-1 justify-content-end align-items-center">
-                    <a class="btn btn-outline-primary btn-sm" href="{% url 'ledger:journal_voucher_detail' v.id %}" title="View Voucher" aria-label="View Voucher">
+                    <a class="btn btn-outline-primary btn-sm" href="{% url 'ledger:journal_voucher_detail' v.id %}" title="{% trans 'View Voucher' %}" aria-label="{% trans 'View Voucher' %}">
                       <i class="bi bi-eye"></i>
                     </a>
+                    <a class="btn btn-outline-secondary btn-sm" href="/transactions/{{ v.id }}/360/?type=ledger_transaction" title="{% trans 'Transaction 360' %}">
+                      <i class="bi bi-search"></i>
+                    </a>
                     {% if v.status == 'draft' and erp_can_edit %}
-                      <a class="btn btn-outline-secondary btn-sm" href="{% url 'ledger:journal_voucher_edit' v.id %}" title="Edit Voucher" aria-label="Edit Voucher">
+                      <a class="btn btn-outline-secondary btn-sm" href="{% url 'ledger:journal_voucher_edit' v.id %}" title="{% trans 'Edit Voucher' %}" aria-label="{% trans 'Edit Voucher' %}">
                         <i class="bi bi-pencil"></i>
                       </a>
                     {% endif %}
@@ -61,7 +118,7 @@
                 </td>
               </tr>
             {% empty %}
-              <tr><td colspan="5" class="text-center text-muted py-4">No vouchers found.</td></tr>
+              <tr><td colspan="5" class="text-center text-muted py-4">{% trans "No vouchers found." %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -70,4 +127,3 @@
   </div>
 </div>
 {% endblock %}
-

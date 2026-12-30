@@ -1,0 +1,154 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}Payment Commitments & Calendar | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Commitments</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-calendar-check text-warning me-2"></i>Payment Commitments & Calendar</h2>
+    <p class="text-muted small mb-0">Schedule and track planned disbursements to maintain high supplier goodwill and avoid penalties</p>
+  </div>
+  <button type="button" class="btn btn-warning fw-bold" data-bs-toggle="modal" data-bs-target="#newCommitmentModal">
+    <i class="bi bi-plus-circle me-1"></i>Schedule Commitment
+  </button>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+<!-- Commitments Table -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 border-0">
+    <h5 class="fw-bold mb-0"><i class="bi bi-calendar-event me-2 text-primary"></i>Scheduled Vendor Commitments</h5>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Commitment Date</th>
+            <th>Supplier</th>
+            <th>Purchase Order</th>
+            <th>Planned Mode</th>
+            <th class="text-end">Planned Amount</th>
+            <th class="text-center">Status</th>
+            <th>Notes</th>
+            <th class="text-center pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in commitments %}
+          <tr>
+            <td class="ps-3">
+              <strong>{{ c.commitment_date|date:"d M Y" }}</strong>
+              {% if c.commitment_date < today and c.status == 'scheduled' %}
+                <span class="badge bg-danger ms-1">Overdue</span>
+              {% elif c.commitment_date == today and c.status == 'scheduled' %}
+                <span class="badge bg-warning text-dark ms-1">Due Today</span>
+              {% endif %}
+            </td>
+            <td><strong>{{ c.supplier.name }}</strong></td>
+            <td>PO #{{ c.order.id }}</td>
+            <td><span class="badge bg-secondary text-uppercase">{{ c.payment_mode }}</span></td>
+            <td class="text-end fw-bold text-success">&#8377;{{ c.planned_amount|floatformat:2 }}</td>
+            <td class="text-center">
+              <span class="badge {% if c.status == 'scheduled' %}bg-primary{% elif c.status == 'completed' %}bg-success{% else %}bg-secondary{% endif %}">
+                {{ c.get_status_display }}
+              </span>
+            </td>
+            <td>{{ c.notes|default:"-" }}</td>
+            <td class="text-center pe-3">
+              {% if c.status == 'scheduled' %}
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'khataapp:supplier_payment_entry' %}?order_id={{ c.order.id }}" class="btn btn-success" title="Execute Payment Now">
+                  <i class="bi bi-cash"></i> Pay
+                </a>
+                <form method="post" class="d-inline" onsubmit="return confirm('Cancel this commitment?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="cancel">
+                  <input type="hidden" name="commitment_id" value="{{ c.id }}">
+                  <button type="submit" class="btn btn-outline-danger" title="Cancel">
+                    <i class="bi bi-x-circle"></i>
+                  </button>
+                </form>
+              </div>
+              {% else %}
+              <span class="text-muted small">-</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-muted">
+              <i class="bi bi-calendar-check fs-2 d-block mb-2 text-secondary"></i>
+              No payment commitments scheduled. Click "Schedule Commitment" to plan upcoming disbursements.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Commitment -->
+<div class="modal fade" id="newCommitmentModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus text-warning me-2"></i>Schedule Payment Commitment</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-bold">Select Purchase Bill / PO <span class="text-danger">*</span></label>
+            <select name="order_id" class="form-select" required>
+              <option value="">-- Choose Purchase Order --</option>
+              {% for o in unpaid_orders %}
+              <option value="{{ o.id }}">PO #{{ o.id }} - {{ o.party.name }} (Due: &#8377;{{ o.due_amount|floatformat:2 }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Planned Amount (&#8377;) <span class="text-danger">*</span></label>
+            <input type="number" step="0.01" name="planned_amount" class="form-control" required placeholder="0.00">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Commitment Promised Date <span class="text-danger">*</span></label>
+            <input type="date" name="commitment_date" class="form-control" required value="{% now 'Y-m-d' %}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Planned Mode</label>
+            <select name="payment_mode" class="form-select">
+              <option value="bank">Bank Transfer</option>
+              <option value="upi">UPI</option>
+              <option value="cheque">Cheque</option>
+              <option value="cash">Cash</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Notes</label>
+            <textarea name="notes" class="form-control" rows="2" placeholder="e.g. Promised to vendor accounts team"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-warning fw-bold">Save Commitment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

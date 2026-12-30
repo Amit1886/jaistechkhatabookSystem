@@ -41,8 +41,8 @@ def send_sms_otp(mobile, code, api_key=None):
     except Exception:
         pass
 
-def render_to_pdf_bytes(template_src, context_dict=None, *, request=None):
-    """Render HTML template into PDF bytes (xhtml2pdf)."""
+def render_html_to_pdf_bytes(html):
+    """Render an already-rendered HTML string into PDF bytes (xhtml2pdf)."""
     if pisa is None:
         return None
 
@@ -73,10 +73,6 @@ def render_to_pdf_bytes(template_src, context_dict=None, *, request=None):
             pass
         return uri
 
-    context_dict = context_dict or {}
-    template = get_template(template_src)
-    html = template.render(context_dict, request=request) if request is not None else template.render(context_dict)
-
     result = BytesIO()
     pdf = pisa.CreatePDF(html, dest=result, link_callback=_link_callback)
 
@@ -84,6 +80,17 @@ def render_to_pdf_bytes(template_src, context_dict=None, *, request=None):
         return result.getvalue()
 
     return None
+
+
+def render_to_pdf_bytes(template_src, context_dict=None, *, request=None):
+    """Render HTML template into PDF bytes (xhtml2pdf)."""
+    if pisa is None:
+        return None
+
+    context_dict = context_dict or {}
+    template = get_template(template_src)
+    html = template.render(context_dict, request=request) if request is not None else template.render(context_dict)
+    return render_html_to_pdf_bytes(html)
 
 def whatsapp_message_url(mobile_number, message_text):
     """

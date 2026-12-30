@@ -4110,20 +4110,80 @@ def vendor_order_shipping_create(request, subdomain: str, order_id: int):
     try:
         from .services.shipping.provider import create_shipment
 
-        res = create_shipment(order=order, provider=provider, config=(cfg.config if cfg else {}))
-        if isinstance(res, dict):
-            shipment.payload = {**(shipment.payload or {}), **{"provider_result": res}}
-            tn = str(res.get("tracking_number") or "").strip()
-            if tn:
-                shipment.tracking_number = tn
-            ext = str(res.get("external_ref") or "").strip()
-            if ext:
-                shipment.external_ref = ext
-            cn = str(res.get("courier_name") or "").strip()
-            if cn:
-                shipment.courier_name = cn
-            shipment.save(update_fields=["payload", "tracking_number", "external_ref", "courier_name", "updated_at"])
-        messages.success(request, f"Shipment created ({provider}).")
+        # Check whether shipment creation was already attempted.
+        existing_result = (shipment.payload or {}).get("provider_result")
+
+        if not created and existing_result:
+            messages.warning(
+                request,
+                "Shipment creation was already attempted. "
+                "Please check the saved provider result before retrying.",
+            )
+
+        else:
+            res = create_shipment(
+                order=order,
+                provider=provider,
+                config=(cfg.config if cfg else {}),
+            )
+
+            if not isinstance(res, dict):
+                res = {
+                    "ok": False,
+                    "status": "invalid_provider_response",
+                    "error": "Invalid shipping provider response.",
+                }
+
+            shipment.payload = {
+                **(shipment.payload or {}),
+                "provider_result": res,
+            }
+
+            if not res.get("ok"):
+                shipment.status = StoreShipment.Status.FAILED
+                shipment.save(
+                    update_fields=["status", "payload", "updated_at"]
+                )
+
+                error_message = (
+                    res.get("error")
+                    or res.get("status")
+                    or "Unknown shipping provider error"
+                )
+                messages.error(
+                    request,
+                    f"Shipment create failed: {error_message}",
+                )
+
+            else:
+                tn = str(res.get("tracking_number") or "").strip()
+                if tn:
+                    shipment.tracking_number = tn
+
+                ext = str(res.get("external_ref") or "").strip()
+                if ext:
+                    shipment.external_ref = ext
+
+                cn = str(res.get("courier_name") or "").strip()
+                if cn:
+                    shipment.courier_name = cn
+
+                shipment.status = StoreShipment.Status.CREATED
+                shipment.save(
+                    update_fields=[
+                        "status",
+                        "payload",
+                        "tracking_number",
+                        "external_ref",
+                        "courier_name",
+                        "updated_at",
+                    ]
+                )
+                messages.success(
+                    request,
+                    f"Shipment created ({provider}).",
+                )
+
     except Exception as exc:
         messages.error(request, f"Shipment create failed: {exc}")
 

@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Company Overview" %} — Billentra ERP{% endblock %}
+
+{% block content %}
+{% include "company/includes/company_nav.html" %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> {% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-buildings"></i> {% trans "Company Overview" %}</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      {% if is_owner_or_admin and quota.allow_multi_company %}
+      <a href="{% url 'company:create' %}" class="btn btn-sm btn-brand"><i class="bi bi-plus-circle"></i> {% trans "Add Company" %}</a>
+      {% endif %}
+      <a href="{% url 'company:profile' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-building-gear"></i> {% trans "Company Profile" %}</a>
+      <a href="{% url 'core_settings:dashboard' %}" class="btn btn-sm btn-brand-outline"><i class="bi bi-sliders"></i> {% trans "Company Settings" %}</a>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% trans 'Close' %}"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Multi-Company Switcher Bar -->
+  <div class="ds-card mb-4 p-3 bg-white border rounded">
+    <div class="row align-items-center gy-2">
+      <div class="col-md-7 d-flex align-items-center gap-3">
+        <div class="company-avatar rounded p-2 bg-light border text-primary fs-3">
+          <i class="bi bi-buildings"></i>
+        </div>
+        <div>
+          <h4 class="mb-0 fw-bold text-dark">{{ company.name|default:"Primary Organization" }}</h4>
+          <span class="text-muted small">
+            {% trans "Tenant" %}: <strong>{{ tenant.name|default:"Default Tenant" }}</strong> &bull;
+            {% trans "Legal Name" %}: {{ company.legal_name|default:"Not specified" }} &bull;
+            GST: <span class="badge bg-light text-dark border">{{ company.gst_number|default:"Unregistered" }}</span>
+          </span>
+        </div>
+      </div>
+      <div class="col-md-5 d-flex justify-content-md-end align-items-center gap-2">
+        {% if total_companies_count > 1 %}
+        <form method="GET" action="{% url 'company:overview' %}" class="d-flex align-items-center gap-2">
+          <label for="companySwitchSelect" class="form-label mb-0 small text-nowrap fw-semibold">{% trans "Switch Company:" %}</label>
+          <select id="companySwitchSelect" name="company_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for c in allowed_companies %}
+            <option value="{{ c.id }}" {% if c.id == company.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% else %}
+        <span class="badge bg-secondary-subtle text-secondary px-3 py-2"><i class="bi bi-shield-lock"></i> {% trans "Single Company Mode" %}</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Metric KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="ds-card p-3 border rounded h-100 bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">{% trans "Active Branches" %}</div>
+            <div class="fs-3 fw-bold text-dark">{{ branches_count }}</div>
+          </div>
+          <div class="rounded-circle p-3 bg-primary-subtle text-primary fs-4">
+            <i class="bi bi-geo-alt"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small">{% trans "Locations / Operating Units" %}</div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="ds-card p-3 border rounded h-100 bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">{% trans "Company Users" %}</div>
+            <div class="fs-3 fw-bold text-dark">{{ users_count }}</div>
+          </div>
+          <div class="rounded-circle p-3 bg-success-subtle text-success fs-4">
+            <i class="bi bi-people"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small">{% trans "Assigned Members & Staff" %}</div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="ds-card p-3 border rounded h-100 bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">{% trans "Roles & Security" %}</div>
+            <div class="fs-3 fw-bold text-dark">{{ roles_count }}</div>
+          </div>
+          <div class="rounded-circle p-3 bg-warning-subtle text-warning fs-4">
+            <i class="bi bi-shield-check"></i>
+          </div>
+        </div>
+        <div class="mt-2 text-muted small">{% trans "Tenant Security Policies" %}</div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="ds-card p-3 border rounded h-100 bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">{% trans "Subscription Plan" %}</div>
+            <div class="fs-5 fw-bold text-dark text-truncate">{{ quota.plan_name }}</div>
+          </div>
+          <div class="rounded-circle p-3 bg-info-subtle text-info fs-4">
+            <i class="bi bi-award"></i>
+          </div>
+        </div>
+        <div class="mt-2 small text-muted">
+          {% trans "Quota" %}: <strong>{{ total_companies_count }}</strong> / {{ quota.max_companies }} {% trans "Company" %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Operational Hub & Quick Navigation -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <!-- Branches Section -->
+      <div class="ds-card p-4 border rounded bg-white mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0"><i class="bi bi-geo-alt text-primary"></i> {% trans "Operating Branches & Units" %}</h5>
+          <a href="{% url 'company:branches' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-primary">{% trans "Manage All Branches" %}</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>{% trans "Branch Name" %}</th>
+                <th>{% trans "Branch Code" %}</th>
+                <th>{% trans "Address" %}</th>
+                <th>{% trans "Status" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in recent_branches %}
+              <tr>
+                <td class="fw-semibold">{{ b.name }}</td>
+                <td><span class="badge bg-light text-dark border">{{ b.code }}</span></td>
+                <td class="text-muted small">{{ b.address|default:"HQ Office" }}</td>
+                <td>
+                  {% if b.is_active %}
+                  <span class="badge bg-success-subtle text-success">{% trans "Active" %}</span>
+                  {% else %}
+                  <span class="badge bg-danger-subtle text-danger">{% trans "Inactive" %}</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center text-muted py-3">{% trans "No branches created yet." %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Quick Shortcuts to All Hierarchy Submodules -->
+      <div class="ds-card p-4 border rounded bg-white">
+        <h5 class="fw-bold mb-3"><i class="bi bi-grid-3x3-gap text-primary"></i> {% trans "Company Management Hierarchy" %}</h5>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <a href="{% url 'company:profile' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-building-gear"></i> <span class="fw-bold text-dark fs-6">{% trans "Company Profile" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "View or update legal identity, GST, business contact details." %}</p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{% url 'core_settings:dashboard' %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-sliders"></i> <span class="fw-bold text-dark fs-6">{% trans "Company Settings" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "Invoicing, fiscal year, tax rules, and module settings." %}</p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{% url 'company:branches' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-geo-alt"></i> <span class="fw-bold text-dark fs-6">{% trans "Branches" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "Add locations, retail counters, and regional offices." %}</p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{% url 'company:users' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-people"></i> <span class="fw-bold text-dark fs-6">{% trans "Company Users" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "Manage authorized users, branch assignments, and roles." %}</p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{% url 'company:roles' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-shield-check"></i> <span class="fw-bold text-dark fs-6">{% trans "Roles & Permissions" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "Configure RBAC roles, permission sets, and access controls." %}</p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{% url 'company:reports' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-file-earmark-bar-graph"></i> <span class="fw-bold text-dark fs-6">{% trans "Company Reports" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "Consolidated financial, audit, tax, and MIS reports." %}</p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{% url 'company:payment_gateways' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow border-primary-subtle">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-credit-card-2-front"></i> <span class="fw-bold text-dark fs-6">{% trans "Payment Gateways" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "Connect Razorpay, PhonePe, Paytm, PayU, and Cashfree merchant accounts." %}</p>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{% url 'company:payment_operations' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="card p-3 h-100 text-decoration-none border shadow-sm hover-shadow">
+              <div class="d-flex align-items-center gap-2 mb-2 text-primary fs-5">
+                <i class="bi bi-activity"></i> <span class="fw-bold text-dark fs-6">{% trans "Payment Operations" %}</span>
+              </div>
+              <p class="text-muted small mb-0">{% trans "Live transaction monitors, gateway health, reconciliation, and refunds." %}</p>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar Info Column -->
+    <div class="col-lg-4">
+      <!-- Subscription & Entitlement Status -->
+      <div class="ds-card p-4 border rounded bg-white mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-award text-primary"></i> {% trans "Entitlement Status" %}</h5>
+        <div class="p-3 bg-light rounded mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted small">{% trans "Current Plan" %}:</span>
+            <span class="fw-bold text-dark">{{ quota.plan_name }}</span>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted small">{% trans "Multi-Company" %}:</span>
+            {% if quota.allow_multi_company %}
+            <span class="badge bg-success-subtle text-success">{% trans "Enabled" %}</span>
+            {% else %}
+            <span class="badge bg-secondary-subtle text-secondary">{% trans "Single Unit Only" %}</span>
+            {% endif %}
+          </div>
+          <div class="d-flex justify-content-between">
+            <span class="text-muted small">{% trans "Company Quota" %}:</span>
+            <span class="fw-semibold text-dark">{{ total_companies_count }} {% trans "of" %} {{ quota.max_companies }} {% trans "Allowed" %}</span>
+          </div>
+        </div>
+        <a href="{% url 'company:subscriptions' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-dark w-100">
+          <i class="bi bi-arrow-up-right-circle"></i> {% trans "View Feature Entitlements" %}
+        </a>
+      </div>
+
+      <!-- CRM Bridge & Support Mapping -->
+      <div class="ds-card p-4 border rounded bg-white">
+        <h5 class="fw-bold mb-3"><i class="bi bi-diagram-3 text-primary"></i> {% trans "Organization Architecture" %}</h5>
+        <ul class="list-group list-group-flush small mb-3">
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "Platform Tenant" %}:</span>
+            <span class="fw-semibold">{{ tenant.name|default:"None" }}</span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "Platform Company" %}:</span>
+            <span class="fw-semibold">{{ company.name|default:"None" }}</span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "CRM Company Profile" %}:</span>
+            <span class="fw-semibold">{{ crm_company.company_name|default:"Default" }}</span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "Mapped Status" %}:</span>
+            {% if mapping %}
+            <span class="badge bg-success-subtle text-success">{% trans "Approved Bridge" %}</span>
+            {% else %}
+            <span class="badge bg-warning-subtle text-warning">{% trans "Direct Mode" %}</span>
+            {% endif %}
+          </li>
+        </ul>
+        {% if request.user.is_superuser %}
+        <a href="{% url 'core_settings:team_support_mapping' %}" class="btn btn-sm btn-outline-secondary w-100">
+          <i class="bi bi-gear-wide-connected"></i> {% trans "Superadmin Mapping Bridge" %}
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-md-6 col-lg-4">
+    <a href="{% url 'core_settings:company_backup' %}" id="cardCompanyBackupRestore" class="card shadow-sm border-0 text-decoration-none text-dark h-100">
+      <div class="card-body">
+        <h3 class="h6 fw-bold mb-1">💾 Backup &amp; Restore</h3>
+        <p class="small text-muted mb-0">Create company backups and restore verified backup archives.</p>
+      </div>
+    </a>
+  </div>
+</div>
+{% endblock %}

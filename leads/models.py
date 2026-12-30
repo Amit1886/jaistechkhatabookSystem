@@ -164,6 +164,19 @@ class Lead(models.Model):
     # ------------------------------------------------------------------
     next_followup_at  = models.DateTimeField(null=True, blank=True, db_index=True)
     last_contacted_at = models.DateTimeField(null=True, blank=True)
+    is_archived       = models.BooleanField(default=False, db_index=True)
+    archived_at       = models.DateTimeField(null=True, blank=True)
+    archived_by       = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="leads_archived",
+    )
+    crm_sync_status   = models.CharField(max_length=20, default="pending", db_index=True)
+    crm_sync_attempts = models.PositiveSmallIntegerField(default=0)
+    crm_sync_last_error = models.TextField(blank=True, default="")
+    crm_sync_at       = models.DateTimeField(null=True, blank=True)
     created_at        = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at        = models.DateTimeField(auto_now=True, db_index=True)
 
@@ -176,6 +189,8 @@ class Lead(models.Model):
             models.Index(fields=["whatsapp_number"]),
             models.Index(fields=["company", "external_id"]),
             models.Index(fields=["company", "lead_stage"]),
+            models.Index(fields=["company", "is_archived", "created_at"]),
+            models.Index(fields=["company", "crm_sync_status"]),
         ]
 
     def touch_contacted(self):

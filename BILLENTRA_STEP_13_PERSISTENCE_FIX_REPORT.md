@@ -1,0 +1,3 @@
+# BILLENTRA STEP 13 — PERSISTENCE FIX REPORT
+- `printer_config/ui_views.py`: `save_studio` now persists `primary_color`, `locale`, and `studio_options` into `json_config["studio"]` on a user-owned `PrintTemplate` (`slug=f"studio-u{request.user.id}-{doc_type}-custom"` or in-place if already owned by `request.user`), and `?preview=1` reads `json_config["studio"]` defaults.
+- `printer_config/templates/printer_config/document_templates_settings.html`: `studioSaveForm` submits `primary_color` and `studio_options`, and page load restores `savedColor` from `cat.active.json_config.studio.primary_color`.

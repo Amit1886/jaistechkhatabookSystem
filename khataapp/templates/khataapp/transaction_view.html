@@ -1,77 +1,156 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/transaction_view.css' %}">
-{% endblock %}
+{% block title %}Transaction #{{ txn.id }} — Details{% endblock %}
 
 {% block content %}
+<div class="ds-page py-3">
+  <!-- Top Toolbar / Breadcrumb -->
+  <div class="ds-toolbar mb-4">
+    <div class="ds-toolbar-title">
+      <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+        <a href="{% url 'accounts:dashboard' %}">Home</a><span class="sep"> / </span>
+        <a href="{% url 'khataapp:transaction_list' %}">Transactions</a><span class="sep"> / </span>
+        <span class="current">Transaction #{{ txn.id }}</span>
+      </nav>
+      <h2>
+        <i class="bi bi-receipt-cutoff text-primary me-2"></i>Transaction #{{ txn.id }}
+        {% if txn.txn_type == 'credit' %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 ms-2">Credit</span>
+        {% else %}
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle fs-6 ms-2">Debit</span>
+        {% endif %}
+      </h2>
+      <p class="text-muted mb-0">
+        Party: <a href="{% url 'khataapp:party_view' txn.party.id %}" class="fw-semibold text-decoration-none">{{ txn.party.name }}</a> &bull;
+        Date: {{ txn.date|date:"d M Y" }} &bull;
+        Mode: <span class="badge bg-light text-dark border">{{ txn.txn_mode }}</span>
+      </p>
+    </div>
+    <div class="ds-toolbar-actions d-flex gap-2 flex-wrap">
+      <a href="{% url 'khataapp:transaction_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Transactions
+      </a>
+      <a href="{% url 'ledger:receipt' %}?reference_type=khataapp.Transaction&reference_id={{ txn.id }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-receipt me-1"></i>Receipt
+      </a>
+      <a href="{% url 'khataapp:transaction_edit' txn.id %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-pencil-square me-1"></i>Edit
+      </a>
+      <form method="post" action="{% url 'khataapp:transaction_delete' txn.id %}" onsubmit="return confirm('Delete this transaction?')" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-danger btn-sm">
+          <i class="bi bi-trash me-1"></i>Delete
+        </button>
+      </form>
+    </div>
+  </div>
 
-<div class="container-fluid py-4">
+  {% include "core/includes/messages.html" %}
 
-    <div class="card txn-view-card">
-        <div class="card-header txn-view-header">
-            <h4>Transaction Details</h4>
-
-            <div class="header-actions">
-                <a href="{% url 'ledger:receipt' %}?reference_type=khataapp.Transaction&reference_id={{ txn.id }}" class="btn btn-edit">
-                     Receipt
-                </a>
-                <a href="{% url 'khataapp:transaction_edit' txn.id %}" class="btn btn-edit">
-                     Edit
-                </a>
-                <form method="post" action="{% url 'khataapp:transaction_delete' txn.id %}" onsubmit="return confirm('Delete this transaction?')" style="display:inline;">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-delete">Delete</button>
-                </form>
-                <a href="{% url 'khataapp:transaction_list' %}" class="btn btn-back">
-                     Back
-                </a>
-            </div>
-        </div>
-
-        <div class="card-body">
-
-            <div class="txn-grid">
-
-                <div class="txn-box">
-                    <span class="label">Party</span>
-                    <span class="value">{{ txn.party.name }}</span>
-                </div>
-
-                <div class="txn-box">
-                    <span class="label">Transaction Type</span>
-                    <span class="value {{ txn.txn_type }}">
-                        {{ txn.txn_type|title }}
-                    </span>
-                </div>
-
-                <div class="txn-box">
-                    <span class="label">Amount</span>
-                    <span class="value amount"> {{ txn.amount }}</span>
-                </div>
-
-                <div class="txn-box">
-                    <span class="label">Date</span>
-                    <span class="value">{{ txn.date }}</span>
-                </div>
-
-                <div class="txn-box full">
-                    <span class="label">Notes</span>
-                    <span class="value notes">
-                        {{ txn.notes|default:"" }}
-                    </span>
-                </div>
-
-            </div>
-
-        </div>
+  <!-- KPI Metric Cards Grid -->
+  <div class="ds-metric-grid mb-4">
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Amount</span>
+        <span class="badge {% if txn.txn_type == 'credit' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}"><i class="bi bi-currency-rupee"></i></span>
+      </div>
+      <div class="h3 fw-bold {% if txn.txn_type == 'credit' %}text-success{% else %}text-danger{% endif %} mb-0">
+        ₹{{ txn.amount|floatformat:2 }}
+      </div>
+      <div class="small text-muted mt-1">Transaction value</div>
     </div>
 
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Payment Mode</span>
+        <span class="badge bg-primary-subtle text-primary"><i class="bi bi-credit-card"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">{{ txn.txn_mode|title|default:"Standard" }}</div>
+      <div class="small text-muted mt-1">Settlement method</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Transaction Date</span>
+        <span class="badge bg-info-subtle text-info"><i class="bi bi-calendar-event"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">{{ txn.date|date:"d M Y" }}</div>
+      <div class="small text-muted mt-1">Posting date</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Party Status</span>
+        <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-person"></i></span>
+      </div>
+      <div class="h4 fw-bold text-dark mb-0 text-truncate">{{ txn.party.name }}</div>
+      <div class="small text-muted mt-1">{{ txn.party.party_type|title }} Account</div>
+    </div>
+  </div>
+
+  <!-- Detail Content Card -->
+  <div class="ds-card p-4 mb-4">
+    <h5 class="fw-bold text-dark mb-3"><i class="bi bi-info-circle me-2"></i>Transaction Information</h5>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="p-3 bg-light rounded border h-100">
+          <h6 class="fw-semibold text-muted small text-uppercase mb-3">Party & Account Info</h6>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Party Name:</span>
+            <a href="{% url 'khataapp:party_view' txn.party.id %}" class="fw-bold text-decoration-none">{{ txn.party.name }}</a>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Party Type:</span>
+            <span class="badge bg-light text-dark border">{{ txn.party.party_type|title }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Contact Mobile:</span>
+            <span>{{ txn.party.mobile|default:"-" }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2">
+            <span class="text-muted small">Current Party Balance:</span>
+            <span class="fw-bold text-dark">₹{{ txn.party.balance|floatformat:2 }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="p-3 bg-light rounded border h-100">
+          <h6 class="fw-semibold text-muted small text-uppercase mb-3">Voucher & Accounting Metadata</h6>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Voucher ID:</span>
+            <span class="font-monospace fw-bold">#{{ txn.id }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Voucher Type:</span>
+            <span class="fw-semibold">{{ txn.txn_type|title }} Voucher</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Created Timestamp:</span>
+            <span>{{ txn.created_at|date:"d M Y, H:i"|default:txn.date }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2">
+            <span class="text-muted small">Owner / User:</span>
+            <span>{{ txn.party.owner.username|default:"System User" }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notes / Narration Section -->
+      <div class="col-12">
+        <div class="p-3 bg-light rounded border">
+          <h6 class="fw-semibold text-muted small text-uppercase mb-2">Remarks / Narration</h6>
+          <div class="text-dark">
+            {% if txn.notes %}
+              {{ txn.notes }}
+            {% else %}
+              <span class="text-muted fst-italic">No additional remarks or notes recorded for this transaction.</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
-
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'js/transaction_view.js' %}"></script>
 {% endblock %}

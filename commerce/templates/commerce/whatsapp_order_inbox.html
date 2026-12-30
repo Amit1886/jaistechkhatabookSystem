@@ -45,50 +45,48 @@
     {% endfor %}
   {% endif %}
 
-  <!-- KPI Metric Grid (Standard CRM Metric Grid) -->
-  <div class="ds-metric-grid row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3 p-3 bg-white">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small text-uppercase fw-semibold">Total Captured</span>
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">Total</span>
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <a href="?status=all" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Total Captured</span>
+          <i class="bi bi-whatsapp ds-kpi-icon"></i>
         </div>
-        <h3 class="mb-1 fw-bold text-primary">{{ status_counts.all|default:0 }}</h3>
-        <small class="text-muted">Total WhatsApp orders captured</small>
-      </div>
+        <div class="ds-kpi-value">{{ status_counts.all|default:0 }}</div>
+        <div class="ds-kpi-description">Total WhatsApp Orders Received</div>
+      </a>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3 p-3 bg-white">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small text-uppercase fw-semibold">Needs Attention</span>
-          <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1 rounded-pill">Action</span>
+    <div class="ds-kpi-card ds-kpi-card--warning">
+      <a href="?status=manual_review" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Needs Attention</span>
+          <i class="bi bi-exclamation-circle-fill ds-kpi-icon"></i>
         </div>
-        <h3 class="mb-1 fw-bold text-warning">{{ urgent_count|default:0 }}</h3>
-        <small class="text-muted">New: {{ status_counts.new|default:0 }} | Review: {{ status_counts.manual_review|default:0 }}</small>
-      </div>
+        <div class="ds-kpi-value text-warning">{{ urgent_count|default:0 }}</div>
+        <div class="ds-kpi-description">New: {{ status_counts.new|default:0 }} | Manual Review: {{ status_counts.manual_review|default:0 }}</div>
+      </a>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3 p-3 bg-white">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small text-uppercase fw-semibold">Approved Orders</span>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">Approved</span>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <a href="?status=approved" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Approved Orders</span>
+          <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
         </div>
-        <h3 class="mb-1 fw-bold text-success">{{ status_counts.approved|default:0 }}</h3>
-        <small class="text-muted">Converted to active sales orders</small>
-      </div>
+        <div class="ds-kpi-value text-success">{{ status_counts.approved|default:0 }}</div>
+        <div class="ds-kpi-description">Converted to Active Sales Orders</div>
+      </a>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3 p-3 bg-white">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small text-uppercase fw-semibold">Catalog Matches</span>
-          <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1 rounded-pill">AI Items</span>
-        </div>
-        <h3 class="mb-1 fw-bold text-dark">{{ parsed_total|default:0 }} <span class="fs-6 fw-normal text-muted">items</span></h3>
-        <small class="text-muted">Manual reviews needed: {{ missing_total|default:0 }}</small>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Catalog Matches</span>
+        <i class="bi bi-boxes ds-kpi-icon"></i>
       </div>
+      <div class="ds-kpi-value text-primary">{{ parsed_total|default:0 }} <span class="fs-6 fw-normal text-muted">items</span></div>
+      <div class="ds-kpi-description">AI Match Rate | Unresolved: {{ missing_total|default:0 }}</div>
     </div>
   </div>
 

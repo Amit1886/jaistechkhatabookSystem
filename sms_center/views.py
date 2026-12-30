@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import AutoSMSToggleForm
+from .forms import AutoSMSToggleForm, SMSProviderSettingsForm, SMSTemplateForm
 from .models import (
     SMSCreditPackage,
     SMSLog,
@@ -37,6 +37,92 @@ def _get_company_settings():
     if cs is None:
         cs = CompanySettings.objects.create()
     return cs
+
+
+def _global_messaging_admin(request):
+    """Global models have no tenant FK: never delegate their mutation to a tenant."""
+    return bool(getattr(request.user, "is_superuser", False))
+
+
+@login_required
+def provider_list(request):
+    """Safe user-facing view of global gateway status, without credential disclosure."""
+    providers = SMSProviderSettings.objects.order_by("provider")
+    can_manage = _global_messaging_admin(request)
+    form = SMSProviderSettingsForm()
+    if request.method == "POST":
+        if not can_manage:
+            messages.error(request, "Only a global messaging administrator can change provider configuration.")
+            return redirect("sms_center:provider_list")
+        form = SMSProviderSettingsForm(request.POST)
+        if form.is_valid():
+            provider = form.save(commit=False)
+            provider.created_by = request.user
+            provider.updated_by = request.user
+            provider.save()
+            messages.success(request, "Provider configuration saved. Connection health remains unverified until an approved non-billing check exists.")
+            return redirect("sms_center:provider_list")
+    return render(request, "sms_center/provider_list.html", {"providers": providers, "form": form, "can_manage": can_manage})
+
+
+@login_required
+def provider_edit(request, provider_id):
+    if not _global_messaging_admin(request):
+        messages.error(request, "Provider configuration is managed by a global messaging administrator.")
+        return redirect("sms_center:provider_list")
+    provider = get_object_or_404(SMSProviderSettings, pk=provider_id)
+    form = SMSProviderSettingsForm(request.POST or None, instance=provider)
+    if request.method == "POST" and form.is_valid():
+        provider = form.save(commit=False)
+        provider.updated_by = request.user
+        provider.save()
+        messages.success(request, "Provider configuration updated. Existing secret is retained when the API key is blank.")
+        return redirect("sms_center:provider_list")
+    return render(request, "sms_center/provider_edit.html", {"provider": provider, "form": form})
+
+
+@login_required
+def template_list(request):
+    """Global templates are safe to browse only when enabled; management stays global."""
+    can_manage = _global_messaging_admin(request)
+    query = (request.GET.get("q") or "").strip()
+    selected_type = (request.GET.get("type") or "").strip()
+    templates = SMSTemplate.objects.all() if can_manage else SMSTemplate.objects.filter(enabled=True)
+    if query:
+        templates = templates.filter(Q(title__icontains=query) | Q(message_text__icontains=query))
+    if selected_type in {value for value, _label in SMSTemplate.TemplateType.choices}:
+        templates = templates.filter(template_type=selected_type)
+    templates = templates.order_by("template_type", "title")
+    form = SMSTemplateForm()
+    if request.method == "POST":
+        if not can_manage:
+            messages.error(request, "Only a global messaging administrator can create global SMS templates.")
+            return redirect("sms_center:template_list")
+        form = SMSTemplateForm(request.POST)
+        if form.is_valid():
+            template = form.save(commit=False)
+            template.created_by = request.user
+            template.updated_by = request.user
+            template.save()
+            messages.success(request, "SMS template saved as a local Billentra template. Provider approval is not implied.")
+            return redirect("sms_center:template_list")
+    return render(request, "sms_center/template_list.html", {"templates": templates, "form": form, "can_manage": can_manage, "query": query, "selected_type": selected_type, "template_types": SMSTemplate.TemplateType.choices})
+
+
+@login_required
+def template_edit(request, template_id):
+    if not _global_messaging_admin(request):
+        messages.error(request, "Global template editing is restricted to a global messaging administrator.")
+        return redirect("sms_center:template_list")
+    template = get_object_or_404(SMSTemplate, pk=template_id)
+    form = SMSTemplateForm(request.POST or None, instance=template)
+    if request.method == "POST" and form.is_valid():
+        template = form.save(commit=False)
+        template.updated_by = request.user
+        template.save()
+        messages.success(request, "SMS template updated. Provider/DLT approval status was not changed.")
+        return redirect("sms_center:template_list")
+    return render(request, "sms_center/template_edit.html", {"template": template, "form": form})
 
 
 @login_required

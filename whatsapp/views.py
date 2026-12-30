@@ -15,7 +15,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
 
 from accounts.models import User
 from core_settings.models import SettingDefinition, SettingValue
@@ -23,7 +23,7 @@ from core_settings.services import sync_settings_registry
 from whatsapp.api_connector import verify_webhook_secret
 from whatsapp.forms import WhatsAppCommandForm, WhatsAppSettingsForm
 from whatsapp.message_handler import handle_inbound_message
-from whatsapp.models import WhatsAppMessage
+from whatsapp.models import WhatsAppAccount, WhatsAppMessage, WhatsAppSession
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,14 @@ def _set_global_setting(key: str, value: Any, *, by_user) -> None:
         pass
     definition = SettingDefinition.objects.filter(key=key).first()
     if not definition:
-        return
+        try:
+            from core_settings.models import SettingCategory
+            cat = SettingCategory.objects.filter(slug="whatsapp").first() or SettingCategory.objects.first()
+            if not cat:
+                cat = SettingCategory.objects.create(label="WhatsApp", slug="whatsapp")
+            definition = SettingDefinition.objects.create(key=key, label=key, category=cat, data_type="string")
+        except Exception:
+            return
     SettingValue.objects.update_or_create(
         definition=definition,
         owner=None,
@@ -134,7 +141,65 @@ def whatsapp_accounting_dashboard(request):
                     messages.error(request, res.reply)
                 return redirect(request.path)
 
-    logs = WhatsAppMessage.objects.filter(owner=request.user).order_by("-created_at")[:50]
+    personal_account = WhatsAppAccount.objects.filter(
+        owner=request.user,
+        provider=WhatsAppAccount.Provider.WEB_GATEWAY,
+    ).order_by("-updated_at", "-created_at").first()
+
+    meta_account = WhatsAppAccount.objects.filter(
+        owner=request.user,
+        provider=WhatsAppAccount.Provider.META_CLOUD_API,
+    ).order_by("-updated_at", "-created_at").first()
+
+    from whatsapp.setup_views import is_gateway_available
+    gw_available = is_gateway_available(personal_account.gateway_base_url if personal_account else "")
+
+    ultramsg_instance = str(_get_global_setting("wa_ultramsg_instance_id", "") or "").strip()
+    ultramsg_tok = str(_get_global_setting("wa_ultramsg_token", "") or "").strip()
+    ultramsg_configured = bool(ultramsg_instance and ultramsg_tok)
+    wa_enabled = bool(_get_global_setting("wa_enabled", True))
+    wa_provider = str(_get_global_setting("wa_provider", "ultramsg") or "ultramsg").strip().lower()
+
+    if not personal_account:
+        personal_status = "not_connected"
+    else:
+        personal_status = personal_account.status
+
+    if meta_account and meta_account.status == WhatsAppAccount.Status.CONNECTED:
+        business_status = "connected"
+        business_provider_name = "Meta Cloud API"
+    elif ultramsg_configured and wa_enabled and wa_provider == "ultramsg":
+        business_status = "connected"
+        business_provider_name = "UltraMsg"
+    elif meta_account:
+        business_status = meta_account.status
+        business_provider_name = "Meta Cloud API"
+    elif ultramsg_configured:
+        business_status = "configured"
+        business_provider_name = "UltraMsg"
+    else:
+        business_status = "not_connected"
+        business_provider_name = "WhatsApp Business API"
+
+    logs = WhatsAppMessage.objects.filter(owner=request.user).select_related("wallet_transaction").order_by("-created_at")[:50]
+    total_messages_count = WhatsAppMessage.objects.filter(owner=request.user).count()
+    inbound_count = WhatsAppMessage.objects.filter(owner=request.user, direction=WhatsAppMessage.Direction.INBOUND).count()
+    outbound_count = WhatsAppMessage.objects.filter(owner=request.user, direction=WhatsAppMessage.Direction.OUTBOUND).count()
+    processed_count = WhatsAppMessage.objects.filter(owner=request.user, status=WhatsAppMessage.Status.PROCESSED).count()
+    failed_count = WhatsAppMessage.objects.filter(owner=request.user, status=WhatsAppMessage.Status.FAILED).count()
+
+    # Central Wallet Integration Telemetry
+    from wallet.services import get_or_create_central_wallet, get_wallet_balance
+    from django.db.models import Sum
+    central_wallet = get_or_create_central_wallet(request.user)
+    central_bal = get_wallet_balance(request.user)
+    total_wa_charges_paise = WhatsAppMessage.objects.filter(owner=request.user).aggregate(total=Sum("charge_paise"))["total"] or 0
+    total_wa_refunds_count = WhatsAppMessage.objects.filter(owner=request.user, refund_status="refunded").count()
+
+    from whatsapp.models import Bot, WhatsAppOperator
+    user_bots = Bot.objects.filter(owner=request.user).select_related("whatsapp_account")
+    user_operators = WhatsAppOperator.objects.filter(owner=request.user).select_related("whatsapp_account")
+
     webhook_url = request.build_absolute_uri(reverse("whatsapp_accounting_webhook"))
     unified_webhook_url = request.build_absolute_uri(reverse("whatsapp_unified_webhook"))
     if request.user.is_staff:
@@ -149,16 +214,35 @@ def whatsapp_accounting_dashboard(request):
             "settings_form": settings_form,
             "cmd_form": cmd_form,
             "logs": logs,
+            "total_messages_count": total_messages_count,
+            "inbound_count": inbound_count,
+            "outbound_count": outbound_count,
+            "processed_count": processed_count,
+            "failed_count": failed_count,
+            "user_bots": user_bots,
+            "user_operators": user_operators,
             "webhook_url": webhook_url,
             "unified_webhook_url": unified_webhook_url,
             "masked_token": _mask(settings_initial.get("ultramsg_token", "")),
             "masked_secret": _mask(settings_initial.get("webhook_secret", "")),
+            "personal_account": personal_account,
+            "meta_account": meta_account,
+            "personal_status": personal_status,
+            "business_status": business_status,
+            "business_provider_name": business_provider_name,
+            "gateway_available": gw_available,
+            "ultramsg_configured": ultramsg_configured,
+            "central_wallet": central_wallet,
+            "central_balance_rupees": central_bal["balance_rupees"],
+            "central_balance_paise": central_bal["balance_paise"],
+            "total_wa_charges_rupees": round(total_wa_charges_paise / 100, 2),
+            "total_wa_refunds_count": total_wa_refunds_count,
         },
     )
 
 
 @csrf_exempt
-@require_POST
+@require_http_methods(["GET", "POST"])
 def whatsapp_accounting_webhook(request):
     """
     Provider webhook to ingest WhatsApp messages and create accounting entries.
@@ -173,6 +257,8 @@ def whatsapp_accounting_webhook(request):
     - owner_id
     - secret (or header X-WA-Secret)
     """
+    if request.method == "GET":
+        return JsonResponse({"ok": True, "service": "whatsapp-accounting-webhook", "methods": ["POST"]})
     provided_secret = (request.headers.get("X-WA-Secret") or request.GET.get("secret") or "").strip()
     if not verify_webhook_secret(provided_secret):
         return JsonResponse({"ok": False, "error": "Invalid secret"}, status=403)
@@ -270,7 +356,7 @@ def _resolve_owner_for_whatsapp_payload(payload: dict[str, Any]) -> Optional[Use
 
 
 @csrf_exempt
-@require_POST
+@require_http_methods(["GET", "POST"])
 def whatsapp_unified_webhook(request):
     """
     Central WhatsApp webhook router (single endpoint).
@@ -283,6 +369,8 @@ def whatsapp_unified_webhook(request):
     Security:
       - Header: X-WA-Secret or query param ?secret=
     """
+    if request.method == "GET":
+        return JsonResponse({"ok": True, "service": "whatsapp-unified-webhook", "methods": ["POST"]})
     provided_secret = (request.headers.get("X-WA-Secret") or request.GET.get("secret") or "").strip()
     if not verify_webhook_secret(provided_secret):
         return JsonResponse({"ok": False, "error": "Invalid secret"}, status=403)
@@ -619,3 +707,137 @@ def whatsapp_unified_webhook(request):
     except Exception:
         logger.exception("Unified WhatsApp order bot routing failed")
         return JsonResponse({"ok": False, "mode": "order_bot", "reply": "Failed to process order message."}, status=500)
+
+
+@csrf_exempt
+def meta_whatsapp_webhook(request):
+    import json
+    import os
+    from django.conf import settings
+    from django.http import HttpResponse, JsonResponse
+    from whatsapp.hub.document_sender import (
+        process_whatsapp_status_webhook,
+        verify_meta_webhook_signature,
+    )
+
+    if request.method == "GET":
+        mode = request.GET.get("hub.mode", "")
+        token = request.GET.get("hub.verify_token", "")
+        challenge = request.GET.get("hub.challenge", "")
+        expected = getattr(settings, "WHATSAPP_VERIFY_TOKEN", None) or os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
+        if mode == "subscribe" and expected and token == expected:
+            return HttpResponse(challenge, status=200, content_type="text/plain")
+        return HttpResponse("Forbidden", status=403, content_type="text/plain")
+
+    if request.method == "POST":
+        app_secret = getattr(settings, "WHATSAPP_APP_SECRET", None) or os.environ.get("WHATSAPP_APP_SECRET", "")
+        sig = request.headers.get("X-Hub-Signature-256", "")
+        if not verify_meta_webhook_signature(request.body, sig, app_secret):
+            return JsonResponse({"ok": False, "error": "Invalid signature."}, status=403)
+        try:
+            payload = json.loads(request.body.decode("utf-8"))
+        except Exception:
+            return JsonResponse({"ok": False, "error": "Malformed JSON payload."}, status=400)
+        if not isinstance(payload, dict):
+            return JsonResponse({"ok": False, "error": "Invalid payload type."}, status=400)
+        events = process_whatsapp_status_webhook(payload)
+        return JsonResponse({"ok": True, "events": events}, status=200)
+
+    return HttpResponse(status=405)
+
+
+@login_required
+def whatsapp_document_delivery_status(request, doc_type, doc_id):
+    from django.http import JsonResponse
+    from accounts.models import UserProfile
+    from whatsapp.models import WhatsAppDocumentDelivery
+
+    if doc_type not in ("voucher", "order", "quotation"):
+        return JsonResponse({"ok": False, "error": "Invalid document type."}, status=400)
+
+    profile = UserProfile.objects.filter(user=request.user).select_related("company").first()
+    company = getattr(profile, "company", None)
+    if not company:
+        return JsonResponse({"ok": False, "error": "Company access required."}, status=403)
+
+    row = (
+        WhatsAppDocumentDelivery.objects.filter(company=company, doc_type=doc_type, doc_id=doc_id)
+        .order_by("-created_at")
+        .first()
+    )
+    if not row:
+        return JsonResponse({"ok": True, "status": "not_configured", "has_record": False})
+    return JsonResponse({
+        "ok": True,
+        "has_record": True,
+        "status": row.status,
+        "masked_recipient": row.masked_recipient,
+        "error_code": row.error_code,
+        "error_message": row.error_message,
+        "updated_at": row.updated_at.isoformat(),
+    })
+
+
+@login_required
+def whatsapp_share_document_pdf(request, doc_type, doc_id):
+    from django.http import JsonResponse
+    from django.shortcuts import get_object_or_404
+    from accounts.models import UserProfile
+    from commerce.models import Order, Quotation, SalesVoucher
+    from commerce.views import download_invoice, quotation_print, sales_voucher_download
+    from whatsapp.hub.document_sender import send_pdf_document_via_whatsapp
+    from whatsapp.models import WhatsAppDocumentDelivery
+
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "POST required."}, status=405)
+    if doc_type not in ("voucher", "order", "quotation"):
+        return JsonResponse({"ok": False, "error": "Invalid document type."}, status=400)
+
+    profile = UserProfile.objects.filter(user=request.user).select_related("company").first()
+    company = getattr(profile, "company", None)
+    if not company:
+        return JsonResponse({"ok": False, "error": "Company access required."}, status=403)
+
+    if doc_type == "voucher":
+        doc = get_object_or_404(SalesVoucher.objects.select_related("party"), invoice_no=doc_id, party__owner=request.user)
+        pdf_resp = sales_voucher_download(request, doc_id)
+        filename = f"sales_voucher_{doc_id}.pdf"
+        phone = getattr(doc.party, "mobile", "") or ""
+    elif doc_type == "order":
+        doc = get_object_or_404(Order.objects.select_related("party"), id=doc_id, owner=request.user)
+        pdf_resp = download_invoice(request, doc_id)
+        filename = f"order_{doc_id}.pdf"
+        phone = getattr(doc.party, "mobile", "") or ""
+    else:
+        doc = get_object_or_404(Quotation.objects.select_related("party"), id=doc_id, party__owner=request.user)
+        request.GET = request.GET.copy()
+        request.GET["format"] = "pdf"
+        pdf_resp = quotation_print(request, doc_id)
+        filename = f"quotation_{doc_id}.pdf"
+        phone = getattr(doc.party, "mobile", "") or ""
+
+    pdf_bytes = pdf_resp.content if hasattr(pdf_resp, "content") else b"".join(pdf_resp.streaming_content)
+    masked = f"******{phone[-4:]}" if len(phone) >= 4 else "******"
+    res = send_pdf_document_via_whatsapp(
+        phone=phone,
+        pdf_bytes=pdf_bytes,
+        filename=filename,
+        caption=f"Document {filename}",
+        idempotency_key=f"{company.id}:{doc_type}:{doc_id}",
+    )
+    if not res.get("ok"):
+        return JsonResponse({"ok": False, "status": "failed", "masked_recipient": masked, "error": res.get("error", "Send failed.")}, status=400)
+
+    wamid = res.get("message_id") or ""
+    if wamid:
+        WhatsAppDocumentDelivery.objects.get_or_create(
+            wamid=wamid,
+            defaults={
+                "company": company,
+                "doc_type": doc_type,
+                "doc_id": doc_id,
+                "masked_recipient": masked,
+                "status": "submitted",
+            },
+        )
+    return JsonResponse({"ok": True, "status": "submitted", "masked_recipient": masked})

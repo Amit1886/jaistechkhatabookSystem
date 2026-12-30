@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Subscription & Entitlements — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> Company</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Subscription & Entitlements</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Overview</a>
+      <a href="{% url 'billing:billing_history' %}" class="btn btn-sm btn-brand-outline"><i class="bi bi-clock-history"></i> Billing Invoices</a>
+    </div>
+  </div>
+
+  <!-- Plan Summary Hero Card -->
+  <div class="ds-card p-4 border rounded bg-white shadow-sm mb-4">
+    <div class="row align-items-center gy-3">
+      <div class="col-md-8">
+        <div class="d-flex align-items-center gap-3">
+          <div class="rounded-circle p-3 bg-primary-subtle text-primary fs-3">
+            <i class="bi bi-award"></i>
+          </div>
+          <div>
+            <span class="badge bg-success-subtle text-success mb-1">Active Subscription</span>
+            <h3 class="fw-bold text-dark mb-0">{{ quota.plan_name }}</h3>
+            <span class="text-muted small">
+              Single vs Multi-Company Architecture:
+              {% if quota.allow_multi_company %}
+              <strong class="text-success">Multi-Company Enabled (Up to {{ quota.max_companies }} entities)</strong>
+              {% else %}
+              <strong class="text-secondary">Single Company Entity (1 Unit Max)</strong>
+              {% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4 text-md-end">
+        {% if not quota.allow_multi_company %}
+        <a href="#plansComparison" class="btn btn-brand"><i class="bi bi-arrow-up-circle"></i> Upgrade for Multi-Company</a>
+        {% else %}
+        <span class="badge bg-primary-subtle text-primary p-2 fs-6"><i class="bi bi-check-circle"></i> Enterprise Multi-Entity Tier</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Resource Consumption Grid -->
+  <div class="row g-4 mb-4">
+    <div class="col-md-4">
+      <div class="ds-card p-4 border rounded bg-white shadow-sm">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-dark">Company Entities</span>
+          <span class="badge bg-light text-dark border">{{ current_companies_count }} / {{ quota.max_companies }}</span>
+        </div>
+        <div class="progress mb-2" style="height: 8px;">
+          <div class="progress-bar bg-primary" role="progressbar" style="width: {% widthratio current_companies_count quota.max_companies 100 %}%;"></div>
+        </div>
+        <span class="text-muted small">Active organizations under this tenant.</span>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="ds-card p-4 border rounded bg-white shadow-sm">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-dark">Operating Branches</span>
+          <span class="badge bg-light text-dark border">{{ current_branches_count }} Active</span>
+        </div>
+        <div class="progress mb-2" style="height: 8px;">
+          <div class="progress-bar bg-success" role="progressbar" style="width: 100%;"></div>
+        </div>
+        <span class="text-muted small">Physical stores and warehouse locations.</span>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="ds-card p-4 border rounded bg-white shadow-sm">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-dark">Assigned Team Users</span>
+          <span class="badge bg-light text-dark border">{{ current_users_count }} Members</span>
+        </div>
+        <div class="progress mb-2" style="height: 8px;">
+          <div class="progress-bar bg-info" role="progressbar" style="width: 100%;"></div>
+        </div>
+        <span class="text-muted small">Active staff accounts with portal access.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Available Plans Comparison -->
+  <div id="plansComparison" class="ds-card p-4 border rounded bg-white shadow-sm">
+    <h4 class="fw-bold mb-3"><i class="bi bi-layers text-primary"></i> Subscription Tiers & Feature Matrix</h4>
+    <div class="row g-4">
+      {% for p in plans %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card p-3 h-100 border {% if p.id == quota.subscription.plan_id %}border-primary shadow-sm bg-light-subtle{% endif %}">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0 text-dark">{{ p.name }}</h5>
+            {% if p.id == quota.subscription.plan_id %}
+            <span class="badge bg-primary">Current</span>
+            {% endif %}
+          </div>
+          <div class="fs-4 fw-bold text-primary mb-2">
+            ₹{{ p.price|floatformat:0 }} <small class="text-muted fs-6 fw-normal">/ billing cycle</small>
+          </div>
+          <p class="text-muted small mb-3">{{ p.description|default:"Comprehensive enterprise billing and accounting package." }}</p>
+          <ul class="list-unstyled small mb-4">
+            <li class="mb-2">
+              <i class="bi bi-check2 text-success"></i>
+              {% if "enterprise" in p.slug %}
+              <strong>Up to 10 Companies</strong> (Multi-Unit)
+              {% elif "growth" in p.slug %}
+              <strong>Up to 3 Companies</strong> (Multi-Unit)
+              {% else %}
+              <strong>1 Single Company</strong>
+              {% endif %}
+            </li>
+            <li class="mb-2"><i class="bi bi-check2 text-success"></i> Full ERP General Ledger</li>
+            <li class="mb-2"><i class="bi bi-check2 text-success"></i> Unlimited Invoices & Billing</li>
+            <li class="mb-2"><i class="bi bi-check2 text-success"></i> Multi-Location Inventory</li>
+          </ul>
+          <div class="mt-auto">
+            {% if p.id == quota.subscription.plan_id %}
+            <button class="btn btn-sm btn-outline-primary w-100" disabled>Active Plan</button>
+            {% else %}
+            <a href="{% url 'billing:choose_plan' %}" class="btn btn-sm btn-brand w-100">Select Plan</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+

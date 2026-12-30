@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Create Request for Quotation (RFQ) — Billentra{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-plus-circle text-primary me-2"></i>Create Request for Quotation (RFQ)</h3>
+      <div class="text-muted small">Invite multiple verified suppliers to submit commercial pricing bids</div>
+    </div>
+    <a href="{% url 'procurement:rfq_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back to List
+    </a>
+  </div>
+
+  <form method="post" id="rfqForm">
+    {% csrf_token %}
+    <div class="row g-4">
+
+      <!-- LEFT: General RFQ Details -->
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white py-3 border-bottom">
+            <h6 class="fw-bold mb-0 text-dark">RFQ Header & Terms</h6>
+          </div>
+          <div class="card-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold text-muted">RFQ Title / Subject *</label>
+                <input type="text" name="title" class="form-control form-control-sm" required placeholder="e.g. Q1 Raw Material Supply - Pipes & Fasteners">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted">Quotation Deadline</label>
+                <input type="date" name="deadline_date" class="form-control form-control-sm">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted">Target Delivery Warehouse</label>
+                <select name="warehouse_id" class="form-select form-select-sm">
+                  <option value="">Default Company Location</option>
+                  {% for w in warehouses %}
+                  <option value="{{ w.id }}">{{ w.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted">Terms of Quotation</label>
+                <input type="text" name="terms" class="form-control form-control-sm" placeholder="e.g. Net 30, Door delivery, F.O.R Site">
+              </div>
+            </div>
+            <div class="mb-0">
+              <label class="form-label small fw-semibold text-muted">Special Instructions / Remarks</label>
+              <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Additional instructions to prospective suppliers..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- ITEMS TABLE -->
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0 text-dark">Requested Products & Specifications</h6>
+            <button type="button" class="btn btn-xs btn-outline-primary" id="addItemRowBtn">
+              <i class="bi bi-plus me-1"></i>Add Item Line
+            </button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table align-middle mb-0" id="itemsTable">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width: 40%;">Product</th>
+                    <th style="width: 20%;">Target Qty</th>
+                    <th style="width: 20%;">Target Rate (₹)</th>
+                    <th style="width: 15%;">Specifications</th>
+                    <th style="width: 5%;"></th>
+                  </tr>
+                </thead>
+                <tbody id="itemsTableBody">
+                  <tr>
+                    <td>
+                      <select name="product_id[]" class="form-select form-select-sm" required>
+                        <option value="">Select Product...</option>
+                        {% for p in products %}
+                        <option value="{{ p.id }}">{{ p.name }} (SKU: {{ p.sku|default:"N/A" }})</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <input type="number" step="0.001" min="0.001" name="quantity[]" class="form-control form-control-sm" value="1.000" required>
+                    </td>
+                    <td>
+                      <input type="number" step="0.01" min="0" name="target_rate[]" class="form-control form-control-sm" placeholder="Optional">
+                    </td>
+                    <td>
+                      <input type="text" name="specifications[]" class="form-control form-control-sm" placeholder="Grade, size...">
+                    </td>
+                    <td>
+                      <button type="button" class="btn btn-xs btn-outline-danger remove-row-btn"><i class="bi bi-trash"></i></button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Select Invited Suppliers -->
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white py-3 border-bottom">
+            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-people text-primary me-2"></i>Invite Suppliers ({{ suppliers.count }})</h6>
+          </div>
+          <div class="card-body p-3" style="max-height: 400px; overflow-y: auto;">
+            {% for sup in suppliers %}
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="suppliers" value="{{ sup.id }}" id="sup_{{ sup.id }}">
+              <label class="form-check-label small" for="sup_{{ sup.id }}">
+                <strong>{{ sup.name }}</strong>
+                <span class="text-muted d-block font-monospace">SUP-{{ sup.id|stringformat:"06d" }}</span>
+              </label>
+            </div>
+            {% empty %}
+            <div class="text-muted small">No active suppliers found in account.</div>
+            {% endfor %}
+          </div>
+          <div class="card-footer bg-light p-3">
+            <button type="submit" class="btn btn-primary w-100">
+              <i class="bi bi-send me-1"></i>Issue & Save RFQ
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </form>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var addBtn = document.getElementById('addItemRowBtn');
+  var tbody = document.getElementById('itemsTableBody');
+
+  addBtn.addEventListener('click', function() {
+    var firstRow = tbody.querySelector('tr');
+    var clone = firstRow.cloneNode(true);
+    clone.querySelectorAll('input').forEach(function(i) {
+      if (i.name === 'quantity[]') i.value = '1.000';
+      else i.value = '';
+    });
+    clone.querySelector('select').selectedIndex = 0;
+    tbody.appendChild(clone);
+  });
+
+  tbody.addEventListener('click', function(e) {
+    if (e.target.closest('.remove-row-btn')) {
+      var rows = tbody.querySelectorAll('tr');
+      if (rows.length > 1) {
+        e.target.closest('tr').remove();
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

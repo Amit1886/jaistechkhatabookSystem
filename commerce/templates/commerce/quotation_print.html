@@ -1,0 +1,67 @@
+{% load i18n %}<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{% trans "QUOTATION" %} #{{ quotation.id }}</title>
+  {{ pdf_page_css|safe }}
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 12px; color: #0f172a; margin: 24px; }
+    .box { border: 1px solid #cbd5e1; padding: 18px; }
+    .hdr { border-bottom: 2px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #f1f5f9; }
+    .num { text-align: right; }
+  </style>
+</head>
+<body>
+<div class="box" data-resolved-template="{{ resolved_template.id|default:'' }}" data-layout-mode="{{ resolved_template.json_config.layout_mode|default:'split_header' }}">
+  <div class="hdr">
+    <h2 style="margin:0 0 4px 0;">{% trans "QUOTATION / COMMERCIAL PROPOSAL" %}</h2>
+    <div>{{ issuer.business_name|default:"Billentra ERP" }}</div>
+    <div style="margin-top:6px;">
+      <strong>{% trans "Quotation #" %}:</strong> {{ quotation.quotation_number|default:quotation.id }} |
+      <strong>{% trans "Date" %}:</strong> {{ quotation.date|date:"Y-m-d" }} |
+      <strong>{% trans "Status" %}:</strong> {{ quotation.status|default:"Draft" }}
+    </div>
+  </div>
+  <div><strong>{% trans "Customer" %}:</strong> {{ party.name|default:"-" }}</div>
+  <table>
+    <thead>
+      <tr>
+        <th>{% trans "Item" %}</th>
+        <th>{% trans "Description" %}</th>
+        <th>{% trans "Unit" %}</th>
+        <th class="num">{% trans "Qty" %}</th>
+        <th class="num">{% trans "Rate" %}</th>
+        <th class="num">{% trans "Discount" %}</th>
+        <th class="num">{% trans "Tax" %}</th>
+        <th class="num">{% trans "Total" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ item.product.name|default:item }}</td>
+        <td>{{ item.product.description|default:"-" }}</td>
+        <td>{{ item.product.unit|default:"-" }}</td>
+        <td class="num">{{ item.qty|default:"0" }}</td>
+        <td class="num">{{ item.rate|default:"0.00" }}</td>
+        <td class="num">{{ item.discount|default:"0.00" }}</td>
+        <td class="num">{{ item.tax|default:"0.00" }}%</td>
+        <td class="num">{{ item.total|default:"0.00" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" style="text-align:center;">{% trans "No line items" %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div style="text-align:right;margin-top:12px;">
+    <strong>{% trans "Quotation Total" %}:</strong> {{ quotation.total_amount|default:"0.00" }}
+  </div>
+  <div style="text-align:right;margin-top:18px;padding-top:8px;border-top:1px solid #cbd5e1;">
+    <strong>{% trans "Authorized Signatory" %}</strong>
+  </div>
+</div>
+</body>
+</html>

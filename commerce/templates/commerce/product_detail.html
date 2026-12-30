@@ -145,6 +145,21 @@
               <i class="bi bi-building me-1"></i>Warehouse Stock
             </button>
           </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="orders-tab" data-bs-toggle="tab" data-bs-target="#orders" type="button" role="tab">
+              <i class="bi bi-cart-check me-1"></i>Orders & Lines
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="movements-tab" data-bs-toggle="tab" data-bs-target="#movements" type="button" role="tab">
+              <i class="bi bi-arrow-left-right me-1"></i>Stock Movements & Invoices
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="gl-tab" data-bs-toggle="tab" data-bs-target="#gl" type="button" role="tab">
+              <i class="bi bi-diagram-3 me-1"></i>Valuation & GL
+            </button>
+          </li>
         </ul>
 
         <div class="tab-content" id="productTabContent">
@@ -254,6 +269,144 @@
                 <i class="bi bi-info-circle me-1"></i>All {{ product.stock|default:0 }} units are currently stored in your Primary Material Center.
               </div>
             {% endif %}
+          </div>
+
+          <!-- Tab 4: Orders & Order Lines -->
+          <div class="tab-pane fade" id="orders" role="tabpanel">
+            <h6 class="fw-bold text-secondary mb-3"><i class="bi bi-cart-check me-1"></i>Sales Order Lines</h6>
+            {% if order_items %}
+              <div class="table-responsive">
+                <table class="table ds-table mb-0">
+                  <thead>
+                    <tr>
+                      <th>Order ID</th>
+                      <th>Customer</th>
+                      <th class="text-end">Quantity</th>
+                      <th class="text-end">Unit Price</th>
+                      <th class="text-end">Line Total</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for item in order_items %}
+                      <tr>
+                        <td>
+                          <a href="{% url 'commerce:order_detail' item.order.id %}" class="fw-bold text-decoration-none">
+                            Order #{{ item.order.id }}
+                          </a>
+                        </td>
+                        <td>
+                          {% if item.order.party %}
+                            <a href="{% url 'khataapp:party_view' item.order.party.id %}" class="text-decoration-none">
+                              {{ item.order.party.name }}
+                            </a>
+                          {% else %}
+                            <span class="text-muted">Direct</span>
+                          {% endif %}
+                        </td>
+                        <td class="text-end fw-semibold">{{ item.qty }}</td>
+                        <td class="text-end">₹{{ item.price }}</td>
+                        <td class="text-end fw-bold">₹{{ item.line_total }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ item.order.status|title }}</span></td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="alert alert-light border small text-muted">
+                <i class="bi bi-info-circle me-1"></i>No recent sales order lines recorded for this product.
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Tab 5: Stock Movements & Invoices -->
+          <div class="tab-pane fade" id="movements" role="tabpanel">
+            <h6 class="fw-bold text-secondary mb-3"><i class="bi bi-arrow-left-right me-1"></i>Stock Ledger Movements</h6>
+            {% if stock_movements %}
+              <div class="table-responsive mb-4">
+                <table class="table ds-table mb-0">
+                  <thead>
+                    <tr>
+                      <th>Movement ID</th>
+                      <th>Type</th>
+                      <th class="text-end">Qty</th>
+                      <th>Ref Document</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for sm in stock_movements %}
+                      <tr>
+                        <td class="fw-bold">STK-{{ sm.id }}</td>
+                        <td>
+                          <span class="badge {% if sm.movement == 'out' %}bg-warning-subtle text-warning border border-warning-subtle{% else %}bg-success-subtle text-success border border-success-subtle{% endif %}">
+                            {{ sm.movement|upper }}
+                          </span>
+                        </td>
+                        <td class="text-end fw-bold">
+                          {% if sm.movement == 'out' %}{{ sm.quantity_out }}{% else %}{{ sm.quantity_in }}{% endif %}
+                        </td>
+                        <td>
+                          {% if sm.reference_type == 'commerce.Invoice' %}
+                            <a href="{% url 'commerce:invoice_view' sm.reference_id %}" class="text-decoration-none">
+                              Invoice #{{ sm.reference_id }}
+                            </a>
+                          {% else %}
+                            {{ sm.reference_type }} #{{ sm.reference_id }}
+                          {% endif %}
+                        </td>
+                        <td class="text-muted small">{{ sm.date|date:"d M Y" }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="alert alert-light border small text-muted">
+                <i class="bi bi-info-circle me-1"></i>No stock movements found for this product.
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Tab 6: Inventory Valuation & GL Account -->
+          <div class="tab-pane fade" id="gl" role="tabpanel">
+            <h6 class="fw-bold text-secondary mb-3"><i class="bi bi-diagram-3 me-1"></i>Accounting & Valuation Linkage</h6>
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <div class="p-3 rounded bg-light border">
+                  <div class="text-muted small">Total Stock Valuation</div>
+                  <div class="fw-bold text-dark fs-5">₹{{ inventory_valuation|floatformat:2 }}</div>
+                  <div class="small text-muted">{{ product.stock|default:0 }} {{ product.unit|default:"pcs" }} @ ₹{{ product.price }}</div>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="p-3 rounded bg-light border">
+                  <div class="text-muted small">Inventory Asset GL Account</div>
+                  {% if inventory_gl %}
+                    <div class="fw-bold text-dark fs-5">
+                      <a href="/reports/erp/ledger-statement/?account_id={{ inventory_gl.id }}" class="text-decoration-none">
+                        {{ inventory_gl.code }} — {{ inventory_gl.name }}
+                      </a>
+                    </div>
+                    <div class="small text-muted">Mapped Balance Sheet Current Asset</div>
+                  {% else %}
+                    <div class="fw-bold text-muted fs-6">CLASSIFICATION MISSING</div>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="p-3 rounded bg-light border d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-bold text-dark">Trial Balance Verification</div>
+                    <div class="small text-muted">Review full period stock asset posting in general ledger trial balance.</div>
+                  </div>
+                  <a href="{% url 'reports:erp_trial_balance' %}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-file-earmark-bar-graph me-1"></i>View Trial Balance
+                  </a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

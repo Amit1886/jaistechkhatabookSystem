@@ -1,0 +1,243 @@
+{% extends "content_studio/base.html" %}
+{% load static %}
+
+{% block header_title %}Marketing Intelligence Engine{% endblock %}
+
+{% block studio_content %}
+<div class="container-fluid py-3 px-0">
+    <!-- Header & Date Filter Bar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+            <h2 class="h4 mb-1 fw-bold text-dark">
+                <i class="bi bi-graph-up-arrow text-primary me-2"></i>Marketing Intelligence & Analytics
+            </h2>
+            <p class="text-muted small mb-0">
+                Data-driven campaign metrics, lead conversion attribution & evidence-backed AI recommendations.
+                {% if company %}
+                    <span class="badge bg-secondary ms-1">Tenant: {{ company.company_name }}</span>
+                {% else %}
+                    <span class="badge bg-warning text-dark ms-1">All Tenants / Unscoped</span>
+                {% endif %}
+            </p>
+        </div>
+        <form method="GET" class="d-flex flex-wrap align-items-center gap-2 mt-2 mt-md-0">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-calendar-event"></i></span>
+                <input type="date" name="date_from" value="{{ date_from }}" class="form-control" title="Start Date">
+                <span class="input-group-text">to</span>
+                <input type="date" name="date_to" value="{{ date_to }}" class="form-control" title="End Date">
+            </div>
+            {% if available_channels %}
+            <select name="channel" class="form-select form-select-sm" style="width: auto;">
+                <option value="">All Channels</option>
+                {% for ch in available_channels %}
+                    <option value="{{ ch }}" {% if channel_filter == ch %}selected{% endif %}>{{ ch|title }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <button type="submit" class="btn btn-sm btn-primary">
+                <i class="bi bi-funnel"></i> Filter
+            </button>
+            <a href="{% url 'content_studio:intelligence_dashboard' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+        </form>
+    </div>
+
+    <!-- Phase 21: Provider Connection Status -->
+    {% if integration_status %}
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="h6 fw-bold mb-0">
+                <i class="bi bi-plug text-secondary me-1"></i> Ad Provider Connections
+                <span class="text-muted fw-normal small ms-1">(Phase 21 — Live Sync)</span>
+            </h5>
+        </div>
+        <div class="row g-2">
+            {% for conn in integration_status %}
+            <div class="col-auto">
+                <div class="card border-0 shadow-sm" style="min-width:200px;">
+                    <div class="card-body p-2">
+                        <div class="d-flex align-items-center gap-2">
+                            {% if conn.status == 'connected' %}
+                                <span class="badge bg-success">Connected</span>
+                            {% elif conn.status == 'token_expired' %}
+                                <span class="badge bg-warning text-dark">Token Expired</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ conn.status|title }}</span>
+                            {% endif %}
+                            <strong class="small">{{ conn.platform|upper }}</strong>
+                        </div>
+                        {% if conn.last_synced_at %}
+                        <div class="text-muted" style="font-size:0.72rem;">
+                            Last sync: {{ conn.last_synced_at|date:"d M Y H:i" }}
+                        </div>
+                        {% endif %}
+                        {% if conn.last_error %}
+                        <div class="text-danger" style="font-size:0.70rem;" title="{{ conn.last_error }}">
+                            <i class="bi bi-exclamation-circle"></i> {{ conn.last_error|truncatechars:60 }}
+                        </div>
+                        {% endif %}
+                        {% if conn.ad_account_id %}
+                        <div class="text-muted" style="font-size:0.70rem;">Acct: act_{{ conn.ad_account_id }}</div>
+                        {% endif %}
+                        {% if conn.customer_id %}
+                        <div class="text-muted" style="font-size:0.70rem;">CID: {{ conn.customer_id }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Recommendations Section -->
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="h6 fw-bold mb-0">
+                <i class="bi bi-lightbulb text-warning me-1"></i> AI & Evidence Recommendations
+                <span class="badge bg-success ms-1">{{ rec_counts.success }} Scale</span>
+                <span class="badge bg-warning text-dark ms-1">{{ rec_counts.warning }} Alerts</span>
+                <span class="badge bg-info text-dark ms-1">{{ rec_counts.info }} Quality</span>
+            </h5>
+            <span class="text-muted small">Based on real CRM & Campaign data</span>
+        </div>
+        {% if recommendations %}
+            <div class="row g-3">
+                {% for rec in recommendations %}
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card h-100 border-{% if rec.severity == 'success' %}success{% elif rec.severity == 'warning' %}warning{% else %}info{% endif %} shadow-sm">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="badge bg-{% if rec.severity == 'success' %}success{% elif rec.severity == 'warning' %}warning text-dark{% else %}info text-dark{% endif %}">
+                                        {{ rec.badge }}
+                                    </span>
+                                    <small class="text-muted">{{ rec.category }}</small>
+                                </div>
+                                <h6 class="card-title fw-bold mb-2">{{ rec.title }}</h6>
+                                <p class="card-text small text-secondary mb-3">{{ rec.explanation }}</p>
+                                <div class="bg-light p-2 rounded small text-muted border">
+                                    <strong>Evidence:</strong> {{ rec.supporting_evidence }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="alert alert-secondary py-2 small mb-0">
+                No active recommendations found. Ensure campaign spend and lead tracking are configured.
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Campaign Performance Table -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+            <h5 class="h6 fw-bold mb-0">
+                <i class="bi bi-table text-primary me-1"></i> Campaign Performance Breakdown
+            </h5>
+            <small class="text-muted">Conversion rates separate lead vs visit metrics according to standard definitions.</small>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Campaign</th>
+                        <th>Channel</th>
+                        <th>Attributed Leads</th>
+                        <th>Unique Converted</th>
+                        <th>Lead Conv. Rate</th>
+                        <th>Visit Conv. Rate</th>
+                        <th>Ad Spend</th>
+                        <th>Attributed Rev.</th>
+                        <th>ROI</th>
+                    </tr>
+                </thead>
+                <tbody class="small">
+                    {% if campaign_perf %}
+                        {% for c in campaign_perf %}
+                            <tr>
+                                <td class="fw-bold">{{ c.campaign_name }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ c.channel|title }}</span></td>
+                                <td>{{ c.total_leads }}</td>
+                                <td>{{ c.unique_converted_leads }}</td>
+                                <td>
+                                    <span class="badge bg-primary">{{ c.lead_conv_rate_label }}</span>
+                                </td>
+                                <td>
+                                    <span class="text-muted">{{ c.visit_conv_rate_label }}</span>
+                                </td>
+                                <td>{{ c.cost_label }}</td>
+                                <td>
+                                    {{ c.revenue_label }}
+                                    {% if c.missing_revenue_rows > 0 %}
+                                        <i class="bi bi-exclamation-circle text-warning" title="{{ c.missing_revenue_rows }} conversions lack revenue"></i>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if c.roi is not None %}
+                                        {% if c.roi >= 0 %}
+                                            <span class="badge bg-success">{{ c.roi_label }}</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">{{ c.roi_label }}</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="badge bg-secondary text-wrap" style="max-width: 140px;">{{ c.roi_label }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">
+                                No campaigns found for the selected date range and filter criteria.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Source Attribution Breakdown -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+            <h5 class="h6 fw-bold mb-0">
+                <i class="bi bi-pie-chart text-info me-1"></i> Multi-Channel Lead & Revenue Attribution
+            </h5>
+            <small class="text-muted">Unique converted leads and attributed revenue grouped by incoming lead source / UTM.</small>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Source Channel</th>
+                        <th>Total Leads</th>
+                        <th>Unique Converted Leads</th>
+                        <th>Attributed Revenue</th>
+                    </tr>
+                </thead>
+                <tbody class="small">
+                    {% if source_attribution %}
+                        {% for s in source_attribution %}
+                            <tr>
+                                <td class="fw-bold">{{ s.source }}</td>
+                                <td>{{ s.leads }}</td>
+                                <td>{{ s.unique_converted_leads }}</td>
+                                <td class="text-success fw-bold">{{ s.revenue_label }}</td>
+                            </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">
+                                No attribution records available for this tenant scope.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

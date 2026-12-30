@@ -2,6 +2,7 @@
 {% block title %}Day Book{% endblock %}
 
 {% block content %}
+{% include "reports/includes/experience_mode_report_bar.html" with report_name="Day Book" beginner_text="Chronological list of all daily debit and credit transactions." %}
 <div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
   <div class="ds-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -15,23 +16,43 @@
         <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#dayBookTable" data-export-name="day_book_{{ date|date:'Ymd' }}">
           <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
         <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#dayBookTable">
-          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+          <i class="bi bi-file-earmark-pdf me-1"></i>Print</button>
       </div>
     </div>
 
     <div class="ds-card-body p-0">
-      <div class="ds-metric-grid">
-        <div class="ds-metric-card">
-          <div class="label">Total Transactions</div>
-          <div class="value">{{ transactions|length }}</div>
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Transactions</span>
+            <i class="bi bi-list-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ transactions|length }}</div>
+          <div class="ds-kpi-description">Daily Activity Count</div>
         </div>
-        <div class="ds-metric-card">
-          <div class="label">Day Credit (Receipts)</div>
-          <div class="value text-success">&#8377;{{ credit_total|floatformat:2 }}</div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Day Credit (Receipts)</span>
+            <i class="bi bi-arrow-down-left-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ credit_total|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Daily Cash/Bank Inflow</div>
         </div>
-        <div class="ds-metric-card">
-          <div class="label">Day Debit (Payments)</div>
-          <div class="value text-danger">&#8377;{{ debit_total|floatformat:2 }}</div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Day Debit (Payments)</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ debit_total|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Daily Outflow & Dispatches</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Net Daily Flow</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ credit_total|default:0|add:debit_total|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Gross Daily Volume</div>
         </div>
       </div>
 
@@ -111,19 +132,19 @@
               </td>
               <td>{{ t.notes|default:"-" }}</td>
               <td class="text-end">
-                <div class="dropdown">
-                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical me-1"></i>Actions</button>
-                  <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' t.id %}"><i class="bi bi-eye me-1"></i>View</a></li>
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' t.id %}"><i class="bi bi-pencil me-1"></i>Edit</a></li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li>
-                      <form method="post" action="{% url 'khataapp:transaction_delete' t.id %}" onsubmit="return confirm('Delete this transaction?')" style="margin:0;">
-                        {% csrf_token %}
-                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
-                      </form>
-                    </li>
-                  </ul>
+                <div class="action-icon-group">
+                  <a href="{% url 'khataapp:transaction_view' t.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Transaction" aria-label="View Transaction">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{% url 'khataapp:transaction_edit' t.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="Edit Transaction" aria-label="Edit Transaction">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <form method="post" action="{% url 'khataapp:transaction_delete' t.id %}" onsubmit="return confirm('Delete this transaction?')" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="Delete Transaction" aria-label="Delete Transaction">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
                 </div>
               </td>
             </tr>

@@ -73,6 +73,55 @@ class VendorProductListing(models.Model):
             return Decimal(str(self.price_override))
         return Decimal(str(getattr(self.product, "b2c_price", "0") or "0"))
 
+    @property
+    def commerce_product(self):
+        """
+        Resolve authoritative master commerce.Product scoped to vendor owner.
+        """
+        from commerce.models import Product as CommerceProduct
+        return CommerceProduct.objects.filter(
+            owner_id=self.vendor.owner_id,
+            sku=self.product.sku
+        ).first()
+
+    @property
+    def available_stock(self) -> int:
+        """
+        Authoritative available stock from primary warehouse inventory or fallback to master commerce product.
+        """
+        try:
+            if self.vendor.primary_warehouse_id:
+                from products.models import WarehouseInventory
+                inv = WarehouseInventory.objects.filter(
+                    warehouse_id=self.vendor.primary_warehouse_id,
+                    product_id=self.product_id
+                ).first()
+                if inv is not None:
+                    return int(inv.sellable_qty)
+        except Exception:
+            pass
+        cp = self.commerce_product
+        if cp:
+            return int(getattr(cp, "stock", 0) or 0)
+        return int(getattr(self.product, "stock", 0) or 0)
+
+    @property
+    def primary_image_url(self) -> str:
+        """
+        Unified primary image URL:
+        Checks catalog product primary_image_url, then falls back to authoritative commerce.Product image.
+        """
+        img = self.product.primary_image_url
+        if img and img != "/static/images/placeholder.png":
+            return img
+        cp = self.commerce_product
+        if cp and getattr(cp, "image", None):
+            try:
+                return cp.image.url
+            except Exception:
+                pass
+        return "/static/images/placeholder.png"
+
     def __str__(self):
         return f"{self.vendor_id}:{self.product_id}"
 

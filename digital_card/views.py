@@ -1,5 +1,8 @@
 ﻿import json
 import logging
+import hmac
+import hashlib
+from types import SimpleNamespace
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
@@ -52,6 +55,25 @@ from .entitlements import (
 
 
 logger = logging.getLogger(__name__)
+
+
+def _owner_card_gateway(owner):
+    """Resolve only the card owner's channel-enabled Razorpay configuration."""
+    try:
+        from vendors.models import VendorPaymentGatewayConfig
+        from storefront.store_views import gateway_enabled_for
+        gateway = VendorPaymentGatewayConfig.objects.filter(vendor__owner=owner, provider="razorpay", is_active=True).first()
+        return gateway if gateway_enabled_for(gateway, "digital_cards") else None
+    except Exception:
+        return None
+
+
+def _card_gateway_signature_valid(gateway, order_id, payment_id, signature):
+    secret = str(((gateway.config if gateway else {}) or {}).get("key_secret") or "")
+    if not all((secret, order_id, payment_id, signature)):
+        return False
+    expected = hmac.new(secret.encode(), f"{order_id}|{payment_id}".encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
 
 
 # -------------------------------------------------------------
@@ -723,18 +745,21 @@ class PhysicalCardOrderView(LoginRequiredMixin, View):
                 invoice_number = invoice.invoice_number or str(invoice.id)
 
             razorpay_ctx = None
-            gateway = PaymentGateway.objects.filter(provider="razorpay", active=True).first()
+            gateway = _owner_card_gateway(request.user)
             if gateway:
-                from billing.views import _razorpay_create_order
-                ok, payload = _razorpay_create_order(gateway, invoice)
-                if ok:
-                    invoice.payment_reference = payload["order_id"]
+                from storefront.services.payments.razorpay import initiate_razorpay_payment
+                result = initiate_razorpay_payment(
+                    order=SimpleNamespace(id=order.id, order_number=order.order_number, total_amount=amount), config=gateway.config or {}
+                )
+                payload = result.get("razorpay_order") or {}
+                if result.get("ok") and payload.get("id"):
+                    invoice.payment_reference = payload["id"]
                     invoice.save(update_fields=["payment_reference"])
                     razorpay_ctx = {
-                        "key_id": (gateway.api_key or "").strip(),
-                        "order_id": payload["order_id"],
+                        "key_id": result.get("key_id"),
+                        "order_id": payload["id"],
                         "amount": payload["amount"],
-                        "currency": "INR",
+                        "currency": payload.get("currency") or "INR",
                     }
 
             if is_ajax:
@@ -817,13 +842,12 @@ class CardOrderPaymentVerifyView(LoginRequiredMixin, View):
             return JsonResponse({"ok": False, "error": "Order not found."}, status=404)
 
         # Verify Razorpay signature
-        from billing.models import PaymentGateway, BillingInvoice
-        gateway = PaymentGateway.objects.filter(provider="razorpay", active=True).first()
+        from billing.models import BillingInvoice
+        gateway = _owner_card_gateway(request.user)
         if not gateway:
             return JsonResponse({"ok": False, "error": "Razorpay gateway not configured."}, status=400)
 
-        from billing.views import _razorpay_verify_signature
-        if not _razorpay_verify_signature(gateway, order_id, payment_id, signature):
+        if not _card_gateway_signature_valid(gateway, order_id, payment_id, signature):
             order.payment_status = PhysicalCardOrder.PaymentStatus.FAILED
             order.save(update_fields=["payment_status", "updated_at"])
             return JsonResponse({"ok": False, "error": "Payment verification failed."}, status=400)

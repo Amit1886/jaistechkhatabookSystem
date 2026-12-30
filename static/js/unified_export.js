@@ -1,6 +1,10 @@
 (function () {
   function csvEscape(value) {
-    const text = String(value ?? "");
+    let text = String(value ?? "");
+    // Prevent formula injection in spreadsheet applications (=, +, -, @)
+    if (/^[=+\-@]/.test(text)) {
+      text = "'" + text;
+    }
     if (text.includes('"') || text.includes(",") || text.includes("\n")) {
       return '"' + text.replaceAll('"', '""') + '"';
     }

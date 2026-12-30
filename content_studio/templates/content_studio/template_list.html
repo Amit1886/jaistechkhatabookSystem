@@ -1,35 +1,641 @@
 {% extends "content_studio/base.html" %}
-{% block title %}Template gallery{% endblock %}
-{% block header_title %}Template gallery{% endblock %}
+{% load static %}
+{% block title %}Discover Templates · JaisTech AI Marketing Studio{% endblock %}
+{% block header_title %}Template Gallery{% endblock %}
+
 {% block studio_content %}
-<div class="container-fluid py-4 studio-gallery">
-  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
-    <div><h2 class="h3 mb-1">Start with an editable template</h2><p class="text-muted mb-0">Original, structured designs for your business—not flattened copies.</p></div>
-    {% if perms.content_studio.add_designtemplate %}<a href="{% url 'content_studio:template_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Create template</a>{% endif %}
+<div class="gallery-wrapper py-4 px-3 px-xl-5">
+
+  <!-- ================= TOP HEADER (PosterMyWall Style) ================= -->
+  <div class="gallery-header mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 pb-3 border-bottom">
+      <div>
+        <h1 class="h2 fw-bold text-dark mb-1">Discover Templates</h1>
+        <p class="text-secondary mb-0">Choose a design, customize it, and create your own.</p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'content_studio:themes' %}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-pill d-none d-sm-inline-flex align-items-center gap-1">
+          <i class="bi bi-aspect-ratio"></i> Browse by Size
+        </a>
+        <a href="{% url 'content_studio:themes' %}" class="btn btn-outline-primary fw-semibold px-3 py-2 rounded-pill d-inline-flex align-items-center gap-1">
+          <i class="bi bi-plus-lg"></i> Blank Design
+        </a>
+        {% if perms.content_studio.add_designtemplate %}
+        <a href="{% url 'content_studio:template_create' %}" class="btn btn-primary fw-semibold px-3 py-2 rounded-pill d-inline-flex align-items-center gap-1">
+          <i class="bi bi-cloud-arrow-up"></i> Upload Template
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Media Tabs & Functional Search Bar -->
+    {% if service_pills %}
+    <div class="d-flex flex-wrap gap-1 mb-3" id="erpServicePills">
+      <a href="?type={{ media_type }}{% if q %}&q={{ q }}{% endif %}" class="btn btn-sm {% if not service_filter %}btn-dark{% else %}btn-outline-secondary{% endif %}">All</a>
+      {% for slug, label in service_pills %}
+      <a href="?type={{ media_type }}&service={{ slug }}{% if q %}&q={{ q }}{% endif %}" class="btn btn-sm {% if service_filter == slug %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mt-3">
+      <!-- MediaType Tabs -->
+      <ul class="nav nav-pills gallery-type-tabs gap-2 p-1 bg-light rounded-pill border">
+        <li class="nav-item">
+          <a class="nav-link rounded-pill px-4 py-2 fw-semibold {% if media_type != 'videos' %}active bg-primary text-white shadow-sm{% else %}text-secondary{% endif %}"
+             href="?type=designs{% if category_slug != 'all' %}&cat={{ category_slug }}{% endif %}{% if q %}&q={{ q }}{% endif %}">
+            <i class="bi bi-palette me-1"></i> Designs
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link rounded-pill px-4 py-2 fw-semibold {% if media_type == 'videos' %}active bg-primary text-white shadow-sm{% else %}text-secondary{% endif %}"
+             href="?type=videos{% if category_slug != 'all' %}&cat={{ category_slug }}{% endif %}{% if q %}&q={{ q }}{% endif %}">
+            <i class="bi bi-camera-video me-1"></i> Videos and Reels
+          </a>
+        </li>
+      </ul>
+
+      <!-- Search & Size Filter Toolbar -->
+      <form method="get" class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 justify-content-lg-end" style="max-width: 700px;">
+        <input type="hidden" name="type" value="{{ media_type }}">
+        {% if category_slug != 'all' %}<input type="hidden" name="cat" value="{{ category_slug }}">{% endif %}
+        {% if service_filter %}<input type="hidden" name="service" value="{{ service_filter }}">{% endif %}
+
+        <!-- Size Dropdown -->
+        <div class="dropdown">
+          <button class="btn btn-outline-secondary dropdown-toggle rounded-pill px-3 py-2 d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-aspect-ratio"></i>
+            <span>
+              {% if size_filter == 'all' %}
+                Browse by Size
+              {% else %}
+                {% for opt in size_options %}
+                  {% if opt.0 == size_filter %}{{ opt.1 }}{% endif %}
+                {% endfor %}
+              {% endif %}
+            </span>
+          </button>
+          <ul class="dropdown-menu shadow border-0 rounded-4 p-2">
+            {% for opt in size_options %}
+            <li>
+              <a class="dropdown-item rounded-3 py-2 small {% if opt.0 == size_filter %}active bg-primary text-white{% endif %}"
+                 href="?type={{ media_type }}{% if category_slug != 'all' %}&cat={{ category_slug }}{% endif %}&size={{ opt.0 }}{% if q %}&q={{ q }}{% endif %}">
+                {{ opt.1 }}
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        <!-- Search Input -->
+        <div class="input-group search-pill-box flex-grow-1" style="min-width: 240px;">
+          <span class="input-group-text bg-white border-end-0 rounded-start-pill ps-3 text-muted"><i class="bi bi-search"></i></span>
+          <input type="search" name="q" value="{{ q }}" class="form-control border-start-0 rounded-end-pill py-2" placeholder="Search templates, styles, topics..." aria-label="Search">
+          {% if q %}
+          <a href="?type={{ media_type }}{% if category_slug != 'all' %}&cat={{ category_slug }}{% endif %}" class="btn btn-link text-muted position-absolute end-0 top-50 translate-middle-y me-2 text-decoration-none z-3"><i class="bi bi-x-circle-fill"></i></a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
   </div>
-  <form method="get" class="card border-0 shadow-sm mb-4" aria-label="Template filters">
-    <div class="card-body"><div class="row g-2 align-items-end">
-      <div class="col-lg-4"><label class="form-label small fw-semibold">Search</label><input type="search" name="q" class="form-control" placeholder="Search designs, categories, tags" value="{{ filters.q }}"></div>
-      <div class="col-sm-6 col-lg-2"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select"><option value="">All categories</option>{% for value in categories %}<option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-      <div class="col-sm-6 col-lg-2"><label class="form-label small fw-semibold">Format</label><select name="orientation" class="form-select"><option value="">Any orientation</option><option value="square" {% if filters.orientation == 'square' %}selected{% endif %}>Square</option><option value="portrait" {% if filters.orientation == 'portrait' %}selected{% endif %}>Portrait</option><option value="landscape" {% if filters.orientation == 'landscape' %}selected{% endif %}>Landscape</option></select></div>
-      <div class="col-sm-6 col-lg-2"><label class="form-label small fw-semibold">Access</label><select name="tier" class="form-select"><option value="">Free + premium</option><option value="free" {% if filters.tier == 'free' %}selected{% endif %}>Free</option><option value="premium" {% if filters.tier == 'premium' %}selected{% endif %}>Premium</option></select></div>
-      <div class="col-sm-6 col-lg-2 d-flex gap-2"><button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button><a class="btn btn-light" href="{% url 'content_studio:template_list' %}" aria-label="Clear filters"><i class="bi bi-arrow-counterclockwise"></i></a></div>
-    </div><details class="mt-3"><summary class="small text-primary fw-semibold">More filters</summary><div class="row g-2 mt-1"><div class="col-md-3"><input class="form-control" name="subcategory" value="{{ filters.subcategory }}" placeholder="Subcategory"></div><div class="col-md-3"><input class="form-control" name="tag" value="{{ filters.tag }}" placeholder="Tag"></div><div class="col-md-3"><select name="industry" class="form-select"><option value="">Any industry</option>{% for value in industries %}<option value="{{ value }}" {% if filters.industry == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div><div class="col-md-3"><select name="language" class="form-select"><option value="">Any language</option>{% for value in languages %}<option value="{{ value }}" {% if filters.language == value %}selected{% endif %}>{{ value|upper }}</option>{% endfor %}</select></div></div></details></div>
-  </form>
-  <div class="d-flex flex-wrap gap-2 mb-4" aria-label="Template collections">
-    <a class="btn btn-sm {% if filters.scope == 'recent' %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?scope=recent">Recent</a>
-    <a class="btn btn-sm {% if filters.scope == 'popular' %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?scope=popular">Popular</a>
-    <a class="btn btn-sm {% if filters.scope == 'recommended' %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?scope=recommended">Recommended</a>
-    <a class="btn btn-sm {% if filters.scope == 'favorites' %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?scope=favorites"><i class="bi bi-heart me-1"></i>Favorites</a>
-    <a class="btn btn-sm {% if filters.scope == 'mine' %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?scope=mine">My templates</a>
+
+  <!-- ================= MAIN GALLERY LAYOUT (SIDEBAR + CARDS) ================= -->
+  <div class="row g-4">
+
+    <!-- Left Functional Sidebar -->
+    <aside class="col-lg-3 col-xl-2 gallery-sidebar">
+      <div class="card border-0 shadow-sm rounded-4 sticky-top p-2" style="top: 80px; z-index: 10;">
+        <div class="p-2 pb-1 border-bottom mb-2">
+          <span class="text-uppercase fw-bold text-muted small" style="font-size: 11px; letter-spacing: 0.5px;">Categories</span>
+        </div>
+        <div class="nav flex-column nav-pills gallery-category-nav" role="tablist">
+          <div id="erpGalleryNav" class="w-100 mb-2 p-2 border rounded bg-light">
+            <div class="d-flex flex-wrap gap-1 mb-2" aria-label="ERP Departments">
+              <a href="?type={{ media_type }}&dept=all&variant={{ variant_filter }}" class="btn btn-sm {% if dept_filter == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">All Departments</a>
+              {% for dept in erp_departments %}
+              <a href="?type={{ media_type }}&dept={{ dept.key }}&variant={{ variant_filter }}" class="btn btn-sm {% if dept_filter == dept.key %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ dept.label }}</a>
+              {% endfor %}
+            </div>
+            <div class="d-flex flex-wrap gap-1 mb-2" aria-label="ERP Categories">
+              {% for cat in erp_categories %}
+              <a href="?type={{ media_type }}&dept={{ dept_filter }}&cat={{ cat.key }}&variant={{ variant_filter }}" class="btn btn-sm py-0 px-2 {% if category_slug == cat.key %}btn-dark{% else %}btn-outline-dark{% endif %}" style="font-size:11px;">{{ cat.label }}</a>
+              {% endfor %}
+            </div>
+            <div class="d-flex flex-wrap gap-1" aria-label="ERP Variants">
+              <a href="?type={{ media_type }}&dept={{ dept_filter }}&cat={{ category_slug }}&variant=all" class="badge text-decoration-none {% if variant_filter == 'all' %}bg-primary{% else %}bg-secondary{% endif %}">All Variants</a>
+              {% for v in erp_variants %}
+              <a href="?type={{ media_type }}&dept={{ dept_filter }}&cat={{ category_slug }}&variant={{ v.key }}" class="badge text-decoration-none {% if variant_filter == v.key %}bg-primary{% else %}bg-secondary{% endif %}">{{ v.label }}</a>
+              {% endfor %}
+            </div>
+          </div>
+          {% for slug, name, icon in gallery_categories %}
+            {% if slug == "blank" %}
+              <div class="my-2 border-top"></div>
+              <a href="{% url 'content_studio:themes' %}" class="nav-link rounded-3 py-2 px-3 fw-semibold text-primary d-flex align-items-center gap-2">
+                <i class="bi {{ icon }}"></i>
+                <span>{{ name }}</span>
+              </a>
+            {% elif slug == "my-designs" %}
+              <a href="{% url 'content_studio:design_list' %}" class="nav-link rounded-3 py-2 px-3 fw-semibold text-dark d-flex align-items-center gap-2">
+                <i class="bi {{ icon }}"></i>
+                <span>{{ name }}</span>
+              </a>
+            {% else %}
+              <a class="nav-link rounded-3 py-2 px-3 d-flex align-items-center justify-content-between {% if category_slug == slug %}active bg-primary text-white shadow-sm{% else %}text-secondary{% endif %}"
+                 href="?type={{ media_type }}&cat={{ slug }}{% if size_filter != 'all' %}&size={{ size_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}">
+                <span class="d-flex align-items-center gap-2 text-truncate">
+                  <i class="bi {{ icon }}"></i>
+                  <span class="text-truncate">{{ name }}</span>
+                </span>
+                {% if slug == "recommended" %}
+                  <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">Hot</span>
+                {% endif %}
+              </a>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Template Cards Grid -->
+    <main class="col-lg-9 col-xl-10 gallery-content">
+      
+      {% if page_obj.object_list %}
+        <!-- Responsive Masonry / Flex Card Grid -->
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-4" id="templateGrid">
+          {% for item in page_obj %}
+            <div class="col">
+              <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden gallery-card position-relative">
+                
+                <!-- Card Thumbnail Canvas -->
+                <div class="gallery-card-thumb position-relative bg-light overflow-hidden" 
+                     style="aspect-ratio: {% if item.aspect_ratio == '16:9' %}16/9{% elif item.aspect_ratio == '9:16' or item.orientation == 'portrait' %}4/5{% elif item.orientation == 'landscape' %}16/9{% else %}1/1{% endif %};">
+                  
+                  {% if media_type == 'videos' %}
+                    {% if item.thumbnail_url %}
+                      <img src="{{ item.thumbnail_url }}" alt="{{ item.name }}" class="w-100 h-100 object-fit-cover" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\'w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-dark text-white p-3 text-center\'><i class=\'bi bi-play-circle display-4 text-warning mb-2\'></i><span class=\'small fw-semibold\'>{{ item.name|escapejs }}</span></div>';">
+                    {% else %}
+                      <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-dark text-white p-3 text-center">
+                        <i class="bi bi-play-circle display-4 text-warning mb-2"></i>
+                        <span class="small fw-semibold">{{ item.name }}</span>
+                      </div>
+                    {% endif %}
+                  {% else %}
+                    {% if item.thumbnail %}
+                      <img src="{{ item.thumbnail.url }}" alt="{{ item.title }}" class="w-100 h-100 object-fit-cover" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\'w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-light text-secondary p-3 text-center\'><i class=\'bi bi-image display-5 text-primary mb-2\'></i><span class=\'small fw-semibold\'>{{ item.title|escapejs }}</span></div>';">
+                    {% elif item.preview_image %}
+                      <img src="{{ item.preview_image.url }}" alt="{{ item.title }}" class="w-100 h-100 object-fit-cover" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\'w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-light text-secondary p-3 text-center\'><i class=\'bi bi-image display-5 text-primary mb-2\'></i><span class=\'small fw-semibold\'>{{ item.title|escapejs }}</span></div>';">
+                    {% else %}
+                      <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-light text-secondary p-3 text-center">
+                        <i class="bi bi-layout-text-window display-5 text-primary mb-2"></i>
+                        <span class="small fw-semibold">{{ item.title }}</span>
+                      </div>
+                    {% endif %}
+                  {% endif %}
+
+                  <!-- Hover Overlay Controls -->
+                  <div class="gallery-card-hover position-absolute inset-0 d-flex flex-column justify-content-between p-3">
+                    
+                    <!-- Top Bar in Hover -->
+                    <div class="d-flex justify-content-between align-items-start">
+                      <button type="button" class="btn btn-sm btn-light shadow-sm preview-tpl-btn" data-template-id="{{ item.id }}" data-preview-title="{{ item.title|escapejs }}" title="Full-size preview"><i class="bi bi-eye"></i> Preview</button>
+                      {% if item.config %}
+                        {% with id_str=item.id|stringformat:"s" %}
+                        {% with cfg_id="tpl-config-"|add:id_str %}
+                          {{ item.config|json_script:cfg_id }}
+                        {% endwith %}
+                        {% endwith %}
+                      {% endif %}
+                      {% if media_type == 'videos' %}
+                        <span class="badge bg-dark bg-opacity-75 text-white rounded-pill px-2 py-1 small">
+                          <i class="bi bi-camera-video me-1"></i> {{ item.aspect_ratio }}
+                        </span>
+                      {% else %}
+                        <span class="badge bg-dark bg-opacity-75 text-white rounded-pill px-2 py-1 small">
+                          {{ item.width }} × {{ item.height }}
+                        </span>
+                        {% if item.is_active %}
+                        <span class="badge bg-success bg-opacity-75 text-white rounded-pill px-2 py-1 small">Template Active</span>
+                        {% else %}
+                        <span class="badge bg-secondary bg-opacity-75 text-white rounded-pill px-2 py-1 small">Template Inactive</span>
+                        {% endif %}
+                        
+                        <!-- Favorite Button -->
+                        <form method="post" action="{% url 'content_studio:template_favorite' item.pk %}" class="d-inline">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button type="submit" class="btn btn-sm btn-light rounded-circle shadow-sm border-0 favorite-btn" title="Toggle Favorite">
+                            <i class="bi {% if item.pk in favorite_ids %}bi-heart-fill text-danger{% else %}bi-heart text-secondary{% endif %}"></i>
+                          </button>
+                        </form>
+                      {% endif %}
+                    </div>
+
+                    <!-- Bottom Action Buttons in Hover -->
+                    <div class="d-flex flex-column gap-2 mt-auto">
+                      {% if media_type == 'videos' %}
+                        <form method="post" action="{% url 'video_studio:template_create_project' item.template_id %}">
+                          {% csrf_token %}
+                          <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold shadow-sm py-2">
+                            <i class="bi bi-camera-reels me-1"></i> Customize Video
+                          </button>
+                        </form>
+                      {% else %}
+                        <form method="post" action="{% url 'content_studio:template_use' item.pk %}" class="d-inline">
+                          {% csrf_token %}
+                          <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold shadow-sm py-2">
+                            <i class="bi bi-palette2 me-1"></i> Customize Template
+                          </button>
+                        </form>
+                        <a href="{% url 'content_studio:template_detail' item.pk %}" class="btn btn-light w-100 rounded-pill fw-semibold py-1 small">
+                          <i class="bi bi-eye me-1"></i> Preview Details
+                        </a>
+                      {% endif %}
+                    </div>
+
+                  </div>
+                </div>
+
+                <!-- Card Body Metadata -->
+                <div class="card-body p-3">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill small fw-semibold" style="font-size: 11px;">
+                      {% if media_type == 'videos' %}{{ item.get_category_display }}{% else %}{{ item.category }}{% endif %}
+                    </span>
+                    <small class="text-muted" style="font-size: 11px;">
+                      {% if media_type == 'videos' %}{{ item.duration }}s{% else %}{{ item.orientation|title }}{% endif %}
+                    </small>
+                  </div>
+                  <h3 class="h6 fw-bold text-dark text-truncate mb-1" title="{% if media_type == 'videos' %}{{ item.name }}{% else %}{{ item.title }}{% endif %}">
+                    {% if media_type == 'videos' %}{{ item.name }}{% else %}{{ item.title }}{% endif %}
+                  </h3>
+                  <p class="text-secondary small mb-0 text-truncate" style="font-size: 12px;">
+                    {% if media_type == 'videos' %}{{ item.description|default:"Ready-to-render structured video template" }}{% else %}{{ item.description|default:"Editable structured scene for your business" }}{% endif %}
+                  </p>
+                  {% if media_type != 'videos' %}
+                  <div class="d-flex gap-2 mt-2">
+                    <form method="post" action="{% url 'content_studio:template_use' item.pk %}" class="visible-use-form flex-grow-1">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-primary btn-sm w-100 rounded-pill fw-semibold">
+                        <i class="bi bi-palette2 me-1"></i> Customize Template
+                      </button>
+                    </form>
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill fw-semibold assign-tpl-btn" data-template-id="{{ item.id }}" data-template-title="{{ item.title|escapejs }}" aria-label="Assign {{ item.title|escapejs }}">
+                      <i class="bi bi-pin-angle me-1"></i> Assign
+                    </button>
+                  </div>
+                  {% endif %}
+                </div>
+
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="mt-5" aria-label="Template pagination">
+          <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link rounded-pill px-3 me-2" href="?page={{ page_obj.previous_page_number }}&type={{ media_type }}&cat={{ category_slug }}&size={{ size_filter }}&q={{ q }}">
+                <i class="bi bi-chevron-left me-1"></i> Previous
+              </a>
+            </li>
+            {% endif %}
+            <li class="page-item disabled">
+              <span class="page-link rounded-pill px-3 text-dark fw-bold border-0 bg-light">
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+              </span>
+            </li>
+            {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link rounded-pill px-3 ms-2" href="?page={{ page_obj.next_page_number }}&type={{ media_type }}&cat={{ category_slug }}&size={{ size_filter }}&q={{ q }}">
+                Next <i class="bi bi-chevron-right ms-1"></i>
+              </a>
+            </li>
+            {% endif %}
+          </ul>
+        </nav>
+        {% endif %}
+
+      {% else %}
+        <!-- Empty State -->
+        <div class="card border-0 shadow-sm rounded-4 text-center p-5 my-4 bg-white">
+          <div class="py-4">
+            <div class="display-4 text-muted mb-3"><i class="bi bi-grid-3x3-gap"></i></div>
+            <h3 class="h5 fw-bold text-dark">No templates found</h3>
+            <p class="text-secondary mb-4">We couldn't find any templates matching your filter criteria.</p>
+            <div class="d-flex justify-content-center gap-2">
+              <a href="{% url 'content_studio:template_list' %}" class="btn btn-outline-secondary rounded-pill px-4">
+                Clear Filters
+              </a>
+              <a href="{% url 'content_studio:design_create' %}?preset=instagram-square" class="btn btn-primary rounded-pill px-4">
+                <i class="bi bi-plus-lg me-1"></i> Start Blank Design
+              </a>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+    </main>
   </div>
-  {% if page_obj.object_list %}<div class="row g-3">{% for template in page_obj %}
-    <div class="col-6 col-md-4 col-xl-3"><article class="card h-100 border-0 shadow-sm overflow-hidden studio-template-card">
-      <a href="{% url 'content_studio:template_detail' template.pk %}" class="ratio ratio-4x3 bg-light text-decoration-none">{% if template.thumbnail %}<img src="{{ template.thumbnail.url }}" class="object-fit-cover" alt="{{ template.title }} thumbnail" loading="lazy">{% else %}<span class="studio-template-fallback"><i class="bi bi-layout-text-window"></i></span>{% endif %}</a>
-      <div class="card-body p-3"><div class="d-flex gap-2 justify-content-between align-items-start"><h3 class="h6 mb-1 text-truncate" title="{{ template.title }}">{{ template.title }}</h3><form method="post" action="{% url 'content_studio:template_favorite' template.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm p-0 border-0 {% if template.pk in favorite_ids %}text-danger{% else %}text-muted{% endif %}" title="Toggle favorite" aria-label="Toggle favorite"><i class="bi {% if template.pk in favorite_ids %}bi-heart-fill{% else %}bi-heart{% endif %}"></i></button></form></div><p class="small text-muted mb-2">{{ template.category }} · {{ template.width }}×{{ template.height }}</p><div class="d-flex flex-wrap gap-1">{% if template.is_premium %}<span class="badge text-bg-warning">Premium</span>{% else %}<span class="badge text-bg-success">Free</span>{% endif %}{% for tag in template.tags|slice:':2' %}<span class="badge text-bg-light">{{ tag }}</span>{% endfor %}</div></div>
-      <div class="card-footer bg-white border-top-0 pt-0 d-grid"><form method="post" action="{% url 'content_studio:template_use' template.pk %}">{% csrf_token %}<button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-pencil-square me-1"></i>Use template</button></form></div>
-    </article></div>{% endfor %}</div>
-    {% if page_obj.paginator.num_pages > 1 %}<nav class="mt-4" aria-label="Template pages"><ul class="pagination justify-content-center">{% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&{{ request.GET.urlencode|cut:'page=' }}">Previous</a></li>{% endif %}<li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>{% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&{{ request.GET.urlencode|cut:'page=' }}">Next</a></li>{% endif %}</ul></nav>{% endif %}
-  {% else %}<div class="card border-0 shadow-sm text-center p-5"><i class="bi bi-collection display-6 text-muted mb-3"></i><h3 class="h5">No matching templates</h3><p class="text-muted mb-0">Try another filter or create a new editable template.</p></div>{% endif %}
 </div>
+
+<style>
+/* ================= POSTERMYWALL-INSPIRED GALLERY STYLES ================= */
+.gallery-wrapper {
+  background-color: #F8FAFC;
+  min-height: calc(100vh - 120px);
+}
+.gallery-type-tabs .nav-link {
+  color: #475569;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+.search-pill-box input:focus {
+  box-shadow: none;
+  border-color: #3B82F6;
+}
+.gallery-category-nav .nav-link {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #334155;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.gallery-category-nav .nav-link:hover {
+  background-color: #F1F5F9;
+  color: #1E293B;
+}
+.gallery-category-nav .nav-link.active {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
+/* Card Visuals & Smooth Hover Effects */
+.gallery-card {
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  background: #FFFFFF;
+}
+.gallery-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.08), 0 10px 10px rgba(0, 0, 0, 0.04) !important;
+}
+.gallery-card-thumb {
+  cursor: pointer;
+}
+.gallery-card-thumb img {
+  transition: transform 0.3s ease;
+}
+.gallery-card:hover .gallery-card-thumb img {
+  transform: scale(1.03);
+}
+
+/* Hover Overlay */
+.gallery-card-hover {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.5) 0%, rgba(15, 23, 42, 0.85) 100%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+  z-index: 5;
+}
+.gallery-card:hover .gallery-card-hover {
+  opacity: 1;
+  visibility: visible;
+}
+.favorite-btn:hover {
+  transform: scale(1.1);
+}
+</style>
+<div class="modal" id="templatePreviewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="previewModalTitle">Template Preview</h5>
+        <div class="btn-group btn-group-sm ms-auto me-2">
+          <button type="button" class="btn btn-outline-secondary" id="previewZoomOut">-</button>
+          <button type="button" class="btn btn-outline-secondary" id="previewZoomReset">100%</button>
+          <button type="button" class="btn btn-outline-secondary" id="previewZoomIn">+</button>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center bg-light overflow-auto" style="max-height: 75vh;">
+        <div id="previewSceneStage" class="d-inline-block"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="{% static 'content_studio/js/studio_scene_preview.js' %}"></script>
+<script>
+(() => {
+  const modalEl = document.getElementById("templatePreviewModal");
+  const stageEl = () => document.getElementById("previewSceneStage");
+  let currentConfig = null;
+  let currentZoom = 0.65;
+
+  const renderStage = () => {
+    const el = stageEl();
+    if (!el || !currentConfig || !window.StudioScenePreview) return;
+    window.StudioScenePreview.render(el, currentConfig, currentZoom);
+    const resetBtn = document.getElementById("previewZoomReset");
+    if (resetBtn) resetBtn.textContent = `${Math.round(currentZoom * 100)}%`;
+  };
+
+  const openModal = () => {
+    if (!modalEl) return;
+    modalEl.classList.add("show");
+    modalEl.style.display = "block";
+    modalEl.style.opacity = "1";
+    modalEl.style.visibility = "visible";
+    modalEl.style.zIndex = "1055";
+    modalEl.style.background = "rgba(15, 23, 42, 0.55)";
+    modalEl.setAttribute("aria-hidden", "false");
+    document.body.classList.add("modal-open");
+  };
+
+  const closeModal = () => {
+    if (!modalEl) return;
+    modalEl.classList.remove("show");
+    modalEl.style.display = "none";
+    modalEl.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("modal-open");
+  };
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".preview-tpl-btn");
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const tplId = btn.dataset.templateId;
+      const cfgEl = tplId ? document.getElementById(`tpl-config-${tplId}`) : null;
+      try {
+        currentConfig = cfgEl ? JSON.parse(cfgEl.textContent) : null;
+      } catch (_) {
+        currentConfig = null;
+      }
+      currentZoom = 0.65;
+      const title = document.getElementById("previewModalTitle");
+      if (title) title.textContent = btn.dataset.previewTitle || "Template Preview";
+      renderStage();
+      openModal();
+      return;
+    }
+    if (e.target === modalEl || e.target.closest("#templatePreviewModal .btn-close")) {
+      closeModal();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+  document.getElementById("previewZoomIn")?.addEventListener("click", () => { currentZoom = Math.min(2.0, currentZoom + 0.15); renderStage(); });
+  document.getElementById("previewZoomOut")?.addEventListener("click", () => { currentZoom = Math.max(0.35, currentZoom - 0.15); renderStage(); });
+  document.getElementById("previewZoomReset")?.addEventListener("click", () => { currentZoom = 1.0; renderStage(); });
+})();
+</script>
+
+<!-- Unified Assignment Modal (Phase J18-C3) -->
+<div class="modal fade" id="unifiedAssignModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="unifiedAssignModalLabel" aria-hidden="true" style="display:none;background:rgba(0,0,0,0.5);">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="unifiedAssignModalLabel">Assign Template</h5>
+        <button type="button" class="btn-close" id="unifiedAssignCloseX" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-2" id="assignTemplateSubtitle"></p>
+        <div class="mb-3">
+          <label for="assignTargetSelect" class="form-label small fw-semibold">Target (Document or Channel)</label>
+          <select id="assignTargetSelect" class="form-select form-select-sm">
+            <optgroup label="ERP Documents">
+              <option value="invoice">Invoice</option>
+              <option value="quotation">Quotation</option>
+              <option value="sales_order">Sales Order</option>
+              <option value="customer_payment_receipt">Customer Payment Receipt</option>
+              <option value="supplier_payment_receipt">Supplier Payment Receipt</option>
+              <option value="purchase_order">Purchase Order</option>
+              <option value="credit_note">Credit Note</option>
+              <option value="debit_note">Debit Note</option>
+              <option value="delivery_challan">Delivery Challan</option>
+              <option value="transport_receipt">Transport Receipt</option>
+            </optgroup>
+            <optgroup label="Business Channels">
+              <option value="pos">POS</option>
+              <option value="selfcheckout">Self-Checkout</option>
+              <option value="storefront">Storefront</option>
+              <option value="ecommerce">E-commerce (Shared with Storefront)</option>
+            </optgroup>
+          </select>
+        </div>
+        <div id="assignCurrentStatusBox" class="alert alert-light border small py-2 mb-2">Loading status...</div>
+        <div id="assignConfirmBox" class="alert alert-warning small py-2 d-none mb-2"></div>
+        <div id="assignResultMsg" class="small"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-danger me-auto" id="unifiedUnassignBtn">Unassign</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="unifiedAssignCloseBtn">Close</button>
+        <button type="button" class="btn btn-sm btn-primary" id="unifiedAssignConfirmBtn">Assign</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const modalEl = document.getElementById("unifiedAssignModal");
+  if (!modalEl) return;
+  let activeTplId = null;
+  let resolvedProjectId = null;
+  let cachedTargets = {};
+  let lastOpenerBtn = null;
+  const csrfToken = () => (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "";
+
+  const openAssignModal = (opener) => {
+    lastOpenerBtn = opener || null;
+    modalEl.classList.add("show");
+    modalEl.style.display = "block";
+    modalEl.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+    document.getElementById("assignTargetSelect")?.focus();
+  };
+
+  const closeAssignModal = () => {
+    modalEl.classList.remove("show");
+    modalEl.style.display = "none";
+    modalEl.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+    if (lastOpenerBtn && typeof lastOpenerBtn.focus === "function") {
+      lastOpenerBtn.focus();
+    }
+  };
+
+  document.getElementById("unifiedAssignCloseX")?.addEventListener("click", closeAssignModal);
+  document.getElementById("unifiedAssignCloseBtn")?.addEventListener("click", closeAssignModal);
+  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) closeAssignModal(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modalEl.classList.contains("show")) closeAssignModal();
+  });
+
+  const updateStatusBox = () => {
+    const target = document.getElementById("assignTargetSelect").value;
+    const info = cachedTargets[target] || {};
+    const box = document.getElementById("assignCurrentStatusBox");
+    const confirmBox = document.getElementById("assignConfirmBox");
+    const aliasNote = target === "ecommerce" ? " (Shared with Storefront)" : "";
+    if (info.assigned_project_id) {
+      box.textContent = `Current status: Assigned to Project #${info.assigned_project_id}${aliasNote}`;
+      confirmBox.textContent = `Confirm replacement: Project #${info.assigned_project_id} will be replaced.`;
+      confirmBox.classList.remove("d-none");
+    } else {
+      box.textContent = `Current status: ${info.status || "Not assigned"}${aliasNote}`;
+      confirmBox.classList.add("d-none");
+    }
+  };
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".assign-tpl-btn");
+    if (!btn) return;
+    activeTplId = btn.dataset.templateId;
+    document.getElementById("assignTemplateSubtitle").textContent = `Template: ${btn.dataset.templateTitle} (#${activeTplId})`;
+    document.getElementById("assignResultMsg").textContent = "";
+    document.getElementById("assignCurrentStatusBox").textContent = "Loading status...";
+    openAssignModal(btn);
+    try {
+      const res = await fetch(`/studio/unified-assignment/status/?template_id=${encodeURIComponent(activeTplId)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      cachedTargets = data.targets || {};
+      resolvedProjectId = data.resolved_project_id;
+      updateStatusBox();
+    } catch (err) {
+      document.getElementById("assignCurrentStatusBox").textContent = `Failed to load status (${err.message})`;
+    }
+  });
+
+  document.getElementById("assignTargetSelect")?.addEventListener("change", updateStatusBox);
+
+  const runMutation = async (action) => {
+    const target = document.getElementById("assignTargetSelect").value;
+    const body = new URLSearchParams({ action, target, template_id: activeTplId || "", project_id: resolvedProjectId || "" });
+    const res = await fetch("/studio/unified-assignment/mutate/", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrfToken(), "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    const data = await res.json();
+    const msg = document.getElementById("assignResultMsg");
+    if (data.success) {
+      msg.className = "small text-success fw-semibold";
+      msg.textContent = `Success: ${target} -> ${data.status}`;
+      const sRes = await fetch(`/studio/unified-assignment/status/?template_id=${encodeURIComponent(activeTplId)}`);
+      const sData = await sRes.json();
+      cachedTargets = sData.targets || {};
+      updateStatusBox();
+    } else {
+      msg.className = "small text-danger fw-semibold";
+      msg.textContent = data.error || "Assignment failed.";
+    }
+  };
+
+  document.getElementById("unifiedAssignConfirmBtn")?.addEventListener("click", () => runMutation("assign"));
+  document.getElementById("unifiedUnassignBtn")?.addEventListener("click", () => runMutation("unassign"));
+})();
+</script>
 {% endblock %}

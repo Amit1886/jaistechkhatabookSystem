@@ -1,8 +1,15 @@
 from __future__ import annotations
 
 import json
+import logging
+import requests
 import secrets
+import time
 import uuid
+
+logger = logging.getLogger(__name__)
+
+_QR_INIT_COOLDOWN: dict[str, float] = {}
 
 from django.conf import settings
 from django.contrib import messages
@@ -20,7 +27,10 @@ from whatsapp.services.gateway_autostart import restart_local_gateway
 
 
 def _default_gateway_base_url() -> str:
-    return str(getattr(settings, "WA_GATEWAY_BASE_URL", "") or getattr(settings, "WHATSAPP_GATEWAY_BASE_URL", "") or "")
+    url = str(getattr(settings, "WA_GATEWAY_BASE_URL", "") or getattr(settings, "WHATSAPP_GATEWAY_BASE_URL", "") or "").strip().rstrip("/")
+    if "ultramsg.com" in url.lower():
+        return ""
+    return url or "http://127.0.0.1:3100"
 
 
 def _default_gateway_api_key() -> str:
@@ -29,6 +39,15 @@ def _default_gateway_api_key() -> str:
 
 def _default_country_code() -> str:
     return str(getattr(settings, "WA_DEFAULT_COUNTRY_CODE", "") or "")
+
+
+def is_gateway_available(base_url: str = "") -> bool:
+    """Fast, non-blocking check whether the local WhatsApp gateway is running."""
+    from whatsapp.services.gateway_autostart import _is_port_open, _parse_host_port
+
+    url = (base_url or _default_gateway_base_url()).strip()
+    host, port = _parse_host_port(url)
+    return _is_port_open(host, port, timeout=0.35)
 
 
 def _seed_demo_products(*, owner) -> None:
@@ -84,21 +103,120 @@ def _ensure_operator_for_user(*, owner, account: WhatsAppAccount) -> None:
 
 def _request_qr_and_store_session(*, account: WhatsAppAccount) -> tuple[bool, str, bool]:
     """
+    Requests QR from gateway service and updates WhatsAppSession and WhatsAppAccount.
     Returns (ok, payload, is_connected)
     """
     from whatsapp.services.provider_clients import get_outbound_client
-    from whatsapp.services.gateway_autostart import restart_local_gateway
+
+    if not is_gateway_available(account.gateway_base_url):
+        err = "gateway_unreachable"
+        sess = WhatsAppSession.objects.filter(account=account).order_by("-updated_at").first()
+        if not sess:
+            sess = WhatsAppSession.objects.create(account=account)
+        sess.status = WhatsAppSession.Status.DISCONNECTED
+        sess.qr_payload = ""
+        sess.last_error = friendly_error(err)
+        sess.save(update_fields=["status", "qr_payload", "last_error", "updated_at"])
+        account.status = WhatsAppAccount.Status.DISCONNECTED
+        account.save(update_fields=["status", "updated_at"])
+        return False, err, False
 
     client = get_outbound_client(account)
 
-    # Best-effort: if local gateway is likely down, try to start it before requesting QR.
-    try:
-        if account.gateway_base_url and account.gateway_base_url.startswith(("http://127.0.0.1", "http://localhost")):
-            restart_local_gateway()
-    except Exception:
-        pass
+    # Cooldown & deduplication guard: prevent rapid duplicate starts on the gateway
+    account_key = str(account.id)
+    last_req_ts = _QR_INIT_COOLDOWN.get(account_key, 0.0)
+    now_ts = time.time()
+    if (now_ts - last_req_ts) < 4.0:
+        st_res = client.get_status()
+        if st_res.ok:
+            try:
+                st_data = json.loads(st_res.response_text or "{}")
+            except Exception:
+                st_data = {}
+            qr_candidate = str(st_data.get("qr_image") or "")
+            if not qr_candidate and str(st_data.get("qr") or "").startswith("data:image"):
+                qr_candidate = str(st_data.get("qr"))
+            is_conn = bool(st_data.get("is_ready") or st_data.get("is_logged_in")) or (
+                str(st_data.get("status") or "").strip().lower() in ("ready", "inchat", "islogged")
+            )
+            # Only return early if we actually have something useful:
+            # a valid QR image or a confirmed connected session.
+            # If disconnected with no QR, fall through to request a fresh one.
+            if is_conn or bool(qr_candidate):
+                return bool(st_res.ok and (is_conn or bool(qr_candidate))), qr_candidate or st_data.get("status", ""), is_conn
+            # Disconnected/no-QR: drop through to issue a fresh request_qr()
+            logger.info(
+                "Gateway session for account %s is %s with no QR; bypassing cooldown to request fresh QR.",
+                account.id, st_data.get("status", "unknown")
+            )
 
-    res = client.request_qr()  # type: ignore[attr-defined]
+    _QR_INIT_COOLDOWN[account_key] = now_ts
+
+    # IMPORTANT: Always check LIVE gateway status before doing anything that could destroy auth.
+    # The Django DB may show 'disconnected' while the gateway is already inChat (auto-reconnected).
+    # Calling reconnect(destroy_auth=True) against a live session would destroy valid auth — never do this here.
+    # Only POST /session/logout with destroy_auth should be done from the explicit 'disconnect' action.
+    #
+    # Strategy:
+    # 1. Read live /sessions/status from gateway (fast, read-only).
+    # 2. If gateway is already connected → sync DB, return connected, no QR needed.
+    # 3. If gateway has a pending QR → return it.
+    # 4. Otherwise → call request_qr() with 60s timeout to give WPPConnect more time.
+    live_status_res = client.get_status()
+    if live_status_res.ok:
+        try:
+            live_data = json.loads(live_status_res.response_text or "{}")
+        except Exception:
+            live_data = {}
+        live_is_conn = bool(live_data.get("is_ready") or live_data.get("is_logged_in")) or (
+            str(live_data.get("status") or "").strip().lower() in ("ready", "inchat", "islogged")
+        )
+        live_qr = str(live_data.get("qr_image") or "")
+        if not live_qr and str(live_data.get("qr") or "").startswith("data:image"):
+            live_qr = str(live_data.get("qr"))
+
+        if live_is_conn:
+            # Gateway is already connected — DB was stale. Sync and return connected.
+            logger.info(
+                "Gateway session for account %s is already connected (live status=%s); syncing DB.",
+                account.id, live_data.get("status"),
+            )
+            sess = WhatsAppSession.objects.filter(account=account).order_by("-updated_at").first()
+            if not sess:
+                sess = WhatsAppSession.objects.create(account=account)
+            sess.status = WhatsAppSession.Status.CONNECTED
+            sess.qr_payload = ""
+            sess.last_connected_at = timezone.now()
+            sess.last_error = ""
+            account.status = WhatsAppAccount.Status.CONNECTED
+            sess.save(update_fields=["status", "qr_payload", "last_qr_at", "last_connected_at", "last_error", "updated_at"])
+            account.save(update_fields=["status", "updated_at"])
+            return True, "connected", True
+
+        if live_qr:
+            # Gateway already has a QR pending — return it directly, no new request needed.
+            logger.info(
+                "Gateway session for account %s already has a pending QR; returning it.",
+                account.id,
+            )
+            sess = WhatsAppSession.objects.filter(account=account).order_by("-updated_at").first()
+            if not sess:
+                sess = WhatsAppSession.objects.create(account=account)
+            sess.status = WhatsAppSession.Status.QR_REQUIRED
+            sess.qr_payload = live_qr
+            sess.last_qr_at = timezone.now()
+            sess.last_error = ""
+            account.status = WhatsAppAccount.Status.CONNECTING
+            sess.save(update_fields=["status", "qr_payload", "last_qr_at", "last_connected_at", "last_error", "updated_at"])
+            account.save(update_fields=["status", "updated_at"])
+            return True, live_qr, False
+
+    # Gateway session is genuinely disconnected/new and has no QR — start a fresh one.
+    # Use 60s timeout to give WPPConnect enough time to launch browser and emit a QR.
+    res = client.request_qr(timeout_ms=60000)
+
+
     payload = (res.response_text or "").strip()
     parsed_qr = ""
     try:
@@ -108,45 +226,63 @@ def _request_qr_and_store_session(*, account: WhatsAppAccount) -> tuple[bool, st
     except Exception:
         pass
 
-    # If gateway said unreachable, retry once after restart.
-    if (not res.ok) and (payload.startswith("gateway_unreachable") or res.status_code == 503):
-        try:
-            restart_local_gateway()
-        except Exception:
-            pass
-        res = client.request_qr()  # type: ignore[attr-defined]
-        payload = (res.response_text or "").strip()
-        try:
-            j = json.loads(payload)
-            if isinstance(j, dict) and str(j.get("qr") or "").startswith("data:image"):
-                parsed_qr = str(j.get("qr"))
-        except Exception:
-            pass
+    if payload.startswith("data:image"):
+        parsed_qr = payload
 
-    is_connected = bool(res.ok) and payload.lower() == "connected"
+    raw_connected = bool(res.ok) and (payload.lower() == "connected" or payload.lower() == "ready")
+    is_connected = False
+    if raw_connected:
+        # Task 5: Do not mark a session connected merely because /sessions/qr returns "connected".
+        # Verify actual login state via the read-only status endpoint.
+        st_check = client.get_status()
+        if st_check.ok:
+            try:
+                st_data = json.loads(st_check.response_text or "{}")
+            except Exception:
+                st_data = {}
+            is_connected = bool(st_data.get("is_ready") or st_data.get("is_logged_in")) or (
+                str(st_data.get("status") or "").strip().lower() in ("ready", "inchat", "islogged")
+            )
+            if not is_connected:
+                logger.warning(
+                    "Gateway returned 'connected' from /sessions/qr for account %s, but /sessions/status reports unready (status=%s, is_ready=%s)",
+                    account.id,
+                    st_data.get("status"),
+                    st_data.get("is_ready"),
+                )
 
     sess = WhatsAppSession.objects.filter(account=account).order_by("-updated_at").first()
     if not sess:
         sess = WhatsAppSession.objects.create(account=account)
 
-    sess.status = (
-        WhatsAppSession.Status.CONNECTED
-        if is_connected
-        else (WhatsAppSession.Status.QR_REQUIRED if res.ok else WhatsAppSession.Status.ERROR)
-    )
-    sess.qr_payload = "" if is_connected else (parsed_qr or payload)
-    sess.last_qr_at = timezone.now()
-    sess.last_connected_at = timezone.now() if is_connected else sess.last_connected_at
-    sess.last_error = "" if res.ok else payload[:2000]
-    sess.save(update_fields=["status", "qr_payload", "last_qr_at", "last_connected_at", "last_error", "updated_at"])
+    if is_connected:
+        sess.status = WhatsAppSession.Status.CONNECTED
+        sess.qr_payload = ""
+        sess.last_connected_at = timezone.now()
+        sess.last_error = ""
+        account.status = WhatsAppAccount.Status.CONNECTED
+    elif res.ok and parsed_qr:
+        sess.status = WhatsAppSession.Status.QR_REQUIRED
+        sess.qr_payload = parsed_qr
+        sess.last_qr_at = timezone.now()
+        sess.last_error = ""
+        account.status = WhatsAppAccount.Status.CONNECTING
+    elif raw_connected and not is_connected:
+        # Inconsistent result: /sessions/qr claimed connected, but /sessions/status is not ready
+        sess.status = WhatsAppSession.Status.NEW
+        sess.qr_payload = ""
+        sess.last_error = "Gateway reported session initialized; waiting for login verification."
+        account.status = WhatsAppAccount.Status.CONNECTING
+    else:
+        is_unreach = res.status_code == 503 or "gateway_unreachable" in payload
+        sess.status = WhatsAppSession.Status.DISCONNECTED if is_unreach else WhatsAppSession.Status.ERROR
+        sess.qr_payload = ""
+        sess.last_error = friendly_error(payload or "qr_failed")[:2000]
+        account.status = WhatsAppAccount.Status.DISCONNECTED if is_unreach else WhatsAppAccount.Status.ERROR
 
-    account.status = (
-        WhatsAppAccount.Status.CONNECTED
-        if is_connected
-        else (WhatsAppAccount.Status.CONNECTING if res.ok else WhatsAppAccount.Status.ERROR)
-    )
+    sess.save(update_fields=["status", "qr_payload", "last_qr_at", "last_connected_at", "last_error", "updated_at"])
     account.save(update_fields=["status", "updated_at"])
-    return bool(res.ok), payload, is_connected
+    return bool(res.ok and (is_connected or bool(parsed_qr))), payload, is_connected
 
 
 @login_required
@@ -178,23 +314,28 @@ def whatsapp_setup_wizard(request):
                     messages.info(request, "Gateway not started. Ensure Node + whatsapp_gateway are installed.")
             except Exception:
                 messages.error(request, "Could not start local gateway.")
-            return redirect(reverse("whatsapp:setup_wizard") + (f"?account={selected.id}" if selected else ""))
+            return redirect(reverse("whatsapp:setup_wizard") + "?mode=personal" + (f"&account={selected.id}" if selected else ""))
+
+        if action == "check_gateway":
+            base_url = (selected.gateway_base_url if selected else "") or _default_gateway_base_url()
+            online = is_gateway_available(base_url)
+            if online:
+                messages.success(request, f"WhatsApp gateway is reachable at {base_url}.")
+            else:
+                messages.warning(request, f"Gateway offline: Could not connect to {base_url}. Start the gateway service or switch to Business API.")
+            return redirect(reverse("whatsapp:setup_wizard") + "?mode=personal" + (f"&account={selected.id}" if selected else ""))
 
         if action == "quick_demo_setup":
             raw_phone = (request.POST.get("quick_phone_number") or "").strip()[:32]
             if not raw_phone:
-                # Use a sensible fallback so users aren't blocked by an empty field
-                raw_phone = (getattr(request.user, "mobile", "") or "9555733478")
+                raw_phone = getattr(request.user, "mobile", "") or "9555733478"
             phone_number = normalize_wa_phone(raw_phone, default_country_code=_default_country_code())
             if not phone_number:
                 messages.error(request, "WhatsApp number is required.")
-                return redirect(reverse("whatsapp:setup_wizard"))
+                return redirect(reverse("whatsapp:setup_wizard") + "?mode=personal")
 
             gateway_base_url = (_default_gateway_base_url() or "").strip()[:255]
             gateway_api_key = (_default_gateway_api_key() or "").strip()
-            if not gateway_base_url:
-                messages.error(request, "Gateway Base URL is not set. Ask admin or set WA_GATEWAY_BASE_URL in .env.")
-                return redirect(reverse("whatsapp:setup_wizard"))
 
             with transaction.atomic():
                 d10 = phone_number[-10:] if len(phone_number) > 10 else phone_number
@@ -223,7 +364,6 @@ def whatsapp_setup_wizard(request):
                         gateway_base_url=gateway_base_url,
                         gateway_session_id=uuid.uuid4().hex,
                     )
-                # Keep the demo experience reliable: sync gateway details from settings.
                 if gateway_base_url:
                     acc.gateway_base_url = gateway_base_url
                 if gateway_api_key:
@@ -233,7 +373,6 @@ def whatsapp_setup_wizard(request):
                 if not (acc.gateway_session_id or "").strip():
                     acc.gateway_session_id = uuid.uuid4().hex
                 if phone_number and (acc.phone_number or "").strip() != phone_number:
-                    # Only update if it won't violate the unique constraint.
                     conflict = (
                         WhatsAppAccount.objects.filter(owner=request.user, phone_number=phone_number)
                         .exclude(id=acc.id)
@@ -245,18 +384,11 @@ def whatsapp_setup_wizard(request):
                     acc.label = "WhatsApp (Demo)"
                 acc.save()
 
-                # If using local gateway, try to start it automatically
-                if acc.gateway_base_url and acc.gateway_base_url.startswith(("http://127.0.0.1", "http://localhost")):
-                    try:
-                        restart_local_gateway()
-                    except Exception:
-                        pass
-
                 _seed_demo_products(owner=request.user)
                 _ensure_operator_for_user(owner=request.user, account=acc)
 
                 try:
-                    from whatsapp.visual_views import _create_demo_flow  # type: ignore
+                    from whatsapp.visual_views import _create_demo_flow
 
                     _create_demo_flow(owner=request.user, account=acc)
                 except Exception:
@@ -264,11 +396,143 @@ def whatsapp_setup_wizard(request):
 
                 ok, payload, is_connected = _request_qr_and_store_session(account=acc)
 
-            if ok:
-                messages.success(request, "Demo setup created. Scan QR to connect." if not is_connected else "Demo setup ready (already connected).")
+            if ok and is_connected:
+                messages.success(request, "WhatsApp is connected and ready.")
+            elif ok:
+                messages.success(request, "Demo setup ready. Scan the QR code to connect.")
             else:
-                messages.warning(request, f"Demo created but QR request failed: {friendly_error(payload or 'error')[:220]}. Start the local gateway or use Cloud API.")
-            return redirect(reverse("whatsapp:setup_wizard") + f"?account={acc.id}")
+                messages.warning(
+                    request,
+                    f"Demo created, but gateway is offline or QR request failed: {friendly_error(payload or 'gateway_unreachable')[:220]}. "
+                    "Start the local gateway or use WhatsApp Business API."
+                )
+            return redirect(reverse("whatsapp:setup_wizard") + f"?mode=personal&account={acc.id}")
+
+        if action == "disconnect" and selected:
+            try:
+                if selected.provider == WhatsAppAccount.Provider.WEB_GATEWAY:
+                    from whatsapp.services.provider_clients import get_outbound_client
+
+                    client = get_outbound_client(selected)
+                    if hasattr(client, "disconnect"):
+                        client.disconnect(destroy_auth=True)
+                selected.status = WhatsAppAccount.Status.DISCONNECTED
+                selected.is_active_provider = False
+                selected.save(update_fields=["status", "is_active_provider", "updated_at"])
+                sess = WhatsAppSession.objects.filter(account=selected).first()
+                if sess:
+                    sess.status = WhatsAppSession.Status.DISCONNECTED
+                    sess.qr_payload = ""
+                    sess.save(update_fields=["status", "qr_payload", "updated_at"])
+                messages.success(request, "Personal WhatsApp session disconnected.")
+            except Exception:
+                messages.error(request, "Failed to disconnect.")
+            return redirect(reverse("whatsapp:setup_wizard") + f"?mode=personal&account={selected.id}")
+
+        if action == "connect_meta_api":
+            pid = (request.POST.get("meta_phone_number_id") or "").strip()[:64]
+            token = (request.POST.get("meta_access_token") or "").strip()
+            version = (request.POST.get("meta_graph_version") or "v20.0").strip()[:16] or "v20.0"
+            waba_id = (request.POST.get("meta_waba_id") or "").strip()[:64]
+            secret = (request.POST.get("meta_app_secret") or "").strip()
+            label = (request.POST.get("label") or "").strip()[:120] or "Meta Cloud API"
+
+            if selected and selected.provider == WhatsAppAccount.Provider.META_CLOUD_API and not token:
+                token = str(selected.meta_access_token or "").strip()
+
+            if not pid or not token:
+                messages.error(request, "Phone Number ID and Access Token are required for Meta Cloud API.")
+                return redirect(reverse("whatsapp:setup_wizard") + "?mode=business" + (f"&account={selected.id}" if selected else ""))
+
+            # Validate configuration without exposing credentials
+            from whatsapp.providers.meta_cloud import MetaCloudWhatsAppClient
+
+            test_client = MetaCloudWhatsAppClient(
+                phone_number_id=pid,
+                access_token=token,
+                graph_version=version,
+            )
+            health = test_client.healthcheck()
+            if not health.ok:
+                err_msg = friendly_error(health.response_text or "healthcheck_failed")
+                messages.error(request, f"Meta Cloud API validation failed: {err_msg[:220]}. Credentials were not saved.")
+                return redirect(reverse("whatsapp:setup_wizard") + "?mode=business" + (f"&account={selected.id}" if selected else ""))
+
+            with transaction.atomic():
+                acc = selected if (selected and selected.provider == WhatsAppAccount.Provider.META_CLOUD_API) else None
+                if not acc:
+                    acc = WhatsAppAccount.objects.filter(
+                        owner=request.user,
+                        provider=WhatsAppAccount.Provider.META_CLOUD_API,
+                    ).first()
+                if not acc:
+                    acc = WhatsAppAccount(
+                        owner=request.user,
+                        provider=WhatsAppAccount.Provider.META_CLOUD_API,
+                    )
+                acc.label = label
+                acc.meta_phone_number_id = pid
+                acc.meta_waba_id = waba_id
+                acc.meta_graph_version = version
+                acc.meta_access_token = token
+                if secret:
+                    acc.meta_app_secret = secret
+                acc.status = WhatsAppAccount.Status.CONNECTED
+                acc.is_active_provider = True
+                acc.save()
+
+                WhatsAppAccount.objects.filter(owner=request.user).exclude(id=acc.id).update(is_active_provider=False)
+
+            messages.success(request, "Meta WhatsApp Cloud API verified and connected successfully.")
+            return redirect(reverse("whatsapp:setup_wizard") + f"?mode=business&account={acc.id}")
+
+        if action == "connect_ultramsg":
+            from whatsapp.views import _get_global_setting, _set_global_setting
+
+            instance_id = (request.POST.get("ultramsg_instance_id") or "").strip()
+            token = (request.POST.get("ultramsg_token") or "").strip()
+
+            if not token:
+                token = str(_get_global_setting("wa_ultramsg_token", "") or "").strip()
+
+            if not instance_id or not token:
+                messages.error(request, "UltraMsg Instance ID and Token are required.")
+                return redirect(reverse("whatsapp:setup_wizard") + "?mode=business")
+
+            is_valid = False
+            err_msg = ""
+            try:
+                test_url = f"https://api.ultramsg.com/{instance_id}/instance/status"
+                resp = requests.get(test_url, params={"token": token}, timeout=10)
+                data = resp.json() if resp.ok else {}
+                if resp.ok and isinstance(data, dict) and not data.get("error"):
+                    is_valid = True
+                else:
+                    err_msg = str(data.get("error") if isinstance(data, dict) else (resp.text or "Invalid UltraMsg credentials"))
+            except Exception as e:
+                err_msg = str(e)
+
+            if not is_valid:
+                messages.error(request, f"UltraMsg validation failed: {err_msg[:220]}. Please verify your credentials.")
+                return redirect(reverse("whatsapp:setup_wizard") + "?mode=business")
+
+            _set_global_setting("wa_enabled", True, by_user=request.user)
+            _set_global_setting("wa_provider", "ultramsg", by_user=request.user)
+            _set_global_setting("wa_ultramsg_instance_id", instance_id, by_user=request.user)
+            _set_global_setting("wa_ultramsg_token", token, by_user=request.user)
+
+            messages.success(request, "UltraMsg Business API verified and saved successfully.")
+            return redirect(reverse("whatsapp:setup_wizard") + "?mode=business")
+
+        if action == "disconnect_business_api":
+            if selected and selected.provider == WhatsAppAccount.Provider.META_CLOUD_API:
+                selected.status = WhatsAppAccount.Status.DISCONNECTED
+                selected.is_active_provider = False
+                selected.save(update_fields=["status", "is_active_provider", "updated_at"])
+            from whatsapp.views import _set_global_setting
+            _set_global_setting("wa_enabled", False, by_user=request.user)
+            messages.success(request, "WhatsApp Business API disconnected.")
+            return redirect(reverse("whatsapp:setup_wizard") + "?mode=business")
 
         if action == "create_account":
             provider = (request.POST.get("provider") or WhatsAppAccount.Provider.WEB_GATEWAY).strip()
@@ -310,7 +574,8 @@ def whatsapp_setup_wizard(request):
                 acc.save()
                 _ensure_operator_for_user(owner=request.user, account=acc)
                 messages.success(request, "WhatsApp account added. Continue setup below.")
-                return redirect(reverse("whatsapp:setup_wizard") + f"?account={acc.id}")
+                mode_param = "business" if provider == WhatsAppAccount.Provider.META_CLOUD_API else "personal"
+                return redirect(reverse("whatsapp:setup_wizard") + f"?mode={mode_param}&account={acc.id}")
             except Exception:
                 messages.error(request, "Failed to add WhatsApp account. Check details / duplicates.")
                 return redirect(reverse("whatsapp:setup_wizard"))
@@ -346,7 +611,8 @@ def whatsapp_setup_wizard(request):
                 messages.success(request, "Settings saved.")
             except Exception:
                 messages.error(request, "Failed to save settings.")
-            return redirect(reverse("whatsapp:setup_wizard") + f"?account={selected.id}")
+            mode_param = "business" if selected.provider == WhatsAppAccount.Provider.META_CLOUD_API else "personal"
+            return redirect(reverse("whatsapp:setup_wizard") + f"?mode={mode_param}&account={selected.id}")
 
         if action == "request_qr" and selected:
             if selected.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
@@ -363,14 +629,14 @@ def whatsapp_setup_wizard(request):
                         request,
                         "Already connected."
                         if is_connected
-                        else "QR requested. Scan it from WhatsApp Business App > Linked devices.",
+                        else "QR requested. Scan it from WhatsApp on your phone (Linked devices).",
                     )
                 else:
                     err = friendly_error(payload or "qr_request_failed")
                     messages.error(request, f"QR request failed: {err[:220]}")
             except Exception:
                 messages.error(request, "Failed to request QR. Check gateway settings.")
-            return redirect(reverse("whatsapp:setup_wizard") + f"?account={selected.id}")
+            return redirect(reverse("whatsapp:setup_wizard") + f"?mode=personal&account={selected.id}")
 
         if action == "reconnect" and selected:
             if selected.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
@@ -381,21 +647,20 @@ def whatsapp_setup_wizard(request):
                     selected.gateway_session_id = uuid.uuid4().hex
                     selected.save(update_fields=["gateway_session_id", "updated_at"])
 
-                # For QR gateways, reconnecting and requesting QR are effectively the same operation.
                 ok, payload, is_connected = _request_qr_and_store_session(account=selected)
                 if ok:
                     messages.success(
                         request,
                         "Connected."
                         if is_connected
-                        else "Reconnect started. Scan the latest QR (auto-refresh enabled).",
+                        else "Reconnect started. Scan the latest QR.",
                     )
                 else:
                     err = friendly_error(payload or "reconnect_failed")
                     messages.error(request, f"Reconnect failed: {err[:220]}")
             except Exception:
                 messages.error(request, "Failed to reconnect. Check gateway settings.")
-            return redirect(reverse("whatsapp:setup_wizard") + f"?account={selected.id}")
+            return redirect(reverse("whatsapp:setup_wizard") + f"?mode=personal&account={selected.id}")
 
         if action == "send_test" and selected:
             to_raw = (request.POST.get("test_to_number") or "").strip()
@@ -467,7 +732,29 @@ def whatsapp_setup_wizard(request):
         messages.error(request, "Invalid action.")
         return redirect(reverse("whatsapp:setup_wizard") + (f"?account={selected.id}" if selected else ""))
 
-    # Computed URLs + session data
+    # Computed mode + URLs + session data
+    mode = (request.GET.get("mode") or "").strip().lower()
+    if not mode:
+        if selected and selected.provider == WhatsAppAccount.Provider.META_CLOUD_API:
+            mode = "business"
+        else:
+            mode = "personal"
+
+    gw_available = is_gateway_available(selected.gateway_base_url if selected else "")
+
+    # Masked meta token
+    masked_meta_access_token = ""
+    if selected and selected.meta_access_token:
+        t = str(selected.meta_access_token).strip()
+        masked_meta_access_token = ("•" * (len(t) - 4)) + t[-4:] if len(t) > 4 else "••••"
+
+    # Global UltraMsg settings
+    from whatsapp.views import _get_global_setting
+    ultramsg_instance_id = str(_get_global_setting("wa_ultramsg_instance_id", "") or "").strip()
+    ultramsg_token = str(_get_global_setting("wa_ultramsg_token", "") or "").strip()
+    masked_ultramsg_token = ("•" * (len(ultramsg_token) - 4)) + ultramsg_token[-4:] if len(ultramsg_token) > 4 else ("••••" if ultramsg_token else "")
+    ultramsg_configured = bool(ultramsg_instance_id and ultramsg_token)
+
     meta_webhook_url = ""
     gateway_webhook_url = ""
     latest_session = None
@@ -479,15 +766,16 @@ def whatsapp_setup_wizard(request):
         )
         latest_session = WhatsAppSession.objects.filter(account=selected).order_by("-updated_at").first()
         if latest_session and latest_session.qr_payload:
-            qp = latest_session.qr_payload
-            try:
-                j = json.loads(qp)
-                if isinstance(j, dict) and str(j.get("qr") or "").startswith("data:image"):
-                    latest_qr_payload = str(j.get("qr"))
-                else:
-                    latest_qr_payload = qp
-            except Exception:
+            qp = str(latest_session.qr_payload).strip()
+            if qp.startswith("data:image"):
                 latest_qr_payload = qp
+            elif qp.startswith("{"):
+                try:
+                    j = json.loads(qp)
+                    if isinstance(j, dict) and str(j.get("qr") or "").startswith("data:image"):
+                        latest_qr_payload = str(j.get("qr"))
+                except Exception:
+                    pass
 
     return render(
         request,
@@ -495,6 +783,12 @@ def whatsapp_setup_wizard(request):
         {
             "accounts": accounts,
             "selected": selected,
+            "mode": mode,
+            "gw_available": gw_available,
+            "masked_meta_access_token": masked_meta_access_token,
+            "ultramsg_instance_id": ultramsg_instance_id,
+            "masked_ultramsg_token": masked_ultramsg_token,
+            "ultramsg_configured": ultramsg_configured,
             "meta_webhook_url": meta_webhook_url,
             "gateway_webhook_url": gateway_webhook_url,
             "latest_session": latest_session,
@@ -537,22 +831,57 @@ def whatsapp_setup_poll(request):
     JSON poll endpoint used by the setup wizard for:
     - live connection indicator
     - QR auto-refresh (every 5 seconds)
+    - Gateway availability checking
 
     Query:
       ?account=<uuid>
     """
-
     account_id = (request.GET.get("account") or "").strip()
     if not account_id:
-        return JsonResponse({"ok": False, "error": "missing_account"}, status=400)
+        gw_avail = is_gateway_available()
+        return JsonResponse({
+            "ok": True,
+            "gateway_available": gw_avail,
+            "gateway_status": "ready" if gw_avail else "offline",
+            "error": "" if gw_avail else friendly_error("gateway_unreachable"),
+            "is_connected": False,
+            "qr_payload": "",
+        })
 
     account = get_object_or_404(WhatsAppAccount, id=account_id, owner=request.user)
 
     if account.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
-        return JsonResponse({"ok": True, "provider": account.provider, "account_status": account.status})
+        return JsonResponse({
+            "ok": True,
+            "provider": account.provider,
+            "account_status": account.status,
+            "is_connected": bool(account.status == WhatsAppAccount.Status.CONNECTED),
+            "gateway_available": True,
+            "qr_payload": "",
+        })
 
     from whatsapp.services.provider_clients import get_outbound_client
     from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+
+    # Quick non-blocking gateway availability check
+    gw_online = is_gateway_available(account.gateway_base_url)
+    if not gw_online:
+        err = friendly_error("gateway_unreachable")
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": err,
+                "gateway_available": False,
+                "provider": account.provider,
+                "account_status": account.status,
+                "session_status": WhatsAppSession.Status.DISCONNECTED,
+                "gateway_status": "offline",
+                "is_connected": False,
+                "qr_payload": "",
+                "last_error": err,
+                "last_qr_at": None,
+            }
+        )
 
     # Ensure gateway creds/base_url/session are present
     updated = []
@@ -581,7 +910,8 @@ def whatsapp_setup_poll(request):
     ok = False
     err = ""
 
-    # 1) Try lightweight status endpoint first (fast, no waiting)
+    # 1) Try lightweight status endpoint (pure read-only status polling)
+    # Task 2: Status polling must not start/restart WhatsApp session on every poll
     st_res = client.get_status()
     ok = bool(st_res.ok)
     if st_res.ok:
@@ -590,7 +920,9 @@ def whatsapp_setup_poll(request):
         except Exception:
             payload = {}
         gateway_status = str(payload.get("status") or "")
-        is_ready = bool(payload.get("is_ready") or False) or (str(payload.get("status") or "").strip().lower() == "ready")
+        is_ready = bool(payload.get("is_ready") or payload.get("is_logged_in") or False) or (
+            str(payload.get("status") or "").strip().lower() in ("ready", "connected", "inchat", "islogged")
+        )
         gateway_last_error = str(payload.get("last_error") or "")
         qr_image = str(payload.get("qr_image") or "")
         qr_text = str(payload.get("qr") or "")
@@ -598,25 +930,15 @@ def whatsapp_setup_poll(request):
             qr_image = str(payload.get("qr"))
         last_qr_at = payload.get("last_qr_at")
     else:
-        # If unreachable, attempt to auto-start the local gateway once (best effort).
-        try:
-            from whatsapp.services.gateway_autostart import restart_local_gateway
-
-            restart_local_gateway()
-        except Exception:
-            pass
-        # If the gateway is unreachable, surface a friendly message and avoid spamming QR requests.
-        if (st_res.status_code == 503) or (st_res.response_text or "").startswith("gateway_unreachable"):
-            err = f"Gateway not reachable at {client.base_url or '127.0.0.1:3100'}"
-        else:
-            err = st_res.response_text or "gateway_offline"
+        err = friendly_error(st_res.response_text or "gateway_offline")
         return JsonResponse(
             {
                 "ok": False,
-                "error": friendly_error(err),
+                "error": err,
+                "gateway_available": False,
                 "provider": account.provider,
                 "account_status": account.status,
-                "session_status": account.status,
+                "session_status": WhatsAppSession.Status.DISCONNECTED,
                 "gateway_status": "offline",
                 "is_connected": False,
                 "qr_payload": "",
@@ -625,36 +947,15 @@ def whatsapp_setup_poll(request):
             }
         )
 
-    # 2) Always fetch a fresh QR (even if gateway says ready).
-    qr_res = client.request_qr(timeout_ms=12000)
-    if qr_res.ok:
-        ok = True
-        out = (qr_res.response_text or "").strip()
-        if out.lower() == "connected":
-            gateway_status = "ready"
-            is_ready = True
-            qr_image = ""
-            qr_text = ""
-        else:
-            gateway_status = gateway_status or "qr"
-            if out.startswith("data:image"):
-                qr_image = out
-                qr_text = ""
-            else:
-                try:
-                    parsed = json.loads(out)
-                    if isinstance(parsed, dict) and str(parsed.get("qr") or "").startswith("data:image"):
-                        qr_image = parsed.get("qr")
-                        qr_text = ""
-                    else:
-                        qr_text = parsed.get("qr", out)
-                except Exception:
-                    qr_text = out
-    else:
-        ok = False
-        err = qr_res.response_text or err or "qr_request_failed"
+    sess = WhatsAppSession.objects.filter(account=account).order_by("-updated_at").first()
+    if not sess:
+        sess = WhatsAppSession.objects.create(account=account)
 
-    has_qr = bool((qr_image or "").startswith("data:image") or (qr_text or "").strip())
+    # Retain existing valid QR code if status did not return one while still connecting
+    if not qr_image and not is_ready and sess.qr_payload and sess.qr_payload.startswith("data:image"):
+        qr_image = sess.qr_payload
+
+    has_qr = bool((qr_image or "").startswith("data:image"))
     sess_status, acc_status = _map_gateway_status_to_models(
         gateway_status=gateway_status,
         is_ready=is_ready,
@@ -662,15 +963,10 @@ def whatsapp_setup_poll(request):
         ok=ok,
     )
 
-    # Persist a snapshot for UI + debugging (avoid writing if unchanged).
-    qr_payload = "" if sess_status == WhatsAppSession.Status.CONNECTED else (qr_image or qr_text or "")
-    sess = WhatsAppSession.objects.filter(account=account).order_by("-updated_at").first()
-    if not sess:
-        sess = WhatsAppSession.objects.create(account=account)
+    qr_payload = "" if sess_status == WhatsAppSession.Status.CONNECTED else (qr_image if (qr_image or "").startswith("data:image") else "")
 
     update_fields: list[str] = []
     now = timezone.now()
-
     qr_payload_changed = (sess.qr_payload or "") != (qr_payload or "")
 
     if sess.status != sess_status:
@@ -683,17 +979,10 @@ def whatsapp_setup_poll(request):
         sess.last_connected_at = now
         update_fields.append("last_connected_at")
     if has_qr and (qr_payload_changed or not sess.last_qr_at):
-        # Update last_qr_at when QR is first shown or refreshed.
         sess.last_qr_at = now
         update_fields.append("last_qr_at")
-    if not ok:
-        new_err = (err or "")[:2000]
-        if (sess.last_error or "") != new_err:
-            sess.last_error = new_err
-            update_fields.append("last_error")
-    else:
-        # Keep gateway error (if any) visible even when HTTP OK.
-        new_err = (gateway_last_error or "")[:2000]
+    if not ok and err:
+        new_err = friendly_error(err)[:2000]
         if (sess.last_error or "") != new_err:
             sess.last_error = new_err
             update_fields.append("last_error")
@@ -718,6 +1007,7 @@ def whatsapp_setup_poll(request):
     return JsonResponse(
         {
             "ok": ok,
+            "gateway_available": True,
             "error": (friendly_error(err)[:240] if (not ok and err) else ""),
             "provider": account.provider,
             "account_status": account.status,

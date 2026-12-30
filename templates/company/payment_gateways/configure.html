@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Configure {{ provider_name }} — {{ company.name|default:"Company" }} — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> Company</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:payment_gateways' %}"><i class="bi bi-credit-card-2-front"></i> Gateways</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Configure {{ provider_name }}</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:payment_gateways' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Gateways
+      </a>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="row justify-content-center">
+    <div class="col-lg-9">
+      <div class="ds-card border rounded bg-white shadow-sm p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
+          <div class="d-flex align-items-center gap-3">
+            <div class="fs-2 text-primary">
+              {% if provider == 'razorpay' %}<i class="bi bi-lightning-charge-fill text-primary"></i>
+              {% elif provider == 'phonepe' %}<i class="bi bi-phone-fill" style="color: #5f259f;"></i>
+              {% elif provider == 'paytm' %}<i class="bi bi-wallet2 text-info"></i>
+              {% elif provider == 'payu' %}<i class="bi bi-shield-check text-success"></i>
+              {% elif provider == 'cashfree' %}<i class="bi bi-cash-stack text-warning"></i>
+              {% else %}<i class="bi bi-credit-card"></i>{% endif %}
+            </div>
+            <div>
+              <h4 class="fw-bold mb-0">Configure {{ provider_name }}</h4>
+              <p class="text-muted small mb-0">Tenant Enterprise: <strong>{{ tenant.name }}</strong></p>
+            </div>
+          </div>
+          <div>
+            <a href="{{ signup_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-box-arrow-up-right"></i> Open {{ provider_name }} Portal
+            </a>
+          </div>
+        </div>
+
+        <form method="POST">
+          {% csrf_token %}
+
+          <!-- Active Routing Environment Selector -->
+          <div class="p-3 mb-4 rounded border bg-light">
+            <h6 class="fw-bold mb-2"><i class="bi bi-toggles text-primary me-2"></i>Active Routing Mode</h6>
+            <p class="small text-muted mb-3">
+              Choose which environment customer payments will route through. Test mode routes to sandbox endpoints. Live mode takes real payments.
+            </p>
+            <div class="d-flex gap-4">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="active_mode" id="modeTest" value="test" {% if not is_live_selected %}checked{% endif %}>
+                <label class="form-check-label fw-semibold" for="modeTest">
+                  <span class="badge bg-warning text-dark"><i class="bi bi-bug"></i> Test / Sandbox Mode</span>
+                </label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="active_mode" id="modeLive" value="live" {% if is_live_selected %}checked{% endif %}>
+                <label class="form-check-label fw-semibold" for="modeLive">
+                  <span class="badge bg-danger"><i class="bi bi-broadcast"></i> Live / Production Mode</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabs for Test vs Live Credentials -->
+          <ul class="nav nav-tabs mb-4" id="credTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link {% if not is_live_selected %}active fw-bold{% endif %}" id="test-tab" data-bs-toggle="tab" data-bs-target="#test-creds" type="button" role="tab">
+                <i class="bi bi-bug text-warning me-1"></i> Test Environment Credentials
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link {% if is_live_selected %}active fw-bold{% endif %}" id="live-tab" data-bs-toggle="tab" data-bs-target="#live-creds" type="button" role="tab">
+                <i class="bi bi-broadcast text-danger me-1"></i> Live Production Credentials
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content mb-4" id="credTabsContent">
+            <!-- TEST CREDENTIALS TAB -->
+            <div class="tab-pane fade {% if not is_live_selected %}show active{% endif %}" id="test-creds" role="tabpanel">
+              <div class="alert alert-warning small py-2 mb-3">
+                <i class="bi bi-info-circle"></i> Enter your <strong>Sandbox / UAT API keys</strong> here. Test payments will not deduct real funds.
+              </div>
+
+              {% if provider == 'razorpay' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Test Key ID (rzp_test_...):</label>
+                <input type="text" name="test_key_id" class="form-control" value="{{ test_creds.key_id|default:'' }}" placeholder="rzp_test_xxxxxxx">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Test Key Secret:</label>
+                <input type="password" name="test_key_secret" class="form-control" placeholder="{% if test_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Test Key Secret{% endif %}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Webhook Secret (Optional):</label>
+                <input type="password" name="test_webhook_secret" class="form-control" placeholder="Enter Webhook Secret">
+              </div>
+
+              {% elif provider == 'phonepe' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Sandbox Merchant ID:</label>
+                <input type="text" name="test_merchant_id" class="form-control" value="{{ test_creds.merchant_id|default:'' }}" placeholder="PGTESTPAYUAT">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Salt Key:</label>
+                <input type="password" name="test_salt_key" class="form-control" placeholder="{% if test_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Salt Key{% endif %}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Salt Index:</label>
+                <input type="text" name="test_salt_index" class="form-control" value="{{ test_creds.salt_index|default:'1' }}">
+              </div>
+
+              {% elif provider == 'paytm' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Staging Merchant ID (MID):</label>
+                <input type="text" name="test_mid" class="form-control" value="{{ test_creds.mid|default:'' }}" placeholder="Enter Test MID">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Merchant Key:</label>
+                <input type="password" name="test_merchant_key" class="form-control" placeholder="{% if test_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Merchant Key{% endif %}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Website Name:</label>
+                <input type="text" name="test_website" class="form-control" value="{{ test_creds.website|default:'WEBSTAGING' }}">
+              </div>
+
+              {% elif provider == 'payu' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Test Merchant Key:</label>
+                <input type="text" name="test_merchant_key" class="form-control" value="{{ test_creds.merchant_key|default:'' }}" placeholder="Enter Merchant Key">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Test Merchant Salt:</label>
+                <input type="password" name="test_merchant_salt" class="form-control" placeholder="{% if test_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Merchant Salt{% endif %}">
+              </div>
+
+              {% elif provider == 'cashfree' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Sandbox Client / App ID:</label>
+                <input type="text" name="test_app_id" class="form-control" value="{{ test_creds.app_id|default:'' }}" placeholder="TESTxxxxxxxx">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Sandbox Secret Key:</label>
+                <input type="password" name="test_secret_key" class="form-control" placeholder="{% if test_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Secret Key{% endif %}">
+              </div>
+              {% endif %}
+            </div>
+
+            <!-- LIVE CREDENTIALS TAB -->
+            <div class="tab-pane fade {% if is_live_selected %}show active{% endif %}" id="live-creds" role="tabpanel">
+              <div class="alert alert-danger small py-2 mb-3">
+                <i class="bi bi-shield-lock-fill"></i> Enter your <strong>Live Production Credentials</strong>. These will be encrypted with authenticated AES-128/256 authenticated Fernet.
+              </div>
+
+              {% if provider == 'razorpay' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Live Key ID (rzp_live_...):</label>
+                <input type="text" name="live_key_id" class="form-control" value="{{ live_creds.key_id|default:'' }}" placeholder="rzp_live_xxxxxxx">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Live Key Secret:</label>
+                <input type="password" name="live_key_secret" class="form-control" placeholder="{% if live_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Live Key Secret{% endif %}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Live Webhook Secret:</label>
+                <input type="password" name="live_webhook_secret" class="form-control" placeholder="Enter Live Webhook Secret">
+              </div>
+
+              {% elif provider == 'phonepe' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Merchant ID:</label>
+                <input type="text" name="live_merchant_id" class="form-control" value="{{ live_creds.merchant_id|default:'' }}" placeholder="Enter Production Merchant ID">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Salt Key:</label>
+                <input type="password" name="live_salt_key" class="form-control" placeholder="{% if live_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Production Salt Key{% endif %}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Salt Index:</label>
+                <input type="text" name="live_salt_index" class="form-control" value="{{ live_creds.salt_index|default:'1' }}">
+              </div>
+
+              {% elif provider == 'paytm' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Merchant ID (MID):</label>
+                <input type="text" name="live_mid" class="form-control" value="{{ live_creds.mid|default:'' }}" placeholder="Enter Production MID">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Merchant Key:</label>
+                <input type="password" name="live_merchant_key" class="form-control" placeholder="{% if live_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Production Merchant Key{% endif %}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Website Name:</label>
+                <input type="text" name="live_website" class="form-control" value="{{ live_creds.website|default:'DEFAULT' }}">
+              </div>
+
+              {% elif provider == 'payu' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Merchant Key:</label>
+                <input type="text" name="live_merchant_key" class="form-control" value="{{ live_creds.merchant_key|default:'' }}" placeholder="Enter Production Merchant Key">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Merchant Salt:</label>
+                <input type="password" name="live_merchant_salt" class="form-control" placeholder="{% if live_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Production Merchant Salt{% endif %}">
+              </div>
+
+              {% elif provider == 'cashfree' %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Client / App ID:</label>
+                <input type="text" name="live_app_id" class="form-control" value="{{ live_creds.app_id|default:'' }}" placeholder="Enter Production App ID">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Production Secret Key:</label>
+                <input type="password" name="live_secret_key" class="form-control" placeholder="{% if live_creds.has_secret %}•••••••• (leave blank to keep unchanged){% else %}Enter Production Secret Key{% endif %}">
+              </div>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+            <a href="{% url 'company:payment_gateways' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-outline-secondary">
+              Cancel
+            </a>
+            <button type="submit" class="btn btn-brand px-4">
+              <i class="bi bi-save me-1"></i> Save Configuration
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

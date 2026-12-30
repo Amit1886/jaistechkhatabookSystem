@@ -38,13 +38,16 @@ def _ensure_default_brand_kit(sender, instance, created: bool, **kwargs):
     if not getattr(instance, "is_active", True):
         return
     BrandKit = apps.get_model("content_studio", "BrandKit")
-    BrandKit.objects.get_or_create(
-        owner=instance,
-        is_default=True,
-        defaults={
-            "name": "My Brand Kit",
-            "primary_color": "#000000",
-            "secondary_color": "#FFFFFF",
-            "font_family": "Arial",
-        },
-    )
+    try:
+        BrandKit.objects.get_or_create(
+            owner=instance,
+            is_default=True,
+            defaults={
+                "name": "My Brand Kit",
+                "primary_color": "#000000",
+                "secondary_color": "#FFFFFF",
+                "font_family": "Arial",
+            },
+        )
+    except Exception:
+        pass

@@ -1628,3 +1628,260 @@ body.reel-editor-body {
   scrollbar-width: thin;
 }
 
+/* =========================================================
+   BEGINNER VS ADVANCED WORKSPACE MODES & RESPONSIVE PANELS
+   ========================================================= */
+
+/* Mode Toggle Segment */
+.mode-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--studio-border);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  gap: 2px;
+}
+.btn-mode-toggle {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-mode-toggle:hover:not(.active) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+.btn-mode-toggle.active {
+  background: linear-gradient(135deg, var(--accent-indigo), #4f46e5);
+  color: #fff;
+  box-shadow: 0 0 10px var(--accent-indigo-glow);
+}
+
+/* Collapsible Side Panels */
+.reel-left-drawer {
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: width, margin-left;
+}
+.reel-left-drawer.collapsed {
+  width: 0 !important;
+  margin-left: -320px !important;
+  overflow: hidden !important;
+  visibility: hidden;
+  border-right: none !important;
+}
+
+.reel-inspector {
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), margin-right 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: width, margin-right;
+}
+.reel-inspector.collapsed {
+  width: 0 !important;
+  margin-right: -290px !important;
+  overflow: hidden !important;
+  visibility: hidden;
+  border-left: none !important;
+}
+
+/* Collapsible Timeline Shell */
+.reel-timeline-shell {
+  transition: height 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: height;
+}
+.reel-timeline-shell.collapsed {
+  height: 38px !important;
+  min-height: 38px !important;
+  overflow: hidden !important;
+}
+.reel-timeline-shell.collapsed .timeline-toolbar,
+.reel-timeline-shell.collapsed .timeline-main-wrapper,
+.reel-timeline-shell.collapsed .keyframe-editor-bar {
+  display: none !important;
+}
+
+/* Beginner Mode Adjustments */
+body.mode-beginner .reel-timeline-shell {
+  height: 40px !important;
+  min-height: 40px !important;
+  overflow: hidden;
+}
+body.mode-beginner .timeline-toolbar,
+body.mode-beginner .timeline-main-wrapper,
+body.mode-beginner .keyframe-editor-bar {
+  display: none !important;
+}
+body.mode-beginner .scene-ribbon-bar {
+  background: #090e1a;
+  border-bottom: none;
+}
+body.mode-beginner .reel-stage-viewport {
+  padding: 24px;
+}
+body.mode-beginner .reel-stage-viewport .canvas-frame-container {
+  box-shadow: 0 0 60px rgba(99, 102, 241, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* Template Category Strip & Chips */
+.template-category-strip {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+.tpl-cat-chip {
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tpl-cat-chip:hover:not(.active) {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.tpl-cat-chip.active {
+  background: var(--accent-indigo);
+  color: #fff;
+  border-color: var(--accent-indigo);
+}
+
+/* Template Card Design */
+.tpl-gallery-card {
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+.tpl-library-thumbnail {
+  display: block;
+  width: 100%;
+  height: 96px;
+  margin: 0 0 8px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  background: #0b1220;
+  object-fit: cover;
+}
+.tpl-gallery-card:hover {
+  border-color: var(--accent-indigo);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.tpl-card-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+/* Project-owned media library: previews are real storage URLs, not filenames. */
+.media-items-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.media-library-card {
+  position: relative;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--studio-border);
+  border-radius: var(--radius-md);
+  background: var(--studio-surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.media-library-card.selected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px #38bdf8;
+}
+.media-library-card-check {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  cursor: pointer;
+  accent-color: #38bdf8;
+}
+.media-library-rename-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 11px;
+}
+.media-library-rename-btn:hover {
+  color: #38bdf8;
+}
+.media-library-preview {
+  display: block;
+  width: 100%;
+  height: 82px;
+  margin-bottom: 6px;
+  border-radius: 7px;
+  background: #0b1220;
+  object-fit: cover;
+}
+.media-library-audio {
+  display: grid;
+  place-items: center;
+  color: #67e8f9;
+  font-size: 26px;
+  background: linear-gradient(135deg, #0f172a, #164e63);
+}
+.media-library-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+}
+.media-library-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.media-library-meta {
+  min-height: 27px;
+  margin: 2px 0 6px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.media-library-waveform {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  margin: -2px 0 7px;
+  overflow: hidden;
+}
+.media-library-waveform i {
+  display: block;
+  flex: 1 1 0;
+  min-width: 1px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #67e8f9, #2563eb);
+}
+
+/* Panel Header Bars */
+.panel-header-bar {
+  background: var(--studio-header-bg) !important;
+  color: var(--text-dim);
+}

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
-{% block title %}Settings &amp; Configuration - Billentra{% endblock %}
+{% block title %}{% trans "Settings & Configuration - Billentra" %}{% endblock %}
 
 {% block content %}
 <div class="container-fluid py-3 ds-page">
@@ -12,28 +13,28 @@
         <div class="ds-toolbar-title">
           <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-1" style="font-size: 0.8rem;">
-              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
-              <li class="breadcrumb-item active" aria-current="page">Settings</li>
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">{% trans "Dashboard" %}</a></li>
+              <li class="breadcrumb-item active" aria-current="page">{% trans "Settings" %}</li>
             </ol>
           </nav>
-          <h2 class="mb-0 fw-bold">Settings &amp; Configuration</h2>
-          <p class="text-muted mb-0">System configuration, branding, theme appearance, and plan entitlements.</p>
+          <h2 class="mb-0 fw-bold">{% trans "Settings & Configuration" %}</h2>
+          <p class="text-muted mb-0">{% trans "System configuration, branding, theme appearance, and plan entitlements." %}</p>
         </div>
         <div class="ds-toolbar-actions">
           {% if user_plan %}
             <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold">
-              <i class="bi bi-shield-check me-1"></i> Plan: {{ user_plan.name }}
+              <i class="bi bi-shield-check me-1"></i> {% trans "Plan:" %} {{ user_plan.name }}
             </span>
           {% endif %}
           <a href="{% url 'core_settings:settings_center' %}" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-sliders me-1"></i> Settings Center
+            <i class="bi bi-sliders me-1"></i> {% trans "Settings Center" %}
           </a>
           <a href="{% url 'billing:plan_management' %}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-credit-card me-1"></i> Plan Management
+            <i class="bi bi-credit-card me-1"></i> {% trans "Plan Management" %}
           </a>
           {% if request.user.is_superuser %}
             <a href="{% url 'core_settings:team_support_mapping' %}" class="btn btn-outline-secondary btn-sm">
-              <i class="bi bi-people me-1"></i> Team Mapping
+              <i class="bi bi-people me-1"></i> {% trans "Team Mapping" %}
             </a>
           {% endif %}
         </div>
@@ -56,33 +57,33 @@
     <div class="col-12 col-md-3">
       <div class="ds-card sticky-top" style="top: 20px;">
         <div class="ds-card-header">
-          <h6 class="mb-0 fw-bold"><i class="bi bi-list me-1 text-primary"></i> Sections</h6>
+          <h6 class="mb-0 fw-bold"><i class="bi bi-list me-1 text-primary"></i> {% trans "Sections" %}</h6>
         </div>
         <div class="list-group list-group-flush" style="font-size: 0.9rem;">
           <a href="#general" class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3 active">
             <i class="bi bi-building"></i>
-            <span>General Settings</span>
+            <span>{% trans "General Settings" %}</span>
           </a>
           <a href="#ui" class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3">
             <i class="bi bi-palette"></i>
-            <span>UI &amp; Theme</span>
+            <span>{% trans "UI & Theme" %}</span>
           </a>
           <a href="#permissions" class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3">
             <i class="bi bi-key"></i>
-            <span>My Permissions</span>
+            <span>{% trans "My Permissions" %}</span>
           </a>
           <a href="{% url 'core_settings:settings_center' %}" class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3 text-primary">
             <i class="bi bi-sliders"></i>
-            <span>Advanced Settings Center &rarr;</span>
+            <span>{% trans "Advanced Settings Center &rarr;" %}</span>
           </a>
           <a href="{% url 'billing:plan_management' %}" class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3 text-success">
             <i class="bi bi-patch-check"></i>
-            <span>Subscription &amp; Plans &rarr;</span>
+            <span>{% trans "Subscription & Plans &rarr;" %}</span>
           </a>
           {% if request.user.is_superuser %}
           <a href="{% url 'core_settings:team_support_mapping' %}" class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3 text-secondary">
             <i class="bi bi-diagram-2"></i>
-            <span>Team &amp; Support Identity Mapping &rarr;</span>
+            <span>{% trans "Team & Support Identity Mapping &rarr;" %}</span>
           </a>
           {% endif %}
         </div>
@@ -94,32 +95,32 @@
       <!-- 1. General Settings Card -->
       <div id="general" class="ds-card mb-4">
         <div class="ds-card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0 fw-bold"><i class="bi bi-building me-2 text-primary"></i>General Business Profile</h5>
-          <span class="badge bg-light text-muted border">Core Config</span>
+          <h5 class="mb-0 fw-bold"><i class="bi bi-building me-2 text-primary"></i>{% trans "General Business Profile" %}</h5>
+          <span class="badge bg-light text-muted border">{% trans "Core Config" %}</span>
         </div>
         <div class="ds-card-body">
           <form method="POST">
             {% csrf_token %}
             <div class="row g-3">
               <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold" for="company_name">Company Name</label>
+                <label class="form-label fw-semibold" for="company_name">{% trans "Company Name" %}</label>
                 <input type="text" id="company_name" name="company_name" class="form-control" 
-                       value="{{ company.company_name|default:'' }}" placeholder="Enter legal business name" required>
+                       value="{{ company.company_name|default:'' }}" placeholder="{% trans 'Enter legal business name' %}" required>
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold" for="mobile">Primary Phone / Mobile</label>
+                <label class="form-label fw-semibold" for="mobile">{% trans "Primary Phone / Mobile" %}</label>
                 <input type="tel" id="mobile" name="mobile" class="form-control" 
                        value="{{ company.mobile|default:'' }}" placeholder="+91 99999 99999">
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold" for="email">Business Email</label>
+                <label class="form-label fw-semibold" for="email">{% trans "Business Email" %}</label>
                 <input type="email" id="email" name="email" class="form-control" 
                        value="{{ company.email|default:'' }}" placeholder="contact@yourcompany.com">
               </div>
             </div>
             <div class="mt-4 pt-3 border-top d-flex justify-content-end">
               <button type="submit" class="btn btn-primary btn-sm px-3">
-                <i class="bi bi-check2-circle me-1"></i> Save General Settings
+                <i class="bi bi-check2-circle me-1"></i> {% trans "Save General Settings" %}
               </button>
             </div>
           </form>
@@ -129,47 +130,47 @@
       <!-- 2. UI & Theme Settings Card -->
       <div id="ui" class="ds-card mb-4">
         <div class="ds-card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0 fw-bold"><i class="bi bi-palette me-2 text-info"></i>UI &amp; Visual Theme</h5>
-          <span class="badge bg-light text-muted border">Interface Appearance</span>
+          <h5 class="mb-0 fw-bold"><i class="bi bi-palette me-2 text-info"></i>{% trans "UI & Visual Theme" %}</h5>
+          <span class="badge bg-light text-muted border">{% trans "Interface Appearance" %}</span>
         </div>
         <div class="ds-card-body">
           <form method="POST">
             {% csrf_token %}
             <div class="row g-3">
               <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold" for="primary_color">Primary Accent Color</label>
+                <label class="form-label fw-semibold" for="primary_color">{% trans "Primary Accent Color" %}</label>
                 <div class="input-group">
                   <input type="color" id="primary_color" name="primary_color" class="form-control form-control-color" 
-                         value="{{ ui.primary_color|default:'#0f766e' }}" title="Choose primary theme color">
+                         value="{{ ui.primary_color|default:'#0f766e' }}" title="{% trans 'Choose primary theme color' %}">
                   <input type="text" class="form-control" value="{{ ui.primary_color|default:'#0f766e' }}" readonly>
                 </div>
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold" for="secondary_color">Secondary Brand Color</label>
+                <label class="form-label fw-semibold" for="secondary_color">{% trans "Secondary Brand Color" %}</label>
                 <div class="input-group">
                   <input type="color" id="secondary_color" name="secondary_color" class="form-control form-control-color" 
-                         value="{{ ui.secondary_color|default:'#6366f1' }}" title="Choose secondary color">
+                         value="{{ ui.secondary_color|default:'#6366f1' }}" title="{% trans 'Choose secondary color' %}">
                   <input type="text" class="form-control" value="{{ ui.secondary_color|default:'#6366f1' }}" readonly>
                 </div>
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold" for="theme_mode">Color Scheme Mode</label>
+                <label class="form-label fw-semibold" for="theme_mode">{% trans "Color Scheme Mode" %}</label>
                 <select id="theme_mode" name="theme_mode" class="form-select">
-                  <option value="light" {% if ui.theme_mode == 'light' %}selected{% endif %}>Light Mode</option>
-                  <option value="dark" {% if ui.theme_mode == 'dark' %}selected{% endif %}>Dark Mode</option>
+                  <option value="light" {% if ui.theme_mode == 'light' %}selected{% endif %}>{% trans "Light Mode" %}</option>
+                  <option value="dark" {% if ui.theme_mode == 'dark' %}selected{% endif %}>{% trans "Dark Mode" %}</option>
                 </select>
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold" for="sidebar_position">Navigation Position</label>
+                <label class="form-label fw-semibold" for="sidebar_position">{% trans "Navigation Position" %}</label>
                 <select id="sidebar_position" name="sidebar_position" class="form-select">
-                  <option value="left" {% if ui.sidebar_position == 'left' %}selected{% endif %}>Left Sidebar</option>
-                  <option value="right" {% if ui.sidebar_position == 'right' %}selected{% endif %}>Right Sidebar</option>
+                  <option value="left" {% if ui.sidebar_position == 'left' %}selected{% endif %}>{% trans "Left Sidebar" %}</option>
+                  <option value="right" {% if ui.sidebar_position == 'right' %}selected{% endif %}>{% trans "Right Sidebar" %}</option>
                 </select>
               </div>
             </div>
             <div class="mt-4 pt-3 border-top d-flex justify-content-end">
               <button type="submit" class="btn btn-primary btn-sm px-3">
-                <i class="bi bi-check2-circle me-1"></i> Save UI Settings
+                <i class="bi bi-check2-circle me-1"></i> {% trans "Save UI Settings" %}
               </button>
             </div>
           </form>
@@ -179,9 +180,9 @@
       <!-- 3. Plan Permissions Overview Card -->
       <div id="permissions" class="ds-card mb-4">
         <div class="ds-card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0 fw-bold"><i class="bi bi-shield-check me-2 text-success"></i>Current Plan Permissions</h5>
+          <h5 class="mb-0 fw-bold"><i class="bi bi-shield-check me-2 text-success"></i>{% trans "Current Plan Permissions" %}</h5>
           <a href="{% url 'billing:plan_management' %}" class="btn btn-outline-success btn-sm py-1 px-2" style="font-size: 0.75rem;">
-            Upgrade / Change Plan &rarr;
+            {% trans "Upgrade / Change Plan &rarr;" %}
           </a>
         </div>
         <div class="ds-card-body">
@@ -189,22 +190,22 @@
             <div class="row g-3">
               <div class="col-12 col-md-6">
                 <div class="p-3 bg-light rounded border border-start border-4 border-primary">
-                  <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-speedometer2 me-1"></i> Dashboard &amp; Reports</h6>
+                  <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-speedometer2 me-1"></i> {% trans "Dashboard & Reports" %}</h6>
                   <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
                     <li class="py-1 d-flex justify-content-between">
-                      <span>Live Dashboard</span>
+                      <span>{% trans "Live Dashboard" %}</span>
                       {% if plan_permissions.allow_dashboard %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                     <li class="py-1 d-flex justify-content-between">
-                      <span>Accounting Reports</span>
+                      <span>{% trans "Accounting Reports" %}</span>
                       {% if plan_permissions.allow_reports %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                     <li class="py-1 d-flex justify-content-between">
-                      <span>PDF Export</span>
+                      <span>{% trans "PDF Export" %}</span>
                       {% if plan_permissions.allow_pdf_export %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                     <li class="py-1 d-flex justify-content-between">
-                      <span>Excel Export</span>
+                      <span>{% trans "Excel Export" %}</span>
                       {% if plan_permissions.allow_excel_export %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                   </ul>
@@ -213,22 +214,22 @@
 
               <div class="col-12 col-md-6">
                 <div class="p-3 bg-light rounded border border-start border-4 border-success">
-                  <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-people me-1"></i> Party &amp; Commerce</h6>
+                  <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-people me-1"></i> {% trans "Party & Commerce" %}</h6>
                   <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
                     <li class="py-1 d-flex justify-content-between">
-                      <span>Customer &amp; Supplier Management</span>
+                      <span>{% trans "Customer & Supplier Management" %}</span>
                       {% if plan_permissions.allow_parties %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                     <li class="py-1 d-flex justify-content-between">
-                      <span>WhatsApp Reminders</span>
+                      <span>{% trans "WhatsApp Reminders" %}</span>
                       {% if plan_permissions.allow_whatsapp %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                     <li class="py-1 d-flex justify-content-between">
-                      <span>Sales &amp; Purchase Invoicing</span>
+                      <span>{% trans "Sales & Purchase Invoicing" %}</span>
                       {% if plan_permissions.allow_invoices %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                     <li class="py-1 d-flex justify-content-between">
-                      <span>Inventory &amp; Stock Registers</span>
+                      <span>{% trans "Inventory & Stock Registers" %}</span>
                       {% if plan_permissions.allow_inventory %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
                     </li>
                   </ul>
@@ -238,7 +239,7 @@
           {% else %}
             <div class="text-center py-4 text-muted">
               <i class="bi bi-info-circle display-6 d-block mb-2 text-muted"></i>
-              No granular plan permissions attached to your current user tier.
+              {% trans "No granular plan permissions attached to your current user tier." %}
             </div>
           {% endif %}
         </div>

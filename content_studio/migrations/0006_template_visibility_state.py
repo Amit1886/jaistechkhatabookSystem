@@ -14,9 +14,14 @@ def add_visibility_column_if_missing(apps, schema_editor):
         }
     if "is_public" not in columns:
         quote = connection.ops.quote_name
+        bool_def = (
+            "boolean NOT NULL DEFAULT FALSE"
+            if connection.vendor == "postgresql"
+            else "bool NOT NULL DEFAULT 0"
+        )
         schema_editor.execute(
             f"ALTER TABLE {quote(table)} ADD COLUMN {quote('is_public')} "
-            "bool NOT NULL DEFAULT 0"
+            f"{bool_def}"
         )
 
 

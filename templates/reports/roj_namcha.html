@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Roj Namcha (Daily Register)" %} — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>{% trans "Reports" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-journal-check me-1"></i>{% trans "Roj Namcha" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <!-- Header & Actions -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h3 class="mb-0">{% trans "Roj Namcha" %}</h3>
+          {% if is_feature_enabled %}
+            <span class="badge bg-success-subtle text-success border border-success">{% trans "Active" %}</span>
+          {% else %}
+            <span class="badge bg-secondary-subtle text-secondary border border-secondary">{% trans "Disabled" %}</span>
+          {% endif %}
+        </div>
+        <div class="ds-toolbar-subtitle text-muted small">
+          {% trans "Master Daily Financial Register across all channels (Cash + Bank + Online)" %} for <strong>{{ selected_date|date:"d M Y" }}</strong>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#rojNamchaTable" data-export-name="roj_namcha_{{ selected_date|date:'Ymd' }}">
+          <i class="bi bi-printer me-1"></i>{% trans "Print" %}
+        </button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#rojNamchaTable" data-export-name="roj_namcha_{{ selected_date|date:'Ymd' }}">
+          <i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}
+        </button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#rojNamchaTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}
+        </button>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <!-- 7 KPI Metric Cards with Prominent Accent Border (Standardized ds-kpi-grid) -->
+      <div class="ds-kpi-grid p-3 pb-0" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+        <!-- 1: Total Received Today -->
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Received Today" %}</span>
+            <span class="badge bg-success text-white"><i class="bi bi-arrow-down-left"></i> {% trans "Inflow" %}</span>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ total_received_today|floatformat:2 }}</div>
+          <div class="ds-kpi-description">
+            {% trans "Cash" %}: &#8377;{{ cash_received_today|floatformat:2 }} | {% trans "Bank" %}: &#8377;{{ online_received_today|add:bank_received_today|floatformat:2 }}
+          </div>
+        </div>
+
+        <!-- 2: Cash Received Today -->
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Cash Received Today" %}</span>
+            <i class="bi bi-cash-stack ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ cash_received_today|floatformat:2 }}</div>
+          <div class="ds-kpi-description"><i class="bi bi-wallet2 me-1"></i>{% trans "Cash In Hand" %}</div>
+        </div>
+
+        <!-- 3: Online / Bank Received -->
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Online / Bank Received" %}</span>
+            <i class="bi bi-bank ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ online_received_today|add:bank_received_today|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "UPI, Card & Bank Transfers" %}</div>
+        </div>
+
+        <!-- 4: Total Payments Today -->
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Payments Today" %}</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ total_payments_today|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Expenses & Outflows" %}</div>
+        </div>
+
+        <!-- 5: Cash Paid vs Online Paid -->
+        <div class="ds-kpi-card ds-kpi-card--warning">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Cash Paid vs Online" %}</span>
+            <i class="bi bi-arrow-left-right ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">
+            <span class="text-danger">&#8377;{{ cash_paid_today|floatformat:2 }}</span>
+            <span class="text-muted small fw-normal">/</span>
+            <span class="text-primary">&#8377;{{ online_paid_today|add:bank_paid_today|floatformat:2 }}</span>
+          </div>
+          <div class="ds-kpi-description">{% trans "Cash / Digital Outflows" %}</div>
+        </div>
+
+        <!-- 6: Net Cash & Bank Movement -->
+        <div class="ds-kpi-card {% if net_movement >= 0 %}ds-kpi-card--success{% else %}ds-kpi-card--danger{% endif %}">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Net Movement" %}</span>
+            <i class="bi bi-activity ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value {% if net_movement >= 0 %}text-success{% else %}text-danger{% endif %}">
+            &#8377;{{ net_movement|floatformat:2 }}
+          </div>
+          <div class="ds-kpi-description">{% trans "Today's Net Liquidity Change" %}</div>
+        </div>
+
+        <!-- 7: Pending Receivables -->
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Pending Receivables" %}</span>
+            <i class="bi bi-exclamation-octagon ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ total_receivable_bakaya|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Total Outstanding Across All Parties" %}</div>
+        </div>
+      </div>
+
+      <!-- Filter Controls -->
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mx-3 mb-3 p-3 border rounded bg-light" method="get">
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="rojNamchaDate">{% trans "Date" %}</label>
+          <input id="rojNamchaDate" name="date" type="date" class="form-control" value="{{ selected_date|date:'Y-m-d' }}">
+        </div>
+        <div class="flex-grow-1" style="min-width:200px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="rojSearch">{% trans "Search" %}</label>
+          <input id="rojSearch" name="q" type="text" class="form-control" placeholder="{% trans 'Search party, voucher, notes, amount' %}" value="{{ search_query }}">
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="rojParty">{% trans "Party" %}</label>
+          <select id="rojParty" name="party" class="form-select">
+            <option value="">{% trans "All Parties" %}</option>
+            {% for p in parties %}
+              <option value="{{ p.id }}" {% if selected_party_id == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="rojMode">{% trans "Channel / Mode" %}</label>
+          <select id="rojMode" name="mode" class="form-select">
+            <option value="">{% trans "All Channels" %}</option>
+            <option value="cash" {% if selected_mode == 'cash' %}selected{% endif %}>{% trans "Cash Only" %}</option>
+            <option value="bank" {% if selected_mode == 'bank' %}selected{% endif %}>{% trans "Bank Only" %}</option>
+            <option value="online" {% if selected_mode == 'online' %}selected{% endif %}>{% trans "Online / UPI" %}</option>
+          </select>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <a href="{% url 'reports:roj_namcha' %}" class="btn btn-brand-outline">{% trans "Today" %}</a>
+        </div>
+      </form>
+
+      <!-- Section 1: Detailed Daily Transactions Table with Running Balance -->
+      <div class="px-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0"><i class="bi bi-list-columns-reverse me-2"></i>{% trans "Daily Transaction Timeline" %}</h5>
+          <span class="badge bg-light text-muted border">{{ entries|length }} {% trans "transactions" %}</span>
+        </div>
+        <div class="ds-table-wrap table-responsive border rounded bg-white">
+          <table class="table ds-table align-middle mb-0" id="rojNamchaTable" data-master-list data-page-size="25">
+            <thead class="table-light">
+              <tr>
+                <th style="min-width:140px;">{% trans "Time / Ref" %}</th>
+                <th style="min-width:180px;">{% trans "Party / Source" %}</th>
+                <th style="min-width:140px;">{% trans "Category / Type" %}</th>
+                <th style="min-width:110px;">{% trans "Mode" %}</th>
+                <th class="text-end text-success" style="min-width:130px;">{% trans "Received" %}</th>
+                <th class="text-end text-danger" style="min-width:130px;">{% trans "Paid" %}</th>
+                <th class="text-end" style="min-width:140px;">{% trans "Running Balance" %}</th>
+                <th>{% trans "Narration / Notes" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for e in entries %}
+              <tr>
+                <td>
+                  <span class="fw-semibold text-dark">{{ e.created_at|date:"h:i A"|default:"-" }}</span>
+                  <div class="small">
+                    {% if e.source == 'payment' %}
+                      <a href="{% url 'commerce:payment_view' e.id %}" class="fw-semibold text-primary text-decoration-none">{{ e.reference }}</a>
+                      <a href="{% url 'universal_transaction_360' e.id %}?type=payment" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">360</a>
+                    {% elif e.source == 'expense' %}
+                      <a href="{% url 'accounts:expense_view' e.id %}" class="fw-semibold text-danger text-decoration-none">{{ e.reference }}</a>
+                      <a href="{% url 'universal_transaction_360' e.id %}?type=expense" class="badge bg-light text-danger border ms-1 text-decoration-none" title="Transaction 360">360</a>
+                    {% elif e.source == 'transaction' %}
+                      <a href="{% url 'khataapp:transaction_view' e.id %}" class="fw-semibold text-info text-decoration-none">{{ e.reference }}</a>
+                      <a href="{% url 'universal_transaction_360' e.id %}?type=khata_transaction" class="badge bg-light text-info border ms-1 text-decoration-none" title="Transaction 360">360</a>
+                    {% else %}
+                      <span class="text-muted">{{ e.reference }}</span>
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  {% if e.party_id %}
+                    <a href="{% url 'khataapp:party_view' e.party_id %}" class="fw-semibold text-decoration-none">
+                      {{ e.party_name }}
+                    </a>
+                  {% else %}
+                    <span class="fw-semibold text-dark">{{ e.party_name }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if e.type == 'receipt' %}
+                    <span class="badge bg-success-subtle text-success border border-success">
+                      <i class="bi bi-arrow-down-left me-1"></i>{% trans "Receipt" %}
+                    </span>
+                  {% elif e.type == 'expense' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger">
+                      <i class="bi bi-receipt me-1"></i>{% trans "Expense" %}
+                    </span>
+                  {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger">
+                      <i class="bi bi-arrow-up-right me-1"></i>{% trans "Payment" %}
+                    </span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="badge bg-light text-dark border">{{ e.mode|upper }}</span>
+                </td>
+                <td class="text-end fw-bold text-success">
+                  {% if e.type == 'receipt' %}
+                    &#8377;{{ e.amount|floatformat:2 }}
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td class="text-end fw-bold text-danger">
+                  {% if e.type != 'receipt' %}
+                    &#8377;{{ e.amount|floatformat:2 }}
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td class="text-end fw-bold {% if e.running_balance >= 0 %}text-primary{% else %}text-danger{% endif %}">
+                  &#8377;{{ e.running_balance|floatformat:2 }}
+                </td>
+                <td class="text-muted small">{{ e.notes|default:"-" }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="8" class="text-center py-5 text-muted">
+                  <i class="bi bi-calendar2-x display-6 d-block mb-2 text-secondary"></i>
+                  {% trans "No financial activity recorded for this date." %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 2: Party-Wise Billing, Paid & Bakaya Summary Table (Ramesh Store Style) -->
+      <div class="px-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0"><i class="bi bi-people me-2"></i>{% trans "Party Billing & Bakaya Register" %}</h5>
+          <span class="badge bg-light text-muted border">{{ party_summary_list|length }} {% trans "parties" %}</span>
+        </div>
+        <div class="ds-table-wrap table-responsive border rounded bg-white">
+          <table class="table ds-table align-middle mb-0" id="partyBakayaTable">
+            <thead class="table-light">
+              <tr>
+                <th style="min-width:200px;">{% trans "Party Name" %}</th>
+                <th class="text-end" style="min-width:140px;">{% trans "Total Billing" %}</th>
+                <th class="text-end text-success" style="min-width:140px;">{% trans "Total Paid" %}</th>
+                <th class="text-end text-danger" style="min-width:140px;">{% trans "Bakaya / Due" %}</th>
+                <th class="text-center" style="min-width:120px;">{% trans "Status" %}</th>
+                <th class="text-end" style="min-width:120px;">{% trans "Action" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in party_summary_list %}
+              <tr>
+                <td>
+                  <a href="{% url 'khataapp:party_view' row.party.id %}" class="fw-semibold text-decoration-none">
+                    {{ row.party.name }}
+                  </a>
+                  {% if row.party.mobile %}<div class="text-muted small">{{ row.party.mobile }}</div>{% endif %}
+                </td>
+                <td class="text-end fw-semibold text-dark">&#8377;{{ row.billing|floatformat:2 }}</td>
+                <td class="text-end fw-bold text-success">&#8377;{{ row.paid|floatformat:2 }}</td>
+                <td class="text-end fw-bold {% if row.bakaya > 0 %}text-danger{% else %}text-muted{% endif %}">
+                  &#8377;{{ row.bakaya|floatformat:2 }}
+                </td>
+                <td class="text-center">
+                  {% if row.status == 'Cleared' %}
+                    <span class="badge bg-success">{% trans "Cleared" %}</span>
+                  {% elif row.status == 'Partial' %}
+                    <span class="badge bg-warning text-dark">{% trans "Partial Paid" %}</span>
+                  {% else %}
+                    <span class="badge bg-danger">{% trans "Full Due" %}</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'khataapp:party_view' row.party.id %}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-eye me-1"></i>{% trans "Ledger" %}
+                  </a>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">
+                  {% trans "No party billing or transaction records found." %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 3: Payment Mode Summary Breakdown -->
+      <div class="px-3 mb-4">
+        <h5 class="fw-bold mb-2"><i class="bi bi-wallet2 me-2"></i>{% trans "Payment Mode Summary" %}</h5>
+        <div class="row g-3">
+          {% for mode_name, mdata in modes_breakdown.items %}
+          <div class="col-12 col-md-6 col-lg">
+            <div class="card border rounded bg-white shadow-sm h-100">
+              <div class="card-body p-3">
+                <div class="fw-bold text-dark mb-2">{{ mode_name }}</div>
+                <div class="d-flex justify-content-between small mb-1">
+                  <span class="text-muted">{% trans "Receipts" %}:</span>
+                  <span class="fw-bold text-success">&#8377;{{ mdata.receipts|floatformat:2 }}</span>
+                </div>
+                <div class="d-flex justify-content-between small mb-1">
+                  <span class="text-muted">{% trans "Payments" %}:</span>
+                  <span class="fw-bold text-danger">&#8377;{{ mdata.payments|floatformat:2 }}</span>
+                </div>
+                <hr class="my-2">
+                <div class="d-flex justify-content-between small">
+                  <span class="fw-semibold text-dark">{% trans "Net" %}:</span>
+                  <span class="fw-bold text-primary">&#8377;{{ mdata.receipts|add:mdata.payments|floatformat:2 }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -7,6 +7,13 @@ from django.utils import timezone
 
 class CustomerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="crm_profile")
+    party = models.OneToOneField(
+        "khataapp.Party",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="crm_profile",
+    )
     company = models.ForeignKey(
         "core_settings.CompanySettings",
         on_delete=models.CASCADE,

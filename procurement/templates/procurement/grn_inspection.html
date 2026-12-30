@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}QA Inspection for {{ grn.grn_number }} — Billentra Procurement{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="mb-3">
+    <a href="{% url 'procurement:grn_detail' grn.id %}" class="text-decoration-none small text-muted">
+      <i class="bi bi-arrow-left me-1"></i> Back to GRN Detail
+    </a>
+    <h3 class="fw-bold mb-0 text-dark mt-1"><i class="bi bi-clipboard-check text-info me-2"></i>Goods Quality & Quantity Inspection (QA)</h3>
+    <p class="text-muted small">Perform line-item breakdown for <strong>{{ grn.grn_number }}</strong>. Total of Accepted, Rejected, Damaged, and Short must exactly equal received quantity.</p>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-card-checklist text-secondary me-2"></i>Inspection Checklist</h5>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Product / Description</th>
+              <th class="text-center" style="width: 100px;">Received Qty</th>
+              <th class="text-center" style="width: 110px;">Accepted <span class="text-success">*</span></th>
+              <th class="text-center" style="width: 110px;">Rejected <span class="text-danger">*</span></th>
+              <th class="text-center" style="width: 105px;">Hold</th>
+              <th class="text-center" style="width: 105px;">Damaged</th>
+              <th class="text-center" style="width: 105px;">Short</th>
+              <th style="width: 140px;">Batch / Lot No</th>
+              <th style="width: 140px;">Mfg Date</th>
+              <th style="width: 140px;">Expiry Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td>
+                <div class="fw-bold text-dark">{{ item.product.name }}</div>
+                <div class="text-muted small">SKU: {{ item.product.sku|default:"N/A" }} | Ordered: {{ item.ordered_quantity }}</div>
+              </td>
+              <td class="text-center fw-bold text-primary fs-6">{{ item.received_quantity }}</td>
+              <td>
+                <input type="number" step="0.01" min="0" name="accepted_{{ item.id }}" 
+                       class="form-control form-control-sm text-center fw-bold text-success" 
+                       value="{{ item.accepted_quantity|default:item.received_quantity }}" required>
+              </td>
+              <td>
+                <input type="number" step="0.01" min="0" name="rejected_{{ item.id }}" 
+                       class="form-control form-control-sm text-center fw-bold text-danger" 
+                       value="{{ item.rejected_quantity|default:'0.00' }}" required>
+              </td>
+              <td>
+                <input type="number" step="0.01" min="0" name="hold_{{ item.id }}" 
+                       class="form-control form-control-sm text-center fw-bold text-secondary" 
+                       value="{{ item.hold_quantity|default:'0.00' }}">
+              </td>
+              <td>
+                <input type="number" step="0.01" min="0" name="damaged_{{ item.id }}" 
+                       class="form-control form-control-sm text-center fw-bold text-warning" 
+                       value="{{ item.damaged_quantity|default:'0.00' }}">
+              </td>
+              <td>
+                <input type="number" step="0.01" min="0" name="short_{{ item.id }}" 
+                       class="form-control form-control-sm text-center fw-bold text-muted" 
+                       value="{{ item.short_quantity|default:'0.00' }}">
+              </td>
+              <td>
+                <input type="text" name="batch_{{ item.id }}" class="form-control form-control-sm" 
+                       value="{{ item.batch_number }}" placeholder="Batch No">
+              </td>
+              <td>
+                <input type="date" name="mfg_{{ item.id }}" class="form-control form-control-sm" 
+                       value="{{ item.manufacturing_date|date:'Y-m-d' }}">
+              </td>
+              <td>
+                <input type="date" name="exp_{{ item.id }}" class="form-control form-control-sm" 
+                       value="{{ item.expiry_date|date:'Y-m-d' }}">
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card-body p-3 border-top">
+        <label class="form-label small fw-semibold text-muted">Inspection Summary & QA Notes</label>
+        <textarea name="inspection_notes" class="form-control" rows="3" placeholder="Enter findings, physical seal condition, packaging integrity, reason for rejections..."></textarea>
+      </div>
+
+      <div class="card-footer bg-white p-3 d-flex justify-content-between align-items-center">
+        <span class="text-muted small">
+          <i class="bi bi-shield-check text-info me-1"></i> Inspection records QA findings. Stock recognition occurs in the next step.
+        </span>
+        <button type="submit" class="btn btn-info text-white px-4 shadow-sm">
+          <i class="bi bi-check2-circle me-1"></i> Save Inspection Results
+        </button>
+      </div>
+    </div>
+
+  </form>
+
+</div>
+{% endblock %}

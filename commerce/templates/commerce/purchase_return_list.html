@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Purchase Returns | Billentra{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Purchase Returns</h1>
+    <a href="{% url 'commerce:purchase_return_create' %}" class="btn btn-primary btn-sm">+ New Purchase Return</a>
+  </div>
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search supplier, product, reason..."></div>
+    <div class="col-md-3">
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Draft</option>
+        <option value="submitted" {% if status_filter == 'submitted' %}selected{% endif %}>Submitted</option>
+        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+        <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>Cancelled</option>
+      </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-outline-secondary btn-sm">Filter</button></div>
+  </form>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+      <thead><tr><th>ID</th><th>Supplier</th><th>Product</th><th>Order Ref</th><th class="text-end">Qty</th><th class="text-end">Amount</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for pr in purchase_returns %}
+        <tr>
+          <td><a href="{% url 'commerce:purchase_return_detail' pr.id %}">PR-{{ pr.id }}</a></td>
+          <td>{{ pr.party.name }}</td>
+          <td>{{ pr.product.name }}</td>
+          <td>{% if pr.order %}#{{ pr.order.id }}{% else %}-{% endif %}</td>
+          <td class="text-end">{{ pr.qty }}</td>
+          <td class="text-end">{{ pr.amount }}</td>
+          <td><span class="badge bg-secondary text-uppercase">{{ pr.status }}</span></td>
+          <td>
+            <a href="{% url 'commerce:purchase_return_detail' pr.id %}" class="btn btn-outline-primary btn-sm">View</a>
+            <a href="{% url 'commerce:purchase_return_print' pr.id %}" class="btn btn-outline-dark btn-sm" target="_blank">Print</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No Purchase Returns found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

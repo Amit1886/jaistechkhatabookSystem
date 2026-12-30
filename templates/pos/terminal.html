@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
-{% block title %}Universal POS{% endblock %}
+{% block title %}{% trans "Universal POS" %}{% endblock %}
 
 {% block extra_css %}
   {{ block.super }}
@@ -9,54 +10,55 @@
 {% endblock %}
 
 {% block content %}
+{% include "content_studio/_channel_screen_design.html" %}
 <div class="pos-shell" data-pos-shell data-terminal-id="{{ terminal_id|default:'' }}" data-terminal-name="{{ terminal.name|default:'Default Counter' }}">
   <form style="display:none;">{% csrf_token %}</form>
   <header class="pos-head">
     <div>
-      <div class="pos-kicker">Universal POS</div>
-      <h2>Touch Billing Counter</h2>
+      <div class="pos-kicker">{% trans "Universal POS" %}</div>
+      <h2>{% trans "Touch Billing Counter" %}</h2>
       <div class="pos-user-strip">
         <span class="pos-online-dot"></span>
-        <strong>User, {{ demo_user_display.name|default:"Demotest3" }}</strong>
+        <strong>{% trans "User" %}, {{ demo_user_display.name|default:"Demotest3" }}</strong>
         <span>{{ demo_user_display.role|default:"User" }}</span>
         <span>{{ demo_user_display.business_name|default:"Main Branch" }}</span>
-        <span>Last login: {{ demo_user_display.last_login|date:"d M H:i"|default:"Current session" }}</span>
+        <span>{% trans "Last login" %}: {{ demo_user_display.last_login|date:"d M H:i"|default:"Current session" }}</span>
       </div>
     </div>
     <div class="pos-head-actions">
-      <select id="pos-price-mode" class="pos-select" aria-label="Price mode">
-        <option value="retail">Retail</option>
-        <option value="wholesale">Wholesale</option>
-        <option value="b2b">B2B</option>
+      <select id="pos-price-mode" class="pos-select" aria-label="{% trans 'Price mode' %}">
+        <option value="retail">{% trans "Retail" %}</option>
+        <option value="wholesale">{% trans "Wholesale" %}</option>
+        <option value="b2b">{% trans "B2B" %}</option>
       </select>
-      <button class="pos-chip" type="button" id="pos-fullscreen">Kiosk</button>
-      <button class="pos-chip" type="button" id="pos-hardware">Hardware</button>
-      <button class="pos-chip" type="button" id="pos-voice">Voice</button>
-      <button class="pos-chip" type="button" id="pos-designer">Design</button>
-      <span class="pos-status" id="pos-status">Ready</span>
+      <button class="pos-chip" type="button" id="pos-fullscreen">{% trans "Kiosk" %}</button>
+      <button class="pos-chip" type="button" id="pos-hardware">{% trans "Hardware" %}</button>
+      <button class="pos-chip" type="button" id="pos-voice">{% trans "Voice" %}</button>
+      <button class="pos-chip" type="button" id="pos-designer">{% trans "Design" %}</button>
+      <span class="pos-status" id="pos-status">{% trans "Ready" %}</span>
     </div>
   </header>
 
   <section class="pos-grid">
     <div class="pos-catalog-panel">
       <div class="pos-scan-row">
-        <input id="barcode-input" class="pos-scan-input" autocomplete="off" placeholder="Scan barcode, QR, SKU or product name (Auto-Add ON)">
-        <button class="pos-primary" type="button" id="pos-search-btn">Search / Add</button>
-        <button class="pos-chip fw-bold" type="button" id="pos-toggle-autoadd" title="Toggle Auto-Add Mode" style="min-width: 110px;">
-          <span id="pos-autoadd-status">⚡ Auto-Add ON</span>
+        <input id="barcode-input" class="pos-scan-input" autocomplete="off" placeholder="{% trans 'Scan barcode, QR, SKU or product name (Auto-Add ON)' %}">
+        <button class="pos-primary" type="button" id="pos-search-btn">{% trans "Search / Add" %}</button>
+        <button class="pos-chip fw-bold" type="button" id="pos-toggle-autoadd" title="{% trans 'Toggle Auto-Add Mode' %}" style="min-width: 110px;">
+          <span id="pos-autoadd-status">{% trans "Auto-Add ON" %}</span>
         </button>
       </div>
 
       <div class="pos-shortcuts">
-        <button type="button" data-pos-action="add-custom">F1 Add</button>
-        <button type="button" data-pos-action="qty">F2 Qty</button>
-        <button type="button" data-pos-action="discount">F3 Discount</button>
-        <button type="button" data-pos-action="customer">F4 Customer</button>
-        <button type="button" data-pos-action="hold" class="warn">F5 Hold</button>
-        <button type="button" data-pos-action="retrieve" class="warn">F6 Retrieve</button>
-        <button type="button" data-pos-action="payment">F7 Pay</button>
-        <button type="button" data-pos-action="print">F8 Print</button>
-        <button type="button" data-pos-action="clear" class="danger">Esc Clear</button>
+        <button type="button" data-pos-action="add-custom">{% trans "F1 Add" %}</button>
+        <button type="button" data-pos-action="qty">{% trans "F2 Qty" %}</button>
+        <button type="button" data-pos-action="discount">{% trans "F3 Discount" %}</button>
+        <button type="button" data-pos-action="customer">{% trans "F4 Customer" %}</button>
+        <button type="button" data-pos-action="hold" class="warn">{% trans "F5 Hold" %}</button>
+        <button type="button" data-pos-action="retrieve" class="warn">{% trans "F6 Retrieve" %}</button>
+        <button type="button" data-pos-action="payment">{% trans "F7 Pay" %}</button>
+        <button type="button" data-pos-action="print">{% trans "F8 Print" %}</button>
+        <button type="button" data-pos-action="clear" class="danger">{% trans "Esc Clear" %}</button>
       </div>
 
       <div class="pos-category-strip" id="pos-categories"></div>
@@ -66,37 +68,37 @@
     <aside class="pos-cart-panel">
       <div class="pos-cart-title">
         <div>
-          <h3>Current Bill</h3>
-          <span id="pos-customer-label">Walk-in Customer</span>
+          <h3>{% trans "Current Bill" %}</h3>
+          <span id="pos-customer-label">{% trans "Walk-in Customer" %}</span>
         </div>
-        <button type="button" class="pos-link-btn" data-pos-action="customer">Change</button>
+        <button type="button" class="pos-link-btn" data-pos-action="customer">{% trans "Change" %}</button>
       </div>
 
       <div class="pos-cart-items" id="line-items"></div>
 
       <div class="pos-summary">
-        <div><span>Items</span><strong id="pos-item-count">0</strong></div>
-        <div><span>Subtotal</span><strong id="pos-subtotal">0.00</strong></div>
-        <div><span>Discount</span><strong id="pos-discount">0.00</strong></div>
-        <div><span>GST</span><strong id="pos-tax">0.00</strong></div>
-        <div class="grand"><span>Total</span><strong id="total">0.00</strong></div>
+        <div><span>{% trans "Items" %}</span><strong id="pos-item-count">0</strong></div>
+        <div><span>{% trans "Subtotal" %}</span><strong id="pos-subtotal">0.00</strong></div>
+        <div><span>{% trans "Discount" %}</span><strong id="pos-discount">0.00</strong></div>
+        <div><span>{% trans "GST" %}</span><strong id="pos-tax">0.00</strong></div>
+        <div class="grand"><span>{% trans "Total" %}</span><strong id="total">0.00</strong></div>
       </div>
 
       <div class="pos-payment-buttons" id="pos-payment-buttons" data-gateway-configured="{{ gateway_configured|yesno:'true,false' }}">
-        <button type="button" data-pay-mode="cash" class="active">Cash</button>
-        <button type="button" data-pay-mode="upi">Store UPI</button>
+        <button type="button" data-pay-mode="cash" class="active">{% trans "Cash" %}</button>
+        <button type="button" data-pay-mode="upi">{% trans "Store UPI" %}</button>
         <button type="button" data-pay-mode="razorpay" class="pos-gateway-btn {% if gateway_configured %}gateway-active{% else %}gateway-disabled{% endif %}">
-          <span>Gateway</span>
-          <small class="pos-gateway-tag">{% if gateway_configured %}Active{% else %}Setup{% endif %}</small>
+          <span>{% trans "Gateway" %}</span>
+          <small class="pos-gateway-tag">{% if gateway_configured %}{% trans "Active" %}{% else %}{% trans "Setup" %}{% endif %}</small>
         </button>
-        <button type="button" data-pay-mode="split">Split</button>
+        <button type="button" data-pay-mode="split">{% trans "Split" %}</button>
       </div>
 
       <div class="pos-cart-actions">
-        <button class="pos-secondary" type="button" id="sync-btn">Sync</button>
-        <button class="pos-secondary" type="button" data-pos-action="hold">Hold</button>
-        <button class="pos-primary" type="button" id="pay-btn">Checkout</button>
-        <button class="pos-secondary" type="button" id="print-btn">Print</button>
+        <button class="pos-secondary" type="button" id="sync-btn">{% trans "Sync" %}</button>
+        <button class="pos-secondary" type="button" data-pos-action="hold">{% trans "Hold" %}</button>
+        <button class="pos-primary" type="button" id="pay-btn">{% trans "Checkout" %}</button>
+        <button class="pos-secondary" type="button" id="print-btn">{% trans "Print" %}</button>
       </div>
       <div class="pos-central-links" id="pos-central-links" hidden></div>
     </aside>
@@ -104,16 +106,16 @@
 
   <section class="pos-bottom">
     <div class="pos-held">
-      <div class="pos-section-title">Held Bills</div>
+      <div class="pos-section-title">{% trans "Held Bills" %}</div>
       <div id="pos-held-list" class="pos-held-list"></div>
     </div>
     <div class="pos-device-strip">
-      <span class="enabled">Barcode</span>
-      <span class="enabled">QR</span>
-      <span class="enabled">Thermal Print</span>
-      <span class="enabled">Offline Queue</span>
-      <span class="enabled">Touch</span>
-      <span class="enabled">PWA Ready</span>
+      <span class="enabled">{% trans "Barcode" %}</span>
+      <span class="enabled">{% trans "QR" %}</span>
+      <span class="enabled">{% trans "Thermal Print" %}</span>
+      <span class="enabled">{% trans "Offline Queue" %}</span>
+      <span class="enabled">{% trans "Touch" %}</span>
+      <span class="enabled">{% trans "PWA Ready" %}</span>
     </div>
   </section>
 </div>
@@ -121,8 +123,8 @@
 <div class="pos-modal" id="pos-modal" hidden>
   <div class="pos-modal-card">
     <div class="pos-modal-head">
-      <h3 id="pos-modal-title">POS</h3>
-      <button type="button" id="pos-modal-close">Close</button>
+      <h3 id="pos-modal-title">{% trans "POS" %}</h3>
+      <button type="button" id="pos-modal-close">{% trans "Close" %}</button>
     </div>
     <div id="pos-modal-body"></div>
   </div>

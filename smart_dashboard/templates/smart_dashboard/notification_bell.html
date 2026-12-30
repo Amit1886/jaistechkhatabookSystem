@@ -2,12 +2,10 @@
 <div class="notification-bell-container">
         <button id="notificationBell" class="notification-bell-btn" type="button"
                 aria-expanded="auto" aria-label="Notifications">
-        <span class="notification-bell-icon">
-            <i class="bi bi-bell"></i>
+        <span class="notification-bell-icon {% if unread_count > 0 %}topbar-bell-ringing{% endif %}">
+            <i class="bi {% if unread_count > 0 %}bi-bell-fill{% else %}bi-bell{% endif %}"></i>
         </span>
-        {% if unread_count > 0 %}
-            <span class="notification-badge">{{ unread_count }}</span>
-        {% endif %}
+        <span class="notification-badge" style="{% if unread_count <= 0 %}display:none;{% endif %}">{{ unread_count }}</span>
     </button>
 
     <div class="dropdown-menu dropdown-menu-end notification-dropdown" id="notificationDropdown"
@@ -67,6 +65,26 @@
 </div>
 
 <style>
+@keyframes topbarBellRing {
+    0% { transform: rotate(0); }
+    10% { transform: rotate(14deg); }
+    20% { transform: rotate(-14deg); }
+    30% { transform: rotate(12deg); }
+    40% { transform: rotate(-12deg); }
+    50% { transform: rotate(8deg); }
+    60% { transform: rotate(-8deg); }
+    70% { transform: rotate(4deg); }
+    80% { transform: rotate(-4deg); }
+    90% { transform: rotate(2deg); }
+    100% { transform: rotate(0); }
+}
+
+.topbar-bell-ringing {
+    display: inline-block;
+    transform-origin: top center;
+    animation: topbarBellRing 1.4s ease-in-out infinite;
+}
+
 .notification-bell-container {
     position: relative;
     display: inline-block;
@@ -89,7 +107,7 @@
 
 .notification-bell-icon {
     font-size: 20px;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
 }
@@ -101,11 +119,12 @@
     background: #ef4444;
     color: white;
     border-radius: 999px;
-    padding: 2px 8px;
-    font-size: 11px;
+    padding: 2px 7px;
+    font-size: 10px;
     font-weight: 700;
-    min-width: 20px;
+    min-width: 18px;
     text-align: center;
+    box-shadow: 0 1px 3px rgba(239, 68, 68, 0.4);
 }
 
 .notification-dropdown {
@@ -272,5 +291,40 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
+
+    function syncTopbarBell() {
+        fetch('/dashboard/notifications/api/')
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                const count = data.unread_count || 0;
+                const badge = document.querySelector('#notificationBell .notification-badge');
+                const iconWrap = document.querySelector('#notificationBell .notification-bell-icon');
+                const icon = iconWrap ? iconWrap.querySelector('i') : null;
+
+                if (badge) {
+                    badge.textContent = count;
+                    badge.style.display = count > 0 ? '' : 'none';
+                }
+                if (iconWrap) {
+                    if (count > 0) {
+                        iconWrap.classList.add('topbar-bell-ringing');
+                        if (icon) {
+                            icon.className = 'bi bi-bell-fill';
+                            icon.style.color = '#ea580c';
+                        }
+                    } else {
+                        iconWrap.classList.remove('topbar-bell-ringing');
+                        if (icon) {
+                            icon.className = 'bi bi-bell';
+                            icon.style.color = '';
+                        }
+                    }
+                }
+            })
+            .catch(function() {});
+    }
+
+    syncTopbarBell();
+    setInterval(syncTopbarBell, 30000);
 });
 </script>

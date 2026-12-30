@@ -1,172 +1,302 @@
-{% extends "base.html" %}
+{% extends "accounts/base.html" %}
 {% load static %}
 
-{% block title %}AI Business Insights{% endblock %}
+{% block pc_title %}AI Business Insights{% endblock %}
 
 {% block content %}
-  {% include "core/includes/messages.html" %}
+{% include "core/includes/messages.html" %}
 
-  <div class="container-fluid py-2 unified-screen">
-    <div class="unified-card">
-      <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          <h3 class="mb-0">AI Business Insights</h3>
-          <div class="unified-subtitle">Snapshot of sales, stock, customers and profit.</div>
-        </div>
+<div class="ds-page container-fluid py-2">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 small text-muted">
+            <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}">Home</a></li>
+            <li class="breadcrumb-item active" aria-current="page">AI Business Insights</li>
+          </ol>
+        </nav>
+        <h3 class="mb-0">
+          <i class="bi bi-cpu-fill text-primary me-2"></i>AI Business Insights
+        </h3>
+        <div class="ds-toolbar-subtitle text-muted small">Real-time analytical snapshot of sales, inventory health, receivables, and profit</div>
       </div>
-
-      <div class="unified-body">
-        <div class="row g-3">
-          <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-              <div class="card-body">
-                <div class="small text-muted">Today's Sales</div>
-                <div class="display-6 fw-bold">{{ today.total_amount|default:"0" }}</div>
-                <div class="small text-muted">Invoices: {{ today.invoice_count|default:"0" }}</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-              <div class="card-body">
-                <div class="small text-muted">Profit Summary ({{ profit.days|default:"30" }} days)</div>
-                <div class="display-6 fw-bold">{{ profit.profit|default:"0" }}</div>
-                <div class="small text-muted">
-                  Sales: {{ profit.sales|default:"0" }} |
-                  Purchases: {{ profit.purchases|default:"0" }} |
-                  Expenses: {{ profit.expenses|default:"0" }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-              <div class="card-body">
-                <div class="small text-muted mb-2">Low Stock Alerts</div>
-                {% if low_stock %}
-                  <div class="unified-table-wrap">
-                    <table class="table unified-table">
-                      <thead>
-                        <tr><th>Product</th><th class="text-end">Stock</th><th class="text-end">Min</th></tr>
-                      </thead>
-                      <tbody>
-                        {% for p in low_stock %}
-                          <tr>
-                            <td>{{ p.name }}</td>
-                            <td class="text-end fw-bold">{{ p.stock }}</td>
-                            <td class="text-end">{{ p.min_stock }}</td>
-                          </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                {% else %}
-                  <div class="text-muted">No low stock items.</div>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-3 mt-1">
-          <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-              <div class="card-body">
-                <div class="small text-muted mb-2">Top Selling Products</div>
-                {% if top_products %}
-                  <div class="unified-table-wrap">
-                    <table class="table unified-table">
-                      <thead><tr><th>Product</th><th class="text-end">Qty</th></tr></thead>
-                      <tbody>
-                        {% for it in top_products %}
-                          <tr><td>{{ it.name }}</td><td class="text-end fw-bold">{{ it.qty }}</td></tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                {% else %}
-                  <div class="text-muted">No sales data yet.</div>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-
-          <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-              <div class="card-body">
-                <div class="small text-muted mb-2">Customer Outstanding</div>
-                {% if outstanding %}
-                  <div class="unified-table-wrap">
-                    <table class="table unified-table">
-                      <thead><tr><th>Party</th><th class="text-end">Outstanding</th></tr></thead>
-                      <tbody>
-                        {% for o in outstanding %}
-                          <tr><td>{{ o.party }}</td><td class="text-end fw-bold">{{ o.outstanding }}</td></tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                {% else %}
-                  <div class="text-muted">No outstanding balances.</div>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-
-          <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-              <div class="card-body">
-                <div class="small text-muted mb-2">Reorder Suggestions (30 days)</div>
-                {% if reorder %}
-                  <div class="unified-table-wrap">
-                    <table class="table unified-table">
-                      <thead><tr><th>Product</th><th class="text-end">Days Left</th><th class="text-end">Buy</th></tr></thead>
-                      <tbody>
-                        {% for r in reorder %}
-                          <tr>
-                            <td>{{ r.name }}</td>
-                            <td class="text-end fw-bold">{{ r.days_left }}</td>
-                            <td class="text-end">{{ r.suggest_reorder_qty }}</td>
-                          </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div class="small text-muted mt-1">Tip: Based on last 30-day sales and current stock.</div>
-                {% else %}
-                  <div class="text-muted">No suggestions yet (need sales history).</div>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-3 mt-1">
-          <div class="col-12">
-            <div class="card border-0 shadow-sm">
-              <div class="card-body">
-                <div class="small text-muted mb-2">Sales Trend (14 days)</div>
-                {% if trend %}
-                  <div class="unified-table-wrap">
-                    <table class="table unified-table">
-                      <thead><tr><th>Date</th><th class="text-end">Total</th></tr></thead>
-                      <tbody>
-                        {% for t in trend %}
-                          <tr><td>{{ t.date }}</td><td class="text-end fw-bold">{{ t.total }}</td></tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                {% else %}
-                  <div class="text-muted">No trend data.</div>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-        </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'core_settings:settings_center' %}" class="btn btn-brand-outline">
+          <i class="bi bi-gear me-1"></i>AI Settings
+        </a>
+        <a href="{% url 'reports:sales_report' %}" class="btn btn-brand-outline">
+          <i class="bi bi-graph-up me-1"></i>Sales Report
+        </a>
       </div>
     </div>
+
+    <div class="ds-card-body p-3">
+      <!-- Top Metrics Row -->
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="card h-100 border shadow-none bg-light">
+            <div class="card-body p-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small text-muted text-uppercase fw-semibold">Today's Sales</span>
+                <i class="bi bi-currency-rupee text-success fs-5"></i>
+              </div>
+              <div class="fs-3 fw-bold text-dark">₹{{ today.total_amount|default:"0.00" }}</div>
+              <div class="small text-muted mt-1">
+                <i class="bi bi-receipt me-1"></i>Invoices today: <strong class="text-dark">{{ today.invoice_count|default:"0" }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card h-100 border shadow-none bg-light">
+            <div class="card-body p-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small text-muted text-uppercase fw-semibold">Net Profit ({{ profit.days|default:"30" }} Days)</span>
+                <i class="bi bi-wallet2 text-primary fs-5"></i>
+              </div>
+              <div class="fs-3 fw-bold text-dark">₹{{ profit.profit|default:"0.00" }}</div>
+              <div class="small text-muted mt-1">
+                Sales: <strong class="text-dark">₹{{ profit.sales|default:"0" }}</strong> | 
+                Purchases: <strong class="text-dark">₹{{ profit.purchases|default:"0" }}</strong> | 
+                Expenses: <strong class="text-dark">₹{{ profit.expenses|default:"0" }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card h-100 border shadow-none bg-light">
+            <div class="card-body p-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small text-muted text-uppercase fw-semibold">Stock Health</span>
+                <i class="bi bi-box-seam text-warning fs-5"></i>
+              </div>
+              <div class="fs-3 fw-bold text-dark">{{ low_stock|length }}</div>
+              <div class="small text-muted mt-1">
+                <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Products currently below minimum stock threshold
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mid Section: Low Stock & Reorder Suggestions -->
+      <div class="row g-3 mt-1">
+        <div class="col-lg-6">
+          <div class="card border h-100">
+            <div class="card-header bg-white py-2 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="mb-0 fw-bold">
+                <i class="bi bi-exclamation-circle text-danger me-1"></i>Low Stock Alerts
+              </h6>
+              <span class="badge bg-light text-dark border">{{ low_stock|length }} items</span>
+            </div>
+            <div class="card-body p-0">
+              {% if low_stock %}
+                <div class="ds-table-wrap table-responsive">
+                  <table class="table ds-table align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th class="text-end">Current Stock</th>
+                        <th class="text-end">Min Stock</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for p in low_stock %}
+                        <tr>
+                          <td class="fw-semibold text-dark">{{ p.name }}</td>
+                          <td class="text-end fw-bold text-danger">{{ p.stock }}</td>
+                          <td class="text-end text-muted">{{ p.min_stock }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <div class="text-center py-4 text-muted small">
+                  <i class="bi bi-check-circle text-success fs-4 d-block mb-1"></i>
+                  All inventory items are currently above safe minimum levels.
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card border h-100">
+            <div class="card-header bg-white py-2 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="mb-0 fw-bold">
+                <i class="bi bi-cart-check text-primary me-1"></i>Predictive Reorder Suggestions (30 Days)
+              </h6>
+              <span class="badge bg-light text-dark border">{{ reorder|length }} suggested</span>
+            </div>
+            <div class="card-body p-0">
+              {% if reorder %}
+                <div class="ds-table-wrap table-responsive">
+                  <table class="table ds-table align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th class="text-end">Runout (Days)</th>
+                        <th class="text-end">Suggested Reorder</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for r in reorder %}
+                        <tr>
+                          <td class="fw-semibold text-dark">{{ r.name }}</td>
+                          <td class="text-end">
+                            <span class="badge {% if r.days_left <= 7 %}bg-danger{% elif r.days_left <= 14 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                              {{ r.days_left }} days left
+                            </span>
+                          </td>
+                          <td class="text-end fw-bold text-primary">{{ r.suggest_reorder_qty }} units</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="small text-muted p-2 bg-light border-top">
+                  <i class="bi bi-info-circle me-1"></i>Projections calculated from your 30-day sales velocity and on-hand inventory.
+                </div>
+              {% else %}
+                <div class="text-center py-4 text-muted small">
+                  <i class="bi bi-check2-all text-secondary fs-4 d-block mb-1"></i>
+                  No reorders needed at this time. More suggestions will appear as sales volume accumulates.
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lower Section: Top Products, Receivables & Sales Trend -->
+      <div class="row g-3 mt-1">
+        <div class="col-lg-6">
+          <div class="card border h-100">
+            <div class="card-header bg-white py-2 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="mb-0 fw-bold">
+                <i class="bi bi-trophy text-warning me-1"></i>Top Selling Products
+              </h6>
+              <span class="badge bg-light text-dark border">By Volume</span>
+            </div>
+            <div class="card-body p-0">
+              {% if top_products %}
+                <div class="ds-table-wrap table-responsive">
+                  <table class="table ds-table align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Product Name</th>
+                        <th class="text-end">Total Sold (Qty)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for it in top_products %}
+                        <tr>
+                          <td class="fw-semibold text-dark">{{ it.name }}</td>
+                          <td class="text-end fw-bold text-success">{{ it.qty }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <div class="text-center py-4 text-muted small">
+                  <i class="bi bi-inbox text-muted fs-4 d-block mb-1"></i>
+                  No sales order item data recorded yet.
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card border h-100">
+            <div class="card-header bg-white py-2 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="mb-0 fw-bold">
+                <i class="bi bi-person-exclamation text-danger me-1"></i>Customer Receivables & Outstanding
+              </h6>
+              <span class="badge bg-light text-dark border">Pending Payments</span>
+            </div>
+            <div class="card-body p-0">
+              {% if outstanding %}
+                <div class="ds-table-wrap table-responsive">
+                  <table class="table ds-table align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Customer / Party</th>
+                        <th class="text-end">Unpaid Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for o in outstanding %}
+                        <tr>
+                          <td>
+                            <a href="{% url 'khataapp:party_view' o.party_id %}" class="fw-semibold text-decoration-none text-primary">
+                              {{ o.party }}
+                            </a>
+                          </td>
+                          <td class="text-end fw-bold text-danger">₹{{ o.outstanding|floatformat:2 }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <div class="text-center py-4 text-muted small">
+                  <i class="bi bi-emoji-smile text-success fs-4 d-block mb-1"></i>
+                  Zero customer outstanding balances detected across active accounts.
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sales Trend Row -->
+      <div class="row g-3 mt-1">
+        <div class="col-12">
+          <div class="card border">
+            <div class="card-header bg-white py-2 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="mb-0 fw-bold">
+                <i class="bi bi-graph-up-arrow text-primary me-1"></i>14-Day Sales Velocity & Volume
+              </h6>
+              <span class="badge bg-light text-dark border">Chronological Daily Total</span>
+            </div>
+            <div class="card-body p-0">
+              {% if trend %}
+                <div class="ds-table-wrap table-responsive">
+                  <table class="table ds-table align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Transaction Date</th>
+                        <th class="text-end">Daily Invoiced Value</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for t in trend %}
+                        <tr>
+                          <td class="text-muted"><i class="bi bi-calendar-event me-2"></i>{{ t.date }}</td>
+                          <td class="text-end fw-bold text-dark">₹{{ t.total|floatformat:2 }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <div class="text-center py-4 text-muted small">
+                  <i class="bi bi-calendar-x text-muted fs-4 d-block mb-1"></i>
+                  No sales invoices recorded within the past 14 days.
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
   </div>
+</div>
 {% endblock %}

@@ -451,11 +451,175 @@ def party_view(request, party_id):
         except Exception:
             smart_khata = None
 
+    from commerce.models import Order as CommerceOrder
+    from printer_config.services.document_resolver import build_financial_breakdown
+    party_orders = CommerceOrder.objects.filter(party=party, owner=party.owner).prefetch_related("items").order_by("-created_at")[:25]
+    order_breakdowns = [
+        {"order_id": o.id, "created_at": o.created_at, **build_financial_breakdown(order=o)}
+        for o in party_orders
+    ]
+    from decimal import Decimal
+    from ledger.models import LedgerEntry
+    le_agg = LedgerEntry.objects.filter(party=party, party__owner=party.owner).aggregate(
+        d_sum=Sum("debit"),
+        c_sum=Sum("credit"),
+    )
+    le_debit = le_agg.get("d_sum") or Decimal("0.00")
+    le_credit = le_agg.get("c_sum") or Decimal("0.00")
+    if le_debit == 0 and le_credit == 0 and txns.exists():
+        tx_agg = txns.aggregate(
+            c_sum=Sum(Case(When(txn_type="credit", then=F("amount")), default=Value(0), output_field=DecimalField())),
+            d_sum=Sum(Case(When(txn_type="debit", then=F("amount")), default=Value(0), output_field=DecimalField())),
+        )
+        le_debit = tx_agg.get("d_sum") or Decimal("0.00")
+        le_credit = tx_agg.get("c_sum") or Decimal("0.00")
     context = {
         "party": party,
         "transactions": txns,
         "smart_khata": smart_khata,
+        "order_breakdowns": order_breakdowns,
+        "total_debit": le_debit,
+        "total_credit": le_credit,
+        "net_balance": le_debit - le_credit,
     }
+    if request.GET.get("statement") == "1":
+        from django.http import HttpResponse
+        from django.utils.html import escape
+        from printer_config.services.layout_engine import render_pdf_page_css
+        rows_html = "".join(
+            f"<tr><td>#{ob['order_id']}</td><td>{escape(ob['created_at'].strftime('%d %b %Y') if ob['created_at'] else '-')}</td>"
+            f"<td style='text-align:right;'>{ob['gross_subtotal']}</td>"
+            f"<td style='text-align:right;'>-{ob['total_discount']}</td>"
+            f"<td style='text-align:right;'>{ob['tax_amount']}</td>"
+            f"<td style='text-align:right;font-weight:bold;'>{ob['net_payable']}</td>"
+            f"<td style='text-align:right;'>{ob['amount_received']}</td>"
+            f"<td style='text-align:right;'>{ob['balance_due']}</td></tr>"
+            for ob in order_breakdowns
+        ) or "<tr><td colspan='8'>No orders found.</td></tr>"
+        from decimal import Decimal
+        from ledger.models import LedgerEntry
+        ledger_entries = list(
+            LedgerEntry.objects.filter(party=party, party__owner=party.owner)
+            .select_related("account", "transaction")
+            .order_by("created_at", "id")
+        )
+        txn_rows = []
+        running = Decimal("0.00")
+        tot_dr = Decimal("0.00")
+        tot_cr = Decimal("0.00")
+        if ledger_entries:
+            for le in ledger_entries:
+                dr = Decimal(str(le.debit or 0)).quantize(Decimal("0.01"))
+                cr = Decimal(str(le.credit or 0)).quantize(Decimal("0.01"))
+                tot_dr += dr
+                tot_cr += cr
+                running = (running + dr - cr).quantize(Decimal("0.01"))
+                tdate = getattr(le, "created_at", None)
+                tdate_s = tdate.strftime("%d %b %Y") if tdate else "-"
+                ref_type = getattr(le.transaction, "reference_type", None) or ""
+                ref_id = getattr(le.transaction, "reference_id", None) or ""
+                ref_label = f"{ref_type} #{ref_id}".strip() if ref_type else (le.description or "-")
+                txn_rows.append(
+                    f"<tr><td>{escape(tdate_s)}</td><td>{escape(ref_label)}</td>"
+                    f"<td style='text-align:right;'>{dr}</td><td style='text-align:right;'>{cr}</td>"
+                    f"<td style='text-align:right;font-weight:bold;'>{running}</td></tr>"
+                )
+        else:
+            for t in txns:
+                amt = Decimal(str(getattr(t, "amount", 0) or 0)).quantize(Decimal("0.01"))
+                ttype = str(getattr(t, "txn_type", "") or "").lower()
+                dr = amt if ttype in {"debit", "dr", "sale", "invoice"} else Decimal("0.00")
+                cr = amt if ttype in {"credit", "cr", "payment", "receipt"} else Decimal("0.00")
+                tot_dr += dr
+                tot_cr += cr
+                running = (running + dr - cr).quantize(Decimal("0.01"))
+                tdate = getattr(t, "date", None) or getattr(t, "created_at", None)
+                tdate_s = tdate.strftime("%d %b %Y") if tdate else "-"
+                desc = escape(str(getattr(t, "notes", None) or getattr(t, "description", None) or getattr(t, "txn_type", "-")))
+                txn_rows.append(
+                    f"<tr><td>{escape(tdate_s)}</td><td>{desc}</td>"
+                    f"<td style='text-align:right;'>{dr}</td><td style='text-align:right;'>{cr}</td>"
+                    f"<td style='text-align:right;font-weight:bold;'>{running}</td></tr>"
+                )
+        txn_tbody = "".join(txn_rows) or "<tr><td colspan='5'>No ledger transactions found.</td></tr>"
+        from django.utils import timezone
+        from printer_config.models import PrintDocumentType
+        from printer_config.services.document_resolver import (
+            DocumentContextBuilder,
+            DocumentTemplateRenderer,
+            DocumentTemplateResolver,
+        )
+        comp = DocumentContextBuilder.build(document_category="report_layout", user=request.user).get("company")
+        tpl_obj = DocumentTemplateResolver.resolve(document_category=PrintDocumentType.REPORT_LAYOUT, user=request.user)
+        if tpl_obj:
+            stmt_ctx = DocumentContextBuilder.build(
+                document_category=PrintDocumentType.REPORT_LAYOUT,
+                user=request.user,
+                extra={
+                    "party": party,
+                    "customer": party,
+                    "document_title": "Customer Statement",
+                    "document_number": f"STMT-{party.id}",
+                    "document_date": timezone.localtime(timezone.now()),
+                    "items": ledger_entries if ledger_entries else txns,
+                    "order_breakdowns": order_breakdowns,
+                    "total_debit": tot_dr,
+                    "total_credit": tot_cr,
+                    "closing_balance": running,
+                    "total_amount": running,
+                    "grand_total": running,
+                },
+            )
+            stmt_html = DocumentTemplateRenderer.render(
+                template_obj=tpl_obj,
+                fallback_template="",
+                context=stmt_ctx,
+            )
+            if stmt_html and "Accounting Transactions" not in stmt_html:
+                extra_tables = (
+                    f"<h3>Order Financial Breakdown</h3>"
+                    f"<table><thead><tr><th>Order</th><th>Date</th><th>Gross</th><th>Discount</th><th>Tax</th><th>Net</th><th>Paid</th><th>Due</th></tr></thead>"
+                    f"<tbody>{rows_html}</tbody></table>"
+                    f"<h3>Accounting Transactions</h3>"
+                    f"<table><thead><tr><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead>"
+                    f"<tbody>{txn_tbody}</tbody></table>"
+                    f"<p style='text-align:right;font-weight:bold;margin-top:10px;'>Total Debit: {tot_dr} | Total Credit: {tot_cr} | Closing Balance: {running}</p>"
+                )
+                stmt_html = stmt_html.replace("</body>", extra_tables + "</body>") if "</body>" in stmt_html else (stmt_html + extra_tables)
+        else:
+            stmt_html = None
+        if not stmt_html:
+            comp_name = escape(str(getattr(comp, "company_name", None) or getattr(comp, "name", None) or (comp.get("company_name") if isinstance(comp, dict) else "") or "Billentra"))
+            comp_gstin = escape(str(getattr(comp, "gstin", None) or (comp.get("gstin") if isinstance(comp, dict) else "") or ""))
+            gen_ts = escape(timezone.localtime(timezone.now()).strftime("%d %b %Y, %I:%M %p"))
+            party_mob = escape(str(getattr(party, "mobile", None) or getattr(party, "phone", None) or "-"))
+            gstin_html = f"<br><span style='font-size:11px;'>GSTIN: {comp_gstin}</span>" if comp_gstin else ""
+            stmt_html = (
+                f"<!DOCTYPE html><html><head><meta charset='utf-8'>{render_pdf_page_css('a4')}"
+                f"<style>body{{font-family:Inter,sans-serif;font-size:12px;color:#0f172a;}}table{{width:100%;border-collapse:collapse;margin-top:10px;}}th,td{{border:1px solid #cbd5e1;padding:6px;}}th{{background:#f1f5f9;text-align:left;}}</style>"
+                f"</head><body>"
+                f"<div style='display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px;'>"
+                f"<div><strong style='font-size:16px;'>{comp_name}</strong>{gstin_html}</div>"
+                f"<div style='text-align:right;'><strong>Customer Statement</strong><br><span style='font-size:11px;'>Generated: {gen_ts}</span></div></div>"
+                f"<p><strong>Customer:</strong> {escape(party.name)} | <strong>Mobile:</strong> {party_mob} | <strong>Party ID:</strong> #{party.id}</p>"
+                f"<h3>Order Financial Breakdown</h3>"
+                f"<table><thead><tr><th>Order</th><th>Date</th><th>Gross</th><th>Discount</th><th>Tax</th><th>Net</th><th>Paid</th><th>Due</th></tr></thead>"
+                f"<tbody>{rows_html}</tbody></table>"
+                f"<h3>Accounting Transactions</h3>"
+                f"<table><thead><tr><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead>"
+                f"<tbody>{txn_tbody}</tbody></table>"
+                f"<p style='text-align:right;font-weight:bold;margin-top:10px;'>Total Debit: {tot_dr} | Total Credit: {tot_cr} | Closing Balance: {running}</p>"
+                f"</body></html>"
+            )
+        if (request.GET.get("format") or "").lower() == "pdf":
+            import io
+            from xhtml2pdf import pisa
+            buf = io.BytesIO()
+            pisa.CreatePDF(stmt_html, dest=buf)
+            resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
+            resp["Content-Disposition"] = f'inline; filename="statement_party_{party.id}.pdf"'
+            return resp
+        return HttpResponse(stmt_html)
     return render(request, "khataapp/party_view.html", context)
 
 

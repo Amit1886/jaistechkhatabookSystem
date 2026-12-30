@@ -4,10 +4,12 @@ from whatsapp.models import (
     Bot,
     BotFlow,
     BotMessage,
+    BotSettings,
     BotTemplate,
     BroadcastCampaign,
     Customer,
     WhatsAppAccount,
+    WhatsAppConsent,
     WhatsAppMessage,
     WhatsAppOperator,
     WhatsAppSession,
@@ -135,3 +137,40 @@ class BotTemplateAdmin(admin.ModelAdmin):
     search_fields = ("name", "description", "owner__email", "owner__mobile")
     readonly_fields = ("id", "created_at", "updated_at")
     ordering = ("-updated_at", "-created_at")
+
+
+@admin.register(BotSettings)
+class BotSettingsAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "whatsapp_account",
+        "bot_enabled",
+        "publish_status",
+        "greeting_cooldown_seconds",
+        "human_handoff_keyword",
+        "create_lead_on_first_contact",
+        "updated_at",
+    )
+    list_filter = ("bot_enabled", "publish_status", "create_lead_on_first_contact", "updated_at")
+    search_fields = ("whatsapp_account__label", "whatsapp_account__phone_number", "human_handoff_keyword")
+    readonly_fields = ("id", "created_at", "updated_at")
+    ordering = ("-updated_at", "-created_at")
+
+
+@admin.register(WhatsAppConsent)
+class WhatsAppConsentAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "owner",
+        "phone_number",
+        "opted_in",
+        "is_stopped",
+        "stop_received_at",
+        "consent_source",
+        "updated_at",
+    )
+    list_filter = ("opted_in", "is_stopped", "consent_source", "updated_at")
+    search_fields = ("phone_number", "owner__email", "owner__mobile")
+    readonly_fields = ("id", "created_at", "updated_at")
+    ordering = ("-updated_at", "-created_at")
+

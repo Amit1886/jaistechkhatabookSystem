@@ -25,7 +25,19 @@ class ProductForm(forms.ModelForm):
         fields = [
             "name",
             "category",
+            "purchase_price",
             "price",
+            "wholesale_price",
+            "distributor_price",
+            "min_selling_price",
+            "target_margin_percent",
+            "gst_inclusive_purchase",
+            "gst_inclusive_sale",
+            "purchase_discount_percent",
+            "sale_discount_percent",
+            "freight_per_unit",
+            "other_charges_per_unit",
+            "base_unit_conversion",
             "stock",
             "min_stock",
             "sku",
@@ -33,30 +45,85 @@ class ProductForm(forms.ModelForm):
             "unit",
             "hsn_code",
             "gst_rate",
+            "image",
         ]
         widgets = {
-            "name": forms.TextInput(attrs={"class": "form-control"}),
-            "description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
-            "price": forms.NumberInput(attrs={"class": "form-control"}),
-            "unit": forms.TextInput(attrs={"class": "form-control"}),
-            "sku": forms.TextInput(attrs={"class": "form-control"}),
-            "hsn_code": forms.TextInput(attrs={"class": "form-control"}),
-            "gst_rate": forms.NumberInput(attrs={"class": "form-control"}),
-            "stock": forms.NumberInput(attrs={"class": "form-control"}),
-            "min_stock": forms.NumberInput(attrs={"class": "form-control"}),
-            "category": forms.Select(attrs={"class": "form-control"}),
+            "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Product name"}),
+            "description": forms.Textarea(attrs={"class": "form-control", "rows": 3, "placeholder": "Product description"}),
+            "price": forms.NumberInput(attrs={"class": "form-control", "step": "0.01", "min": "0"}),
+            "unit": forms.TextInput(attrs={"class": "form-control", "placeholder": "pcs/kg/ltr"}),
+            "sku": forms.TextInput(attrs={"class": "form-control", "placeholder": "SKU"}),
+            "hsn_code": forms.TextInput(attrs={"class": "form-control", "placeholder": "HSN code"}),
+            "gst_rate": forms.NumberInput(attrs={"class": "form-control", "step": "0.01", "min": "0"}),
+            "stock": forms.NumberInput(attrs={"class": "form-control", "min": "0"}),
+            "min_stock": forms.NumberInput(attrs={"class": "form-control", "min": "0"}),
+            "category": forms.Select(attrs={"class": "form-select"}),
+            "image": forms.ClearableFileInput(attrs={"class": "form-control"}),
         }
+
+    def clean_price(self):
+        price = self.cleaned_data.get("price")
+        if price is None or price < 0:
+            raise ValidationError("Price cannot be negative.")
+        return price
+
+    def clean_stock(self):
+        stock = self.cleaned_data.get("stock")
+        if stock is None or stock < 0:
+            raise ValidationError("Opening stock cannot be negative.")
+        return stock
+
+    def clean_min_stock(self):
+        min_stock = self.cleaned_data.get("min_stock")
+        if min_stock is None or min_stock < 0:
+            raise ValidationError("Low stock alert cannot be negative.")
+        return min_stock
 
 # ---------------- Warehouse Form ----------------
 class WarehouseForm(forms.ModelForm):
     class Meta:
         model = Warehouse
-        fields = ['name', 'location', 'capacity']  # removed manager
+        fields = ["name", "location", "capacity"]
         widgets = {
-            "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Warehouse name"}),
-            "location": forms.TextInput(attrs={"class": "form-control", "placeholder": "Location"}),
-            "capacity": forms.NumberInput(attrs={"class": "form-control", "min": "0"}),
+            "name": forms.TextInput(attrs={
+                "class": "form-control",
+                "placeholder": "e.g., Central Distribution Hub, North Depot",
+                "autocomplete": "off"
+            }),
+            "location": forms.TextInput(attrs={
+                "class": "form-control",
+                "placeholder": "e.g., Sector 62, Industrial Area, Noida",
+                "autocomplete": "off"
+            }),
+            "capacity": forms.NumberInput(attrs={
+                "class": "form-control",
+                "min": "0",
+                "placeholder": "0",
+                "step": "1"
+            }),
         }
+        labels = {
+            "name": "Warehouse Name",
+            "location": "Location / Address",
+            "capacity": "Storage Capacity (Units)",
+        }
+        help_texts = {
+            "name": "Distinct name to identify this warehouse across stock and order routing.",
+            "location": "Physical address, city, or facility location identifier.",
+            "capacity": "Maximum total item storage capacity (enter 0 if unconstrained).",
+        }
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError("Warehouse name cannot be blank.")
+        return name
+
+    def clean_capacity(self):
+        capacity = self.cleaned_data.get("capacity")
+        if capacity is None or capacity < 0:
+            raise forms.ValidationError("Capacity cannot be negative.")
+        return capacity
 
 # ---------------- Order Form ----------------
 class OrderForm(forms.ModelForm):
@@ -78,7 +145,7 @@ class OrderItemForm(forms.ModelForm):
         fields = ["product", "qty", "price"]
         widgets = {
             "product": forms.Select(attrs={"class": "form-control product-select"}),
-            "qty": forms.NumberInput(attrs={"class": "form-control qty-input", "min": "1"}),
+            "qty": forms.NumberInput(attrs={"class": "form-control qty-input", "min": "0.01", "step": "0.01"}),
             "price": forms.NumberInput(attrs={"class": "form-control price-input", "min": "0", "step": "0.01"}),
         }
 
@@ -339,10 +406,23 @@ class QuotationItemForm(forms.ModelForm):
         fields = ["product", "qty", "rate", "discount", "tax", "warehouse", "total"]
         widgets = {
             "product": forms.Select(attrs={"class": "form-select"}),
-            "qty": forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "1"}),
+            "qty": forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
             "rate": forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
             "discount": forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
             "tax": forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
             "warehouse": forms.Select(attrs={"class": "form-select"}),
             "total": forms.NumberInput(attrs={"class": "form-control", "readonly": "readonly"}),
+        }
+
+
+class ProductUnitConversionForm(forms.ModelForm):
+    class Meta:
+        from procurement.models import ProductUnit
+        model = ProductUnit
+        fields = ['product', 'unit_name', 'multiplier', 'is_active']
+        widgets = {
+            'product': forms.Select(attrs={'class': 'form-select', 'required': 'required'}),
+            'unit_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., box, carton, dozen, bag', 'required': 'required'}),
+            'multiplier': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Conversion multiplier (e.g., 10)', 'step': '0.000001', 'min': '0.000001', 'required': 'required'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }

@@ -1,0 +1,79 @@
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <!-- Nav Tabs -->
+      <ul class="nav nav-pills flex-wrap gap-1">
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'dashboard' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:dashboard' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-speedometer2 me-1"></i> Dashboard
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'sales' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:sales_analytics' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-graph-up me-1"></i> Sales
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'purchases' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:purchase_analytics' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-cart-check me-1"></i> Purchases
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'inventory' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:inventory_analytics' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-boxes me-1"></i> Inventory & WAC
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'profitability' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:product_profitability' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-pie-chart me-1"></i> Profitability
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'expenses' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:expense_analytics' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-receipt me-1"></i> Expenses
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'pnl' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:profit_loss' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-cash-stack me-1"></i> P&L Statement
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'cash_flow' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:cash_flow' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-wallet2 me-1"></i> Cash Flow
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'alerts' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:stock_alerts' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-exclamation-triangle me-1"></i> Stock Alerts
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if active_tab == 'advisor' %}active bg-primary text-white{% else %}text-dark{% endif %}" href="{% url 'analytics:business_advisor' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}">
+            <i class="bi bi-robot me-1"></i> AI Advisor
+          </a>
+        </li>
+      </ul>
+
+      <!-- Date Filter Form -->
+      <form method="GET" class="d-flex align-items-center gap-2 m-0">
+        <select name="preset" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+          <option value="today" {% if preset == 'today' %}selected{% endif %}>Today</option>
+          <option value="yesterday" {% if preset == 'yesterday' %}selected{% endif %}>Yesterday</option>
+          <option value="this_week" {% if preset == 'this_week' %}selected{% endif %}>This Week</option>
+          <option value="this_month" {% if preset == 'this_month' %}selected{% endif %}>This Month</option>
+          <option value="last_month" {% if preset == 'last_month' %}selected{% endif %}>Last Month</option>
+          <option value="this_quarter" {% if preset == 'this_quarter' %}selected{% endif %}>This Quarter</option>
+          <option value="this_year" {% if preset == 'this_year' %}selected{% endif %}>This Year</option>
+          <option value="custom" {% if preset == 'custom' %}selected{% endif %}>Custom Range</option>
+        </select>
+        {% if preset == 'custom' %}
+        <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date }}" style="width: 130px;">
+        <span class="text-muted small">to</span>
+        <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date }}" style="width: 130px;">
+        <button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,57 @@
+/* ==============================================================================
+   Universal RTL & Bidirectional Styling Foundation for JaisTech ERP / Billentra
+   Active when <html dir="rtl"> is applied (Urdu, Kashmiri, Sindhi).
+   Uses CSS Logical Properties to ensure 100% non-regression on LTR layouts.
+============================================================================== */
+
+html[dir="rtl"] {
+    text-align: right;
+    direction: rtl;
+}
+
+html[dir="rtl"] body {
+    direction: rtl;
+    text-align: start;
+}
+
+/* Logical margins and paddings for text alignment */
+html[dir="rtl"] .me-1, html[dir="rtl"] .me-2, html[dir="rtl"] .me-3, html[dir="rtl"] .me-4 {
+    margin-right: 0 !important;
+}
+html[dir="rtl"] .me-1 { margin-left: 0.25rem !important; }
+html[dir="rtl"] .me-2 { margin-left: 0.5rem !important; }
+html[dir="rtl"] .me-3 { margin-left: 1rem !important; }
+html[dir="rtl"] .me-4 { margin-left: 1.5rem !important; }
+
+html[dir="rtl"] .ms-1, html[dir="rtl"] .ms-2, html[dir="rtl"] .ms-3, html[dir="rtl"] .ms-4 {
+    margin-left: 0 !important;
+}
+html[dir="rtl"] .ms-1 { margin-right: 0.25rem !important; }
+html[dir="rtl"] .ms-2 { margin-right: 0.5rem !important; }
+html[dir="rtl"] .ms-3 { margin-right: 1rem !important; }
+html[dir="rtl"] .ms-4 { margin-right: 1.5rem !important; }
+
+/* Keep numerical, financial, and SKU identifiers in LTR direction */
+html[dir="rtl"] .badge,
+html[dir="rtl"] .currency-amount,
+html[dir="rtl"] .invoice-number,
+html[dir="rtl"] .gstin-code,
+html[dir="rtl"] .transaction-id,
+html[dir="rtl"] input[type="number"],
+html[dir="rtl"] input[type="tel"],
+html[dir="rtl"] .phone-number {
+    direction: ltr !important;
+    unicode-bidi: isolate !important;
+    display: inline-block;
+}
+
+/* Table header & cells */
+html[dir="rtl"] table th,
+html[dir="rtl"] table td {
+    text-align: right;
+}
+html[dir="rtl"] table th.text-end,
+html[dir="rtl"] table td.text-end {
+    text-align: left !important;
+}
+

@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block content %}
+{% include "core/components/smart_form_mode_start.html" with page_title="Stock Transfer" page_subtitle="Move stock between locations with a guided or compact transfer workspace." %}
 <div class="container-fluid py-2 unified-screen">
   <div class="unified-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -40,7 +41,7 @@
                   {{ form.to_warehouse }}
                   {% if form.to_warehouse.errors %}<div class="text-danger small">{{ form.to_warehouse.errors }}</div>{% endif %}
                 </div>
-                <div class="col-12">
+                <div class="col-12" data-smart-tier="advanced">
                   <label class="form-label fw-bold">Notes</label>
                   {{ form.notes }}
                   {% if form.notes.errors %}<div class="text-danger small">{{ form.notes.errors }}</div>{% endif %}
@@ -125,6 +126,7 @@
     </div>
   </div>
 </div>
+{% include "core/components/smart_form_mode_end.html" %}
 {% endblock %}
 
 {% block extra_js %}

@@ -77,12 +77,28 @@ def promote_lead_to_crm_task(self, lead_id: int) -> str:
         if lead is None:
             return f"Lead #{lead_id} not found — skipped"
 
+        from django.utils import timezone
+        lead.crm_sync_attempts += 1
+        lead.crm_sync_status = "processing"
+        lead.crm_sync_last_error = ""
+        lead.save(update_fields=["crm_sync_attempts", "crm_sync_status", "crm_sync_last_error", "updated_at"])
         crm_customer = promote_lead_to_crm(lead=lead)
         if crm_customer:
+            lead.crm_sync_status = "completed"
+            lead.crm_sync_at = timezone.now()
+            lead.save(update_fields=["crm_sync_status", "crm_sync_at", "updated_at"])
             return f"Lead #{lead_id} promoted to CRM (CustomerProfile #{crm_customer.pk})"
+        lead.crm_sync_status = "pending"
+        lead.crm_sync_last_error = "No matching CRM user for mobile/email."
+        lead.save(update_fields=["crm_sync_status", "crm_sync_last_error", "updated_at"])
         return f"Lead #{lead_id} could not be promoted (no matching user)"
 
     except Exception as exc:
+        try:
+            from leads.models import Lead
+            Lead.objects.filter(pk=lead_id).update(crm_sync_status="failed", crm_sync_last_error=str(exc)[:2000])
+        except Exception:
+            pass
         raise self.retry(exc=exc)
 
 

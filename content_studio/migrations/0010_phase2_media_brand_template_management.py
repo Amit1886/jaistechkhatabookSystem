@@ -28,7 +28,8 @@ def repair_phase2_studio_schema(apps, schema_editor):
                 f"WHERE {quote('owner_id')} IS NULL AND {quote('created_by_id')} IS NOT NULL"
             )
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id FROM accounts_user WHERE is_superuser = 1 ORDER BY id LIMIT 1")
+            superuser_cond = "is_superuser IS TRUE" if connection.vendor == "postgresql" else "is_superuser = 1"
+            cursor.execute(f"SELECT id FROM accounts_user WHERE {superuser_cond} ORDER BY id LIMIT 1")
             fallback = cursor.fetchone()
         if fallback and "owner_id" in columns(brand_table):
             schema_editor.execute(
@@ -49,17 +50,24 @@ def repair_phase2_studio_schema(apps, schema_editor):
                 f"WHERE {quote('social_links')} = '{{}}' AND {quote('social_handles')} IS NOT NULL"
             )
 
+    dt_null_def = (
+        "timestamp with time zone NULL"
+        if connection.vendor == "postgresql"
+        else "datetime NULL"
+    )
+    true_expr = "IS TRUE" if connection.vendor == "postgresql" else "= 1"
+
     template_table = "content_studio_designtemplate"
     if columns(template_table):
         add(template_table, "description", "text NOT NULL DEFAULT ''")
         add(template_table, "status", "varchar(16) NOT NULL DEFAULT 'draft'")
-        add(template_table, "published_at", "datetime NULL")
-        add(template_table, "updated_at", "datetime NULL")
+        add(template_table, "published_at", dt_null_def)
+        add(template_table, "updated_at", dt_null_def)
         template_columns = columns(template_table)
         if {"is_active", "is_public", "status"}.issubset(template_columns):
             schema_editor.execute(
                 f"UPDATE {quote(template_table)} SET {quote('status')} = 'published' "
-                f"WHERE {quote('status')} = 'draft' AND {quote('is_active')} = 1 AND {quote('is_public')} = 1"
+                f"WHERE {quote('status')} = 'draft' AND {quote('is_active')} {true_expr} AND {quote('is_public')} {true_expr}"
             )
 
     media_table = "content_studio_studiomediaasset"
@@ -67,9 +75,14 @@ def repair_phase2_studio_schema(apps, schema_editor):
         add(media_table, "thumbnail", "varchar(100) NULL")
         add(media_table, "category", "varchar(80) NOT NULL DEFAULT ''")
         add(media_table, "tags", "text NOT NULL DEFAULT '[]'")
-        add(media_table, "is_favorite", "bool NOT NULL DEFAULT 0")
+        bool_def = (
+            "boolean NOT NULL DEFAULT FALSE"
+            if connection.vendor == "postgresql"
+            else "bool NOT NULL DEFAULT 0"
+        )
+        add(media_table, "is_favorite", bool_def)
         add(media_table, "metadata", "text NOT NULL DEFAULT '{}'")
-        add(media_table, "updated_at", "datetime NULL")
+        add(media_table, "updated_at", dt_null_def)
         schema_editor.execute(
             f"CREATE INDEX IF NOT EXISTS {quote('studio_media_owner_type_idx')} "
             f"ON {quote(media_table)} ({quote('owner_id')}, {quote('media_type')}, {quote('created_at')})"

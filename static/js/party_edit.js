@@ -4,7 +4,8 @@ document.getElementById("editPartyForm").addEventListener("submit", function(e) 
     const mobile = document.querySelector("input[name='mobile']").value.trim();
 
     if (name === "" || mobile === "") {
-        alert("Name and Mobile are mandatory fields.");
+        const msg = (typeof gettext === "function") ? gettext("Name and Mobile are mandatory fields.") : "Name and Mobile are mandatory fields.";
+        alert(msg);
         e.preventDefault();
     }
 

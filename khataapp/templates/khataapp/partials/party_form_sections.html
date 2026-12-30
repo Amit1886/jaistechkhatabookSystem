@@ -9,7 +9,7 @@
           {% if field.is_hidden %}
             {{ field }}
           {% else %}
-            <div class="{% if field.field.widget.input_type == 'checkbox' %}col-12 col-md-6{% elif field_name == 'notes' or field_name == 'multiple_aliases' or field_name == 'optional_fields_data' %}col-12{% else %}col-12 col-md-6{% endif %}">
+            <div class="{% if field.field.widget.input_type == 'checkbox' %}col-12 col-md-6{% elif field_name == 'notes' or field_name == 'multiple_aliases' or field_name == 'optional_fields_data' %}col-12{% else %}col-12 col-md-6{% endif %}"{% if not field.field.required %} data-smart-tier="advanced"{% endif %}>
               {% if field.field.widget.input_type == "checkbox" %}
                 <div class="party-check">
                   {{ field }}

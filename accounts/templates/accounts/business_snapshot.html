@@ -28,6 +28,42 @@
         </div>
       </form>
 
+      <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+      <div class="ds-kpi-grid mb-3">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Gross Sales</span>
+            <i class="bi bi-cart-check-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ snapshot.sales_amount|default:"0.00" }}</div>
+          <div class="ds-kpi-description">Orders: {{ snapshot.sales_orders|default:0 }} | Daily Invoiced</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Collections Received</span>
+            <i class="bi bi-cash-stack ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ snapshot.payment_received|default:"0.00" }}</div>
+          <div class="ds-kpi-description">Total Inflow Collections</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Disbursements Paid</span>
+            <i class="bi bi-arrow-up-right-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ snapshot.payment_given|default:"0.00" }}</div>
+          <div class="ds-kpi-description">Total Outflow Payments</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Net Position</span>
+            <i class="bi bi-bank ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ snapshot.net_position|default:"0.00" }}</div>
+          <div class="ds-kpi-description">Net Liquidity Movement</div>
+        </div>
+      </div>
+
       <div class="report-summary-grid">
         <div class="report-summary-card">
           <div class="label">Sales</div>

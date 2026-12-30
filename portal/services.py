@@ -112,12 +112,18 @@ DEFAULT_PERMISSION_KEYS = {
         "view_reports",
         "place_orders",
         "make_payments",
+        "view_chat",
+        "send_chat",
+        "upload_attachments",
     ],
     PortalUser.Role.SUPPLIER: [
         "view_invoices",
         "view_reports",
         "view_purchase_history",
         "view_demand_trends",
+        "view_chat",
+        "send_chat",
+        "upload_attachments",
     ],
 }
 

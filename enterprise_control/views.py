@@ -131,13 +131,13 @@ class UserWorkspaceViewSet(viewsets.ModelViewSet):
     search_fields = ("user__email", "user__username", "workspace__key", "role__key")
 
 
-class UserPermissionGraphViewSet(viewsets.ModelViewSet):
+class UserPermissionGraphViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = UserPermissionGraph.objects.select_related("user", "role", "seller").all()
     serializer_class = UserPermissionGraphSerializer
     permission_classes = [IsEnterpriseAdmin]
 
 
-class UserPermissionOverrideViewSet(viewsets.ModelViewSet):
+class UserPermissionOverrideViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = UserPermissionOverride.objects.select_related("user", "permission", "seller").all()
     serializer_class = UserPermissionOverrideSerializer
     permission_classes = [IsEnterpriseAdmin]
@@ -171,7 +171,9 @@ def system_app_config_api(request):
 
 
 @decorators.api_view(["GET"])
+@decorators.permission_classes([permissions.IsAuthenticated])
 def dashboard_api(request):
+    """Authenticated enterprise bootstrap only; no anonymous dashboard data."""
     platform = request.GET.get("platform") or request.GET.get("mode") or "web"
     from fastapi_app.routers import mobile as fastapi_mobile
 
@@ -179,10 +181,74 @@ def dashboard_api(request):
 
 
 @decorators.api_view(["GET"])
+@decorators.permission_classes([permissions.IsAuthenticated])
 def permissions_api(request):
-    from fastapi_app.routers import mobile as fastapi_mobile
+    """
+    Authoritative Permission Contract Endpoint (Phase 12).
+    Returns the comprehensive, context-aware permission payload for the authenticated user:
+    - User identity, role, tenant, and active status
+    - Page & module level access decisions
+    - Action-level permissions (view, create, edit, delete, approve, export, print)
+    - Permission version token for client cache invalidation
+    """
+    user = request.user
+    if not user or not user.is_authenticated:
+        return response.Response({"detail": "Authentication required"}, status=status.HTTP_401_UNAUTHORIZED)
 
-    return response.Response(fastapi_mobile.modules(platform=request.GET.get("platform") or "web", user=request.user).get("permissions", {}))
+    from fastapi_app.routers import mobile as fastapi_mobile
+    from core.page_registry import page_registry
+    from saas.utils.apgs import _get_version
+
+    platform = request.GET.get("platform") or "web"
+    target_page_key = request.GET.get("page_key") or ""
+
+    # Extract base module permissions from enterprise services
+    base_perms = fastapi_mobile.modules(platform=platform, user=user).get("permissions", {})
+
+    # Compute target page specific actions if requested
+    page_actions = {}
+    page_def = page_registry.get(target_page_key) if target_page_key else None
+    if page_def:
+        for action in getattr(page_def, "supported_actions", ("view", "create", "edit", "delete", "export", "print", "approve")):
+            if user.is_superuser or user.is_staff:
+                page_actions[action] = True
+            else:
+                from core.access_policy import evaluate_page_access
+                action_node = f"{page_def.module_key}_{action}"
+                action_node_rev = f"{action}_{page_def.module_key}"
+                if action == "view" and page_def.required_permission:
+                    page_actions["view"] = evaluate_page_access(user, page_def.required_permission, request=request)
+                else:
+                    page_actions[action] = (
+                        evaluate_page_access(user, action_node, request=request)
+                        or evaluate_page_access(user, action_node_rev, request=request)
+                    )
+
+    # Permission version token
+    try:
+        permission_version = _get_version(f"u{user.id}")
+    except Exception:
+        permission_version = 1
+
+    contract_payload = {
+        "status": "success",
+        "user": {
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "is_active": user.is_active,
+            "is_staff": user.is_staff,
+            "is_superuser": user.is_superuser,
+            "tenant_id": getattr(user, "seller_id", None),
+        },
+        "portal_type": page_def.portal_type if page_def else "core_erp",
+        "page_key": page_def.page_key if page_def else "",
+        "module_key": page_def.module_key if page_def else "",
+        "page_actions": page_actions,
+        "permissions": base_perms,
+        "permission_version": permission_version,
+    }
+    return response.Response(contract_payload)
 
 
 @decorators.api_view(["GET"])

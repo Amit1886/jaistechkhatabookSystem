@@ -1,68 +1,203 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block title %}Stock Transfer #{{ transfer.id }} — Details{% endblock %}
+
 {% block content %}
-<div class="container-fluid py-2 unified-screen">
-  <div class="unified-card">
-    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
-      <div>
-        <h3 class="mb-0">Stock Transfer #{{ transfer.id }}</h3>
-        <div class="ds-toolbar-subtitle text-muted small">{{ transfer.from_warehouse.name }} → {{ transfer.to_warehouse.name }} • {{ transfer.date|date:"d M Y" }}</div>
+<div class="ds-page py-3">
+  <!-- Top Toolbar / Breadcrumb -->
+  <div class="ds-toolbar mb-4">
+    <div class="ds-toolbar-title">
+      <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+        <a href="{% url 'accounts:dashboard' %}">Home</a><span class="sep"> / </span>
+        <a href="{% url 'ledger:stock_transfer_list' %}">Stock Transfers</a><span class="sep"> / </span>
+        <span class="current">Transfer #{{ transfer.id }}</span>
+      </nav>
+      <h2>
+        <i class="bi bi-arrow-left-right text-primary me-2"></i>Stock Transfer #{{ transfer.id }}
+        {% if transfer.status == 'posted' %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 ms-2">Posted</span>
+        {% elif transfer.status == 'draft' %}
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle fs-6 ms-2">Draft</span>
+        {% else %}
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle fs-6 ms-2">Cancelled</span>
+        {% endif %}
+      </h2>
+      <p class="text-muted mb-0">
+        From: <strong class="text-dark">{{ transfer.from_warehouse.name }}</strong> &rarr;
+        To: <strong class="text-dark">{{ transfer.to_warehouse.name }}</strong> &bull;
+        Date: {{ transfer.date|date:"d M Y" }}
+      </p>
+    </div>
+    <div class="ds-toolbar-actions d-flex gap-2 flex-wrap">
+      <a href="{% url 'ledger:stock_transfer_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Transfers
+      </a>
+      {% if transfer.status == 'draft' and erp_can_edit %}
+        <a href="{% url 'ledger:stock_transfer_edit' transfer.id %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-pencil-square me-1"></i>Edit
+        </a>
+        <form method="post" action="{% url 'ledger:stock_transfer_post' transfer.id %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-check-circle me-1"></i>Post Transfer
+          </button>
+        </form>
+      {% endif %}
+      {% if transfer.status != 'cancelled' and erp_can_delete %}
+        <form method="post" action="{% url 'ledger:stock_transfer_cancel' transfer.id %}" data-confirm data-confirm-title="Cancel Transfer" data-confirm-message="Cancel this stock transfer? Posted stock movement will be reversed." data-confirm-ok-text="Cancel Transfer" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-x-circle me-1"></i>Cancel Transfer
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <!-- KPI Metric Cards Grid -->
+  <div class="ds-metric-grid mb-4">
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Transfer Status</span>
+        <span class="badge {% if transfer.status == 'posted' %}bg-success-subtle text-success{% elif transfer.status == 'draft' %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}"><i class="bi bi-info-circle"></i></span>
       </div>
-      <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'ledger:stock_transfer_list' %}" class="btn btn-brand-outline">Back</a>
-        {% if transfer.status == 'draft' and erp_can_edit %}
-          <a href="{% url 'ledger:stock_transfer_edit' transfer.id %}" class="btn btn-brand-outline">Edit</a>
-          <form method="post" action="{% url 'ledger:stock_transfer_post' transfer.id %}" style="display:inline;">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-brand">Post Transfer</button>
-          </form>
-        {% endif %}
-        {% if transfer.status != 'cancelled' and erp_can_delete %}
-          <form method="post" action="{% url 'ledger:stock_transfer_cancel' transfer.id %}" data-confirm data-confirm-title="Cancel Transfer" data-confirm-message="Cancel this stock transfer? Posted stock movement will be reversed." data-confirm-ok-text="Cancel Transfer" style="display:inline;">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-brand-outline">Cancel</button>
-          </form>
-        {% endif %}
+      <div class="h3 fw-bold text-dark mb-0">{{ transfer.status|title }}</div>
+      <div class="small text-muted mt-1">Inventory movement state</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Source Warehouse</span>
+        <span class="badge bg-danger-subtle text-danger"><i class="bi bi-box-arrow-up-right"></i></span>
+      </div>
+      <div class="h4 fw-bold text-dark mb-0 text-truncate">{{ transfer.from_warehouse.name }}</div>
+      <div class="small text-muted mt-1">Dispatched location</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Destination Warehouse</span>
+        <span class="badge bg-success-subtle text-success"><i class="bi bi-box-arrow-in-down-left"></i></span>
+      </div>
+      <div class="h4 fw-bold text-dark mb-0 text-truncate">{{ transfer.to_warehouse.name }}</div>
+      <div class="small text-muted mt-1">Receiving location</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Total Items</span>
+        <span class="badge bg-primary-subtle text-primary"><i class="bi bi-boxes"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">{{ transfer.items.count }}</div>
+      <div class="small text-muted mt-1">Line items transferred</div>
+    </div>
+  </div>
+
+  <!-- Transfer Information & Notes -->
+  <div class="ds-card p-4 mb-4">
+    <h5 class="fw-bold text-dark mb-3"><i class="bi bi-info-circle me-2"></i>Transfer Information</h5>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="p-3 bg-light rounded border h-100">
+          <h6 class="fw-semibold text-muted small text-uppercase mb-3">Warehouse Routing</h6>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Origin Warehouse:</span>
+            <span class="fw-bold text-danger">{{ transfer.from_warehouse.name }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Target Warehouse:</span>
+            <span class="fw-bold text-success">{{ transfer.to_warehouse.name }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2">
+            <span class="text-muted small">Transfer Date:</span>
+            <span>{{ transfer.date|date:"d M Y" }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="p-3 bg-light rounded border h-100">
+          <h6 class="fw-semibold text-muted small text-uppercase mb-3">Audit Details</h6>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Created At:</span>
+            <span>{{ transfer.created_at|date:"d M Y, H:i" }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small">Last Updated:</span>
+            <span>{{ transfer.updated_at|date:"d M Y, H:i" }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2">
+            <span class="text-muted small">Owner:</span>
+            <span>{{ transfer.owner.username }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="p-3 bg-light rounded border">
+          <h6 class="fw-semibold text-muted small text-uppercase mb-2">Transfer Notes</h6>
+          <div class="text-dark">
+            {% if transfer.notes %}
+              {{ transfer.notes }}
+            {% else %}
+              <span class="text-muted fst-italic">No special notes recorded for this stock transfer.</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transferred Items Table -->
+  <div class="ds-card p-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-box-seam me-2"></i>Transferred Products</h5>
+        <p class="text-muted small mb-0">List of stock items and quantities moved</p>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+          <i class="bi bi-printer me-1"></i>Print
+        </button>
       </div>
     </div>
 
-    <div class="unified-body">
-      <div class="d-flex gap-2 flex-wrap mb-2">
-        {% if transfer.status == 'posted' %}
-          <span class="badge bg-success">Posted</span>
-        {% elif transfer.status == 'draft' %}
-          <span class="badge bg-warning text-dark">Draft</span>
-        {% else %}
-          <span class="badge bg-danger">Cancelled</span>
-        {% endif %}
-        {% if transfer.notes %}<span class="badge bg-light text-dark">{{ transfer.notes }}</span>{% endif %}
-      </div>
-
-      <div class="ds-table-wrap">
-        <table class="table ds-table">
-          <thead>
+    <div class="table-responsive border rounded">
+      <table class="table table-hover align-middle mb-0 ds-table">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 50px;">#</th>
+            <th>Product Name</th>
+            <th>SKU / Code</th>
+            <th class="text-end" style="width: 160px;">Transfer Quantity</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in transfer.items.all %}
             <tr>
-              <th>#</th>
-              <th>Product</th>
-              <th class="text-end">Quantity</th>
+              <td>{{ forloop.counter }}</td>
+              <td class="fw-semibold">
+                <a href="{% url 'commerce:product_detail' it.product.id %}" class="text-decoration-none">
+                  {{ it.product.name }}
+                </a>
+              </td>
+              <td><span class="badge bg-light text-dark border font-monospace">{{ it.product.sku|default:"-" }}</span></td>
+              <td class="text-end fw-bold fs-6 text-primary">{{ it.quantity }} <span class="small fw-normal text-muted">{{ it.product.unit|default:"pcs" }}</span></td>
             </tr>
-          </thead>
-          <tbody>
-            {% for it in transfer.items.all %}
-              <tr>
-                <td>{{ forloop.counter }}</td>
-                <td class="fw-semibold">{{ it.product.name }}</td>
-                <td class="text-end fw-bold">{{ it.quantity }}</td>
-              </tr>
-            {% empty %}
-              <tr><td colspan="3" class="text-center text-muted py-4">No items.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+          {% empty %}
+            <tr>
+              <td colspan="4" class="text-center text-muted py-4">
+                <i class="bi bi-inbox fs-2 d-block mb-1"></i>
+                No items attached to this transfer.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
 </div>
 {% endblock %}
-

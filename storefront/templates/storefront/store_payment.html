@@ -19,25 +19,30 @@
     <div class="col-12 col-lg-7">
       <div class="card product-card shadow-soft">
         <div class="card-body">
-          <div class="fw-bold mb-2">Demo payment gateway</div>
-          <div class="muted small mb-3">
-            This is an offline demo simulator. In production, this will redirect to Razorpay/Paytm/Stripe using vendor credentials.
-            {% if gateway_configured %}Vendor gateway is configured in admin.{% else %}No active vendor gateway found; using demo.{% endif %}
-          </div>
-
-          <div class="d-flex gap-2 flex-wrap">
-            <form method="post" action="{{ pay_success_url }}">
-              {% csrf_token %}
-              <button class="btn btn-brand" type="submit"><i class="bi bi-shield-check me-1"></i>Pay now (Success)</button>
-            </form>
-            <form method="post" action="{{ pay_fail_url }}">
-              {% csrf_token %}
-              <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-1"></i>Simulate failure</button>
-            </form>
-            <a class="btn btn-outline-secondary" href="{% url 'store-track' vendor.subdomain order.public_token %}">
-              <i class="bi bi-receipt me-1"></i>Order tracking
-            </a>
-          </div>
+          {% if razorpay %}
+            <div class="fw-bold mb-2">Secure Razorpay payment</div>
+            <div class="muted small mb-3">Pay securely using the payment methods enabled by {{ vendor.name }}.</div>
+            <button id="razorpay-pay-button" class="btn btn-brand" type="button"><i class="bi bi-credit-card me-1"></i>Pay with Razorpay</button>
+            <div id="razorpay-payment-status" class="muted small mt-2" role="status"></div>
+          {% else %}
+            <div class="fw-bold mb-2">Demo payment gateway</div>
+            <div class="muted small mb-3">
+              {% if gateway_configured %}The selected payment gateway is not ready. Ask the business to verify its configuration.{% else %}No active vendor gateway found; using demo.{% endif %}
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+              <form method="post" action="{{ pay_success_url }}">
+                {% csrf_token %}
+                <button class="btn btn-brand" type="submit"><i class="bi bi-shield-check me-1"></i>Pay now (Success)</button>
+              </form>
+              <form method="post" action="{{ pay_fail_url }}">
+                {% csrf_token %}
+                <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-1"></i>Simulate failure</button>
+              </form>
+            </div>
+          {% endif %}
+          <a class="btn btn-outline-secondary mt-2" href="{% url 'store-track' vendor.subdomain order.public_token %}">
+            <i class="bi bi-receipt me-1"></i>Order tracking
+          </a>
         </div>
       </div>
     </div>
@@ -55,5 +60,48 @@
       </div>
     </div>
   </div>
+{% endblock %}
+
+{% block extra_js %}
+  {% if razorpay %}
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script>
+      (function () {
+        const button = document.getElementById('razorpay-pay-button');
+        const status = document.getElementById('razorpay-payment-status');
+        if (!button || typeof Razorpay === 'undefined') {
+          if (status) status.textContent = 'Razorpay could not be loaded. Please check your internet connection.';
+          return;
+        }
+        const checkout = new Razorpay({
+          key: '{{ razorpay.key_id }}',
+          order_id: '{{ razorpay.order_id }}',
+          amount: '{{ razorpay.amount }}',
+          currency: '{{ razorpay.currency }}',
+          name: '{{ vendor.name|escapejs }}',
+          description: 'Order {{ order.order_number|escapejs }}',
+          handler: function (response) {
+            if (status) status.textContent = 'Verifying payment…';
+            fetch('{{ razorpay_verify_url }}', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify(response)
+            })
+              .then(function (res) { return res.json(); })
+              .then(function (data) {
+                if (!data.ok) {
+                  if (status) status.textContent = data.message || 'Payment verification failed.';
+                  return;
+                }
+                window.location.href = data.redirect_url;
+              })
+              .catch(function () { if (status) status.textContent = 'Network error while verifying payment.'; });
+          },
+          theme: {color: '#0f766e'}
+        });
+        button.addEventListener('click', function () { checkout.open(); });
+      }());
+    </script>
+  {% endif %}
 {% endblock %}
 

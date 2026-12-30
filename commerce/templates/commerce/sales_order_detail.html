@@ -93,4 +93,7 @@
   font-size: 16px;
 }
 </style>
+{% url 'commerce:order_print' order.id as ps_print %}
+{% url 'commerce:order_list' as ps_list %}
+{% include 'commerce/includes/post_save_action_modal.html' with post_save_print_url=ps_print post_save_pdf_url=ps_print|add:'?format=pdf' post_save_list_url=ps_list %}
 {% endblock %}

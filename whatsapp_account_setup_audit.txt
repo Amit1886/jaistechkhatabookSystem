@@ -1,0 +1,545 @@
+﻿whatsapp\api_connector.py:57: provider = str(_get_global_setting("wa_provider", "ultramsg") or "ultramsg").strip().lower()
+whatsapp\api_connector.py:59: return WhatsAppSendResult(ok=False, status_code=403, response_text="WhatsApp automation disabled", provider=provider)
+whatsapp\api_connector.py:64: return WhatsAppSendResult(ok=False, status_code=400, response_text="Missing to/message", provider=provider)
+whatsapp\api_connector.py:75: if provider == "ultramsg":
+whatsapp\api_connector.py:79: return WhatsAppSendResult(ok=False, status_code=400, response_text="UltraMsg not configured", provider=provider)
+whatsapp\api_connector.py:96: return WhatsAppSendResult(ok=ok, status_code=resp.status_code, response_text=resp.text, provider=provider)
+whatsapp\api_connector.py:99: return WhatsAppSendResult(ok=False, status_code=0, response_text=f"{type(e).__name__}: {e}", provider=provider)
+whatsapp\api_connector.py:101: if provider == "meta_cloud_api":
+whatsapp\api_connector.py:106: return WhatsAppSendResult(ok=False, status_code=400, response_text="Meta Cloud API not configured", provider=provider)
+whatsapp\api_connector.py:122: return WhatsAppSendResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text, provider=provider)
+whatsapp\api_connector.py:125: return WhatsAppSendResult(ok=False, status_code=0, response_text=f"{type(e).__name__}: {e}", provider=provider)
+whatsapp\api_connector.py:127: if provider == "twilio":
+whatsapp\api_connector.py:132: return WhatsAppSendResult(ok=False, status_code=400, response_text="Twilio not configured", provider=provider)
+whatsapp\api_connector.py:144: return WhatsAppSendResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text, provider=provider)
+whatsapp\api_connector.py:147: return WhatsAppSendResult(ok=False, status_code=0, response_text=f"{type(e).__name__}: {e}", provider=provider)
+whatsapp\api_connector.py:152: return WhatsAppSendResult(ok=False, status_code=400, response_text=f"Unsupported provider '{provider}' (set provider=custom_http + configure custom send URL)", provider=provider)
+whatsapp\api_connector.py:181: return WhatsAppSendResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text, provider=provider)
+whatsapp\api_connector.py:184: return WhatsAppSendResult(ok=False, status_code=0, response_text=f"{type(e).__name__}: {e}", provider=provider)
+whatsapp\api_views.py:72: For WEB_GATEWAY accounts: asks the gateway to generate a QR payload.
+whatsapp\api_views.py:75: if account.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\api_views.py:76: return Response({"ok": False, "error": "QR login is supported only for web_gateway accounts"}, status=400)
+whatsapp\control_views.py:78: provider = (request.POST.get("provider") or WhatsAppAccount.Provider.META_CLOUD_API).strip()
+whatsapp\control_views.py:93: acc = WhatsAppAccount.objects.create(
+whatsapp\control_views.py:97: provider=provider,
+whatsapp\control_views.py:449: if selected.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\forms.py:15: provider = forms.ChoiceField(
+whatsapp\models.py:16: WEB_GATEWAY    = "web_gateway",    "WhatsApp Web / QR Gateway"
+whatsapp\models.py:17: # Development-only: unofficial WhatsApp Web automation via OpenWA/WPPConnect.
+whatsapp\models.py:18: # Only available when OPENWA_ENABLED=true.  Not for production use.
+whatsapp\models.py:19: OPENWA         = "openwa",         "OpenWA / WPPConnect Dev Gateway (⚠️ Dev Only)"
+whatsapp\models.py:44: provider = models.CharField(max_length=30, choices=Provider.choices, default=Provider.META_CLOUD_API, db_index=True)
+whatsapp\models.py:66: # Only one account per owner may have is_active_provider=True at a time.
+whatsapp\models.py:68: is_active_provider   = models.BooleanField(default=False, db_index=True)
+whatsapp\models.py:112: condition=Q(is_active_provider=True),
+whatsapp\models.py:119: if self.provider == self.Provider.META_CLOUD_API and not (self.meta_verify_token or "").strip():
+whatsapp\serializers.py:120: acc = WhatsAppAccount.objects.create(owner=owner, **validated_data)
+whatsapp\setup_views.py:206: provider=WhatsAppAccount.Provider.WEB_GATEWAY,
+whatsapp\setup_views.py:213: provider=WhatsAppAccount.Provider.WEB_GATEWAY,
+whatsapp\setup_views.py:220: acc = WhatsAppAccount.objects.create(
+whatsapp\setup_views.py:224: provider=WhatsAppAccount.Provider.WEB_GATEWAY,
+whatsapp\setup_views.py:277: provider = (request.POST.get("provider") or WhatsAppAccount.Provider.WEB_GATEWAY).strip()
+whatsapp\setup_views.py:291: if provider == WhatsAppAccount.Provider.WEB_GATEWAY and not gateway_session_id:
+whatsapp\setup_views.py:295: acc = WhatsAppAccount.objects.create(
+whatsapp\setup_views.py:299: provider=provider,
+whatsapp\setup_views.py:323: if selected.provider == WhatsAppAccount.Provider.META_CLOUD_API:
+whatsapp\setup_views.py:334: if selected.provider == WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\setup_views.py:355: if selected.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\setup_views.py:379: if selected.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\setup_views.py:442: if selected.provider == WhatsAppAccount.Provider.META_CLOUD_API:
+whatsapp\setup_views.py:455: if selected.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\setup_views.py:554: if account.provider != WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\setup_views.py:558: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\tasks.py:319: provider = outbound_results[0].provider if outbound_results else account.provider
+whatsapp\webhooks.py:253: account = WhatsAppAccount.objects.filter(id=account_id, provider=WhatsAppAccount.Provider.META_CLOUD_API).select_related("owner").first()
+whatsapp\webhooks.py:364: account = WhatsAppAccount.objects.filter(id=account_id, provider=WhatsAppAccount.Provider.WEB_GATEWAY).select_related("owner").first()
+whatsapp\hub\audit.py:38: prev_provider = previous_account.provider       if previous_account else None
+whatsapp\hub\audit.py:42: new_provider  = new_account.provider            if new_account else None
+whatsapp\hub\audit.py:80: "WA_HUB_AUDIT | owner=%s event=%s prev_account=%s prev_provider=%s "
+whatsapp\hub\audit.py:81: "new_account=%s new_provider=%s",
+whatsapp\hub\base.py:166: provider=self.provider_key,
+whatsapp\hub\base.py:187: provider=self.provider_key,
+whatsapp\hub\base.py:205: provider=self.provider_key,
+whatsapp\hub\registry.py:31: "whatsapp.hub.adapters.web_gateway_adapter.WebGatewayAdapter",
+whatsapp\hub\registry.py:32: # OpenWA is an optional, development-only QR adapter.
+whatsapp\hub\registry.py:33: # It is allowlisted here but only registered when OPENWA_ENABLED=true.
+whatsapp\hub\registry.py:34: # To activate: set OPENWA_ENABLED=true in the environment and ensure
+whatsapp\hub\registry.py:36: "whatsapp.hub.adapters.openwa_adapter.OpenWAAdapter",
+whatsapp\hub\registry.py:131: from whatsapp.hub.adapters.web_gateway_adapter import WebGatewayAdapter
+whatsapp\hub\registry.py:136: # OpenWA is an optional development adapter.
+whatsapp\hub\registry.py:137: # It is registered ONLY when OPENWA_ENABLED=true in the environment.
+whatsapp\hub\registry.py:140: from whatsapp.providers.openwa import is_openwa_enabled
+whatsapp\hub\registry.py:141: if is_openwa_enabled():
+whatsapp\hub\registry.py:142: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\registry.py:143: register_adapter(OpenWAAdapter)
+whatsapp\hub\registry.py:145: "WhatsApp Hub: OpenWA adapter registered (OPENWA_ENABLED=true). "
+whatsapp\hub\registry.py:146: "WARNING: OpenWA uses unofficial WhatsApp Web automation. "
+whatsapp\hub\registry.py:151: "WhatsApp Hub: OpenWA adapter NOT registered (OPENWA_ENABLED is false/absent). "
+whatsapp\hub\registry.py:152: "Set OPENWA_ENABLED=true to enable for development."
+whatsapp\hub\registry.py:155: errors.append(f"OpenWAAdapter: {exc}")
+whatsapp\hub\serializers.py:99: from_provider  = serializers.SerializerMethodField()
+whatsapp\hub\serializers.py:100: to_provider    = serializers.SerializerMethodField()
+whatsapp\hub\serializers.py:141: provider      = serializers.CharField()
+whatsapp\hub\switch_service.py:64: provider = (account.provider or "").strip().lower()
+whatsapp\hub\switch_service.py:67: if provider == WhatsAppAccount.Provider.META_CLOUD_API:
+whatsapp\hub\switch_service.py:75: if provider == WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\hub\switch_service.py:95: if provider == WhatsAppAccount.Provider.OPENWA:
+whatsapp\hub\switch_service.py:96: # OpenWA reuses the same model fields as web_gateway:
+whatsapp\hub\switch_service.py:97: #   gateway_base_url  → per-account base URL (falls back to OPENWA_BASE_URL env)
+whatsapp\hub\switch_service.py:98: #   gateway_api_key   → per-account API key  (falls back to OPENWA_API_KEY env)
+whatsapp\hub\switch_service.py:106: or os.environ.get("OPENWA_BASE_URL", "").strip()
+whatsapp\hub\switch_service.py:110: or os.environ.get("OPENWA_API_KEY", "").strip()
+whatsapp\hub\switch_service.py:261: owner=requested_by, is_active_provider=True
+whatsapp\hub\switch_service.py:269: owner=requested_by, is_active_provider=True
+whatsapp\hub\switch_service.py:271: is_active_provider=False,
+whatsapp\hub\switch_service.py:276: target_account.is_active_provider = True
+whatsapp\hub\switch_service.py:338: Set is_active_provider=False on an account.
+whatsapp\hub\switch_service.py:367: account.is_active_provider = False
+whatsapp\hub\adapters\meta_cloud_adapter.py:86: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:92: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:101: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:117: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:158: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:177: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:197: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:205: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:231: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:237: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:254: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:270: provider=self.provider_key,
+whatsapp\hub\adapters\meta_cloud_adapter.py:278: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:2: whatsapp.hub.adapters.openwa_adapter
+whatsapp\hub\adapters\openwa_adapter.py:4: Hub adapter for the OpenWA / WPPConnect-compatible development gateway.
+whatsapp\hub\adapters\openwa_adapter.py:8: OpenWA uses unofficial WhatsApp Web browser automation.
+whatsapp\hub\adapters\openwa_adapter.py:18: OPENWA_ENABLED=false   (default — inactive)
+whatsapp\hub\adapters\openwa_adapter.py:19: OPENWA_ENABLED=true    (development activation — must be set intentionally)
+whatsapp\hub\adapters\openwa_adapter.py:20: OPENWA_BASE_URL        (URL of the Node.js gateway process)
+whatsapp\hub\adapters\openwa_adapter.py:21: OPENWA_API_KEY         (Bearer token for gateway auth — NEVER exposed to browser)
+whatsapp\hub\adapters\openwa_adapter.py:22: OPENWA_SESSION_STORAGE_PATH  (optional: override .sessions path inside gateway)
+whatsapp\hub\adapters\openwa_adapter.py:24: The adapter refuses all operations when OPENWA_ENABLED is false or absent.
+whatsapp\hub\adapters\openwa_adapter.py:54: from whatsapp.providers.openwa import OpenWAClient, is_openwa_enabled
+whatsapp\hub\adapters\openwa_adapter.py:61: "⚠️  OpenWA Development Adapter — UNOFFICIAL WhatsApp Web automation. "
+whatsapp\hub\adapters\openwa_adapter.py:68: class OpenWAAdapter(WhatsAppProviderAdapter):
+whatsapp\hub\adapters\openwa_adapter.py:70: Development-only QR / OpenWA adapter.
+whatsapp\hub\adapters\openwa_adapter.py:72: Wraps whatsapp.providers.openwa.OpenWAClient and exposes the full
+whatsapp\hub\adapters\openwa_adapter.py:76: OPENWA_ENABLED is false (the default).
+whatsapp\hub\adapters\openwa_adapter.py:78: PROVIDER KEY: ``openwa``  — distinct from ``web_gateway`` so both
+whatsapp\hub\adapters\openwa_adapter.py:82: provider_key  = "openwa"
+whatsapp\hub\adapters\openwa_adapter.py:83: display_name  = "OpenWA / WPPConnect Dev Gateway (⚠️ Unofficial — Dev Only)"
+whatsapp\hub\adapters\openwa_adapter.py:101: self._client = OpenWAClient(
+whatsapp\hub\adapters\openwa_adapter.py:115: """Return a consistent 403 result when OpenWA is not enabled."""
+whatsapp\hub\adapters\openwa_adapter.py:120: f"OpenWA is disabled (OPENWA_ENABLED=false). "
+whatsapp\hub\adapters\openwa_adapter.py:122: "Set OPENWA_ENABLED=true with platform-administrator approval."
+whatsapp\hub\adapters\openwa_adapter.py:124: provider="openwa",
+whatsapp\hub\adapters\openwa_adapter.py:133: Validate that base_url is present and OPENWA_ENABLED is true.
+whatsapp\hub\adapters\openwa_adapter.py:136: if not is_openwa_enabled():
+whatsapp\hub\adapters\openwa_adapter.py:140: response_text="OPENWA_ENABLED is false. Configuration cannot be activated.",
+whatsapp\hub\adapters\openwa_adapter.py:141: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:148: "Missing OPENWA_BASE_URL. Set the URL of the Node.js gateway "
+whatsapp\hub\adapters\openwa_adapter.py:149: "(e.g. http://localhost:3100) before activating OpenWA."
+whatsapp\hub\adapters\openwa_adapter.py:151: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:161: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:167: f"OpenWA configuration is valid. {COMPLIANCE_BANNER}"
+whatsapp\hub\adapters\openwa_adapter.py:169: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:175: Works even when OPENWA_ENABLED is false (to detect gateway up/down).
+whatsapp\hub\adapters\openwa_adapter.py:182: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:193: Returns ok=False with status 403 when OPENWA_ENABLED is false.
+whatsapp\hub\adapters\openwa_adapter.py:203: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:212: if not is_openwa_enabled():
+whatsapp\hub\adapters\openwa_adapter.py:217: response_text="OpenWA is disabled — session is already inactive.",
+whatsapp\hub\adapters\openwa_adapter.py:218: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:225: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:230: if not is_openwa_enabled():
+whatsapp\hub\adapters\openwa_adapter.py:234: detail="OpenWA is disabled (OPENWA_ENABLED=false).",
+whatsapp\hub\adapters\openwa_adapter.py:244: if res.status_code == 503 or "openwa_gateway_unreachable" in (res.response_text or ""):
+whatsapp\hub\adapters\openwa_adapter.py:248: detail="OpenWA gateway process is not running or unreachable.",
+whatsapp\hub\adapters\openwa_adapter.py:282: SAFETY: OPENWA_ENABLED must be True, session must be active, and
+whatsapp\hub\adapters\openwa_adapter.py:286: if not is_openwa_enabled():
+whatsapp\hub\adapters\openwa_adapter.py:293: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:313: if not is_openwa_enabled():
+whatsapp\hub\adapters\openwa_adapter.py:320: provider=self.provider_key,
+whatsapp\hub\adapters\openwa_adapter.py:324: # overridden — the base class returns 501, which is correct for OpenWA.
+whatsapp\hub\adapters\openwa_adapter.py:325: # OpenWA does NOT support Meta-approved HSM templates or interactive messages.
+whatsapp\hub\adapters\web_gateway_adapter.py:2: whatsapp.hub.adapters.web_gateway_adapter
+whatsapp\hub\adapters\web_gateway_adapter.py:30: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\hub\adapters\web_gateway_adapter.py:41: Wraps whatsapp.providers.web_gateway.WebGatewayWhatsAppClient
+whatsapp\hub\adapters\web_gateway_adapter.py:48: provider_key  = "web_gateway"
+whatsapp\hub\adapters\web_gateway_adapter.py:87: provider=self.provider_key,
+whatsapp\hub\adapters\web_gateway_adapter.py:93: provider=self.provider_key,
+whatsapp\hub\adapters\web_gateway_adapter.py:102: provider=self.provider_key,
+whatsapp\hub\adapters\web_gateway_adapter.py:115: provider=self.provider_key,
+whatsapp\hub\adapters\web_gateway_adapter.py:127: provider=self.provider_key,
+whatsapp\hub\adapters\web_gateway_adapter.py:179: provider=self.provider_key,
+whatsapp\hub\adapters\web_gateway_adapter.py:204: provider=self.provider_key,
+whatsapp\hub\tests\helpers.py:21: acc = WhatsAppAccount.objects.create(
+whatsapp\hub\tests\helpers.py:25: provider=WhatsAppAccount.Provider.META_CLOUD_API,
+whatsapp\hub\tests\helpers.py:38: acc = WhatsAppAccount.objects.create(
+whatsapp\hub\tests\helpers.py:42: provider=WhatsAppAccount.Provider.WEB_GATEWAY,
+whatsapp\hub\tests\helpers.py:52: def make_openwa_account(owner, *, label="OpenWA Test", phone="9190000000003",
+whatsapp\hub\tests\helpers.py:55: Factory for OPENWA provider accounts used in unit tests.
+whatsapp\hub\tests\helpers.py:60: acc = WhatsAppAccount.objects.create(
+whatsapp\hub\tests\helpers.py:64: provider=WhatsAppAccount.Provider.OPENWA,
+whatsapp\hub\tests\helpers.py:71: acc.gateway_session_id  = f"openwa_test_{phone}"
+whatsapp\hub\tests\test_api_connector.py:200: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\hub\tests\test_api_connector.py:222: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\hub\tests\test_api_connector.py:243: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\hub\tests\test_api_connector.py:270: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\hub\tests\test_legacy.py:45: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\hub\tests\test_legacy.py:85: def test_web_gateway_client_still_importable(self):
+whatsapp\hub\tests\test_legacy.py:86: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient, GatewayResult
+whatsapp\hub\tests\test_legacy.py:107: from whatsapp.hub.adapters.web_gateway_adapter import WebGatewayAdapter
+whatsapp\hub\tests\test_legacy.py:108: from whatsapp.providers.web_gateway import GatewayResult
+whatsapp\hub\tests\test_legacy.py:173: acc = WhatsAppAccount.objects.create(
+whatsapp\hub\tests\test_legacy.py:175: provider=WhatsAppAccount.Provider.META_CLOUD_API,
+whatsapp\hub\tests\test_meta_cloud_adapter.py:679: """Hitting the Meta webhook with a WEB_GATEWAY account_id must 404."""
+whatsapp\hub\tests\test_openwa.py:2: whatsapp.hub.tests.test_openwa
+whatsapp\hub\tests\test_openwa.py:4: Phase 3 test suite for the OpenWA Development Adapter.
+whatsapp\hub\tests\test_openwa.py:8: §P3-1  OPENWA_ENABLED is False by default — adapter is not registered.
+whatsapp\hub\tests\test_openwa.py:11: §P3-4  Failed OpenWA connection does NOT disrupt the Meta provider.
+whatsapp\hub\tests\test_openwa.py:14: §P3-7  OpenWA cannot send messages when OPENWA_ENABLED=false (inactive).
+whatsapp\hub\tests\test_openwa.py:15: §P3-8  OpenWA cannot send messages when the session is not connected.
+whatsapp\hub\tests\test_openwa.py:32: from .helpers import make_meta_account, make_openwa_account, make_user
+whatsapp\hub\tests\test_openwa.py:40: """Return a mock OpenWAResult-like object."""
+whatsapp\hub\tests\test_openwa.py:49: def _mock_openwa_client(**kwargs):
+whatsapp\hub\tests\test_openwa.py:50: """Return a MagicMock that replaces OpenWAClient in the adapter."""
+whatsapp\hub\tests\test_openwa.py:58: # §P3-1  OPENWA_ENABLED is False by default
+whatsapp\hub\tests\test_openwa.py:61: class OpenWADisabledByDefaultTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:63: When OPENWA_ENABLED is absent or False, OpenWA must not register,
+whatsapp\hub\tests\test_openwa.py:67: def test_is_openwa_enabled_false_by_default(self):
+whatsapp\hub\tests\test_openwa.py:68: """is_openwa_enabled() returns False when env var is absent."""
+whatsapp\hub\tests\test_openwa.py:69: from whatsapp.providers.openwa import is_openwa_enabled
+whatsapp\hub\tests\test_openwa.py:71: # Remove OPENWA_ENABLED if set in outer environment
+whatsapp\hub\tests\test_openwa.py:72: env_copy = {k: v for k, v in os.environ.items() if k != "OPENWA_ENABLED"}
+whatsapp\hub\tests\test_openwa.py:74: self.assertFalse(is_openwa_enabled())
+whatsapp\hub\tests\test_openwa.py:76: def test_is_openwa_enabled_false_explicit(self):
+whatsapp\hub\tests\test_openwa.py:77: from whatsapp.providers.openwa import is_openwa_enabled
+whatsapp\hub\tests\test_openwa.py:78: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:79: self.assertFalse(is_openwa_enabled())
+whatsapp\hub\tests\test_openwa.py:81: def test_is_openwa_enabled_true(self):
+whatsapp\hub\tests\test_openwa.py:82: from whatsapp.providers.openwa import is_openwa_enabled
+whatsapp\hub\tests\test_openwa.py:83: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:84: self.assertTrue(is_openwa_enabled())
+whatsapp\hub\tests\test_openwa.py:86: def test_openwa_not_in_registry_when_disabled(self):
+whatsapp\hub\tests\test_openwa.py:88: OpenWA should NOT be in the registry when OPENWA_ENABLED=false.
+whatsapp\hub\tests\test_openwa.py:92: # Directly check: if 'openwa' is registered it was enabled somewhere.
+whatsapp\hub\tests\test_openwa.py:94: if "openwa" in reg._registry:
+whatsapp\hub\tests\test_openwa.py:95: # It was registered because OPENWA_ENABLED was true in the test env.
+whatsapp\hub\tests\test_openwa.py:97: enabled = os.environ.get("OPENWA_ENABLED", "false").lower()
+whatsapp\hub\tests\test_openwa.py:99: "OpenWA is registered but OPENWA_ENABLED is not true — bug in bootstrap.")
+whatsapp\hub\tests\test_openwa.py:102: self.assertNotIn("openwa", reg.list_registered_providers())
+whatsapp\hub\tests\test_openwa.py:105: """send_text() must return ok=False when OPENWA_ENABLED=false."""
+whatsapp\hub\tests\test_openwa.py:106: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:107: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:112: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:116: self.assertIn("OPENWA_ENABLED", result.response_text)
+whatsapp\hub\tests\test_openwa.py:120: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:121: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:125: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:130: def test_status_returns_disabled_when_openwa_off(self):
+whatsapp\hub\tests\test_openwa.py:131: """get_connection_status() returns 'disabled_by_admin' when OPENWA_ENABLED=false."""
+whatsapp\hub\tests\test_openwa.py:132: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:133: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:137: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:143: """disconnect() returns ok=True (safe no-op) when OPENWA_ENABLED=false."""
+whatsapp\hub\tests\test_openwa.py:144: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:145: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:149: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:155: """validate_configuration() returns ok=False when OPENWA_ENABLED=false."""
+whatsapp\hub\tests\test_openwa.py:156: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:157: adapter = OpenWAAdapter(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:158: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:168: class OpenWATenantIsolationTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:175: self.user_a = make_user("openwa_tenant_a")
+whatsapp\hub\tests\test_openwa.py:176: self.user_b = make_user("openwa_tenant_b")
+whatsapp\hub\tests\test_openwa.py:177: self.acc_a  = make_openwa_account(self.user_a, phone="9190000000051")
+whatsapp\hub\tests\test_openwa.py:178: self.acc_b  = make_openwa_account(self.user_b, phone="9190000000052")
+whatsapp\hub\tests\test_openwa.py:185: "Different tenants must have different OpenWA session IDs.",
+whatsapp\hub\tests\test_openwa.py:190: Tenant A cannot activate Tenant B's OpenWA account.
+whatsapp\hub\tests\test_openwa.py:193: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:204: OpenWA account — not 403 (to avoid information leakage).
+whatsapp\hub\tests\test_openwa.py:213: "Tenant A must receive 404 for Tenant B's OpenWA account (not 403 or 200).",
+whatsapp\hub\tests\test_openwa.py:235: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:238: # Manually register OpenWA adapter for this test
+whatsapp\hub\tests\test_openwa.py:239: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:242: registry.register_adapter(OpenWAAdapter)
+whatsapp\hub\tests\test_openwa.py:260: class OpenWADisconnectTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:263: self.user = make_user("openwa_disconnect_user")
+whatsapp\hub\tests\test_openwa.py:264: self.acc  = make_openwa_account(self.user, phone="9190000000055")
+whatsapp\hub\tests\test_openwa.py:266: @patch("whatsapp.providers.openwa.requests.post")
+whatsapp\hub\tests\test_openwa.py:274: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:275: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:277: session_id="openwa_test_9190000000055",
+whatsapp\hub\tests\test_openwa.py:279: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:287: @patch("whatsapp.providers.openwa.requests.get")
+whatsapp\hub\tests\test_openwa.py:294: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:295: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:297: session_id="openwa_test_9190000000055",
+whatsapp\hub\tests\test_openwa.py:299: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:305: @patch("whatsapp.providers.openwa.requests.post")
+whatsapp\hub\tests\test_openwa.py:308: Even with OPENWA_ENABLED=true, send_text must fail gracefully when
+whatsapp\hub\tests\test_openwa.py:315: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:316: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:318: session_id="openwa_test_9190000000055",
+whatsapp\hub\tests\test_openwa.py:320: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:328: # §P3-4  Failed OpenWA does NOT disrupt Meta provider
+whatsapp\hub\tests\test_openwa.py:331: class OpenWAFailureIsolationTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:333: A broken or unreachable OpenWA gateway must not interfere with the
+whatsapp\hub\tests\test_openwa.py:338: self.user       = make_user("openwa_isolation_user")
+whatsapp\hub\tests\test_openwa.py:340: self.openwa_acc = make_openwa_account(self.user, phone="9190000000061")
+whatsapp\hub\tests\test_openwa.py:342: @patch("whatsapp.providers.openwa.requests.get")
+whatsapp\hub\tests\test_openwa.py:343: def test_openwa_unreachable_does_not_affect_meta_adapter(self, mock_get):
+whatsapp\hub\tests\test_openwa.py:345: When the OpenWA gateway is unreachable (503), instantiating the
+whatsapp\hub\tests\test_openwa.py:350: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:351: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:352: openwa_adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:354: session_id="openwa_test_9190000000061",
+whatsapp\hub\tests\test_openwa.py:356: status = openwa_adapter.get_connection_status()
+whatsapp\hub\tests\test_openwa.py:357: # OpenWA fails as expected
+whatsapp\hub\tests\test_openwa.py:371: def test_registry_contains_meta_even_if_openwa_fails_to_register(self):
+whatsapp\hub\tests\test_openwa.py:373: Even if OpenWA bootstrap fails (e.g., import error), the Meta and
+whatsapp\hub\tests\test_openwa.py:378: self.assertIn("web_gateway", registry.list_registered_providers())
+whatsapp\hub\tests\test_openwa.py:385: class OpenWAProviderSwitchTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:387: Switching from OpenWA to Meta (or vice versa) must:
+whatsapp\hub\tests\test_openwa.py:394: self.user       = make_user("openwa_switch_user")
+whatsapp\hub\tests\test_openwa.py:396: self.openwa_acc = make_openwa_account(self.user, phone="9190000000071")
+whatsapp\hub\tests\test_openwa.py:398: def test_at_most_one_active_provider_after_openwa_activation(self):
+whatsapp\hub\tests\test_openwa.py:400: After activating OpenWA, exactly one account must be is_active_provider=True.
+whatsapp\hub\tests\test_openwa.py:402: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:404: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:406: registry.register_adapter(OpenWAAdapter)
+whatsapp\hub\tests\test_openwa.py:412: target_account=self.openwa_acc,
+whatsapp\hub\tests\test_openwa.py:419: is_active_provider=True,
+whatsapp\hub\tests\test_openwa.py:423: "Exactly one provider must be active after switching to OpenWA.",
+whatsapp\hub\tests\test_openwa.py:426: def test_switching_from_openwa_to_meta_deactivates_openwa(self):
+whatsapp\hub\tests\test_openwa.py:428: Activating Meta while OpenWA is active must deactivate OpenWA.
+whatsapp\hub\tests\test_openwa.py:430: # Pre-condition: make OpenWA the active provider directly
+whatsapp\hub\tests\test_openwa.py:431: self.openwa_acc.is_active_provider = True
+whatsapp\hub\tests\test_openwa.py:432: self.openwa_acc.status = WhatsAppAccount.Status.ACTIVE
+whatsapp\hub\tests\test_openwa.py:433: self.openwa_acc.save(update_fields=["is_active_provider", "status"])
+whatsapp\hub\tests\test_openwa.py:440: self.openwa_acc.refresh_from_db()
+whatsapp\hub\tests\test_openwa.py:442: self.assertFalse(self.openwa_acc.is_active_provider,
+whatsapp\hub\tests\test_openwa.py:443: "OpenWA must be deactivated after switching to Meta.")
+whatsapp\hub\tests\test_openwa.py:445: def test_openwa_disabled_blocks_send_even_if_account_is_active(self):
+whatsapp\hub\tests\test_openwa.py:447: Even if the OpenWA account has is_active_provider=True in the DB,
+whatsapp\hub\tests\test_openwa.py:448: send_text must refuse when OPENWA_ENABLED=false.
+whatsapp\hub\tests\test_openwa.py:449: This prevents sending through a 'zombie' OpenWA session after production
+whatsapp\hub\tests\test_openwa.py:452: self.openwa_acc.is_active_provider = True
+whatsapp\hub\tests\test_openwa.py:453: self.openwa_acc.status = WhatsAppAccount.Status.ACTIVE
+whatsapp\hub\tests\test_openwa.py:454: self.openwa_acc.save(update_fields=["is_active_provider", "status"])
+whatsapp\hub\tests\test_openwa.py:456: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:457: adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:459: session_id="openwa_test_9190000000071",
+whatsapp\hub\tests\test_openwa.py:461: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:472: class OpenWACredentialLeakTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:479: self.user = make_user("openwa_leak_user")
+whatsapp\hub\tests\test_openwa.py:480: self.acc  = make_openwa_account(self.user, phone="9190000000080")
+whatsapp\hub\tests\test_openwa.py:482: self.acc.gateway_api_key = "SUPER_SECRET_OPENWA_KEY"
+whatsapp\hub\tests\test_openwa.py:491: self.assertNotIn("SUPER_SECRET_OPENWA_KEY", body)
+whatsapp\hub\tests\test_openwa.py:503: self.assertNotIn("SUPER_SECRET_OPENWA_KEY", body)
+whatsapp\hub\tests\test_openwa.py:513: self.assertNotIn("SUPER_SECRET_OPENWA_KEY", body)
+whatsapp\hub\tests\test_openwa.py:517: # §P3-7  Cannot send when OPENWA_ENABLED=false (fully inactive)
+whatsapp\hub\tests\test_openwa.py:520: class OpenWAMessageBlockTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:522: When OPENWA_ENABLED=false, ALL outbound messaging must be refused.
+whatsapp\hub\tests\test_openwa.py:526: def test_openwa_client_send_blocked_when_disabled(self):
+whatsapp\hub\tests\test_openwa.py:528: from whatsapp.providers.openwa import OpenWAClient
+whatsapp\hub\tests\test_openwa.py:529: client = OpenWAClient(
+whatsapp\hub\tests\test_openwa.py:533: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:538: def test_openwa_client_request_qr_blocked_when_disabled(self):
+whatsapp\hub\tests\test_openwa.py:539: from whatsapp.providers.openwa import OpenWAClient
+whatsapp\hub\tests\test_openwa.py:540: client = OpenWAClient(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:541: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:546: def test_openwa_client_send_media_blocked_when_disabled(self):
+whatsapp\hub\tests\test_openwa.py:547: from whatsapp.providers.openwa import OpenWAClient
+whatsapp\hub\tests\test_openwa.py:548: client = OpenWAClient(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:549: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:555: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:556: adapter = OpenWAAdapter(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:557: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:563: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:564: adapter = OpenWAAdapter(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:565: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:574: # §P3-8  OpenWA cannot send when session missing or unconfigured
+whatsapp\hub\tests\test_openwa.py:577: class OpenWAMissingSessionTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:580: from whatsapp.providers.openwa import OpenWAClient
+whatsapp\hub\tests\test_openwa.py:581: client = OpenWAClient(base_url="http://localhost:3100", session_id="")
+whatsapp\hub\tests\test_openwa.py:582: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:589: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:590: adapter = OpenWAAdapter(base_url="http://localhost:3100", session_id="")
+whatsapp\hub\tests\test_openwa.py:591: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:597: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:598: adapter = OpenWAAdapter(base_url="", session_id="some-session")
+whatsapp\hub\tests\test_openwa.py:599: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:605: from whatsapp.providers.openwa import OpenWAClient
+whatsapp\hub\tests\test_openwa.py:606: client = OpenWAClient(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:607: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:612: from whatsapp.providers.openwa import OpenWAClient
+whatsapp\hub\tests\test_openwa.py:613: client = OpenWAClient(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:614: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:623: class OpenWAWebhookNormalizationTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:630: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:631: self.adapter = OpenWAAdapter(
+whatsapp\hub\tests\test_openwa.py:700: class OpenWAAdapterMetaTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:703: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:704: self.adapter = OpenWAAdapter(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:707: self.assertEqual(self.adapter.provider_key, "openwa")
+whatsapp\hub\tests\test_openwa.py:716: """OpenWA does not support Meta HSM templates."""
+whatsapp\hub\tests\test_openwa.py:722: with patch.dict(os.environ, {"OPENWA_ENABLED": "true"}):
+whatsapp\hub\tests\test_openwa.py:741: class OpenWAHealthCheckTests(TestCase):
+whatsapp\hub\tests\test_openwa.py:743: @patch("whatsapp.providers.openwa.requests.get")
+whatsapp\hub\tests\test_openwa.py:746: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:747: adapter = OpenWAAdapter(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:748: # health_check works regardless of OPENWA_ENABLED
+whatsapp\hub\tests\test_openwa.py:749: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:753: @patch("whatsapp.providers.openwa.requests.get")
+whatsapp\hub\tests\test_openwa.py:757: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:758: adapter = OpenWAAdapter(base_url="http://localhost:3100", session_id="sess")
+whatsapp\hub\tests\test_openwa.py:759: with patch.dict(os.environ, {"OPENWA_ENABLED": "false"}):
+whatsapp\hub\tests\test_openwa.py:765: from whatsapp.hub.adapters.openwa_adapter import OpenWAAdapter
+whatsapp\hub\tests\test_openwa.py:766: adapter = OpenWAAdapter(base_url="", session_id="sess")
+whatsapp\hub\tests\test_phase5.py:52: def _make_account(owner, label="Test Account", provider=WhatsAppAccount.Provider.META_CLOUD_API) -> WhatsAppAccount:
+whatsapp\hub\tests\test_phase5.py:54: return WhatsAppAccount.objects.create(
+whatsapp\hub\tests\test_phase5.py:58: provider=provider,
+whatsapp\hub\tests\test_phase5.py:60: is_active_provider=True,
+whatsapp\hub\tests\test_phase5.py:189: self.account_b = WhatsAppAccount.objects.create(
+whatsapp\hub\tests\test_phase5.py:193: provider=WhatsAppAccount.Provider.WEB_GATEWAY,
+whatsapp\hub\tests\test_phase5.py:195: is_active_provider=False,
+whatsapp\hub\tests\test_phase5.py:206: self.account_a.is_active_provider = False
+whatsapp\hub\tests\test_phase5.py:213: mock_send.return_value = SendResult(ok=True, provider="meta_cloud_api", status_code=200)
+whatsapp\hub\tests\test_phase6.py:45: self.account = WhatsAppAccount.objects.create(
+whatsapp\hub\tests\test_phase6.py:49: provider=WhatsAppAccount.Provider.META_CLOUD_API,
+whatsapp\hub\tests\test_phase6.py:51: is_active_provider=True,
+whatsapp\hub\tests\test_phase6.py:111: ok=True, provider="meta_cloud_api", provider_message_id="msg_123"
+whatsapp\hub\tests\test_phase6.py:166: ok=True, provider="meta_cloud_api", provider_message_id="msg_abc"
+whatsapp\hub\tests\test_serialization.py:128: def validate_configuration(self): return AdapterResult(ok=True, status_code=200, response_text="", provider="malicious")
+whatsapp\hub\tests\test_serialization.py:129: def connect(self): return AdapterResult(ok=True, status_code=200, response_text="", provider="malicious")
+whatsapp\hub\tests\test_serialization.py:130: def disconnect(self): return AdapterResult(ok=True, status_code=200, response_text="", provider="malicious")
+whatsapp\hub\tests\test_serialization.py:132: def health_check(self): return AdapterResult(ok=True, status_code=200, response_text="", provider="malicious")
+whatsapp\hub\tests\test_serialization.py:133: def send_text(self, *, to, text, **k): return AdapterResult(ok=True, status_code=200, response_text="", provider="malicious")
+whatsapp\hub\tests\test_switch.py:56: """After any activation, exactly one account should be is_active_provider=True."""
+whatsapp\hub\tests\test_switch.py:63: owner=self.user, is_active_provider=True
+whatsapp\hub\tests\test_switch.py:98: self.gw.is_active_provider = True
+whatsapp\hub\tests\test_switch.py:183: acc = WhatsAppAccount.objects.create(
+whatsapp\hub\tests\test_switch.py:185: provider="fake_nonexistent_provider",
+whatsapp\hub\tests\test_switch.py:190: WhatsAppAccount.objects.filter(id=acc.id).update(provider="fake_nonexistent_provider")
+whatsapp\management\commands\setup_whatsapp_demo.py:74: acc = WhatsAppAccount.objects.filter(owner=user, provider=WhatsAppAccount.Provider.WEB_GATEWAY, phone_number=wa).first()
+whatsapp\management\commands\setup_whatsapp_demo.py:77: WhatsAppAccount.objects.filter(owner=user, provider=WhatsAppAccount.Provider.WEB_GATEWAY, phone_number__endswith=d10)
+whatsapp\management\commands\setup_whatsapp_demo.py:84: acc = WhatsAppAccount.objects.create(
+whatsapp\management\commands\setup_whatsapp_demo.py:88: provider=WhatsAppAccount.Provider.WEB_GATEWAY,
+whatsapp\providers\openwa.py:2: whatsapp.providers.openwa
+whatsapp\providers\openwa.py:4: Low-level HTTP client for an OpenWA / WPPConnect-compatible REST gateway.
+whatsapp\providers\openwa.py:8: OpenWA / WPPConnect automates WhatsApp Web using an unofficial browser
+whatsapp\providers\openwa.py:24: OPENWA_ENABLED must be False by default.  A platform administrator must
+whatsapp\providers\openwa.py:42: # Guard: check whether OpenWA integration is allowed in this environment.
+whatsapp\providers\openwa.py:45: def is_openwa_enabled() -> bool:
+whatsapp\providers\openwa.py:47: Return True only when OPENWA_ENABLED=true in the environment AND the
+whatsapp\providers\openwa.py:53: val = str(os.environ.get("OPENWA_ENABLED", "false")).strip().lower()
+whatsapp\providers\openwa.py:62: class OpenWAResult:
+whatsapp\providers\openwa.py:76: class OpenWAClient:
+whatsapp\providers\openwa.py:78: Low-level HTTP client that talks to a WPPConnect / OpenWA-compatible
+whatsapp\providers\openwa.py:82: present in this repo (using @wppconnect-team/wppconnect).  OpenWA is
+whatsapp\providers\openwa.py:83: registered as a *separate provider key* (``openwa``) so it can coexist
+whatsapp\providers\openwa.py:84: with ``web_gateway`` without sharing sessions or conflicting.
+whatsapp\providers\openwa.py:98: "⚠️  OpenWA uses unofficial WhatsApp Web automation. "
+whatsapp\providers\openwa.py:129: def _guard_enabled(self) -> Optional[OpenWAResult]:
+whatsapp\providers\openwa.py:130: """Return an error result if OpenWA is not enabled, else None."""
+whatsapp\providers\openwa.py:131: if not is_openwa_enabled():
+whatsapp\providers\openwa.py:132: return OpenWAResult(
+whatsapp\providers\openwa.py:136: "OpenWA is disabled. Set OPENWA_ENABLED=true and obtain "
+whatsapp\providers\openwa.py:142: def _guard_session(self) -> Optional[OpenWAResult]:
+whatsapp\providers\openwa.py:145: return OpenWAResult(
+whatsapp\providers\openwa.py:148: response_text="Missing session_id — cannot make OpenWA API call.",
+whatsapp\providers\openwa.py:156: def healthcheck(self) -> OpenWAResult:
+whatsapp\providers\openwa.py:157: """Lightweight connectivity probe. Does NOT require OPENWA_ENABLED."""
+whatsapp\providers\openwa.py:159: return OpenWAResult(ok=False, status_code=400, response_text="OpenWA base_url not configured.")
+whatsapp\providers\openwa.py:163: return OpenWAResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text)
+whatsapp\providers\openwa.py:165: logger.warning("OpenWA healthcheck: gateway unreachable at %s", url)
+whatsapp\providers\openwa.py:166: return OpenWAResult(ok=False, status_code=503, response_text="openwa_gateway_unreachable")
+whatsapp\providers\openwa.py:168: logger.exception("OpenWA healthcheck: unexpected error")
+whatsapp\providers\openwa.py:169: return OpenWAResult(ok=False, status_code=0, response_text=f"{type(exc).__name__}")
+whatsapp\providers\openwa.py:171: def request_qr(self, *, timeout_ms: int = 25000) -> OpenWAResult:
+whatsapp\providers\openwa.py:201: return OpenWAResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text)
+whatsapp\providers\openwa.py:203: logger.warning("OpenWA request_qr: gateway unreachable at %s", url)
+whatsapp\providers\openwa.py:204: return OpenWAResult(ok=False, status_code=503, response_text="openwa_gateway_unreachable")
+whatsapp\providers\openwa.py:206: logger.exception("OpenWA request_qr: unexpected error")
+whatsapp\providers\openwa.py:207: return OpenWAResult(ok=False, status_code=0, response_text=f"{type(exc).__name__}")
+whatsapp\providers\openwa.py:209: def get_status(self) -> OpenWAResult:
+whatsapp\providers\openwa.py:227: return OpenWAResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text)
+whatsapp\providers\openwa.py:229: logger.warning("OpenWA get_status: gateway unreachable at %s", url)
+whatsapp\providers\openwa.py:230: return OpenWAResult(ok=False, status_code=503, response_text="openwa_gateway_unreachable")
+whatsapp\providers\openwa.py:232: logger.exception("OpenWA get_status: unexpected error")
+whatsapp\providers\openwa.py:233: return OpenWAResult(ok=False, status_code=0, response_text=f"{type(exc).__name__}")
+whatsapp\providers\openwa.py:235: def disconnect(self, *, destroy_auth: bool = False) -> OpenWAResult:
+whatsapp\providers\openwa.py:253: return OpenWAResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text)
+whatsapp\providers\openwa.py:255: logger.warning("OpenWA disconnect: gateway unreachable at %s", url)
+whatsapp\providers\openwa.py:256: return OpenWAResult(ok=False, status_code=503, response_text="openwa_gateway_unreachable")
+whatsapp\providers\openwa.py:258: logger.exception("OpenWA disconnect: unexpected error")
+whatsapp\providers\openwa.py:259: return OpenWAResult(ok=False, status_code=0, response_text=f"{type(exc).__name__}")
+whatsapp\providers\openwa.py:261: def reconnect(self, *, wait_for_qr: bool = False, timeout_ms: int = 15000) -> OpenWAResult:
+whatsapp\providers\openwa.py:283: return OpenWAResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text)
+whatsapp\providers\openwa.py:285: logger.warning("OpenWA reconnect: gateway unreachable at %s", url)
+whatsapp\providers\openwa.py:286: return OpenWAResult(ok=False, status_code=503, response_text="openwa_gateway_unreachable")
+whatsapp\providers\openwa.py:288: logger.exception("OpenWA reconnect: unexpected error")
+whatsapp\providers\openwa.py:289: return OpenWAResult(ok=False, status_code=0, response_text=f"{type(exc).__name__}")
+whatsapp\providers\openwa.py:295: def send_text(self, *, to: str, text: str) -> OpenWAResult:
+whatsapp\providers\openwa.py:300: - OPENWA_ENABLED must be True.
+whatsapp\providers\openwa.py:317: return OpenWAResult(ok=False, status_code=400, response_text="Missing 'to' or 'text'.")
+whatsapp\providers\openwa.py:323: return OpenWAResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text)
+whatsapp\providers\openwa.py:325: logger.warning("OpenWA send_text: gateway unreachable at %s", url)
+whatsapp\providers\openwa.py:326: return OpenWAResult(ok=False, status_code=503, response_text="openwa_gateway_unreachable")
+whatsapp\providers\openwa.py:328: logger.exception("OpenWA send_text: unexpected error")
+whatsapp\providers\openwa.py:329: return OpenWAResult(ok=False, status_code=0, response_text=f"{type(exc).__name__}")
+whatsapp\providers\openwa.py:338: ) -> OpenWAResult:
+whatsapp\providers\__init__.py:4: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\providers\__init__.py:5: # OpenWA is always importable; activation is gated by OPENWA_ENABLED env var.
+whatsapp\providers\__init__.py:6: from whatsapp.providers.openwa import OpenWAClient, is_openwa_enabled
+whatsapp\providers\__init__.py:11: "OpenWAClient",
+whatsapp\providers\__init__.py:12: "is_openwa_enabled",
+whatsapp\services\campaign_dispatch.py:41: WhatsAppAccount.Provider.WEB_GATEWAY: 5,
+whatsapp\services\campaign_dispatch.py:42: WhatsAppAccount.Provider.OPENWA: 10,
+whatsapp\services\campaign_dispatch.py:198: return SendResult(ok=False, provider="", error=f"Campaign is {campaign.status}")
+whatsapp\services\campaign_dispatch.py:204: return SendResult(ok=True, provider=account.provider if account else "", error="already_dispatched")
+whatsapp\services\campaign_dispatch.py:210: return SendResult(ok=False, provider="", error="no_active_provider")
+whatsapp\services\campaign_dispatch.py:215: return SendResult(ok=False, provider=target_account.provider, error=f"consent_denied_{reason}")
+whatsapp\services\messaging_service.py:17: - Never imports OpenWA or Meta SDK from business-logic views.
+whatsapp\services\messaging_service.py:104: WhatsAppAccount.objects.filter(owner=owner, is_active_provider=True, is_active=True)
+whatsapp\services\messaging_service.py:148: return SendResult(ok=False, provider="", error="invalid_phone", status_code=400)
+whatsapp\services\messaging_service.py:152: return SendResult(ok=False, provider="", error="recipient_stopped", status_code=403)
+whatsapp\services\messaging_service.py:154: return SendResult(ok=False, provider="", error="no_consent", status_code=403)
+whatsapp\services\messaging_service.py:159: return SendResult(ok=False, provider="", error="no_active_provider", status_code=503)
+whatsapp\services\messaging_service.py:166: provider=active.provider,
+whatsapp\services\messaging_service.py:174: result = SendResult(ok=False, provider=active.provider, error=str(exc), status_code=500)
+whatsapp\services\messaging_service.py:205: return SendResult(ok=False, provider="", error="invalid_phone", status_code=400)
+whatsapp\services\messaging_service.py:208: return SendResult(ok=False, provider="", error="recipient_stopped", status_code=403)
+whatsapp\services\messaging_service.py:212: return SendResult(ok=False, provider="", error="no_active_provider", status_code=503)
+whatsapp\services\messaging_service.py:217: provider=active.provider,
+whatsapp\services\messaging_service.py:237: provider=active.provider,
+whatsapp\services\messaging_service.py:245: result = SendResult(ok=False, provider=active.provider, error=str(exc), status_code=500)
+whatsapp\services\messaging_service.py:272: return SendResult(ok=False, provider="", error="invalid_phone", status_code=400)
+whatsapp\services\messaging_service.py:275: return SendResult(ok=False, provider="", error="recipient_stopped", status_code=403)
+whatsapp\services\messaging_service.py:279: return SendResult(ok=False, provider="", error="no_active_provider", status_code=503)
+whatsapp\services\messaging_service.py:288: provider=active.provider,
+whatsapp\services\messaging_service.py:296: result = SendResult(ok=False, provider=active.provider, error=str(exc), status_code=500)
+whatsapp\services\provider_clients.py:10: from whatsapp.providers.web_gateway import WebGatewayWhatsAppClient
+whatsapp\services\provider_clients.py:24: provider = (account.provider or "").strip().lower()
+whatsapp\services\provider_clients.py:25: if provider == WhatsAppAccount.Provider.META_CLOUD_API:
+whatsapp\services\provider_clients.py:31: if provider == WhatsAppAccount.Provider.WEB_GATEWAY:
+whatsapp\services\provider_clients.py:46: provider = account.provider
+whatsapp\services\provider_clients.py:49: return OutboundResult(ok=False, status_code=400, response_text="Missing/invalid to number", provider=provider)
+whatsapp\services\provider_clients.py:57: provider=provider,
+whatsapp\services\provider_clients.py:62: return OutboundResult(ok=res.ok, status_code=res.status_code, response_text=res.response_text, provider=provider)
+whatsapp\services\provider_clients.py:67: provider = account.provider
+whatsapp\services\provider_clients.py:70: return OutboundResult(ok=False, status_code=400, response_text="Missing/invalid to number", provider=provider)
+whatsapp\services\provider_clients.py:78: provider=provider,
+whatsapp\services\provider_clients.py:86: return OutboundResult(ok=res.ok, status_code=res.status_code, response_text=res.response_text, provider=provider)
+whatsapp\services\provider_clients.py:91: provider = account.provider
+whatsapp\services\provider_clients.py:94: return OutboundResult(ok=False, status_code=400, response_text="Missing/invalid to number", provider=provider)
+whatsapp\services\provider_clients.py:102: provider=provider,
+whatsapp\services\provider_clients.py:109: return OutboundResult(ok=res.ok, status_code=res.status_code, response_text=res.response_text, provider=provider)
+whatsapp\services\provider_clients.py:114: provider = account.provider
+whatsapp\services\provider_clients.py:118: return OutboundResult(ok=res.ok, status_code=res.status_code, response_text=res.response_text, provider=provider)
+whatsapp\services\provider_clients.py:121: return OutboundResult(ok=res.ok, status_code=res.status_code, response_text=res.response_text, provider=provider)
+whatsapp\services\provider_clients.py:123: return OutboundResult(ok=False, status_code=400, response_text="Unsupported provider client", provider=provider)
+commerce\services\whatsapp_conversation.py:217: provider=(provider or "upi")[:40],
+commerce\services\whatsapp_conversation.py:460: pay_url, pdf_url = _maybe_create_payment_link(owner=owner, invoice=invoice, provider=text_lower)
+accounts\management\commands\seed_demo_users.py:246: provider=VendorShippingProviderConfig.Provider.SHIPROCKET,
+accounts\management\commands\seed_demo_users.py:284: provider=VendorPaymentGatewayConfig.Provider.RAZORPAY,

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import hmac
+import json
 from datetime import timedelta
 from decimal import Decimal
 
@@ -17,6 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator
 from django.db.models.functions import Coalesce, TruncDate
 
@@ -31,7 +35,7 @@ from vendors.models import (
     VendorShopifyConnection,
 )
 
-from .forms import CheckoutForm, VendorProductListingForm
+from .forms import CheckoutForm, VendorProductListingForm, VendorProductCreateForm
 from .models import (
     CustomerAddress,
     CustomerProfile,
@@ -73,6 +77,14 @@ def _can_access_billing_dashboard(user) -> bool:
 
 def _resolve_vendor_from_path(subdomain: str) -> Vendor:
     v = Vendor.objects.filter(subdomain=(subdomain or "").strip().lower(), is_active=True).first()
+    # `demo` is a documented local-development storefront URL.  Resolve it to
+    # the demo tenant (or the first active tenant when seed data uses a custom
+    # slug such as `shadab-traders`) instead of exposing a 404.
+    if not v and (subdomain or "").strip().lower() == "demo":
+        v = (
+            Vendor.objects.filter(is_active=True, name__icontains="demo").order_by("id").first()
+            or Vendor.objects.filter(is_active=True).order_by("id").first()
+        )
     if not v:
         raise Http404("Vendor not found")
     return v
@@ -86,6 +98,41 @@ def _vendor_admin_context(*, request, vendor: Vendor, page: str, breadcrumb: str
         "vendor_admin_breadcrumb": breadcrumb,
         "can_access_billing": _can_access_billing_dashboard(request.user),
     }
+
+
+def _razorpay_signature_is_valid(*, key_secret: str, order_id: str, payment_id: str, signature: str) -> bool:
+    """Validate the checkout signature returned by Razorpay."""
+    if not all((key_secret, order_id, payment_id, signature)):
+        return False
+    message = f"{order_id}|{payment_id}".encode("utf-8")
+    expected = hmac.new(key_secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+# These switches live with the merchant's gateway configuration.  Keeping them
+# in the existing JSON config makes this safe for existing installations: no
+# migration is required and an old configuration continues to work for the
+# storefront until the merchant explicitly changes it.
+PAYMENT_CHANNELS = (
+    ("storefront", "Online store checkout"),
+    ("pos", "POS checkout"),
+    ("self_checkout", "Self-checkout kiosk"),
+    ("whatsapp", "WhatsApp orders and payment links"),
+    ("digital_cards", "Digital card orders"),
+    ("payment_links", "Shared payment links (SMS, email and WhatsApp)"),
+)
+
+
+def gateway_enabled_for(gateway, channel: str) -> bool:
+    """Return whether an active gateway may be used by a named sales channel."""
+    if not gateway or not gateway.is_active:
+        return False
+    channels = (gateway.config or {}).get("enabled_channels")
+    # Backwards compatibility: gateways configured before channel controls
+    # existed remain enabled for their original online-store use only.
+    if not isinstance(channels, dict):
+        return channel == "storefront"
+    return bool(channels.get(channel, False))
 
 
 @require_GET
@@ -290,8 +337,9 @@ def store_product_detail(request, subdomain: str, slug: str):
         raise Http404("Product not available in this store")
 
     # Listing controls public visibility per vendor store.
+    # Strict tenant isolation: require active online listing belonging to this vendor.
     listing = VendorProductListing.objects.filter(vendor=vendor, product=product, is_online=True).first()
-    if not listing and not getattr(product, "is_online", False):
+    if not listing:
         raise Http404("Product not available in this store")
 
     # Enforce active catalog restrictions if configured.
@@ -998,8 +1046,44 @@ def store_payment_start(request, subdomain: str, token: str):
         messages.info(request, "Payment already completed.")
         return redirect(reverse("store-track", kwargs={"subdomain": vendor.subdomain, "token": str(order.public_token)}))
 
-    gateway = vendor.payment_gateways.filter(is_active=True).order_by("provider").first()
+    # Resolve gateway: Check new multi-tenant gateway first via bridge
+    from payments.services.vendor_bridge import VendorGatewayBridgeService
+    bridge_gateway = VendorGatewayBridgeService.get_runtime_gateway_for_owner(vendor.owner, "storefront")
+
+    gateway = bridge_gateway or vendor.payment_gateways.filter(is_active=True).order_by("provider").first()
+    if gateway and not hasattr(gateway, "tenant_config") and not gateway_enabled_for(gateway, "storefront"):
+        gateway = None
     provider = (getattr(gateway, "provider", "") or "").strip().lower() or "demo"
+    razorpay = None
+
+    if gateway and provider == "razorpay":
+        config = dict(gateway.config or {})
+        from .services.payments.razorpay import initiate_razorpay_payment
+
+        result = initiate_razorpay_payment(order=order, config=config)
+        provider_order = result.get("razorpay_order") or {}
+        order_id = str(provider_order.get("id") or "").strip()
+        if result.get("ok") and order_id:
+            StorePaymentAttempt.objects.create(
+                order=order,
+                provider="razorpay",
+                status=StorePaymentAttempt.Status.INITIATED,
+                amount=Decimal(str(order.total_amount or "0.00")),
+                external_ref=order_id,
+                # Do not copy gateway configuration (which contains secrets)
+                # into a payment-attempt record.
+                payload={"razorpay_order_id": order_id},
+            )
+            order.payment_status = StoreOrder.PaymentStatus.INITIATED
+            order.save(update_fields=["payment_status", "updated_at"])
+            razorpay = {
+                "key_id": result.get("key_id"),
+                "order_id": order_id,
+                "amount": provider_order.get("amount"),
+                "currency": provider_order.get("currency") or "INR",
+            }
+        else:
+            messages.error(request, result.get("error") or "Razorpay order could not be created.")
 
     return render(
         request,
@@ -1009,6 +1093,11 @@ def store_payment_start(request, subdomain: str, token: str):
             "order": order,
             "provider": provider,
             "gateway_configured": bool(gateway),
+            "razorpay": razorpay,
+            "razorpay_verify_url": reverse(
+                "store-payment-razorpay-verify",
+                kwargs={"subdomain": vendor.subdomain, "token": str(order.public_token)},
+            ),
             "can_manage_vendor": can_manage_vendor(user=request.user, vendor=vendor),
             "can_access_billing": _can_access_billing_dashboard(request.user),
             "pay_success_url": reverse(
@@ -1021,6 +1110,59 @@ def store_payment_start(request, subdomain: str, token: str):
             ),
             "hide_sidebar": True,
         },
+    )
+
+
+@csrf_exempt
+@require_POST
+@transaction.atomic
+def store_payment_razorpay_verify(request, subdomain: str, token: str):
+    """Verify a vendor's Razorpay checkout response and mark its order paid.
+
+    This browser return path makes local testing possible without a public
+    webhook URL. A webhook is still recommended in production for retries and
+    payments completed after the customer closes the browser.
+    """
+    vendor = _resolve_vendor_from_path(subdomain)
+    order = get_object_or_404(StoreOrder.objects.select_related("vendor"), vendor=vendor, public_token=token)
+    try:
+        payload = json.loads((request.body or b"{}").decode("utf-8") or "{}")
+    except (TypeError, ValueError, UnicodeDecodeError):
+        payload = {}
+
+    order_id = str(payload.get("razorpay_order_id") or "").strip()
+    payment_id = str(payload.get("razorpay_payment_id") or "").strip()
+    signature = str(payload.get("razorpay_signature") or "").strip()
+    gateway = vendor.payment_gateways.filter(provider="razorpay", is_active=True).first()
+    key_secret = str(((gateway.config if gateway else {}) or {}).get("key_secret") or "").strip()
+    attempt = (
+        StorePaymentAttempt.objects.select_for_update()
+        .filter(order=order, provider="razorpay", external_ref=order_id)
+        .order_by("-id")
+        .first()
+    )
+
+    if not attempt or not _razorpay_signature_is_valid(
+        key_secret=key_secret,
+        order_id=order_id,
+        payment_id=payment_id,
+        signature=signature,
+    ):
+        return JsonResponse({"ok": False, "message": "Payment verification failed."}, status=400)
+
+    if order.payment_status != StoreOrder.PaymentStatus.PAID:
+        attempt.status = StorePaymentAttempt.Status.SUCCESS
+        attempt.payload = {**(attempt.payload or {}), "razorpay_payment_id": payment_id}
+        attempt.save(update_fields=["status", "payload"])
+        order.payment_status = StoreOrder.PaymentStatus.PAID
+        order.save(update_fields=["payment_status", "updated_at"])
+        StoreOrderStatusEvent.objects.create(order=order, status=order.status, note="Payment received (Razorpay checkout)")
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "redirect_url": reverse("store-track", kwargs={"subdomain": vendor.subdomain, "token": str(order.public_token)}),
+        }
     )
 
 
@@ -1379,7 +1521,24 @@ def vendor_settings_payments(request, subdomain: str):
         is_active = (request.POST.get("is_active") or "").strip().lower() in {"1", "true", "yes", "on"}
         config = dict(cfg.config or {})
         for key, _label in provider_fields.get(provider_post, []):
-            config[key] = (request.POST.get(f"cfg_{key}") or "").strip()
+            value = (request.POST.get(f"cfg_{key}") or "").strip()
+            # Empty secret inputs mean "keep the existing saved secret" so it
+            # is never rendered back into the owner's browser.
+            if key in {"key_secret", "webhook_secret", "merchant_key", "secret_key"} and not value:
+                continue
+            config[key] = value
+        config["enabled_channels"] = {
+            channel: bool(request.POST.get(f"channel_{channel}"))
+            for channel, _label in PAYMENT_CHANNELS
+        }
+        required_keys = {
+            "razorpay": ("key_id", "key_secret"),
+            "paytm": ("merchant_id", "merchant_key"),
+            "stripe": ("publishable_key", "secret_key"),
+        }
+        if is_active and any(not str(config.get(key) or "").strip() for key in required_keys.get(provider_post, ())):
+            messages.error(request, "Enter the required gateway credentials before enabling payments.")
+            return redirect(reverse("vendor-settings-payments", kwargs={"subdomain": vendor.subdomain}) + f"?provider={provider_post}")
         cfg.config = config
         if is_active:
             vendor.payment_gateways.update(is_active=False)
@@ -1394,7 +1553,16 @@ def vendor_settings_payments(request, subdomain: str):
     except Exception:
         cfg_config = {}
     for key, label in provider_fields.get(provider, []):
-        render_fields.append({"key": key, "label": label, "value": str(cfg_config.get(key) or "")})
+        is_secret = key in {"key_secret", "webhook_secret", "merchant_key", "secret_key"}
+        render_fields.append(
+            {
+                "key": key,
+                "label": label,
+                "value": "" if is_secret else str(cfg_config.get(key) or ""),
+                "is_secret": is_secret,
+                "is_configured": bool(cfg_config.get(key)) if is_secret else False,
+            }
+        )
 
     return render(
         request,
@@ -1406,6 +1574,10 @@ def vendor_settings_payments(request, subdomain: str):
             "cfg": cfg,
             "active_provider": (active.provider if active else ""),
             "provider_fields": render_fields,
+            "payment_channels": [
+                {"key": key, "label": label, "enabled": bool((cfg.config or {}).get("enabled_channels", {}).get(key, key == "storefront"))}
+                for key, label in PAYMENT_CHANNELS
+            ],
         },
     )
 
@@ -1453,7 +1625,13 @@ def vendor_settings_shipping(request, subdomain: str):
         is_active = (request.POST.get("is_active") or "").strip().lower() in {"1", "true", "yes", "on"}
         config = dict(cfg.config or {})
         for key, _label in provider_fields.get(provider_post, []):
-            config[key] = (request.POST.get(f"cfg_{key}") or "").strip()
+            value = (request.POST.get(f"cfg_{key}") or "").strip()
+            if key in {"password", "webhook_secret", "api_key"} and not value:
+                continue
+            config[key] = value
+        if provider_post == "shiprocket":
+            config["sandbox_mode"] = request.POST.get("sandbox_mode") == "1"
+            config["sandbox_api_base"] = (request.POST.get("sandbox_api_base") or "").strip()
 
         if provider_post == "shiprocket" and not str(config.get("webhook_secret") or "").strip():
             config["webhook_secret"] = secrets.token_urlsafe(24)
@@ -1481,12 +1659,25 @@ def vendor_settings_shipping(request, subdomain: str):
             "providers": list(VendorShippingProviderConfig.Provider.choices),
             "cfg": cfg,
             "active_provider": (active.provider if active else ""),
-            "provider_fields": [
-                {"key": k, "label": lbl, "value": str((cfg.config or {}).get(k) or "")} for k, lbl in provider_fields.get(provider, [])
-            ],
+            "provider_fields": [{"key": k, "label": lbl, "value": "" if k in {"password", "webhook_secret", "api_key"} else str((cfg.config or {}).get(k) or ""), "secret": k in {"password", "webhook_secret", "api_key"}, "configured": bool((cfg.config or {}).get(k))} for k, lbl in provider_fields.get(provider, [])],
+            "shiprocket_sandbox_enabled": bool((cfg.config or {}).get("sandbox_mode")),
+            "shiprocket_sandbox_api_base": str((cfg.config or {}).get("sandbox_api_base") or ""),
             "shiprocket_webhook_url": webhook_url,
         },
     )
+
+
+@login_required
+@require_POST
+def vendor_shiprocket_sandbox_serviceability(request, subdomain: str):
+    vendor = _resolve_vendor_from_path(subdomain)
+    ensure_vendor_access(request=request, vendor=vendor)
+    cfg = vendor.shipping_providers.filter(provider="shiprocket", is_active=True).first()
+    if not cfg:
+        return JsonResponse({"ok": False, "code": "shipping_disabled", "message": "Shiprocket is not enabled for this store."}, status=403)
+    from .services.shipping.sandbox import check_serviceability
+    result, status = check_serviceability(config=dict(cfg.config or {}), data=request.POST)
+    return JsonResponse(result, status=status)
 
 
 @login_required
@@ -1499,29 +1690,35 @@ def vendor_settings_plan(request, subdomain: str):
     plan_ends_on = ""
     enabled_features = []
     try:
-        from billing.services import get_effective_plan, get_effective_features_for_user
+        from billing.models import Subscription as BillingSubscription
 
         owner = getattr(vendor, "owner", None)
-        plan = get_effective_plan(owner) if owner else None
-        if plan:
-            plan_name = plan.name
-        try:
-            enabled_features = sorted(list(get_effective_features_for_user(owner))) if owner else []
-        except Exception:
-            enabled_features = []
+        # Prefer the current subscription, never an old cancelled/free record.
+        sub = (
+            BillingSubscription.objects.filter(user=owner, status__in=["active", "trial", "trialing"])
+            .select_related("plan").order_by("-created_at", "-id").first()
+            if owner else None
+        )
+        if sub:
+            plan_status = getattr(sub, "status", "") or "active"
+            if getattr(sub, "plan", None):
+                plan_name = sub.plan.name
+            end = getattr(sub, "end_date", None) or getattr(sub, "trial_end", None)
+            if end:
+                plan_ends_on = end.strftime("%Y-%m-%d")
     except Exception:
         pass
 
     try:
-        from billing.models import Subscription as BillingSubscription
+        from billing.services import get_effective_plan, get_effective_features_for_user
 
         owner = getattr(vendor, "owner", None)
-        sub = BillingSubscription.objects.filter(user=owner).order_by("-created_at").first() if owner else None
-        if sub:
-            plan_status = getattr(sub, "status", "") or "active"
-            end = getattr(sub, "end_date", None) or getattr(sub, "trial_end", None)
-            if end:
-                plan_ends_on = end.strftime("%Y-%m-%d")
+        # Service fallback supports legacy accounts that predate subscriptions.
+        if plan_name == "Free":
+            plan = get_effective_plan(owner) if owner else None
+            if plan:
+                plan_name = plan.name
+        enabled_features = sorted(list(get_effective_features_for_user(owner))) if owner else []
     except Exception:
         pass
 
@@ -3861,6 +4058,186 @@ def vendor_products_bulk_import(request, subdomain: str):
     )
 
 
+
+@login_required
+def vendor_product_create(request, subdomain: str):
+    vendor = _resolve_vendor_from_path(subdomain)
+    ensure_vendor_access(request=request, vendor=vendor)
+
+    if request.method == "POST":
+        form = VendorProductCreateForm(request.POST, vendor=vendor)
+        if form.is_valid():
+            cd = form.cleaned_data
+            master_product_id = cd.get("master_product")
+            sku = cd["sku"].strip()
+            name = cd["name"].strip()
+            price = cd["price"]
+            mrp = cd.get("mrp") or price
+            stock = cd.get("stock") or 0
+            category = cd.get("category")
+            description = cd.get("description", "").strip()
+            is_online = cd.get("is_online", True)
+            is_featured = cd.get("is_featured", False)
+
+            from commerce.models import Product as CommerceProduct
+            from storefront.services.commerce_product_sync import sync_commerce_product_to_storefront
+
+            commerce_product = None
+            if master_product_id:
+                commerce_product = CommerceProduct.objects.filter(
+                    id=master_product_id,
+                    owner_id=vendor.owner_id
+                ).first()
+
+            if not commerce_product:
+                # Find or create authoritative commerce.Product master
+                commerce_product = CommerceProduct.objects.filter(
+                    owner_id=vendor.owner_id,
+                    sku=sku
+                ).first()
+
+            if not commerce_product:
+                # Create single authoritative commerce.Product master
+                commerce_product = CommerceProduct.objects.create(
+                    owner_id=vendor.owner_id,
+                    name=name,
+                    sku=sku,
+                    price=price,
+                    stock=stock,
+                    description=description,
+                    unit="pcs",
+                )
+
+            # Sync master product to catalog and vendor listing (avoids parallel/duplicate Product records)
+            sync_commerce_product_to_storefront(commerce_product=commerce_product)
+
+            # Retrieve catalog product and update listing parameters
+            product = Product.objects.filter(sku=sku).first()
+            if not product:
+                base_slug = slugify(name)[:100] or "item"
+                slug = base_slug
+                idx = 1
+                while Product.objects.filter(slug=slug).exists():
+                    slug = f"{base_slug}-{idx}"
+                    idx += 1
+
+                product = Product.objects.create(
+                    name=name,
+                    sku=sku,
+                    barcode=f"BAR-{sku}"[:128],
+                    category=category,
+                    slug=slug,
+                    description=description,
+                    mrp=mrp,
+                    b2c_price=price,
+                    b2b_price=price,
+                    wholesale_price=price,
+                    gst_percent=Decimal("0.00"),
+                    track_inventory=True,
+                    allow_oos=False,
+                    is_physical=True,
+                    weight_kg=Decimal("0.50"),
+                    moq=1,
+                    bulk_qty=1,
+                    is_b2b_only=False,
+                    is_online=is_online,
+                    fast_moving=False,
+                    low_stock_threshold=5,
+                    is_active=True,
+                )
+
+            # Ensure inventory record if warehouse configured
+            if vendor.primary_warehouse_id:
+                inv, _ = WarehouseInventory.objects.get_or_create(
+                    warehouse_id=vendor.primary_warehouse_id,
+                    product=product,
+                    defaults={"available_qty": stock, "reserved_qty": 0},
+                )
+                if inv.available_qty != stock:
+                    inv.available_qty = stock
+                    inv.save(update_fields=["available_qty", "updated_at"])
+
+            # Create or update VendorProductListing for this vendor
+            listing, created = VendorProductListing.objects.get_or_create(
+                vendor=vendor,
+                product=product,
+                defaults={
+                    "is_online": is_online,
+                    "is_featured": is_featured,
+                    "title": name,
+                    "description": description,
+                    "price_override": price,
+                },
+            )
+            if not created:
+                listing.is_online = is_online
+                listing.is_featured = is_featured
+                listing.title = name
+                listing.description = description
+                listing.price_override = price
+                listing.save()
+
+            messages.success(request, f"Product '{name}' created and added to vendor catalog.")
+            return redirect(reverse("vendor-products", kwargs={"subdomain": vendor.subdomain}))
+    else:
+        form = VendorProductCreateForm(vendor=vendor)
+
+    return render(
+        request,
+        "storefront/vendor_product_form.html",
+        {
+            **_vendor_admin_context(request=request, vendor=vendor, page="products", breadcrumb="Admin > Products > New"),
+            "form": form,
+            "action": "Create",
+        },
+    )
+
+
+@login_required
+def vendor_product_detail(request, subdomain: str, listing_id: int):
+    vendor = _resolve_vendor_from_path(subdomain)
+    ensure_vendor_access(request=request, vendor=vendor)
+    listing = get_object_or_404(
+        VendorProductListing.objects.select_related("product", "product__category"),
+        vendor=vendor,
+        id=listing_id,
+    )
+
+    inv_qty = None
+    try:
+        if vendor.primary_warehouse_id:
+            inv = WarehouseInventory.objects.filter(warehouse_id=vendor.primary_warehouse_id, product_id=listing.product_id).first()
+            inv_qty = inv.sellable_qty if inv else None
+    except Exception:
+        inv_qty = None
+
+    return render(
+        request,
+        "storefront/vendor_product_detail.html",
+        {
+            **_vendor_admin_context(request=request, vendor=vendor, page="products", breadcrumb="Admin > Products > Detail"),
+            "listing": listing,
+            "inv_qty": inv_qty,
+        },
+    )
+
+
+@login_required
+@require_POST
+def vendor_product_delete(request, subdomain: str, listing_id: int):
+    vendor = _resolve_vendor_from_path(subdomain)
+    ensure_vendor_access(request=request, vendor=vendor)
+    listing = get_object_or_404(
+        VendorProductListing.objects.select_related("product"),
+        vendor=vendor,
+        id=listing_id,
+    )
+    product_name = listing.product.name
+    listing.delete()
+    messages.success(request, f"Listing for '{product_name}' was deleted.")
+    return redirect(reverse("vendor-products", kwargs={"subdomain": vendor.subdomain}))
+
+
 @login_required
 def vendor_product_edit(request, subdomain: str, listing_id: int):
     vendor = _resolve_vendor_from_path(subdomain)
@@ -4022,12 +4399,19 @@ def vendor_order_view(request, subdomain: str, order_id: int):
         vendor=vendor,
         id=order_id,
     )
+    shiprocket_sandbox_mode = False
+    try:
+        shipping_cfg = vendor.shipping_providers.filter(provider="shiprocket", is_active=True).first()
+        shiprocket_sandbox_mode = bool((shipping_cfg.config if shipping_cfg else {}).get("sandbox_mode"))
+    except Exception:
+        pass
     return render(
         request,
         "storefront/vendor_order_view.html",
         {
             **_vendor_admin_context(request=request, vendor=vendor, page="orders", breadcrumb=f"Admin > Orders > {order.order_number}"),
             "order": order,
+            "shiprocket_sandbox_mode": shiprocket_sandbox_mode,
         },
     )
 

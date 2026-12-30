@@ -1,3 +1,4 @@
+{% load i18n %}
 <div
   class="doc-action-bar"
   data-doc-action-bar
@@ -8,20 +9,20 @@
 >
   {% if receipt_reference_type and receipt_reference_id %}
     <a class="doc-btn" href="{% url 'ledger:receipt' %}?reference_type={{ receipt_reference_type|urlencode }}&reference_id={{ receipt_reference_id }}{% if receipt_voucher_type %}&voucher_type={{ receipt_voucher_type|urlencode }}{% endif %}{% if receipt_kind %}&kind={{ receipt_kind|urlencode }}{% endif %}" target="_blank" rel="noopener">
-      <i class="bi bi-receipt"></i> Receipt
+      <i class="bi bi-receipt"></i> {% trans "Receipt" %}
     </a>
     <a class="doc-btn" href="{% url 'ledger:receipt' %}?reference_type={{ receipt_reference_type|urlencode }}&reference_id={{ receipt_reference_id }}{% if receipt_voucher_type %}&voucher_type={{ receipt_voucher_type|urlencode }}{% endif %}{% if receipt_kind %}&kind={{ receipt_kind|urlencode }}{% endif %}&format=pdf" target="_blank" rel="noopener">
-      <i class="bi bi-filetype-pdf"></i> Receipt PDF
+      <i class="bi bi-filetype-pdf"></i> {% trans "Receipt PDF" %}
     </a>
   {% endif %}
-  <button type="button" class="doc-btn" data-doc-act="print"><i class="bi bi-printer"></i> Print</button>
-  <button type="button" class="doc-btn" data-doc-act="pdf"><i class="bi bi-filetype-pdf"></i> PDF</button>
-  <button type="button" class="doc-btn" data-doc-act="download"><i class="bi bi-download"></i> Download</button>
-  <button type="button" class="doc-btn" data-doc-act="share"><i class="bi bi-share"></i> Share</button>
-  <button type="button" class="doc-btn" data-doc-act="email"><i class="bi bi-envelope"></i> Email</button>
-  <button type="button" class="doc-btn" data-doc-act="sms"><i class="bi bi-chat-dots"></i> SMS</button>
-  <button type="button" class="doc-btn" data-doc-act="wa"><i class="bi bi-whatsapp"></i> WhatsApp</button>
-  <button type="button" class="doc-btn" data-doc-act="scan"><i class="bi bi-upc-scan"></i> Scan</button>
+  <button type="button" class="doc-btn" data-doc-act="print"><i class="bi bi-printer"></i> {% trans "Print" %}</button>
+  <button type="button" class="doc-btn" data-doc-act="pdf"><i class="bi bi-filetype-pdf"></i> {% trans "PDF" %}</button>
+  <button type="button" class="doc-btn" data-doc-act="download"><i class="bi bi-download"></i> {% trans "Download" %}</button>
+  <button type="button" class="doc-btn" data-doc-act="share"><i class="bi bi-share"></i> {% trans "Share" %}</button>
+  <button type="button" class="doc-btn" data-doc-act="email"><i class="bi bi-envelope"></i> {% trans "Email" %}</button>
+  <button type="button" class="doc-btn" data-doc-act="sms"><i class="bi bi-chat-dots"></i> {% trans "SMS" %}</button>
+  <button type="button" class="doc-btn" data-doc-act="wa"><i class="bi bi-whatsapp"></i> {% trans "WhatsApp" %}</button>
+  <button type="button" class="doc-btn" data-doc-act="scan"><i class="bi bi-upc-scan"></i> {% trans "Scan" %}</button>
 </div>
 <script>
   (function () {

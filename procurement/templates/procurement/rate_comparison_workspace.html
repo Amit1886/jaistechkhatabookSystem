@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Multi-Supplier Rate Comparison Engine | Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4" id="rate-comparison-app">
+    <!-- Breadcrumb & Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 border-bottom pb-3">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 text-muted small">
+                    <li class="breadcrumb-item"><a href="/accounts/dashboard/" class="text-decoration-none">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="/procurement/replenishment/" class="text-decoration-none">Replenishment</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Multi-Supplier Rate Comparison</li>
+                </ol>
+            </nav>
+            <h2 class="h3 fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-diagram-3-fill text-primary"></i> Multi-Supplier Rate Comparison Engine
+                <span class="badge bg-primary bg-opacity-10 text-primary fs-6 border border-primary border-opacity-25">Step 7</span>
+            </h2>
+            <p class="text-muted small mb-0 mt-1">
+                Transparent multi-factor supplier evaluation with total landed cost, MOQ validation, and delivery lead time benchmarking.
+            </p>
+        </div>
+        <div class="d-flex gap-2 mt-3 mt-md-0">
+            {% if proposal %}
+            <a href="/procurement/replenishment/proposals/{{ proposal.id }}/" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Return to Proposal ({{ proposal.proposal_code }})
+            </a>
+            {% endif %}
+            <a href="/accounts/dashboard/" class="btn btn-outline-primary">
+                <i class="bi bi-speedometer2"></i> Main Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter & Configuration Bar -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body bg-light rounded-3 p-3">
+            <form method="get" action="/procurement/compare-rates/" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold text-muted mb-1">Target Product</label>
+                    <select name="product_id" class="form-select select2" required onchange="this.form.submit()">
+                        <option value="">-- Select Product to Compare --</option>
+                        {% for p in products_list %}
+                        <option value="{{ p.id }}" {% if product and product.id == p.id %}selected{% endif %}>
+                            {{ p.name }} (SKU: {{ p.sku|default:"N/A" }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">Requested Quantity</label>
+                    <input type="number" step="1" min="1" name="qty" class="form-control" value="{{ requested_quantity }}" placeholder="Qty">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold text-muted mb-1">Warehouse Context</label>
+                    <select name="warehouse_id" class="form-select">
+                        <option value="">All Warehouses (Global)</option>
+                        {% for wh in warehouses_list %}
+                        <option value="{{ wh.id }}" {% if warehouse and warehouse.id == wh.id %}selected{% endif %}>
+                            {{ wh.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-sliders"></i> Compare Suppliers
+                    </button>
+                    <a href="/procurement/compare-rates/" class="btn btn-outline-secondary" title="Reset Filters">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if product and comparison %}
+    <!-- Active Comparison Header Snapshot -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm h-100 bg-white border-start border-4 border-primary">
+                <div class="card-body">
+                    <span class="text-muted small text-uppercase fw-semibold">Compared Candidates</span>
+                    <h3 class="fw-bold my-1 text-primary">{{ comparison.eligible_count }} <span class="fs-6 text-muted fw-normal">of {{ comparison.compared_count }}</span></h3>
+                    <div class="small text-muted">
+                        <i class="bi bi-check-circle-fill text-success"></i> {{ comparison.eligible_count }} Eligible | <i class="bi bi-x-circle-fill text-danger"></i> {{ comparison.excluded_count }} Excluded
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm h-100 bg-white border-start border-4 border-success">
+                <div class="card-body">
+                    <span class="text-muted small text-uppercase fw-semibold">Potential Savings</span>
+                    <h3 class="fw-bold my-1 text-success">
+                        ₹{{ comparison.potential_savings_amount|floatformat:2 }}
+                        <span class="badge bg-success bg-opacity-10 text-success fs-6">{{ comparison.potential_savings_pct|floatformat:1 }}%</span>
+                    </h3>
+                    <div class="small text-muted">
+                        {% if comparison.benchmark_unit_price %}
+                        Compared to benchmark (₹{{ comparison.benchmark_unit_price }}/unit)
+                        {% else %}
+                        Spread between highest & lowest offer
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm h-100 bg-white border-start border-4 border-info">
+                <div class="card-body">
+                    <span class="text-muted small text-uppercase fw-semibold">Requested Requirement</span>
+                    <h3 class="fw-bold my-1 text-info">{{ comparison.requested_quantity|floatformat:0 }} <span class="fs-6 text-muted fw-normal">Units</span></h3>
+                    <div class="small text-muted">
+                        Product: <strong class="text-dark">{{ comparison.product_name }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm h-100 bg-white border-start border-4 border-warning">
+                <div class="card-body">
+                    <span class="text-muted small text-uppercase fw-semibold">Audit Snapshot Code</span>
+                    <div class="font-monospace small fw-bold text-dark my-1">{{ comparison.snapshot_code }}</div>
+                    <div class="small text-muted">
+                        <i class="bi bi-clock-history"></i> Captured {{ comparison.timestamp|slice:":19" }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Comparative Statement Table -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <h5 class="card-title fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-table text-primary"></i> Multi-Supplier Landed Cost Matrix
+            </h5>
+            <div class="d-flex gap-2">
+                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">Best Price</span>
+                <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1">Fastest Delivery</span>
+                <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">MOQ Adjusted</span>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="comparison-matrix-table">
+                <thead class="table-light text-muted small text-uppercase">
+                    <tr>
+                        <th class="ps-3">Rank / Badge</th>
+                        <th>Supplier</th>
+                        <th>Rate Source</th>
+                        <th>Quoted Rate</th>
+                        <th>MOQ / Order Qty</th>
+                        <th>Base Amount</th>
+                        <th>GST Tax</th>
+                        <th>Freight</th>
+                        <th>Total Landed Cost</th>
+                        <th>Usable Unit Cost</th>
+                        <th>Lead Time</th>
+                        <th>Performance</th>
+                        <th class="pe-3 text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sup in comparison.eligible_suppliers %}
+                    <tr class="{% if sup.badge == 'BEST PRICE' %}table-success bg-opacity-10{% elif sup.badge == 'RECOMMENDED' %}table-primary bg-opacity-10{% endif %}">
+                        <td class="ps-3">
+                            <span class="badge bg-dark rounded-pill me-1">#{{ sup.rank }}</span>
+                            {% if sup.badge == "BEST PRICE" %}
+                            <span class="badge bg-success"><i class="bi bi-tag-fill"></i> BEST PRICE</span>
+                            {% elif sup.badge == "FASTEST DELIVERY" %}
+                            <span class="badge bg-info"><i class="bi bi-lightning-charge-fill"></i> FASTEST</span>
+                            {% elif sup.badge == "RECOMMENDED" %}
+                            <span class="badge bg-primary"><i class="bi bi-star-fill"></i> RECOMMENDED</span>
+                            {% elif sup.badge == "MOST RELIABLE" %}
+                            <span class="badge bg-secondary"><i class="bi bi-shield-check"></i> RELIABLE</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ sup.supplier_name }}</div>
+                            <div class="small text-muted font-monospace">
+                                {{ sup.supplier_code }}
+                                {% if sup.is_verified %}
+                                <span class="badge bg-success bg-opacity-10 text-success ms-1">Verified</span>
+                                {% else %}
+                                <span class="badge bg-secondary bg-opacity-10 text-secondary ms-1">Unverified</span>
+                                {% endif %}
+                                {% if sup.is_preferred %}
+                                <span class="badge bg-warning text-dark ms-1">Preferred</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="small fw-semibold text-dark">{{ sup.source_label }}</div>
+                            <div class="small text-muted">{{ sup.validity_text }}</div>
+                        </td>
+                        <td class="fw-semibold text-dark">
+                            ₹{{ sup.quoted_unit_rate|floatformat:2 }}
+                            {% if sup.tax_inclusive %}
+                            <span class="badge bg-light text-muted border">Incl. Tax</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="small">Req: <strong>{{ sup.requested_quantity|floatformat:0 }}</strong></div>
+                            <div class="small">MOQ: <strong>{{ sup.moq }}</strong></div>
+                            {% if sup.moq_adjusted %}
+                            <span class="badge bg-warning text-dark" title="Adjusted to meet MOQ">
+                                Order: {{ sup.recommended_order_quantity|floatformat:0 }} (+{{ sup.excess_quantity|floatformat:0 }})
+                            </span>
+                            {% else %}
+                            <span class="small text-muted">Order: {{ sup.recommended_order_quantity|floatformat:0 }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-dark">
+                            ₹{{ sup.taxable_amount|floatformat:2 }}
+                        </td>
+                        <td class="small text-muted">
+                            ₹{{ sup.tax_amount|floatformat:2 }}
+                            <div class="text-xs text-muted">({{ sup.tax_percent|floatformat:0 }}%)</div>
+                        </td>
+                        <td class="small text-muted">
+                            ₹{{ sup.freight_charges|floatformat:2 }}
+                        </td>
+                        <td class="fw-bold text-dark fs-6">
+                            ₹{{ sup.total_landed_cost|floatformat:2 }}
+                        </td>
+                        <td class="fw-bold text-primary">
+                            ₹{{ sup.effective_unit_cost|floatformat:2 }}
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-1">
+                                <i class="bi bi-truck text-muted"></i>
+                                <span class="fw-semibold">{{ sup.delivery_lead_days }}</span> days
+                            </div>
+                        </td>
+                        <td>
+                            {% if sup.avg_rating %}
+                            <div class="d-flex align-items-center text-warning gap-1">
+                                <i class="bi bi-star-fill"></i>
+                                <span class="fw-bold text-dark">{{ sup.avg_rating }}</span>
+                                <span class="small text-muted">({{ sup.rating_count }})</span>
+                            </div>
+                            {% else %}
+                            <span class="text-muted small fst-italic">Not available</span>
+                            {% endif %}
+                        </td>
+                        <td class="pe-3 text-end">
+                            <a href="/procurement/suppliers/{{ sup.supplier_id }}/" class="btn btn-sm btn-outline-primary" target="_blank" title="View Supplier 360 Workspace">
+                                <i class="bi bi-person-badge"></i> Profile
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="13" class="text-center py-5 text-muted">
+                            <i class="bi bi-exclamation-circle display-6 d-block mb-2 text-warning"></i>
+                            No eligible suppliers found for this product and requirement.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Excluded Suppliers & Missing Data Audit -->
+    {% if comparison.excluded_suppliers %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-light py-2">
+            <h6 class="card-title fw-bold text-muted mb-0 small text-uppercase">
+                <i class="bi bi-shield-x text-danger"></i> Excluded Suppliers & Eligibility Invalidation
+            </h6>
+        </div>
+        <div class="card-body p-0">
+            <ul class="list-group list-group-flush small">
+                {% for exc in comparison.excluded_suppliers %}
+                <li class="list-group-item d-flex justify-content-between align-items-center py-2">
+                    <div>
+                        <strong class="text-dark">{{ exc.supplier_name }}</strong>
+                        <span class="text-muted font-monospace ms-2">{{ exc.supplier_code }}</span>
+                        <span class="badge bg-secondary ms-2">{{ exc.source_type }}</span>
+                    </div>
+                    <span class="text-danger fw-semibold"><i class="bi bi-info-circle"></i> {{ exc.reason }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <!-- Empty / Selection State -->
+    <div class="card border-0 shadow-sm py-5 text-center">
+        <div class="card-body">
+            <i class="bi bi-search text-primary display-4 mb-3 d-inline-block"></i>
+            <h4 class="fw-bold text-dark">Select a Product to Initiate Rate Comparison</h4>
+            <p class="text-muted small mx-auto" style="max-width: 500px;">
+                Choose any item from your catalog or navigate directly from an active Replenishment Proposal to compare real supplier rates, landed costs, and lead times.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Comparison History / Auditable Snapshots -->
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+            <h5 class="card-title fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-clock-history text-secondary"></i> Recent Comparison Snapshots & Audit Trail
+            </h5>
+            <span class="badge bg-light text-muted border">Immutable Record History</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small text-uppercase">
+                    <tr>
+                        <th class="ps-3">Snapshot Code</th>
+                        <th>Product</th>
+                        <th>Timestamp</th>
+                        <th>Compared</th>
+                        <th>Best Price Supplier</th>
+                        <th>Potential Savings</th>
+                        <th class="pe-3 text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for snap in recent_snapshots %}
+                    <tr>
+                        <td class="ps-3 font-monospace fw-semibold text-primary">
+                            {{ snap.snapshot_code }}
+                        </td>
+                        <td>
+                            <strong class="text-dark">{{ snap.product.name }}</strong>
+                            <div class="small text-muted font-monospace">{{ snap.product.sku|default:"N/A" }}</div>
+                        </td>
+                        <td class="small text-muted">
+                            {{ snap.created_at|date:"Y-m-d H:i" }}
+                        </td>
+                        <td class="small">
+                            <span class="badge bg-light text-dark border">{{ snap.compared_count }} Suppliers</span>
+                        </td>
+                        <td>
+                            {{ snap.best_price_supplier.name|default:"Not selected" }}
+                        </td>
+                        <td class="fw-semibold text-success">
+                            ₹{{ snap.potential_savings_amount|floatformat:2 }} ({{ snap.potential_savings_pct|floatformat:1 }}%)
+                        </td>
+                        <td class="pe-3 text-end">
+                            <a href="/procurement/compare-rates/snapshots/{{ snap.snapshot_code }}/" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-eye"></i> View Snapshot
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted small">
+                            No comparison snapshots recorded yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

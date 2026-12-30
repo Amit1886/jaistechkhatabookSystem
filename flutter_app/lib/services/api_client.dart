@@ -13,8 +13,10 @@ class ApiClient {
 
   Future<Map<String, String>> _headers() async {
     final token = await _storage.read(key: 'access_token');
+    final lang = await _storage.read(key: 'user_language') ?? 'en';
     return {
       'Content-Type': 'application/json',
+      'Accept-Language': lang,
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }

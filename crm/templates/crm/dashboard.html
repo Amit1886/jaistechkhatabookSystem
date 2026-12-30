@@ -4,120 +4,342 @@
 {% block pc_title %}CRM Dashboard{% endblock %}
 {% block content %}
 <style>
-  .crm-page { min-height: calc(100vh - 200px); }
-  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; transition: box-shadow .15s ease, transform .15s ease; }
-  .crm-metric-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); transform: translateY(-1px); }
-  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
-  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  /* Full width & high-impact responsive CRM Dashboard */
+  .page-content,
+  .page-content > .container,
+  .page-content > .container-fluid,
+  .container-fluid.pc-universal-shell,
+  .pc-universal-shell > .card,
+  .pc-universal-shell > .card > .card-body {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  .pc-universal-shell > .card {
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+  .crm-page { 
+    min-height: calc(100vh - 160px); 
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  /* The shared sidebar is fixed (and therefore out of the flex flow).  Scope
+     the available-width calculation to this CRM route so its main workspace,
+     topbar, and page content all end at the viewport edge without changing
+     the dashboard shell used by other modules. */
+  @media (min-width: 769px) {
+    body:has(.crm-page) .main-content {
+      flex: 0 0 calc(100vw - var(--sidebar-width)) !important;
+      width: calc(100vw - var(--sidebar-width)) !important;
+      max-width: calc(100vw - var(--sidebar-width)) !important;
+    }
+    body.sidebar-collapsed:has(.crm-page) .main-content {
+      flex-basis: calc(100vw - var(--sidebar-collapsed-width)) !important;
+      width: calc(100vw - var(--sidebar-collapsed-width)) !important;
+      max-width: calc(100vw - var(--sidebar-collapsed-width)) !important;
+    }
+  }
+  @media (max-width: 768px) {
+    body:has(.crm-page) .main-content {
+      flex-basis: calc(100vw - var(--sidebar-collapsed-width)) !important;
+      width: calc(100vw - var(--sidebar-collapsed-width)) !important;
+      max-width: calc(100vw - var(--sidebar-collapsed-width)) !important;
+    }
+  }
+  /* CRM is a direct child of .page-content, not a .container; bypass only
+     this page's inherited 1400px container cap without touching shared layout. */
+  .page-content > .crm-page { width: 100% !important; max-width: none !important; }
+  .crm-hero-banner {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4338ca 70%, #7c3aed 100%);
+    border-radius: 16px;
+    color: #fff;
+    padding: 24px 28px;
+    box-shadow: 0 10px 25px -5px rgba(67, 56, 202, 0.35);
+  }
+  .crm-metric-card { 
+    border: 1px solid #e2e8f0; 
+    border-radius: 14px;
+    background: #fff; 
+    transition: all .2s cubic-bezier(.4,0,.2,1); 
+    box-shadow: 0 2px 4px rgba(0,0,0,.03);
+  }
+  .crm-metric-card:hover { 
+    box-shadow: 0 8px 20px -4px rgba(0,0,0,.1); 
+    transform: translateY(-2px); 
+  }
+  .crm-table thead th { background: #f8fafc; border-bottom: 2px solid #e2e8f0; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #64748b; padding: 12px 16px; }
+  .crm-table tbody tr:hover { background-color: #f8faff; }
+  .crm-table tbody td { padding: 12px 16px; vertical-align: middle; }
   .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
-  .crm-primary { color: #8b5cf6; }
-  .crm-primary-bg { background-color: #8b5cf6; }
-  .crm-primary-border { border-color: #8b5cf6; }
-  .crm-primary-bg-opacity { background-color: rgba(139, 92, 246, 0.1); }
-  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
-  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
-  .btn-outline-purple { border-color: #8b5cf6; color: #8b5cf6; }
-  .btn-outline-purple:hover { background-color: #8b5cf6; color: #fff; }
-  .text-purple { color: #8b5cf6 !important; }
-  .bg-purple { background-color: #8b5cf6 !important; }
-  .bg-purple.bg-opacity-10 { background-color: rgba(139, 92, 246, 0.1) !important; }
-  .border-purple { border-color: #8b5cf6 !important; }
+  .crm-primary { color: #7c3aed; }
+  .crm-primary-bg { background-color: #7c3aed; }
+  .crm-primary-border { border-color: #7c3aed; }
+  .crm-primary-bg-opacity { background-color: rgba(124, 58, 237, 0.1); }
+  .btn-purple { background: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%); border: none; color: #fff; border-radius: 8px; font-weight: 600; }
+  .btn-purple:hover { background: #5b21b6; color: #fff; transform: translateY(-1px); }
+  .btn-outline-purple { border-color: #7c3aed; color: #7c3aed; border-radius: 8px; font-weight: 600; }
+  .btn-outline-purple:hover { background-color: #7c3aed; color: #fff; }
+  .text-purple { color: #7c3aed !important; }
+  .bg-purple { background-color: #7c3aed !important; }
+  .bg-purple.bg-opacity-10 { background-color: rgba(124, 58, 237, 0.1) !important; }
+  .border-purple { border-color: #7c3aed !important; }
   .deal-value { font-weight: 700; color: #059669; }
 </style>
-<div class="crm-page py-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<div class="crm-page py-3">
+  <!-- Top Banner -->
+  <div class="crm-hero-banner d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-      <nav aria-label="breadcrumb" class="mb-2">
-        <ol class="breadcrumb breadcrumb-chevron mb-0">
-          <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
-          <li class="breadcrumb-item active" aria-current="page">CRM</li>
+      <nav aria-label="breadcrumb" class="mb-1">
+        <ol class="breadcrumb mb-0" style="font-size:12px; opacity:.85;">
+          <li class="breadcrumb-item"><a href="#" class="text-white text-decoration-none">Home</a></li>
+          <li class="breadcrumb-item active text-white" aria-current="page">CRM Studio</li>
         </ol>
       </nav>
-      <h1 class="h3 fw-bold mb-1"><i class="bi bi-speedometer2 me-2 crm-primary"></i>CRM Dashboard</h1>
-      <p class="text-muted mb-0">Customers, notes, calls, follow-ups, deals and pipelines in one place.</p>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-speedometer2 me-2 text-warning"></i>CRM 360° Management Dashboard</h1>
+      <p class="text-white-50 small mb-0">Full-funnel customer intelligence, commercial tracking, calls studio and deal pipelines</p>
     </div>
-    <div class="d-flex gap-2">
-      <a href="{% url 'crm:leads_unified' %}" class="btn btn-purple btn-sm"><i class="bi bi-funnel me-1"></i>Lead Inbox</a>
-      <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-purple btn-sm"><i class="bi bi-people me-1"></i>All Customers</a>
-      <a href="{% url 'crm:deals_kanban' %}" class="btn btn-purple btn-sm"><i class="bi bi-columns-gap me-1"></i>Kanban</a>
-      <a href="{% url 'crm:crm-customers-list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-phone me-1"></i>API</a>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-warning btn-sm fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#crmDashMeetingModal">
+        <i class="bi bi-camera-video-fill text-danger me-1"></i>Start Video Meet
+      </button>
+      <a href="{% url 'crm:leads_unified' %}" class="btn btn-light fw-bold text-dark btn-sm"><i class="bi bi-funnel-fill text-primary me-1"></i>Lead Inbox</a>
+      <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-people me-1"></i>Customers</a>
+      <a href="{% url 'crm:calls_list' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-telephone-outbound me-1"></i>Calls</a>
+      <a href="{% url 'crm:notes_list' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-journal-text me-1"></i>Notes</a>
+      <a href="{% url 'crm:followups_list' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-calendar-check me-1"></i>Tasks</a>
+      <a href="{% url 'crm:deals_kanban' %}" class="btn btn-warning btn-sm fw-bold"><i class="bi bi-columns-gap me-1"></i>Kanban Board</a>
+    </div>
+  </div>
+
+  {% if no_company %}
+  <div class="alert alert-warning d-flex align-items-center gap-3 mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+    <div>
+      <strong>No company assigned.</strong>
+      Your user account has not been linked to a company yet.
+      Please ask a super-admin to assign your profile to a company in the Admin panel.
+      CRM data will appear here once the company is configured.
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-3 mb-4">
+    <div class="col-12">
+      <div class="card crm-metric-card">
+        <div class="card-header bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-semibold"><i class="bi bi-person-plus me-1 crm-primary"></i>Lead Operations</h5>
+          <a href="{% url 'crm:lead_create' %}" class="btn btn-purple btn-sm"><i class="bi bi-plus-lg me-1"></i>Add Lead</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead><tr><th>Lead</th><th>Source</th><th>Status</th><th>Score</th><th>Assigned</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for lead in dashboard_leads %}
+              <tr>
+                <td><strong>{{ lead.name|default:"Unnamed" }}</strong><div class="small text-muted">{{ lead.mobile }}{% if lead.company_name %} · {{ lead.company_name }}{% endif %}</div></td>
+                <td>{{ lead.get_source_display }}{% if lead.campaign %}<div class="small text-muted">{{ lead.campaign.name }}</div>{% endif %}</td>
+                <td><span class="badge bg-light text-dark">{{ lead.get_status_display }}</span></td>
+                <td>{{ lead.score }}/100</td>
+                <td>
+                  {% if lead.assigned_to %}
+                    {% if lead.assigned_to.get_full_name %}
+                      {{ lead.assigned_to.get_full_name }}
+                    {% else %}
+                      {{ lead.assigned_to.username }}
+                    {% endif %}
+                  {% else %}
+                    Unassigned
+                  {% endif %}
+                </td>
+                <td class="text-end"><div class="d-flex gap-1 justify-content-end">
+                  <a class="btn btn-outline-primary btn-sm" href="{% url 'crm:leads_unified' %}?q={{ lead.mobile }}" title="View"><i class="bi bi-eye"></i></a>
+                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'crm:lead_create' %}?lead_id={{ lead.pk }}" title="Edit"><i class="bi bi-pencil"></i></a>
+                  {% if lead.crm_customer %}<a class="btn btn-outline-success btn-sm" href="{% url 'crm:customer_360' lead.crm_customer.pk %}#activity" title="Activity / Follow-up"><i class="bi bi-calendar-check"></i></a>{% endif %}
+                  <form method="post" action="{% url 'crm:lead_dashboard_action' lead.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="convert"><button class="btn btn-outline-dark btn-sm" title="Convert"><i class="bi bi-person-check"></i></button></form>
+                  <form method="post" action="{% url 'crm:lead_dashboard_action' lead.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="archive"><button class="btn btn-outline-danger btn-sm" title="Archive"><i class="bi bi-archive"></i></button></form>
+                </div></td>
+              </tr>
+            {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No active leads yet. Add the first lead.</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <a href="{% url 'crm:customers_list' %}" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Total Customers</span>
+          <i class="bi bi-people-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ customer_count }}</div>
+        <div class="ds-kpi-description">Active CRM Customer Profiles</div>
+      </a>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--warning">
+      <a href="{% url 'crm:followups_list' %}" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Open Follow-ups</span>
+          <i class="bi bi-calendar-check-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-warning">{{ followup_count }}</div>
+        <div class="ds-kpi-description">Pending Scheduled Interactions</div>
+      </a>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <a href="{% url 'crm:deals_list' %}?won=0" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Pipeline Value</span>
+          <i class="bi bi-graph-up-arrow ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">₹{{ pipeline_value|floatformat:0 }}</div>
+        <div class="ds-kpi-description">{{ deal_count }} Active Pipeline Deals</div>
+      </a>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <a href="{% url 'crm:deals_list' %}?won=1" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Won Revenue</span>
+          <i class="bi bi-trophy-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">₹{{ won_revenue|floatformat:0 }}</div>
+        <div class="ds-kpi-description">{{ won_deals_count }} Successfully Closed Deals</div>
+      </a>
     </div>
   </div>
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
+      <a href="{% url 'crm:deals_list' %}" class="text-decoration-none">
+        <div class="card crm-metric-card h-100">
+          <div class="card-body text-center p-3">
+            <div class="text-muted small fw-semibold mb-2"><i class="bi bi-briefcase me-1 text-purple"></i>All Deals</div>
+            <div class="display-5 fw-bold text-dark mb-0">{{ deal_count }}</div>
+            <div class="small text-muted mt-1">View pipeline &rarr;</div>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-xl-3">
+      <a href="{% url 'crm:pipeline_list' %}" class="text-decoration-none">
+        <div class="card crm-metric-card h-100">
+          <div class="card-body text-center p-3">
+            <div class="text-muted small fw-semibold mb-2"><i class="bi bi-diagram-3 me-1 text-purple"></i>Pipelines</div>
+            <div class="display-5 fw-bold crm-primary mb-0">{{ pipeline_count }}</div>
+            <div class="small text-muted mt-1">Configure stages &rarr;</div>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-xl-3">
+      <a href="{% url 'crm:calls_list' %}" class="text-decoration-none">
+        <div class="card crm-metric-card h-100">
+          <div class="card-body text-center p-3">
+            <div class="text-muted small fw-semibold mb-2"><i class="bi bi-telephone me-1 text-purple"></i>Calls Logged</div>
+            <div class="display-5 fw-bold text-dark mb-0">{{ call_count }}</div>
+            <div class="small text-muted mt-1">Call logs &rarr;</div>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card crm-metric-card h-100" style="cursor:pointer;" data-bs-toggle="modal" data-bs-target="#crmDashMeetingModal">
         <div class="card-body text-center p-3">
-          <div class="text-muted small fw-semibold mb-2">Customers</div>
-          <div class="display-5 fw-bold mb-0">{{ customer_count }}</div>
+          <div class="text-muted small fw-semibold mb-2"><i class="bi bi-camera-video me-1 text-danger"></i>Video Meetings</div>
+          <div class="display-5 fw-bold text-danger mb-0">{{ meeting_count }}</div>
+          <div class="small text-muted mt-1"><span class="badge bg-warning text-dark" style="font-size:10px;"><i class="bi bi-plus me-1"></i>Start Now</span></div>
         </div>
       </div>
     </div>
     <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
-        <div class="card-body text-center p-3">
-          <div class="text-muted small fw-semibold mb-2">Open Follow-ups</div>
-          <div class="display-5 fw-bold crm-primary mb-0">{{ followup_count }}</div>
+      <a href="{% url 'crm:deals_kanban' %}" class="text-decoration-none">
+        <div class="card crm-metric-card h-100">
+          <div class="card-body text-center p-3">
+            <div class="text-muted small fw-semibold mb-2"><i class="bi bi-columns-gap me-1 text-purple"></i>Kanban Board</div>
+            <div class="display-5 fw-bold crm-primary mb-0"><i class="bi bi-kanban"></i></div>
+            <div class="small text-muted mt-1">Interactive Board &rarr;</div>
+          </div>
         </div>
-      </div>
-    </div>
-    <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
-        <div class="card-body text-center p-3">
-          <div class="text-muted small fw-semibold mb-2">Notes</div>
-          <div class="display-5 fw-bold crm-primary mb-0">{{ note_count }}</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
-        <div class="card-body text-center p-3">
-          <div class="text-muted small fw-semibold mb-2">Calls Logged</div>
-          <div class="display-5 fw-bold crm-primary mb-0">{{ call_count }}</div>
-        </div>
-      </div>
+      </a>
     </div>
   </div>
 
+  <!-- Recent Video Meetings Panel -->
+  {% if recent_meetings %}
   <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
-        <div class="card-body text-center p-3">
-          <div class="text-muted small fw-semibold mb-2">Total Deals</div>
-          <div class="display-5 fw-bold mb-0">{{ deal_count }}</div>
+    <div class="col-12">
+      <div class="card crm-metric-card">
+        <div class="card-header bg-white px-3 py-2 d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-semibold"><i class="bi bi-camera-video-fill me-2 text-danger"></i>Recent Video Meetings</h5>
+          <button type="button" class="btn btn-warning btn-sm fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#crmDashMeetingModal">
+            <i class="bi bi-plus-lg me-1"></i>Start New Meeting
+          </button>
         </div>
-      </div>
-    </div>
-    <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
-        <div class="card-body text-center p-3">
-          <div class="text-muted small fw-semibold mb-2">Pipelines</div>
-          <div class="display-5 fw-bold crm-primary mb-0">{{ pipeline_count }}</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
-        <div class="card-body text-center p-3">
-          <div class="text-muted small fw-semibold mb-2">Recent Deals</div>
-          <div class="display-5 fw-bold crm-primary mb-0">{{ deals|length }}</div>
-          {% if deals %}
-          <div class="small text-muted mt-1">â‚¹{{ deals.0.value|floatformat:0|default:"0" }}</div>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-xl-3">
-      <div class="card crm-metric-card h-100">
-        <div class="card-body text-center p-3">
-          <a href="{% url 'crm:deals_kanban' %}" class="text-decoration-none">
-            <div class="display-5 fw-bold crm-primary mb-0"><i class="bi bi-columns-gap"></i></div>
-            <div class="small text-muted mt-1">Open Kanban</div>
-          </a>
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead><tr>
+              <th>Customer</th>
+              <th>Meeting Topic</th>
+              <th>Platform</th>
+              <th>Duration</th>
+              <th>Status</th>
+              <th>When</th>
+              <th class="text-end">Actions</th>
+            </tr></thead>
+            <tbody>
+            {% for meet in recent_meetings %}
+            <tr>
+              <td>
+                <strong>{{ meet.customer.user.get_full_name|default:meet.customer.user.username }}</strong>
+                <div class="small text-muted">{{ meet.customer.user.mobile }}</div>
+              </td>
+              <td>
+                <span class="small fw-semibold">{{ meet.subject|default:"Video Meeting" }}</span>
+                {% if meet.metadata.topic %}<div class="small text-muted">{{ meet.metadata.topic|truncatechars:40 }}</div>{% endif %}
+              </td>
+              <td>
+                {% if meet.metadata.provider == 'jitsi' %}<span class="badge bg-primary-subtle text-primary">🌐 Jitsi Meet</span>
+                {% elif meet.metadata.provider == 'google_meet' %}<span class="badge bg-danger-subtle text-danger"><i class="bi bi-google"></i> Google Meet</span>
+                {% elif meet.metadata.provider == 'zoom' %}<span class="badge bg-info-subtle text-info"><i class="bi bi-camera-video"></i> Zoom</span>
+                {% else %}<span class="badge bg-secondary-subtle text-secondary">Video Call</span>{% endif %}
+              </td>
+              <td>{% if meet.metadata.duration_minutes %}{{ meet.metadata.duration_minutes }} min{% else %}—{% endif %}</td>
+              <td><span class="badge bg-secondary-subtle text-secondary" style="font-size:10px;">{{ meet.status|title }}</span></td>
+              <td><div style="font-size:12px;">{{ meet.created_at|date:"d M, H:i" }}</div></td>
+              <td class="text-end">
+                <div class="d-flex gap-1 justify-content-end">
+                  {% if meet.metadata.meeting_url %}
+                  <a href="{{ meet.metadata.meeting_url }}" target="_blank" class="btn btn-sm btn-outline-primary" title="Join Meeting">
+                    <i class="bi bi-camera-video"></i>
+                  </a>
+                  {% endif %}
+                  {% if meet.metadata.recording_url %}
+                  <a href="{{ meet.metadata.recording_url }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Watch Recording">
+                    <i class="bi bi-play-circle"></i>
+                  </a>
+                  {% endif %}
+                  <a href="{% url 'crm:customer_360' meet.customer.pk %}" class="btn btn-sm btn-outline-secondary" title="Open 360°">
+                    <i class="bi bi-speedometer2"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
   </div>
+  {% endif %}
 
   <div class="row g-3 mb-4">
     <div class="col-xl-8">
@@ -184,8 +406,6 @@
       </div>
     </div>
   </div>
-
-  </div><!-- /active-pipelines card -->
 
   <!-- =====================================================================
        ENTERPRISE PANEL 1 — Lead Funnel
@@ -353,7 +573,253 @@
     {% endif %}
   </div>
 
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       INTEGRATED CRM CALENDAR — Full real-time calendar in CRM
+       Shows current month with follow-ups, holidays, festivals
+       One-click on date → popup with full details (dashboard stays)
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="row g-3 mt-3">
+    <div class="col-12">
+      <div class="card crm-metric-card" style="overflow:visible;">
+        <div class="card-header bg-white px-3 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h5 class="mb-0 fw-semibold"><i class="bi bi-calendar3 me-2 text-purple"></i>CRM Calendar <span class="text-muted fw-normal small" id="crmCalTitle"></span></h5>
+          <div class="d-flex gap-2 align-items-center flex-wrap">
+            <span style="font-size:11px;"><span style="display:inline-block;width:10px;height:10px;background:#7c3aed;border-radius:2px;margin-right:4px;"></span>Follow-up</span>
+            <span style="font-size:11px;"><span style="display:inline-block;width:10px;height:10px;background:#ef4444;border-radius:2px;margin-right:4px;"></span>Overdue</span>
+            <span style="font-size:11px;"><span style="display:inline-block;width:10px;height:10px;background:#f59e0b;border-radius:2px;margin-right:4px;"></span>Holiday</span>
+            <div class="d-flex gap-1">
+              <button id="crmCalPrev" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px;" onclick="crmCalNav(-1)"><i class="bi bi-chevron-left"></i></button>
+              <button class="btn btn-sm btn-outline-primary" onclick="crmCalNav(0)" style="padding:3px 10px;">Today</button>
+              <button id="crmCalNext" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px;" onclick="crmCalNav(1)"><i class="bi bi-chevron-right"></i></button>
+            </div>
+            <a href="{% url 'smart_dashboard:calendar_view' %}" class="btn btn-sm btn-purple" style="padding:4px 12px;"><i class="bi bi-arrows-fullscreen me-1"></i>Full Calendar</a>
+          </div>
+        </div>
+        <div class="card-body p-3" id="crmCalBody">
+          <!-- Calendar rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day Detail Popup -->
+  <div id="crmDayPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.5);backdrop-filter:blur(3px);" onclick="if(event.target===this)closeCrmDayPopup()">
+    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(15,23,42,.2);width:min(440px,95vw);overflow:hidden;">
+      <div style="background:linear-gradient(135deg,#4338ca,#7c3aed);padding:16px 20px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:11px;opacity:.8;">Day Details</div>
+          <div style="font-size:20px;font-weight:800;" id="crmDayPopupTitle">--</div>
+        </div>
+        <button onclick="closeCrmDayPopup()" style="background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px;">✕</button>
+      </div>
+      <div id="crmDayPopupContent" style="padding:16px 20px;max-height:60vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
 </div><!-- /crm-page -->
+
+<script>
+/* ── CRM INTEGRATED CALENDAR ── */
+(function(){
+  var now = new Date();
+  var _year = now.getFullYear(), _month = now.getMonth(); // 0-indexed month
+  var _today = now;
+  
+  // Follow-ups data from Django template
+  var followups = [
+    {% for fu in today_followups %}
+    { title: "{{ fu.title|escapejs|truncatechars:40 }}", due: "{{ fu.due_at|date:'Y-m-d' }}", time: "{{ fu.due_at|date:'H:i' }}", customer: "{{ fu.customer.user.get_full_name|default:fu.customer.user.username|escapejs }}", type: "today" },
+    {% endfor %}
+    {% for fu in overdue_followups %}
+    { title: "{{ fu.title|escapejs|truncatechars:40 }}", due: "{{ fu.due_at|date:'Y-m-d' }}", time: "{{ fu.due_at|date:'H:i' }}", customer: "{{ fu.customer.user.get_full_name|default:fu.customer.user.username|escapejs }}", type: "overdue" },
+    {% endfor %}
+    {% if upcoming_followups %}
+    {% for fu in upcoming_followups %}
+    { title: "{{ fu.title|escapejs|truncatechars:40 }}", due: "{{ fu.due_at|date:'Y-m-d' }}", time: "{{ fu.due_at|date:'H:i' }}", customer: "{{ fu.customer.user.get_full_name|default:fu.customer.user.username|escapejs }}", type: "upcoming" },
+    {% endfor %}
+    {% endif %}
+  ];
+
+  // Holidays & Festivals data
+  var crmHolidays = {{ crm_holidays|default:'[]'|safe }};
+  var crmFestivals = {{ crm_festivals|default:'[]'|safe }};
+
+  window.crmCalNav = function(dir) {
+    if (dir === 0) { var t = new Date(); _year = t.getFullYear(); _month = t.getMonth(); }
+    else {
+      _month += dir;
+      if (_month < 0) { _month = 11; _year--; }
+      if (_month > 11) { _month = 0; _year++; }
+    }
+    renderCRMCal();
+  };
+
+  function renderCRMCal() {
+    var mnames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    var dnames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    document.getElementById('crmCalTitle').textContent = mnames[_month] + ' ' + _year;
+
+    var firstDay = new Date(_year, _month, 1).getDay(); // 0=Sun
+    var daysInMonth = new Date(_year, _month + 1, 0).getDate();
+    var todayStr = _today.getFullYear() + '-' + String(_today.getMonth()+1).padStart(2,'0') + '-' + String(_today.getDate()).padStart(2,'0');
+
+    // Build follow-up map
+    var fuMap = {};
+    followups.forEach(function(fu) {
+      if (!fuMap[fu.due]) fuMap[fu.due] = [];
+      fuMap[fu.due].push(fu);
+    });
+
+    // Build holiday map
+    var holMap = {};
+    crmHolidays.forEach(function(h) {
+      if (!holMap[h.date]) holMap[h.date] = [];
+      holMap[h.date].push(h);
+    });
+
+    // Build festival map
+    var festMap = {};
+    crmFestivals.forEach(function(f) {
+      if (!festMap[f.date]) festMap[f.date] = [];
+      festMap[f.date].push(f);
+    });
+
+    var html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">';
+    // Headers
+    dnames.forEach(function(d) {
+      html += '<div style="text-align:center;font-size:11px;font-weight:700;color:#94a3b8;padding:6px 0;text-transform:uppercase;">' + d + '</div>';
+    });
+    // Empty cells before 1st
+    for (var i = 0; i < firstDay; i++) {
+      html += '<div style="background:#f8fafc;border-radius:8px;opacity:.5;"></div>';
+    }
+    // Day cells
+    for (var d = 1; d <= daysInMonth; d++) {
+      var dateStr = _year + '-' + String(_month+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+      var isToday = dateStr === todayStr;
+      var dayFU = fuMap[dateStr] || [];
+      var dayHol = holMap[dateStr] || [];
+      var dayFest = festMap[dateStr] || [];
+
+      var hasOverdue = dayFU.some(function(f){return f.type==='overdue';});
+      var hasFU = dayFU.length > 0;
+      var hasHoliday = dayHol.length > 0;
+      var hasFestival = dayFest.length > 0;
+
+      var bg = isToday ? 'linear-gradient(135deg,#4338ca,#7c3aed)' : (hasHoliday ? '#fff7ed' : (hasFestival ? '#fefce8' : (hasOverdue ? '#fef2f2' : (hasFU ? '#faf5ff' : '#ffffff'))));
+      var color = isToday ? '#fff' : (hasHoliday ? '#c2410c' : (hasFestival ? '#b45309' : (hasOverdue ? '#dc2626' : (hasFU ? '#7c3aed' : '#1e293b'))));
+      var border = isToday ? '2px solid #6366f1' : (hasHoliday ? '1px solid #fed7aa' : (hasFestival ? '1px solid #fef08a' : (hasFU ? '1px solid #e9d5ff' : '1px solid #f1f5f9')));
+
+      html += '<div onclick="showCrmDayDetail(\'' + dateStr + '\')" style="border-radius:10px;padding:6px 4px;text-align:center;cursor:pointer;background:' + bg + ';border:' + border + ';transition:all .18s;min-height:58px;position:relative;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 1px 3px rgba(0,0,0,0.03);" onmouseover="this.style.transform=\'translateY(-2px)\';this.style.boxShadow=\'0 4px 10px rgba(0,0,0,0.08)\'" onmouseout="this.style.transform=\'none\';this.style.boxShadow=\'0 1px 3px rgba(0,0,0,0.03)\'">'
+        + '<div><div style="font-size:13px;font-weight:' + (isToday?'900':'700') + ';color:' + color + ';">' + d + (isToday ? ' <span style="font-size:9px;background:rgba(255,255,255,.3);padding:1px 4px;border-radius:4px;">Today</span>' : '') + '</div>';
+
+      // Badges inside block
+      if (dayHol.length > 0) {
+        dayHol.forEach(function(h) {
+          html += '<div style="font-size:9px;font-weight:700;color:' + (isToday?'#ffedd5':'#ea580c') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:' + (isToday?'rgba(0,0,0,.15)':'#ffedd5') + ';border-radius:4px;padding:1px 3px;margin-top:2px;" title="' + h.name + '">🎉 ' + h.name.substring(0,8) + '</div>';
+        });
+      }
+      if (dayFest.length > 0) {
+        dayFest.forEach(function(f) {
+          html += '<div style="font-size:9px;font-weight:700;color:' + (isToday?'#fef08a':'#d97706') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:' + (isToday?'rgba(0,0,0,.15)':'#fef3c7') + ';border-radius:4px;padding:1px 3px;margin-top:2px;" title="' + f.name + '">🪔 ' + f.name.substring(0,8) + '</div>';
+        });
+      }
+      if (dayFU.length > 0) {
+        dayFU.slice(0, 1).forEach(function(fu) {
+          var dotColor = fu.type==='overdue' ? '#ef4444' : (fu.type==='today' ? '#f59e0b' : '#7c3aed');
+          html += '<div style="font-size:9px;font-weight:600;color:' + (isToday?'#fff':dotColor) + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;" title="' + fu.title + '">📋 ' + fu.title.substring(0,7) + '</div>';
+        });
+        if (dayFU.length > 1) {
+          html += '<div style="font-size:8px;font-weight:700;color:' + (isToday?'rgba(255,255,255,.8)':'#94a3b8') + ';">+' + (dayFU.length - 1) + ' tasks</div>';
+        }
+      }
+
+      html += '</div></div>';
+    }
+    html += '</div>';
+    document.getElementById('crmCalBody').innerHTML = html;
+  }
+
+  window.showCrmDayDetail = function(dateStr) {
+    var d = new Date(dateStr + 'T00:00:00');
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    document.getElementById('crmDayPopupTitle').textContent = days[d.getDay()] + ', ' + d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+
+    // Build follow-up map
+    var fuMap = {};
+    followups.forEach(function(fu) {
+      if (!fuMap[fu.due]) fuMap[fu.due] = [];
+      fuMap[fu.due].push(fu);
+    });
+    var dayFU = fuMap[dateStr] || [];
+
+    // Holidays & Festivals for this date
+    var dayHol = crmHolidays.filter(function(h){ return h.date === dateStr; });
+    var dayFest = crmFestivals.filter(function(f){ return f.date === dateStr; });
+
+    var html = '';
+
+    // Holidays section
+    if (dayHol.length > 0) {
+      html += '<div style="margin-bottom:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 12px;">'
+        + '<div style="font-size:12px;font-weight:700;color:#c2410c;margin-bottom:4px;"><i class="bi bi-flag-fill me-1"></i>Holiday / National Observance</div>';
+      dayHol.forEach(function(h){
+        html += '<div style="font-size:13px;font-weight:700;color:#9a3412;">🎉 ' + h.name + ' <span style="font-size:10px;background:#ffedd5;padding:2px 6px;border-radius:4px;color:#c2410c;">' + (h.display_type||h.type||'Holiday') + '</span></div>';
+      });
+      html += '</div>';
+    }
+
+    // Festivals section
+    if (dayFest.length > 0) {
+      html += '<div style="margin-bottom:12px;background:#fefce8;border:1px solid #fef08a;border-radius:10px;padding:10px 12px;">'
+        + '<div style="font-size:12px;font-weight:700;color:#a16207;margin-bottom:4px;"><i class="bi bi-gift-fill me-1"></i>Festival Celebration</div>';
+      dayFest.forEach(function(f){
+        html += '<div style="font-size:13px;font-weight:700;color:#854d0e;">🪔 ' + f.name + '</div>';
+      });
+      html += '</div>';
+    }
+
+    if (dayFU.length > 0) {
+      html += '<div style="margin-bottom:12px;"><div style="font-size:12px;font-weight:700;color:#7c3aed;margin-bottom:8px;"><i class="bi bi-calendar-check me-1"></i>Follow-ups / Tasks (' + dayFU.length + ')</div>';
+      dayFU.forEach(function(fu) {
+        var bg = fu.type==='overdue' ? '#fef2f2' : (fu.type==='today' ? '#fffbeb' : '#faf5ff');
+        var col = fu.type==='overdue' ? '#dc2626' : (fu.type==='today' ? '#d97706' : '#7c3aed');
+        var label = fu.type==='overdue' ? 'Overdue' : (fu.type==='today' ? 'Today' : 'Upcoming');
+        html += '<div style="background:' + bg + ';border-radius:10px;padding:10px 12px;margin-bottom:6px;">'
+          + '<div style="font-size:13px;font-weight:700;color:#0f172a;">' + fu.title + '</div>'
+          + '<div style="font-size:11px;color:#64748b;margin-top:2px;"><i class="bi bi-person me-1"></i>' + fu.customer + '</div>'
+          + '<div style="font-size:11px;color:#64748b;"><i class="bi bi-clock me-1"></i>' + fu.time + ' &nbsp;<span style="background:' + col + ';color:#fff;border-radius:4px;padding:1px 6px;font-size:10px;">' + label + '</span></div>'
+          + '</div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div style="text-align:center;padding:12px 10px;color:#94a3b8;background:#f8fafc;border-radius:10px;margin-bottom:12px;">'
+        + '<i class="bi bi-calendar-check" style="font-size:1.5rem;opacity:.6;"></i>'
+        + '<div style="margin-top:4px;font-size:12px;">No follow-ups or tasks scheduled for this day</div>'
+        + '</div>';
+    }
+
+    // Always provide Add Follow-up action for any day (including holidays/festivals)
+    html += '<div style="text-align:center;padding-top:4px;">'
+      + '<a href="{% url "crm:followup_create" %}?date=' + encodeURIComponent(dateStr) + '" class="btn btn-sm btn-purple w-100 py-2 fw-bold" style="font-size:13px;border-radius:8px;box-shadow:0 2px 6px rgba(124,58,237,.3);">'
+      + '<i class="bi bi-plus-lg me-1"></i>+ ADD FOLLOW-UP'
+      + '</a>'
+      + '</div>';
+    document.getElementById('crmDayPopupContent').innerHTML = html;
+    document.getElementById('crmDayPopupOverlay').style.display = 'block';
+  };
+  window.closeCrmDayPopup = function() {
+    document.getElementById('crmDayPopupOverlay').style.display = 'none';
+  };
+
+  document.addEventListener('DOMContentLoaded', renderCRMCal);
+  renderCRMCal();
+})();
+</script>
+
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
@@ -414,5 +880,125 @@
   }
 })();
 </script>
-{% endblock %}
 
+<!-- CRM Dashboard – Instant Video Meeting Modal -->
+<div class="modal fade" id="crmDashMeetingModal" tabindex="-1" aria-labelledby="crmDashMeetingModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content shadow-lg border-0" style="border-radius:16px;overflow:hidden;">
+      <div class="modal-header py-3 px-4 text-white" style="background:linear-gradient(135deg,#1e1b4b 0%,#4338ca 100%);">
+        <h5 class="modal-title fw-bold" id="crmDashMeetingModalLabel">
+          <i class="bi bi-camera-video-fill me-2 text-warning"></i>CRM Meeting Studio — Start / Log Video Meeting
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="{% url 'crm:meeting_action' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'crm:dashboard' %}">
+        <div class="modal-body p-4">
+          <div class="mb-4">
+            <label class="form-label small fw-bold text-uppercase text-muted mb-2">Choose Video Platform</label>
+            <div class="row g-2">
+              <div class="col-4">
+                <label class="d-block p-3 border rounded-3 text-center dash-platform-card" style="cursor:pointer;border:2px solid #4338ca!important;background:#eef2ff;" onclick="selectDashPlatform('jitsi',this)">
+                  <input type="radio" name="provider" value="jitsi" checked class="d-none">
+                  <div class="fs-3 mb-1">🌐</div>
+                  <strong class="d-block text-dark" style="font-size:13px;">Jitsi Meet</strong>
+                  <span class="badge bg-primary-subtle text-primary" style="font-size:10px;">Instant — No Login</span>
+                </label>
+              </div>
+              <div class="col-4">
+                <label class="d-block p-3 border rounded-3 text-center dash-platform-card" style="cursor:pointer;" onclick="selectDashPlatform('google_meet',this)">
+                  <input type="radio" name="provider" value="google_meet" class="d-none">
+                  <div class="fs-3 mb-1"><i class="bi bi-google text-danger"></i></div>
+                  <strong class="d-block text-dark" style="font-size:13px;">Google Meet</strong>
+                  <span class="badge bg-danger-subtle text-danger" style="font-size:10px;">meet.google.com</span>
+                </label>
+              </div>
+              <div class="col-4">
+                <label class="d-block p-3 border rounded-3 text-center dash-platform-card" style="cursor:pointer;" onclick="selectDashPlatform('zoom',this)">
+                  <input type="radio" name="provider" value="zoom" class="d-none">
+                  <div class="fs-3 mb-1"><i class="bi bi-camera-video text-info"></i></div>
+                  <strong class="d-block text-dark" style="font-size:13px;">Zoom</strong>
+                  <span class="badge bg-info-subtle text-info" style="font-size:10px;">zoom.us</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Customer (Optional)</label>
+              <select name="customer_id" class="form-select form-select-sm">
+                <option value="">— Select customer (optional) —</option>
+                {% for cust in customers %}
+                <option value="{{ cust.pk }}">{{ cust.user.get_full_name|default:cust.user.username }}{% if cust.user.mobile %} ({{ cust.user.mobile }}){% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Meeting Topic *</label>
+              <input type="text" name="topic" class="form-control form-control-sm" value="CRM Video Meeting" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Duration (mins)</label>
+              <input type="number" name="duration_minutes" class="form-control form-control-sm" value="30" min="0">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Schedule For Later</label>
+              <input type="datetime-local" name="scheduled_at" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Custom Meeting Link</label>
+              <input type="url" name="meeting_url" id="dashMeetingUrl" class="form-control form-control-sm" placeholder="Auto Jitsi room if blank">
+              <div class="form-text" style="font-size:10px;" id="dashPlatformHelper">Auto-generates Billentra Jitsi room</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold"><i class="bi bi-record-btn text-danger me-1"></i>Recording Link (Optional)</label>
+              <input type="url" name="recording_url" class="form-control form-control-sm" placeholder="Google Drive / Zoom / Cloud recording URL">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Discussion Notes &amp; Audit Log</label>
+              <textarea name="notes" class="form-control" rows="3" placeholder="Key discussion points, requirements, objections, next steps…"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light px-4 py-3 d-flex justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <div class="d-flex gap-2">
+            <button type="submit" name="action_type" value="log" class="btn btn-outline-primary btn-sm">
+              <i class="bi bi-journal-check me-1"></i>Log Record Only
+            </button>
+            <button type="submit" name="action_type" value="launch" class="btn btn-primary btn-sm fw-bold px-4">
+              <i class="bi bi-camera-video me-1"></i>Start Meeting Now ↗
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function selectDashPlatform(provider, cardEl) {
+  document.querySelectorAll('.dash-platform-card').forEach(function(el) {
+    el.style.border = '1px solid #dee2e6';
+    el.style.background = '#fff';
+  });
+  cardEl.style.border = '2px solid #4338ca';
+  cardEl.style.background = '#eef2ff';
+  cardEl.querySelector('input[type="radio"]').checked = true;
+  var helper = document.getElementById('dashPlatformHelper');
+  var input = document.getElementById('dashMeetingUrl');
+  if (provider === 'jitsi') {
+    helper.textContent = 'Auto-generates Billentra Jitsi room (no login needed)';
+    input.placeholder = 'https://meet.jit.si/billentra-crm-...';
+  } else if (provider === 'google_meet') {
+    helper.textContent = 'Launches: https://meet.google.com/new';
+    input.placeholder = 'https://meet.google.com/xxx-yyyy-zzz';
+  } else if (provider === 'zoom') {
+    helper.textContent = 'Launches: https://zoom.us/start/videomeeting';
+    input.placeholder = 'https://zoom.us/j/1234567890';
+  }
+}
+</script>
+
+{% endblock %}

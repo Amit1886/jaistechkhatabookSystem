@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load i18n %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modern-app.css' %}">
+<style>
+    .factory-card {
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        border: 1px solid #e5e7eb;
+        margin-bottom: 1.5rem;
+    }
+    .metric-badge {
+        font-size: 0.85rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 20px;
+    }
+    .table-trans th {
+        background-color: #f8fafc;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-4">
+
+    <!-- Top Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold text-dark mb-1">
+                <i class="bi bi-translate text-primary me-2"></i>{% trans "Universal Translation Factory" %}
+            </h3>
+            <p class="text-muted small mb-0">{% trans "Enterprise translation extraction, human review, terminology governance & safe compilation." %}</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary px-3 py-2">{% trans "Target Language" %}: {{ selected_lang|upper }}</span>
+            <button class="btn btn-sm btn-outline-success" onclick="compileCatalog('{{ selected_lang }}')">
+                <i class="bi bi-gear-fill me-1"></i>{% trans "Compile Approved Catalog" %}
+            </button>
+        </div>
+    </div>
+
+    <!-- Metrics Cards Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="factory-card p-3 text-center">
+                <div class="text-muted small">{% trans "Total Discovered Strings" %}</div>
+                <h4 class="fw-bold mb-0 text-dark mt-1">{{ metrics.total_strings }}</h4>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="factory-card p-3 text-center">
+                <div class="text-muted small">{% trans "Approved Translations" %}</div>
+                <h4 class="fw-bold mb-0 text-success mt-1">{{ metrics.approved_count }}</h4>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="factory-card p-3 text-center">
+                <div class="text-muted small">{% trans "Pending Review" %}</div>
+                <h4 class="fw-bold mb-0 text-warning mt-1">{{ metrics.pending_review_count }}</h4>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="factory-card p-3 text-center">
+                <div class="text-muted small">{% trans "Coverage Percentage" %}</div>
+                <h4 class="fw-bold mb-0 text-primary mt-1">{{ metrics.coverage_percentage }}%</h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- Governance Glossary Banner -->
+    <div class="alert alert-info border-0 shadow-sm d-flex align-items-center justify-content-between mb-4">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-shield-check fs-3 me-3 text-primary"></i>
+            <div>
+                <strong class="text-dark">{% trans "Financial & Legal Governance Active" %}</strong>
+                <div class="small text-muted">
+                    {% trans "Translations containing Debit, Credit, Ledger, Trial Balance, or GST require human review and enforce approved accounting terms." %}
+                </div>
+            </div>
+        </div>
+        <span class="badge bg-dark px-3 py-2">{% trans "Strict Policy" %}</span>
+    </div>
+
+    <!-- Filter & Translation Table -->
+    <div class="factory-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold text-dark mb-0">{% trans "Extracted Translation Catalog" %}</h5>
+            <div class="d-flex gap-2">
+                <select id="statusFilter" class="form-select form-select-sm" onchange="loadStrings()">
+                    <option value="">{% trans "All Statuses" %}</option>
+                    <option value="approved">{% trans "Approved" %}</option>
+                    <option value="review_pending">{% trans "Review Pending" %}</option>
+                    <option value="draft">{% trans "Draft" %}</option>
+                    <option value="extracted">{% trans "Extracted" %}</option>
+                </select>
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="{% trans 'Search strings...' %}" onkeyup="loadStrings()">
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-trans align-middle" id="stringsTable">
+                <thead>
+                    <tr>
+                        <th style="width: 25%;">{% trans "English Source Text" %}</th>
+                        <th style="width: 20%;">{% trans "Source Location" %}</th>
+                        <th style="width: 15%;">{% trans "Type & Governance" %}</th>
+                        <th style="width: 25%;">{% trans "Current / Approved Translation" %}</th>
+                        <th style="width: 15%;">{% trans "Status & Actions" %}</th>
+                    </tr>
+                </thead>
+                <tbody id="stringsBody">
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">{% trans "Loading translation items..." %}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function loadStrings() {
+        const status = document.getElementById('statusFilter').value;
+        const q = document.getElementById('searchInput').value;
+        const url = `/settings/api/translations/list/?lang={{ selected_lang }}&status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`;
+
+        fetch(url)
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('stringsBody');
+                if (!data.strings || data.strings.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">No strings found matching filter.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = data.strings.map(s => `
+                    <tr>
+                        <td class="fw-semibold text-dark">${s.original_text}</td>
+                        <td class="small text-muted font-monospace">${s.source_file}:${s.line_number}</td>
+                        <td>
+                            <span class="badge bg-light text-dark border">${s.string_type}</span>
+                            ${s.is_financial_or_legal ? '<span class="badge bg-danger ms-1">Accounting</span>' : ''}
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" id="trans_${s.string_id}" value="${s.approved_translation || s.draft_translation || ''}">
+                        </td>
+                        <td>
+                            <span class="badge ${s.status === 'approved' ? 'bg-success' : 'bg-secondary'} me-1">${s.status}</span>
+                            <button class="btn btn-xs btn-outline-success" onclick="approveString('${s.string_id}')" title="Approve">
+                                <i class="bi bi-check-lg"></i>
+                            </button>
+                            <button class="btn btn-xs btn-outline-danger" onclick="rejectString('${s.string_id}')" title="Reject">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            })
+            .catch(err => console.error(err));
+    }
+
+    function approveString(sid) {
+        const val = document.getElementById(`trans_${sid}`).value;
+        fetch('/settings/api/translations/approve/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify({string_id: sid, language: '{{ selected_lang }}', approved_translation: val})
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                loadStrings();
+            } else {
+                alert(data.message);
+            }
+        });
+    }
+
+    function rejectString(sid) {
+        fetch('/settings/api/translations/reject/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify({string_id: sid, language: '{{ selected_lang }}', reason: 'Rejected by reviewer'})
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                loadStrings();
+            } else {
+                alert(data.message);
+            }
+        });
+    }
+
+    function compileCatalog(lang) {
+        if (!confirm(`Compile approved translations for language '${lang}' into production catalog?`)) return;
+        fetch('/settings/api/translations/compile/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify({language: lang})
+        })
+        .then(res => res.json())
+        .then(data => {
+            alert(data.message);
+            loadStrings();
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', loadStrings);
+</script>
+{% endblock %}
+

@@ -1,291 +1,508 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block title %}Party: {{ party.name }} — Details{% endblock %}
+
 {% block content %}
-<div class="container-fluid py-2 unified-screen busy-unified-add">
-  <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page py-3">
+  <!-- Top Toolbar / Breadcrumb -->
+  <div class="ds-toolbar mb-4">
+    <div class="ds-toolbar-title">
+      <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+        <a href="{% url 'accounts:dashboard' %}">Home</a><span class="sep"> / </span>
+        <a href="{% url 'khataapp:party_list' %}">Parties</a><span class="sep"> / </span>
+        <span class="current">{{ party.name }}</span>
+      </nav>
+      <h2>
+        <i class="bi {% if party.party_type == 'supplier' %}bi-truck text-warning{% else %}bi-person-circle text-primary{% endif %} me-2"></i>{{ party.name }}
+        {% if party.is_active %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 ms-2">Active</span>
+        {% else %}
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle fs-6 ms-2">Inactive</span>
+        {% endif %}
+        {% if party.party_type %}
+          <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle fs-6 ms-1">{{ party.party_type|title }}</span>
+        {% endif %}
+      </h2>
+      <p class="text-muted mb-0">
+        {% if party.mobile %}<i class="bi bi-telephone me-1"></i>{{ party.mobile }} &bull; {% endif %}
+        {% if party.email %}<i class="bi bi-envelope me-1"></i>{{ party.email }} &bull; {% endif %}
+        {% if party.gst %}GSTIN: <strong class="font-monospace text-dark">{{ party.gst }}</strong> &bull; {% endif %}
+        Created: {{ party.created_at|date:"d M Y" }}
+      </p>
+    </div>
+    <div class="ds-toolbar-actions d-flex gap-2 flex-wrap">
+      {% if party.party_type == 'supplier' %}
+        <a href="{% url 'khataapp:party_list' %}?type=supplier" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>Back to Suppliers
+        </a>
+        <a href="{% url 'khataapp:supplier_outstanding_ledger' party.id %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-journal-text me-1"></i>Supplier Ledger
+        </a>
+        <a href="{% url 'khataapp:supplier_payment_entry' %}?supplier_id={{ party.id }}" class="btn btn-success btn-sm">
+          <i class="bi bi-cash-coin me-1"></i>Record Payment
+        </a>
+      {% else %}
+        <a href="{% url 'khataapp:party_list' %}?type=customer" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>Back to Customers
+        </a>
+        <a href="{% url 'reports:party_ledger' %}?party={{ party.id }}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-journal-text me-1"></i>Party Ledger
+        </a>
+        <a href="{% url 'commerce:sales_voucher_quick_create' %}?party={{ party.id }}" class="btn btn-primary btn-sm">
+          <i class="bi bi-receipt me-1"></i>Create Voucher
+        </a>
+      {% endif %}
+      <a href="{% url 'khataapp:edit_party' party.id %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-pencil-square me-1"></i>Edit Party
+      </a>
+      {% if party.upi_id and party.party_type != 'supplier' %}
+        <a href="{% url 'khataapp:party_payment_link' party.id %}" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-qr-code me-1"></i>Payment Link
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <!-- KPI Metric Cards Grid -->
+  <div class="ds-metric-grid mb-4">
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Net Balance</span>
+        <span class="badge bg-primary-subtle text-primary"><i class="bi bi-wallet2"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">₹{{ party.balance|floatformat:2 }}</div>
+      <div class="small text-muted mt-1">Opening: ₹{{ party.opening_balance|default:"0.00" }} ({{ party.balance_type }})</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Total Credit</span>
+        <span class="badge bg-success-subtle text-success"><i class="bi bi-arrow-down-left"></i></span>
+      </div>
+      <div class="h3 fw-bold text-success mb-0">₹{{ party.total_credit|floatformat:2 }}</div>
+      <div class="small text-muted mt-1">Total credited into account</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Total Debit</span>
+        <span class="badge bg-danger-subtle text-danger"><i class="bi bi-arrow-up-right"></i></span>
+      </div>
+      <div class="h3 fw-bold text-danger mb-0">₹{{ party.total_debit|floatformat:2 }}</div>
+      <div class="small text-muted mt-1">Total debited from account</div>
+    </div>
+
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Credit Period & Grade</span>
+        <span class="badge bg-info-subtle text-info"><i class="bi bi-shield-check"></i></span>
+      </div>
+      <div class="h3 fw-bold text-dark mb-0">{{ party.credit_period|default:30 }} <span class="fs-6 fw-normal text-muted">Days</span></div>
+      <div class="small text-muted mt-1">Grade: <span class="badge bg-light text-dark">{{ party.credit_grade|default:"Standard" }}</span></div>
+    </div>
+  </div>
+
+  <!-- Smart Khata Score & Insights (if available) -->
+  {% if smart_khata %}
+  <div class="ds-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <div>
-        <h3>Party View</h3>
-        <div class="unified-subtitle">{{ party.name }} • {{ party.party_type|title }}</div>
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Smart Khata Intelligence</h5>
+        <p class="text-muted small mb-0">Credit score, outstanding analysis, and automated payment tracking</p>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:sales_voucher_quick_create' %}?party={{ party.id }}" class="btn unified-btn-primary">Create Voucher</a>
-        <a href="{% url 'khataapp:edit_party' party.id %}" class="btn unified-btn-secondary">Edit</a>
-        <a href="{% url 'khataapp:party_list' %}" class="btn unified-btn-outline">Back</a>
+        <a href="{% url 'smart_khata:credit_score_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-speedometer2 me-1"></i>Credit Dashboard
+        </a>
+        <a href="{% url 'smart_khata:reminder_logs' %}?q={{ party.name|urlencode }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-bell-history me-1"></i>Reminder Logs
+        </a>
       </div>
     </div>
 
-    <div class="unified-body" data-master-list-wrap>
-      <div class="report-summary-grid">
-        <div class="report-summary-card">
-          <div class="label">Status</div>
-          <div class="value">
-            {% if party.is_active %}
-              <span class="badge bg-success">Accepted</span>
-            {% else %}
-              <span class="badge bg-danger">Rejected</span>
-            {% endif %}
-          </div>
-          <div class="meta">Created: {{ party.created_at|date:"d M Y" }}</div>
-        </div>
-        <div class="report-summary-card">
-          <div class="label">Mobile</div>
-          <div class="value">{{ party.mobile|default:"-" }}</div>
-          <div class="meta">WhatsApp: {{ party.whatsapp_number|default:"-" }}</div>
-        </div>
-        <div class="report-summary-card">
-          <div class="label">Email</div>
-          <div class="value">{{ party.email|default:"-" }}</div>
-          <div class="meta">GST: {{ party.gst|default:"-" }}</div>
-        </div>
-        <div class="report-summary-card">
-          <div class="label">Opening Balance</div>
-          <div class="value">{{ party.opening_balance|default:"0.00" }}</div>
-          <div class="meta">Credit Period: {{ party.credit_period }} days</div>
-        </div>
-      </div>
-
-      {% if smart_khata %}
-      <div class="unified-section mt-2">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="mb-0">Smart Khata</h5>
-            <div class="unified-subtitle">Credit score, dues and reminder history</div>
-          </div>
-          <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'smart_khata:credit_score_dashboard' %}" class="btn unified-btn-outline btn-sm">Credit Dashboard</a>
-            <a href="{% url 'smart_khata:reminder_logs' %}?q={{ party.name|urlencode }}" class="btn unified-btn-outline btn-sm">Reminder Logs</a>
-          </div>
-        </div>
-
-        <div class="unified-grid cols-2 mt-2">
-          <div class="unified-section">
-            <label class="unified-label">Credit Score</label>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="p-3 bg-light rounded border">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold text-muted small">Credit Score Rating</span>
             {% with s=smart_khata.score %}
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <div class="fw-bold" style="font-size:1.25rem;">{{ s }}</div>
-                {% if s >= 80 %}
-                  <span class="badge bg-success">Excellent</span>
-                {% elif s >= 60 %}
-                  <span class="badge bg-warning text-dark">Good</span>
-                {% elif s >= 40 %}
-                  <span class="badge" style="background:#f97316;color:#111827;">Risky</span>
-                {% else %}
-                  <span class="badge bg-danger">High Risk</span>
-                {% endif %}
-              </div>
-              <div class="progress mt-2" style="height:10px;">
-                <div class="progress-bar {% if s >= 80 %}bg-success{% elif s >= 60 %}bg-warning{% elif s >= 40 %}{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ s }}%;" aria-valuenow="{{ s }}" aria-valuemin="0" aria-valuemax="100"></div>
-              </div>
+              {% if s >= 80 %}
+                <span class="badge bg-success">Excellent ({{ s }}/100)</span>
+              {% elif s >= 60 %}
+                <span class="badge bg-warning text-dark">Good ({{ s }}/100)</span>
+              {% elif s >= 40 %}
+                <span class="badge" style="background:#f97316;color:#fff;">Risky ({{ s }}/100)</span>
+              {% else %}
+                <span class="badge bg-danger">High Risk ({{ s }}/100)</span>
+              {% endif %}
             {% endwith %}
           </div>
-
-          <div class="unified-section">
-            <label class="unified-label">Summary</label>
-            <div class="small">
-              <div><strong>Total Due:</strong> {{ smart_khata.total_due|default:"0.00" }}</div>
-              <div><strong>Avg Delay:</strong> {{ smart_khata.average_delay|default:"0" }} days</div>
-              <div><strong>Last Payment:</strong> {{ smart_khata.last_payment_date|date:"d M Y"|default:"-" }}</div>
-            </div>
-            {% if smart_khata.score < 40 %}
-              <div class="alert alert-danger mt-2 mb-0 py-2">Warning: This customer has a credit score of {{ smart_khata.score }} (High Risk).</div>
-            {% elif smart_khata.score < 60 %}
-              <div class="alert alert-warning mt-2 mb-0 py-2">Note: This customer may delay payment (score {{ smart_khata.score }}).</div>
-            {% endif %}
+          <div class="progress" style="height: 12px;">
+            {% with s=smart_khata.score %}
+              <div class="progress-bar {% if s >= 80 %}bg-success{% elif s >= 60 %}bg-warning{% elif s >= 40 %}bg-orange{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ s }}%;" aria-valuenow="{{ s }}" aria-valuemin="0" aria-valuemax="100"></div>
+            {% endwith %}
           </div>
-        </div>
-
-        {% if smart_khata.outstanding_invoices and smart_khata.outstanding_invoices|length > 0 %}
-        <div class="unified-section mt-2">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div>
-              <h6 class="mb-0">Outstanding Invoices</h6>
-              <div class="unified-subtitle">Due date is based on credit period</div>
-            </div>
+          <div class="mt-3 small text-muted">
+            Average Payment Delay: <strong class="text-dark">{{ smart_khata.average_delay|default:"0" }} days</strong> &bull;
+            Last Payment: <strong class="text-dark">{{ smart_khata.last_payment_date|date:"d M Y"|default:"None" }}</strong>
           </div>
-          <div class="unified-table-wrap mt-2">
-            <table class="table unified-table">
-              <thead>
-                <tr>
-                  <th>Invoice</th>
-                  <th>Due Date</th>
-                  <th class="text-center">Overdue</th>
-                  <th class="text-end">Outstanding</th>
-                  <th class="text-end">Pay</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for row in smart_khata.outstanding_invoices %}
-                <tr>
-                  <td>{{ row.invoice.number|default:row.invoice.id }}</td>
-                  <td>{{ row.due_date|date:"d M Y" }}</td>
-                  <td class="text-center">
-                    {% if row.days_overdue > 0 %}
-                      <span class="badge bg-danger">{{ row.days_overdue }}d</span>
-                    {% elif row.days_overdue == 0 %}
-                      <span class="badge bg-warning text-dark">Due Today</span>
-                    {% else %}
-                      <span class="badge bg-success">In {{ row.days_overdue|stringformat:"s"|cut:"-" }}d</span>
-                    {% endif %}
-                  </td>
-                  <td class="text-end fw-bold">{{ row.outstanding|floatformat:2 }}</td>
-                  <td class="text-end">
-                    {% if row.invoice.payment_link %}
-                      <a href="{{ row.invoice.payment_link }}" class="btn unified-btn-outline btn-sm" target="_blank">Pay Now</a>
-                    {% else %}
-                      <span class="text-muted">-</span>
-                    {% endif %}
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        {% endif %}
-
-        <div class="unified-grid cols-2 mt-2">
-          <div class="unified-section">
-            <h6 class="mb-1">Payment Behavior</h6>
-            <div class="unified-subtitle">Last 20 paid invoices</div>
-            <div class="unified-table-wrap mt-2">
-              <table class="table unified-table">
-                <thead>
-                  <tr>
-                    <th>Invoice</th>
-                    <th>Due</th>
-                    <th>Paid</th>
-                    <th class="text-center">Delay</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for b in smart_khata.behaviors %}
-                  <tr>
-                    <td>{{ b.invoice.number|default:b.invoice_id }}</td>
-                    <td>{{ b.due_date|date:"d M Y" }}</td>
-                    <td>{{ b.paid_date|date:"d M Y"|default:"-" }}</td>
-                    <td class="text-center">{% if b.delay_days > 0 %}<span class="badge bg-danger">{{ b.delay_days }}d</span>{% else %}<span class="badge bg-success">On Time</span>{% endif %}</td>
-                  </tr>
-                  {% empty %}
-                  <tr><td colspan="4" class="text-center text-muted py-3">No behavior history yet.</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="unified-section">
-            <h6 class="mb-1">Reminder History</h6>
-            <div class="unified-subtitle">Last 20 reminders</div>
-            <div class="unified-table-wrap mt-2">
-              <table class="table unified-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Channel</th>
-                    <th>Status</th>
-                    <th>Tone</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for r in smart_khata.reminders %}
-                  <tr>
-                    <td>{{ r.created_at|date:"d M Y H:i" }}</td>
-                    <td>{{ r.channel }}</td>
-                    <td>{{ r.status }}</td>
-                    <td>{{ r.tone|default:"-" }}</td>
-                  </tr>
-                  {% empty %}
-                  <tr><td colspan="4" class="text-center text-muted py-3">No reminders yet.</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-      {% endif %}
-
-      <div class="unified-grid cols-2">
-        <div class="unified-section">
-          <label class="unified-label">Address</label>
-          <div>{{ party.address|default:"-" }}</div>
-        </div>
-        <div class="unified-section">
-          <label class="unified-label">Payment</label>
-          <div class="small">
-            <div><strong>UPI:</strong> {{ party.upi_id|default:"-" }}</div>
-            <div><strong>Bank A/C:</strong> {{ party.bank_account_number|default:"-" }}</div>
-            <div><strong>SMS:</strong> {{ party.sms_number|default:"-" }}</div>
-          </div>
+          {% if smart_khata.score < 40 %}
+            <div class="alert alert-danger mt-2 mb-0 py-1 px-2 small"><i class="bi bi-exclamation-triangle-fill me-1"></i>High risk customer. Collect upfront payments.</div>
+          {% endif %}
         </div>
       </div>
 
-      {% if party.qr_code %}
-      <div class="unified-section">
-        <label class="unified-label">QR Code</label>
-        <img src="{{ party.qr_code.url }}" alt="QR Code" style="max-width:140px;border-radius:12px;border:1px solid rgba(148,163,184,0.4);">
-      </div>
-      {% endif %}
-
-      <div class="unified-section mt-2">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="mb-0">Recent Transactions</h5>
-            <div class="unified-subtitle">Last 50 entries</div>
+      <div class="col-md-6">
+        <div class="p-3 bg-light rounded border h-100">
+          <span class="fw-semibold text-muted small d-block mb-2">Smart Khata Summary</span>
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted small">Total Due:</span>
+            <span class="fw-bold text-danger">₹{{ smart_khata.total_due|default:"0.00" }}</span>
           </div>
-          <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'khataapp:add_transaction' %}" class="btn unified-btn-outline">Add Transaction</a>
-            <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#partyTxnTable" data-export-name="party_transactions">Print</button>
-            <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#partyTxnTable" data-export-name="party_transactions">Excel</button>
-            <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#partyTxnTable">PDF</button>
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted small">Active Reminders:</span>
+            <span class="fw-semibold">{{ smart_khata.reminders|length }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted small">Payment Compliance:</span>
+            <span class="fw-semibold text-success">{% if smart_khata.score >= 70 %}High{% elif smart_khata.score >= 50 %}Moderate{% else %}Low{% endif %}</span>
           </div>
         </div>
       </div>
+    </div>
 
-      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
-        <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="partyTxnSearch">Search</label>
-          <input id="partyTxnSearch" data-master-search type="text" class="form-control" placeholder="Search notes/mode/type">
-        </div>
-      </div>
-
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="partyTxnTable" data-master-list data-page-size="10">
-          <thead>
+    <!-- Outstanding Invoices if present -->
+    {% if smart_khata.outstanding_invoices and smart_khata.outstanding_invoices|length > 0 %}
+    <div class="mt-4">
+      <h6 class="fw-bold text-dark mb-2"><i class="bi bi-clock-history me-1"></i>Outstanding Invoices</h6>
+      <div class="table-responsive border rounded">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
             <tr>
-              <th>Date</th>
-              <th>Type</th>
-              <th>Mode</th>
-              <th class="text-end">Amount</th>
-              <th>Notes</th>
-              <th class="text-end">Actions</th>
+              <th>Invoice</th>
+              <th>Due Date</th>
+              <th class="text-center">Overdue</th>
+              <th class="text-end">Outstanding</th>
+              <th class="text-end">Action</th>
             </tr>
           </thead>
           <tbody>
-            {% for t in transactions %}
+            {% for row in smart_khata.outstanding_invoices %}
             <tr>
-              <td>{{ t.date|date:"d M Y" }}</td>
-              <td><span class="badge bg-light text-dark">{{ t.txn_type }}</span></td>
-              <td><span class="badge bg-light text-dark">{{ t.txn_mode }}</span></td>
-              <td class="text-end fw-bold">{{ t.amount|floatformat:2 }}</td>
-              <td>{{ t.notes|default:"-" }}</td>
+              <td class="fw-semibold">#{{ row.invoice.number|default:row.invoice.id }}</td>
+              <td>{{ row.due_date|date:"d M Y" }}</td>
+              <td class="text-center">
+                {% if row.days_overdue > 0 %}
+                  <span class="badge bg-danger">{{ row.days_overdue }}d Overdue</span>
+                {% elif row.days_overdue == 0 %}
+                  <span class="badge bg-warning text-dark">Due Today</span>
+                {% else %}
+                  <span class="badge bg-success">In {{ row.days_overdue|stringformat:"s"|cut:"-" }}d</span>
+                {% endif %}
+              </td>
+              <td class="text-end fw-bold text-danger">₹{{ row.outstanding|floatformat:2 }}</td>
               <td class="text-end">
-                <a href="{% url 'khataapp:transaction_view' t.id %}" class="btn unified-btn-outline btn-sm">View</a>
+                <form method="post" action="{% url 'khataapp:party_payment_link' party.id %}" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="invoice_id" value="{{ row.invoice.id }}">
+                  <button class="btn btn-outline-primary btn-sm" type="submit">
+                    <i class="bi bi-link-45deg me-1"></i>{% if row.invoice.payment_link %}Share Link{% else %}Create Link{% endif %}
+                  </button>
+                </form>
+                {% if row.invoice.payment_link %}
+                  <a href="https://wa.me/?text={{ row.invoice.payment_link|urlencode }}" class="btn btn-success btn-sm ms-1" target="_blank" rel="noopener">
+                    <i class="bi bi-whatsapp"></i>
+                  </a>
+                  <a href="{{ row.invoice.payment_link }}" class="btn btn-outline-secondary btn-sm ms-1" target="_blank" rel="noopener">
+                    <i class="bi bi-box-arrow-up-right"></i>
+                  </a>
+                {% endif %}
               </td>
             </tr>
-            {% empty %}
-            <tr><td colspan="6" class="text-center">No transactions found.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-
-      <div class="d-flex justify-content-end mt-2" data-master-pagination></div>
-
-      {% include "core/includes/document_action_bar.html" %}
     </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Tabbed Master Card (Overview, Address & Contact, Bank & Statutory, QR & Payment) -->
+  <div class="ds-card p-0 mb-4 overflow-hidden">
+    <div class="border-bottom bg-light px-3 pt-3">
+      <ul class="nav nav-tabs card-header-tabs border-bottom-0" id="partyTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active fw-semibold" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview-pane" type="button" role="tab">
+            <i class="bi bi-info-circle me-1"></i>Overview & Profile
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-semibold" id="address-tab" data-bs-toggle="tab" data-bs-target="#address-pane" type="button" role="tab">
+            <i class="bi bi-geo-alt me-1"></i>Address & Contact
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-semibold" id="bank-tab" data-bs-toggle="tab" data-bs-target="#bank-pane" type="button" role="tab">
+            <i class="bi bi-bank me-1"></i>Bank & Statutory Tax
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-semibold" id="qr-tab" data-bs-toggle="tab" data-bs-target="#qr-pane" type="button" role="tab">
+            <i class="bi bi-qr-code me-1"></i>Payment & QR
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <div class="tab-content p-4" id="partyTabsContent">
+      <!-- Tab 1: Overview & Profile -->
+      <div class="tab-pane fade show active" id="overview-pane" role="tabpanel">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold text-muted small">Party Name</label>
+            <div class="fw-bold fs-6">{{ party.name }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold text-muted small">Print Name / Alias</label>
+            <div>{{ party.print_name|default:party.alias|default:"-" }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold text-muted small">Party Group / Category</label>
+            <div>{{ party.party_group|default:party.customer_category|default:"General" }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold text-muted small">Party Type</label>
+            <div><span class="badge bg-primary-subtle text-primary">{{ party.party_type|title }}</span></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold text-muted small">Dealer Type</label>
+            <div>{{ party.dealer_type|default:"Regular" }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold text-muted small">Previous Year Balance</label>
+            <div>₹{{ party.previous_year_balance|default:"0.00" }}</div>
+          </div>
+          {% if party.notes %}
+          <div class="col-12">
+            <label class="form-label fw-semibold text-muted small">Internal Notes</label>
+            <div class="p-2 bg-light rounded border text-muted small">{{ party.notes }}</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Tab 2: Address & Contact Details -->
+      <div class="tab-pane fade" id="address-pane" role="tabpanel">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold text-muted small">Primary Address</label>
+            <div class="p-3 bg-light rounded border">
+              <div>{{ party.address|default:"No primary address specified." }}</div>
+              {% if party.address_2 %}<div>{{ party.address_2 }}</div>{% endif %}
+              {% if party.address_3 %}<div>{{ party.address_3 }}</div>{% endif %}
+              {% if party.address_4 %}<div>{{ party.address_4 }}</div>{% endif %}
+              <div class="mt-2 text-muted small">
+                {{ party.state|default:"" }}{% if party.pincode_text %}, PIN: {{ party.pincode_text }}{% endif %}{% if party.country %}, {{ party.country }}{% endif %}
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold text-muted small">Contact Persons & Communications</label>
+            <div class="p-3 bg-light rounded border">
+              <div class="mb-2"><strong>Contact Person:</strong> {{ party.contact_person|default:"-" }}</div>
+              <div class="mb-2"><strong>Mobile:</strong> {{ party.mobile|default:"-" }}</div>
+              <div class="mb-2"><strong>WhatsApp:</strong> {{ party.whatsapp_number|default:"-" }}</div>
+              <div class="mb-2"><strong>Telephone:</strong> {{ party.telephone|default:"-" }}</div>
+              <div class="mb-2"><strong>Email:</strong> {{ party.email|default:"-" }}</div>
+              <div><strong>Station / Transport:</strong> {{ party.station|default:"-" }} {% if party.transport %}({{ party.transport }}){% endif %}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Bank & Statutory Details -->
+      <div class="tab-pane fade" id="bank-pane" role="tabpanel">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-bank me-2"></i>Bank Account Information</h6>
+            <div class="p-3 bg-light rounded border">
+              <div class="mb-2"><strong>Bank Name:</strong> {{ party.bank_name|default:"-" }}</div>
+              <div class="mb-2"><strong>Account Number:</strong> <span class="font-monospace">{{ party.bank_account_number|default:"-" }}</span></div>
+              <div class="mb-2"><strong>IFSC Code:</strong> <span class="font-monospace">{{ party.ifsc_code|default:"-" }}</span></div>
+              <div><strong>SWIFT / Branch:</strong> {{ party.swift_code|default:"-" }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-card-heading me-2"></i>Statutory & Tax Registration</h6>
+            <div class="p-3 bg-light rounded border">
+              <div class="mb-2"><strong>GSTIN:</strong> <span class="font-monospace fw-bold text-primary">{{ party.gst|default:"-" }}</span></div>
+              <div class="mb-2"><strong>PAN:</strong> <span class="font-monospace">{{ party.pan|default:"-" }}</span></div>
+              <div class="mb-2"><strong>Aadhaar:</strong> <span class="font-monospace">{{ party.aadhaar_number|default:"-" }}</span></div>
+              <div class="mb-2"><strong>TIN / Ward:</strong> {{ party.tin|default:"-" }} {% if party.ward %}(Ward: {{ party.ward }}){% endif %}</div>
+              <div><strong>IEC / LST:</strong> {{ party.ie_code|default:"-" }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: QR & Payment Info -->
+      <div class="tab-pane fade" id="qr-pane" role="tabpanel">
+        <div class="row g-3 align-items-center">
+          <div class="col-md-4 text-center">
+            {% if party.qr_code %}
+              <div class="p-2 border rounded bg-white d-inline-block shadow-sm">
+                <img src="{{ party.qr_code.url }}" alt="QR Code" style="max-width:180px;height:auto;" class="img-fluid">
+              </div>
+              <div class="small text-muted mt-2">Registered Payment QR</div>
+            {% else %}
+              <div class="p-4 border rounded bg-light text-muted">
+                <i class="bi bi-qr-code fs-1 d-block mb-2"></i>
+                <span>No QR Code Uploaded</span>
+              </div>
+            {% endif %}
+          </div>
+          <div class="col-md-8">
+            <h6 class="fw-bold text-dark mb-2">Direct UPI & Digital Payment</h6>
+            <div class="p-3 bg-light rounded border">
+              <div class="mb-2"><strong>UPI ID:</strong> <span class="font-monospace text-primary">{{ party.upi_id|default:"Not configured" }}</span></div>
+              <div class="mb-2"><strong>SMS Notification:</strong> {{ party.sms_number|default:"Default mobile" }}</div>
+              <div class="mb-2"><strong>Payment Link:</strong>
+                {% if party.upi_id %}
+                  <span class="text-success"><i class="bi bi-check-circle me-1"></i>Active</span>
+                {% else %}
+                  <span class="text-muted">Requires UPI ID</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if order_breakdowns %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-receipt me-2"></i>Order Financial Breakdown</h5>
+        <p class="text-muted small mb-0">Gross subtotal, discount, tax, net payable, received, and balance due</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="?statement=1" target="_blank" class="btn btn-outline-primary btn-sm">Statement HTML</a>
+        <a href="?statement=1&format=pdf" target="_blank" class="btn btn-primary btn-sm">Statement PDF</a>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>Order</th><th>Date</th><th class="text-end">Gross</th><th class="text-end">Discount</th><th class="text-end">Tax</th><th class="text-end">Net</th><th class="text-end">Paid</th><th class="text-end">Due</th></tr>
+        </thead>
+        <tbody>
+          {% for ob in order_breakdowns %}
+          <tr>
+            <td>#{{ ob.order_id }}</td>
+            <td>{{ ob.created_at|date:"d M Y" }}</td>
+            <td class="text-end">{{ ob.gross_subtotal }}</td>
+            <td class="text-end text-danger">{% if ob.total_discount > 0 %}-{{ ob.total_discount }}{% else %}0.00{% endif %}</td>
+            <td class="text-end">{{ ob.tax_amount }}</td>
+            <td class="text-end fw-bold">{{ ob.net_payable }}</td>
+            <td class="text-end text-success">{{ ob.amount_received }}</td>
+            <td class="text-end">{{ ob.balance_due }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Recent Transactions Register -->
+  <div class="ds-card p-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-journal-text me-2"></i>Recent Transactions</h5>
+        <p class="text-muted small mb-0">Ledger entries and transactions associated with {{ party.name }}</p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'khataapp:add_transaction' %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>Add Transaction
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-export="print" data-export-table="#partyTxnTable" data-export-name="party_transactions">
+          <i class="bi bi-printer me-1"></i>Print
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-export="excel" data-export-table="#partyTxnTable" data-export-name="party_transactions">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-export="pdf" data-export-table="#partyTxnTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Search / Filter Bar -->
+    <div class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-3">
+      <div class="flex-grow-1" style="min-width:240px;">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+          <input id="partyTxnSearch" data-master-search type="text" class="form-control" placeholder="Search transactions by notes, mode, type...">
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-responsive border rounded">
+      <table class="table table-hover align-middle mb-0 ds-table" id="partyTxnTable" data-master-list data-page-size="10">
+        <thead class="table-light">
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Mode</th>
+            <th class="text-end">Amount</th>
+            <th>Notes</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in transactions %}
+          <tr>
+            <td>{{ t.date|date:"d M Y" }}</td>
+            <td>
+              {% if t.txn_type == 'credit' %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle">Credit</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Debit</span>
+              {% endif %}
+            </td>
+            <td><span class="badge bg-light text-dark border">{{ t.txn_mode }}</span></td>
+            <td class="text-end fw-bold {% if t.txn_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+              ₹{{ t.amount|floatformat:2 }}
+            </td>
+            <td class="text-muted small">{{ t.notes|default:"-" }}</td>
+            <td class="text-end">
+              <a href="{% url 'khataapp:transaction_view' t.id %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-eye me-1"></i>View
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-4">
+              <i class="bi bi-inbox fs-2 d-block mb-1"></i>
+              No transactions recorded for this party yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-end mt-3" data-master-pagination></div>
+
+    {% include "core/includes/document_action_bar.html" %}
   </div>
 </div>
 {% endblock %}

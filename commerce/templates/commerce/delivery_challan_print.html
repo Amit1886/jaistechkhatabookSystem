@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Delivery Challan DC-{{ challan.challan_number }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #111; }
+    h2 { margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f5f5f5; }
+  </style>
+</head>
+<body>
+  <h2>Delivery Challan: DC-{{ challan.challan_number }}</h2>
+  <p><strong>Status:</strong> {{ challan.get_status_display }} | <strong>Date:</strong> {{ challan.challan_date }}</p>
+  <p><strong>Party:</strong> {{ challan.party.name|default:"—" }} | <strong>Address:</strong> {{ challan.delivery_address|default:"—" }}</p>
+  <table>
+    <thead><tr><th>#</th><th>Description</th><th>SKU</th><th>Unit</th><th>Dispatched Qty</th></tr></thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ item.description }}</td>
+        <td>{{ item.sku|default:"—" }}</td>
+        <td>{{ item.unit }}</td>
+        <td>{{ item.dispatched_qty }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

@@ -4,6 +4,7 @@
 {% block title %}Add Product — Item Master{% endblock %}
 
 {% block content %}
+{% include "core/components/smart_form_mode_start.html" with page_title="Add Product" page_subtitle="Create a product master using a guided, standard, or compact workspace." %}
 <div class="ds-page py-3">
   <!-- Toolbar -->
   <div class="ds-toolbar mb-4">
@@ -68,7 +69,7 @@
               <label for="id_unit" class="form-label small fw-semibold text-secondary">Primary Unit</label>
               <input type="text" name="unit" id="id_unit" value="pcs" class="form-control" placeholder="pcs, kg, ltr, box, packet">
             </div>
-            <div class="col-12">
+            <div class="col-12" data-smart-tier="advanced">
               <label for="id_description" class="form-label small fw-semibold text-secondary">Product Description / Notes</label>
               <textarea name="description" id="id_description" rows="3" class="form-control" placeholder="Specifications, pack size, storage instructions, or sales notes..."></textarea>
             </div>
@@ -90,14 +91,14 @@
                 <input type="number" name="price" id="id_price" step="0.01" min="0" required class="form-control fw-bold" placeholder="0.00">
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4" data-smart-tier="advanced">
               <label for="id_gst_rate" class="form-label small fw-semibold text-secondary">GST Rate (%)</label>
               <div class="input-group">
                 <input type="number" name="gst_rate" id="id_gst_rate" step="0.01" min="0" value="0.0" class="form-control" placeholder="18.00">
                 <span class="input-group-text bg-light">%</span>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4" data-smart-tier="advanced">
               <label for="id_hsn_code" class="form-label small fw-semibold text-secondary">HSN / SAC Code</label>
               <input type="text" name="hsn_code" id="id_hsn_code" class="form-control" placeholder="e.g. 100630">
             </div>
@@ -189,4 +190,5 @@
     }
   })();
 </script>
+{% include "core/components/smart_form_mode_end.html" %}
 {% endblock %}

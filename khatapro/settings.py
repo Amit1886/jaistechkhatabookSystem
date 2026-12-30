@@ -48,7 +48,8 @@ except Exception:
 # the database location when explicitly selected, but it cannot override the
 # project configuration with a second .env file.
 CANONICAL_ENV_FILE = BASE_DIR / ".env"
-load_dotenv(dotenv_path=str(CANONICAL_ENV_FILE), override=False)
+if os.environ.get("BILLENTRA_SKIP_DOTENV") != "1":
+    load_dotenv(dotenv_path=str(CANONICAL_ENV_FILE), override=False)
 # =========================================================
 # SECURITY
 # =========================================================
@@ -56,13 +57,33 @@ DEBUG = os.getenv(
     "DEBUG",
     "False"
 ).strip().lower() in {"1", "true", "yes", "on"}
+# Explicit local-only switch for the signed Shadab gateway demonstration.
+# It must be enabled deliberately and is never inferred from the host name.
+PAYMENT_DEMO_MODE = os.getenv("PAYMENT_DEMO_MODE", "False").strip().lower() in {"1", "true", "yes", "on"}
 
 SECRET_KEY = (
     os.getenv("DJANGO_SECRET_KEY")
     or "dev-secret-key-please-change"
 ).strip()
 
-OTP_BYPASS = os.getenv("OTP_BYPASS", "True") == "True"
+# Enforce fail-closed secret key in Enterprise Production mode
+INSECURE_SECRET_KEYS = {
+    "dev-secret-key-please-change",
+    "your-secret-key-here",
+    "replace-me-with-a-real-secret-key",
+}
+if not DEBUG and not DESKTOP_MODE:
+    if not SECRET_KEY or SECRET_KEY in INSECURE_SECRET_KEYS or SECRET_KEY.startswith("django-insecure-") or len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5:
+        raise ImproperlyConfigured(
+            "Production security violation: A strong, secure DJANGO_SECRET_KEY must be provided via the environment in production (DEBUG=False)."
+        )
+
+_otp_bypass_default = "True" if (DEBUG or DESKTOP_MODE) else "False"
+OTP_BYPASS = os.getenv("OTP_BYPASS", _otp_bypass_default) == "True"
+if not DEBUG and not DESKTOP_MODE and OTP_BYPASS:
+    raise ImproperlyConfigured(
+        "Production security violation: OTP_BYPASS=True is forbidden when DEBUG=False and DESKTOP_MODE=False."
+    )
 
 ALLOWED_HOSTS = [
     h.strip()
@@ -76,21 +97,62 @@ ALLOWED_HOSTS = [
 if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(os.getenv("RENDER_EXTERNAL_HOSTNAME"))
 
-if (DEBUG or RUNNING_RUNSERVER or True) and "*" not in ALLOWED_HOSTS:
+# In development or desktop mode, permit local loopback addresses
+if (DEBUG or RUNNING_RUNSERVER or DESKTOP_MODE) and "*" not in ALLOWED_HOSTS:
     for _h in ("localhost", "127.0.0.1", "127.0.0.2", "testserver"):
         if _h not in ALLOWED_HOSTS:
             ALLOWED_HOSTS.append(_h)
 
-if DESKTOP_MODE and "*" not in ALLOWED_HOSTS:
-    for _h in ("localhost", "127.0.0.1", "127.0.0.2"):
-        if _h not in ALLOWED_HOSTS:
-            ALLOWED_HOSTS.append(_h)
-
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000")
+
+# Razorpay credentials are kept outside the database so they are never
+# exported with application data or accidentally committed with source code.
+# Keep the default in test mode; switching to live payments requires an
+# explicit RAZORPAY_MODE=live setting and rzp_live_* credentials.
+RAZORPAY_MODE = os.getenv("RAZORPAY_MODE", "test").strip().lower()
+RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "").strip()
+RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+
 PARALLEL_API_KEY = os.getenv("PARALLEL_API_KEY", "").strip()
 PARALLEL_API_BASE_URL = os.getenv("PARALLEL_API_BASE_URL", "https://api.parallel.ai").rstrip("/")
 PARALLEL_API_TIMEOUT_SECONDS = float(os.getenv("PARALLEL_API_TIMEOUT_SECONDS", "20"))
 WEB_INTELLIGENCE_RATE_LIMIT = int(os.getenv("WEB_INTELLIGENCE_RATE_LIMIT", "20"))
+
+# =========================================================
+# WHATSAPP QR GATEWAY (LOCAL / SELF-HOSTED)
+# =========================================================
+# Local QR Gateway settings. UltraMsg is handled separately via Settings Center.
+# Keep WA_GATEWAY_AUTOSTART False by default (opt-in only).
+_raw_gw_url = (
+    os.getenv("WA_GATEWAY_BASE_URL")
+    or os.getenv("WHATSAPP_GATEWAY_BASE_URL")
+    or ""
+).strip().rstrip("/")
+if _raw_gw_url and "ultramsg.com" in _raw_gw_url.lower():
+    # Never route local QR gateway requests to UltraMsg.
+    # An invalid .env configuration for QR gateway must fail safely rather than misroute.
+    WA_GATEWAY_BASE_URL = ""
+elif _raw_gw_url:
+    WA_GATEWAY_BASE_URL = _raw_gw_url
+else:
+    WA_GATEWAY_BASE_URL = "http://127.0.0.1:3100"
+
+# Sourced from either WA_GATEWAY_API_KEY or GATEWAY_API_KEY (matching Node's precedence)
+WA_GATEWAY_API_KEY = (
+    os.getenv("WA_GATEWAY_API_KEY")
+    or os.getenv("GATEWAY_API_KEY")
+    or ""
+).strip()
+
+WA_SESSION_ID = (os.getenv("WA_SESSION_ID") or "default").strip()
+WA_GATEWAY_AUTOSTART = os.getenv("WA_GATEWAY_AUTOSTART", "False").strip().lower() in {
+    "1", "true", "yes", "on"
+}
+
+# Shiprocket sandbox is fail-closed.  A tenant must opt in and the server must
+# explicitly allow the sandbox host; production Shiprocket hosts are rejected.
+SHIPROCKET_SANDBOX_ALLOWED_HOSTS = os.getenv("SHIPROCKET_SANDBOX_ALLOWED_HOSTS", "").strip()
 
 # =========================================================
 # WEATHER
@@ -144,6 +206,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     "django.contrib.sites",
 
     # Core Packages
@@ -185,6 +248,7 @@ INSTALLED_APPS = [
     "enterprise_control_center",
     "warehouse",
     "payments",
+    "financial_operations.apps.FinancialOperationsConfig",
     "reports",
     "system_mode",
     "ai_engine",
@@ -222,6 +286,7 @@ INSTALLED_APPS = [
     "printer_config.apps.PrinterConfigConfig",
     "scanner_config.apps.ScannerConfigConfig",
     "sms_center.apps.SMSCenterConfig",
+    "rcs_messaging.apps.RCSMessagingConfig",
     "fraud_detection.apps.FraudDetectionConfig",
     "api_integrations.apps.APIIntegrationsConfig",
     "performance.apps.PerformanceConfig",
@@ -245,7 +310,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
-    "allauth.account.auth_backends.AuthenticationBackend",
+    "accounts.backends.SafeAllauthAuthenticationBackend",
 ]
 
 SITE_ID = 1
@@ -262,6 +327,7 @@ MIDDLEWARE = [
       else ["whitenoise.middleware.WhiteNoiseMiddleware"]),
 
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
 
     "jaistech_erp.middleware.AdminErrorNotificationMiddleware",
@@ -279,6 +345,7 @@ MIDDLEWARE = [
 
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core_settings.locale_middleware.UniversalLocaleMiddleware",
 
     "allauth.account.middleware.AccountMiddleware",
 
@@ -293,6 +360,7 @@ MIDDLEWARE = [
 
     "khataapp.middleware.RestrictAdminMiddleware",
     "core_settings.middleware.FeatureGateMiddleware",
+    "core.middleware.PageRuntimeEnforcementMiddleware",
 ]
 
 # =========================================================
@@ -317,11 +385,13 @@ TEMPLATES = [
             "context_processors": [
                 "django.template.context_processors.debug",
                 "django.template.context_processors.request",
+                "django.template.context_processors.i18n",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
 
                 "accounts.context_processors.erp_role_context",
                 "core_settings.context_processors.global_settings",
+                "core_settings.experience_mode.experience_mode_context",
                 "system_mode.context_processors.system_mode_context",
                 "smart_bi.context_processors.festival_context",
                 "storefront.context_processors.storefront_nav",
@@ -331,6 +401,7 @@ TEMPLATES = [
                 "saas.context_processors.user_permissions",
                 "saas.context_processors.subscription_info",
                 "saas.context_processors.feature_flags",
+                "core.context_processors.page_runtime_context",
             ],
         },
     },
@@ -353,10 +424,24 @@ if DATABASE_URL:
 
 else:
 
-    SQLITE_PATH = (
-        os.getenv("SQLITE_PATH")
-        or str((DESKTOP_DATA_DIR / "db.sqlite3").resolve())
-    )
+    _default_db = (DESKTOP_DATA_DIR / "db.sqlite3").resolve()
+    _appdata_db = (BASE_DIR / "_appdata" / "Billentra" / "db.sqlite3").resolve()
+    
+    SQLITE_PATH = os.getenv("SQLITE_PATH")
+    if not SQLITE_PATH:
+        try:
+            _appdata_valid = _appdata_db.exists() and _appdata_db.stat().st_size > 0
+        except Exception:
+            _appdata_valid = False
+        try:
+            _default_empty = not _default_db.exists() or _default_db.stat().st_size == 0
+        except Exception:
+            _default_empty = True
+
+        if _appdata_valid and _default_empty:
+            SQLITE_PATH = str(_appdata_db)
+        else:
+            SQLITE_PATH = str(_default_db)
 
     DATABASES = {
         "default": {
@@ -394,12 +479,25 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # =========================================================
-# LANGUAGE
+# LANGUAGE & LOCALIZATION (I18N / L10N)
 # =========================================================
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
 USE_TZ = True
+
+from django.utils.translation import gettext_lazy as _
+
+LANGUAGES = [
+    ("en", _("English")),
+    ("hi", _("Hindi")),
+    ("mr", _("Marathi")),
+    ("gu", _("Gujarati")),
+]
+
+LOCALE_PATHS = [
+    BASE_DIR / "locale",
+]
 
 # =========================================================
 # STATIC / MEDIA
@@ -409,6 +507,57 @@ MEDIA_URL = "/media/"
 
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# =========================================================
+# ABAC ATTRIBUTE WHITELIST EXTENSIONS  (enterprise_control.abac_service)
+# =========================================================
+# Step 2C-A resolves ABAC attributes through a *strict per-axis whitelist* so a
+# rule can never read an arbitrary model attribute.  These three tuples are the
+# project's sanctioned way to widen that whitelist: every entry is a plain
+# attribute name resolved with ``getattr`` and nothing else.
+#
+# They exist because the Step 2C-B visual rule builder may only offer attributes
+# the evaluator can actually read â€” an attribute the backend refuses to resolve
+# would be a rule that silently never passes.
+#
+# Adding a name here is *safe*: if the concrete record model has no such
+# attribute the value resolves to ``None`` and the condition fails closed.  The
+# name only becomes readable when the model really carries it.
+ABAC_USER_FIELDS = (
+    "full_name",
+    "designation",
+    "company_name",
+)
+
+ABAC_RESOURCE_FIELDS = (
+    # money
+    "amount",
+    "total",
+    "grand_total",
+    "net_amount",
+    "subtotal",
+    # lifecycle
+    "status",
+    "order_status",
+    "payment_status",
+    # relations used by the visual builder
+    "customer_id",
+    "supplier_id",
+    "salesperson_id",
+    "warehouse_id",
+    "assigned_to_id",
+    # dates
+    "created_date",
+    "due_date",
+    # free text
+    "reference_number",
+)
+
+ABAC_SELLER_FIELDS = (
+    "code",
+    "city",
+    "state",
+)
 
 MEDIA_ROOT = DESKTOP_DATA_DIR / "media"
 
@@ -429,7 +578,7 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"
-            if (RUNNING_RUNSERVER or DESKTOP_MODE or IS_FROZEN)
+            if (RUNNING_RUNSERVER or RUNNING_TESTS or DESKTOP_MODE or IS_FROZEN)
             else "whitenoise.storage.CompressedManifestStaticFilesStorage"
         )
     },
@@ -448,7 +597,7 @@ REST_FRAMEWORK = {
     ),
 
     "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.AllowAny",
+        "rest_framework.permissions.IsAuthenticated",
     ),
 
     "DEFAULT_SCHEMA_CLASS":
@@ -464,6 +613,7 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ),
+    "EXCEPTION_HANDLER": "core_settings.drf_localization.localized_exception_handler",
 }
 
 # =========================================================
@@ -488,7 +638,24 @@ SPECTACULAR_SETTINGS = {
 # =========================================================
 # CORS
 # =========================================================
-CORS_ALLOW_ALL_ORIGINS = True
+_raw_cors_allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+if DEBUG or DESKTOP_MODE:
+    CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL_ORIGINS", "True").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    CORS_ALLOWED_ORIGINS = _raw_cors_allowed_origins
+else:
+    # Fail-closed in enterprise production: CORS_ALLOW_ALL_ORIGINS is strictly False unless explicitly forced via env
+    CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL_ORIGINS", "False").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    CORS_ALLOWED_ORIGINS = _raw_cors_allowed_origins
+
 CORS_ALLOW_CREDENTIALS = True
 
 # =========================================================
@@ -534,6 +701,14 @@ if REDIS_URL:
         }
     }
 else:
+    # Production Safety Fail-Safe (Step 73.52):
+    # In production (DEBUG=False, non-desktop, non-test), a missing or empty REDIS_URL
+    # is a critical deployment violation. It must NOT silently fall back to InMemoryChannelLayer.
+    if not DEBUG and not RUNNING_TESTS and not DESKTOP_MODE:
+        raise ImproperlyConfigured(
+            "Production Channel-Layer violation: REDIS_URL must be configured when running in production (DEBUG=False). "
+            "InMemoryChannelLayer cannot route real-time events across independent multi-worker ASGI processes."
+        )
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND":
@@ -618,6 +793,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # JAZZMIN
 # =========================================================
 JAZZMIN_SETTINGS = {
+    "language_chooser": True,
     "site_title": "Billentra Admin",
     "site_header": "Billentra",
     "site_brand": "Billentra",
@@ -720,8 +896,35 @@ LOGGING = {
         },
     },
 
+    "loggers": {
+        "django.server": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "django.request": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
     "root": {
         "handlers": ["console"],
         "level": "INFO",
     },
 }
+
+# =========================================================
+# PRODUCTION HARDENING & SECURITY (Step 37 Release)
+# =========================================================
+if not DEBUG and not DESKTOP_MODE:
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "True").lower() in ("true", "1", "yes")
+    CSRF_COOKIE_SECURE = os.getenv("CSRF_COOKIE_SECURE", "True").lower() in ("true", "1", "yes")
+    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "False").lower() in ("true", "1", "yes")
+    if SECURE_SSL_REDIRECT:
+        SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+        SECURE_HSTS_PRELOAD = True

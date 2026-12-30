@@ -1175,6 +1175,79 @@ class TeamMessage(TenantScopedModel):
         db_table = "workforce_team_messages"
 
 
+class TeamChannelReadState(models.Model):
+    channel = models.ForeignKey(TeamChannel, on_delete=models.CASCADE, related_name="read_states")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="team_channel_read_states")
+    last_read_message = models.ForeignKey(TeamMessage, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    last_read_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "workforce_team_channel_read_states"
+        unique_together = (("channel", "user"),)
+
+
+class TeamMessageDelivery(models.Model):
+    message = models.ForeignKey(TeamMessage, on_delete=models.CASCADE, related_name="deliveries")
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="team_message_deliveries")
+    delivered_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "workforce_team_message_deliveries"
+        unique_together = (("message", "recipient"),)
+
+
+class TeamMessageAttachment(models.Model):
+    message = models.ForeignKey(TeamMessage, on_delete=models.CASCADE, related_name="attachments")
+    original_filename = models.CharField(max_length=255)
+    file = models.FileField(upload_to="company_chat_attachments/%Y/%m/")
+    content_type = models.CharField(max_length=120)
+    file_size = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "workforce_team_message_attachments"
+
+
+class TeamMessageReaction(models.Model):
+    message = models.ForeignKey(TeamMessage, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="team_message_reactions")
+    emoji = models.CharField(max_length=16)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "workforce_team_message_reactions"
+        unique_together = (("message", "user", "emoji"),)
+
+
+class TeamCallSession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey("platform_identity.Tenant", on_delete=models.CASCADE, related_name="team_call_sessions")
+    channel = models.ForeignKey(TeamChannel, on_delete=models.CASCADE, related_name="call_sessions")
+    initiator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="initiated_team_calls")
+    call_type = models.CharField(max_length=16, default="audio")
+    scope = models.CharField(max_length=16, default="direct")
+    status = models.CharField(max_length=20, default="ringing", db_index=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "workforce_team_call_sessions"
+
+
+class TeamCallParticipant(models.Model):
+    session = models.ForeignKey(TeamCallSession, on_delete=models.CASCADE, related_name="participants")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="team_call_participations")
+    joined_at = models.DateTimeField(default=timezone.now)
+    left_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "workforce_team_call_participants"
+        unique_together = (("session", "user"),)
+
+
 class WorkActivityRecord(TenantScopedModel):
     employee = models.ForeignKey(EmployeeProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="execution_activity_records")
     work_item = models.ForeignKey(WorkItem, on_delete=models.SET_NULL, null=True, blank=True, related_name="activity_records")

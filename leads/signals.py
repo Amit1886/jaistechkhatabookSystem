@@ -47,6 +47,35 @@ def _on_lead_created(lead: Lead) -> None:
     Triggers CRM promotion and sales notifications via background tasks.
     """
     try:
+        from django.utils import timezone
+        from leads.services import promote_lead_to_crm
+
+        Lead.objects.filter(pk=lead.pk).update(
+            crm_sync_status="processing",
+            crm_sync_attempts=lead.crm_sync_attempts + 1,
+            crm_sync_last_error="",
+        )
+        crm_customer = promote_lead_to_crm(lead=lead)
+        if crm_customer:
+            Lead.objects.filter(pk=lead.pk).update(
+                crm_sync_status="completed",
+                crm_sync_at=timezone.now(),
+                crm_sync_last_error="",
+            )
+            from crm_workflow.services import create_followup_for_lead
+            create_followup_for_lead(lead=lead, crm_customer=crm_customer)
+        else:
+            Lead.objects.filter(pk=lead.pk).update(
+                crm_sync_status="pending",
+                crm_sync_last_error="No matching CRM user for mobile/email.",
+            )
+    except Exception as exc:
+        Lead.objects.filter(pk=lead.pk).update(
+            crm_sync_status="failed",
+            crm_sync_last_error=str(exc)[:2000],
+        )
+
+    try:
         from crm_workflow.tasks import promote_lead_to_crm_task, notify_lead_assigned_task
 
         # Promote to CRM (creates CustomerProfile + Deal) asynchronously

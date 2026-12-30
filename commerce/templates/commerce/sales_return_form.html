@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Create Sales Return | Billentra{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 760px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Create Sales Return</h1>
+    <a href="{% url 'commerce:sales_return_list' %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
+  </div>
+  <form method="post" class="card card-body shadow-sm">
+    {% csrf_token %}
+    <div class="mb-3">
+      <label class="form-label">Customer / Party *</label>
+      <select name="party" class="form-select" required>
+        <option value="">-- Select Customer --</option>
+        {% for p in parties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Original Invoice (Optional)</label>
+      <select name="invoice" class="form-select">
+        <option value="">-- None --</option>
+        {% for inv in invoices %}<option value="{{ inv.id }}">{{ inv.number }} ({{ inv.amount }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Returned Product *</label>
+      <select name="product" class="form-select" required>
+        <option value="">-- Select Product --</option>
+        {% for prod in products %}<option value="{{ prod.id }}">{{ prod.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><label class="form-label">Return Quantity *</label><input type="number" step="0.01" min="0.01" name="qty" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label">Return Amount *</label><input type="number" step="0.01" min="0.01" name="amount" class="form-control" required></div>
+    </div>
+    <div class="mb-3"><label class="form-label">Reason / Condition Notes</label><input type="text" name="reason" maxlength="255" class="form-control" placeholder="Defective, wrong item, etc."></div>
+    <div class="d-flex justify-content-end gap-2">
+      <a href="{% url 'commerce:sales_return_list' %}" class="btn btn-light">Cancel</a>
+      <button type="submit" class="btn btn-primary">Save Draft Sales Return</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

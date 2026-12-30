@@ -4,7 +4,48 @@
 {% block title %}Central Prepaid Wallet — Billentra Billing{% endblock %}
 
 {% block content %}
-<div class="ds-page">
+<style>
+  .fh-page { --fh-navy:#0b355b; --fh-teal:#0f766e; --fh-ink:#172033; }
+  .fh-page > .ds-toolbar { display:none; }
+  .fh-hero { background:linear-gradient(125deg,var(--fh-navy),#0f766e 58%,#0d9488); border-radius:22px; color:#fff; padding:clamp(1.25rem,3vw,2rem); box-shadow:0 18px 36px rgba(8,55,91,.16); }
+  .fh-eyebrow { font-size:.75rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; opacity:.82; }
+  .fh-hero h1 { font-size:clamp(1.55rem,3vw,2.35rem); font-weight:800; margin:.35rem 0; }
+  .fh-balance { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); border-radius:18px; padding:1.1rem; }
+  .fh-balance strong { display:block; font-size:2rem; line-height:1.15; margin:.25rem 0; }
+  .fh-detail-trigger { cursor:pointer; }
+  .fh-detail-trigger:focus-visible,.fh-action:focus-visible,.fh-service:focus-visible { outline:3px solid #fbbf24; outline-offset:3px; }
+  .fh-balance.fh-detail-trigger:hover { background:rgba(255,255,255,.22); }
+  .fh-section-title { color:var(--fh-ink); font-size:1.1rem; font-weight:800; margin:1.5rem 0 .6rem; }
+  .fh-actions { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.8rem; }
+  .fh-action { background:#fff; border:1px solid #e2e8f0; border-radius:16px; color:var(--fh-ink); min-height:128px; padding:1rem; text-align:left; transition:transform .18s,box-shadow .18s,border-color .18s; width:100%; }
+  .fh-action:hover { border-color:#14b8a6; box-shadow:0 12px 24px rgba(15,118,110,.12); transform:translateY(-2px); }
+  .fh-action i { align-items:center; background:#e6fffb; border-radius:12px; color:var(--fh-teal); display:inline-flex; font-size:1.25rem; height:42px; justify-content:center; margin-bottom:.65rem; width:42px; }
+  .fh-action strong,.fh-action span { display:block; } .fh-action span { color:#64748b; font-size:.78rem; margin-top:.2rem; }
+  .fh-page .ds-card { border-radius:16px; }
+  .fh-service-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.75rem; }
+  .fh-service { background:#fff; border:1px solid #e2e8f0; border-radius:14px; min-height:112px; padding:.85rem; text-align:left; width:100%; }
+  .fh-service:hover { border-color:#0d9488; box-shadow:0 8px 20px rgba(15,118,110,.1); }
+  .fh-service i { color:#0f766e; display:block; font-size:1.35rem; margin-bottom:.5rem; }
+  .fh-service small { color:#64748b; display:block; font-size:.72rem; margin-top:.15rem; }
+  @media (max-width:991px) { .fh-actions { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  @media (max-width:991px) { .fh-service-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  @media (max-width:575px) { .fh-hero { border-radius:16px; } .fh-actions,.fh-service-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; } .fh-action { min-height:118px; padding:.8rem; } }
+</style>
+<div class="ds-page fh-page">
+  <section class="fh-hero mb-4" aria-labelledby="financial-hub-title">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-7">
+        <div class="fh-eyebrow">Billentra Financial Hub</div>
+        <h1 id="financial-hub-title">Financial &amp; Payments Hub</h1>
+        <p class="mb-3 opacity-75">A single, reconciled view of your prepaid wallet, service usage, recharge receipts, and controls.</p>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-light text-primary fw-bold" data-bs-toggle="modal" data-bs-target="#addMoneyModal"><i class="bi bi-plus-circle me-1"></i>Add Money</button>
+          <a class="btn btn-outline-light" href="{% url 'billing:wallet_statement_export' %}"><i class="bi bi-download me-1"></i>Export Statement</a>
+        </div>
+      </div>
+      <div class="col-lg-5"><button type="button" class="fh-balance fh-detail-trigger w-100 text-start text-white" data-detail-title="Wallet balance" data-detail-body="Available balance is derived from your authenticated wallet ledger. Currency: {{ wallet.currency }}. {% if reconciled %}Ledger is reconciled.{% else %}Reconciliation is pending.{% endif %}" data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open wallet balance details"><small class="opacity-75">Available Wallet Balance <i class="bi bi-info-circle"></i></small><strong>&#8377;{{ balance_data.balance_rupees|floatformat:2 }}</strong><span class="small">{{ wallet.currency }} &middot; {% if reconciled %}ledger reconciled{% else %}reconciliation pending{% endif %}</span></button></div>
+    </div>
+  </section>
   <!-- Top Toolbar / Hero Header -->
   <div class="ds-toolbar mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center w-100 gap-3">
@@ -46,7 +87,7 @@
   <!-- KPI Metric Cards Grid -->
   <div class="ds-metric-grid mb-4">
     <!-- Card 1: Available Balance -->
-    <div class="ds-card p-3">
+    <div class="ds-card p-3 fh-detail-trigger" role="button" tabindex="0" data-detail-title="Available balance" data-detail-body="Current available wallet balance: INR {{ balance_data.balance_rupees|floatformat:2 }}. Currency: {{ wallet.currency }}." data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open available balance details">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <span class="text-muted small fw-medium">Available Balance</span>
         <span class="badge {% if wallet.is_low_balance %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
@@ -66,7 +107,7 @@
     </div>
 
     <!-- Card 2: Total Recharged -->
-    <div class="ds-card p-3">
+    <div class="ds-card p-3 fh-detail-trigger" role="button" tabindex="0" data-detail-title="Total recharged" data-detail-body="Total settled prepaid wallet credits: INR {{ balance_data.total_credited_paise|default:0|floatformat:2 }}." data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open total recharged details">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <span class="text-muted small fw-medium">Total Recharged</span>
         <span class="badge bg-primary-subtle text-primary"><i class="bi bi-arrow-down-left"></i></span>
@@ -78,7 +119,7 @@
     </div>
 
     <!-- Card 3: Total Service Usage -->
-    <div class="ds-card p-3">
+    <div class="ds-card p-3 fh-detail-trigger" role="button" tabindex="0" data-detail-title="Service usage" data-detail-body="Total completed service usage debits: INR {{ usage_summary.total_debit_rupees|default:0|floatformat:2 }}. SMS/RCS credits are separately managed." data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open service usage details">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <span class="text-muted small fw-medium">Service Usage</span>
         <span class="badge bg-info-subtle text-info"><i class="bi bi-arrow-up-right"></i></span>
@@ -90,7 +131,7 @@
     </div>
 
     <!-- Card 4: Total Refunds -->
-    <div class="ds-card p-3">
+    <div class="ds-card p-3 fh-detail-trigger" role="button" tabindex="0" data-detail-title="Refund summary" data-detail-body="Total refunds: INR {{ balance_data.total_refunded_paise|default:0|floatformat:2 }}. Pending recharge count: {{ pending_recharges_count }}." data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open refund summary details">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <span class="text-muted small fw-medium">Total Refunds</span>
         <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-arrow-counterclockwise"></i></span>
@@ -107,6 +148,31 @@
       </div>
     </div>
   </div>
+
+  <section aria-labelledby="quick-actions-title" class="mb-4">
+    <h2 id="quick-actions-title" class="fh-section-title">Quick actions</h2>
+    <div class="fh-actions">
+      <button type="button" class="fh-action" data-bs-toggle="modal" data-bs-target="#addMoneyModal"><i class="bi bi-plus-circle"></i><strong>Add Money</strong><span>Recharge your wallet</span></button>
+      <button type="button" class="fh-action" data-bs-toggle="tab" data-bs-target="#txPane"><i class="bi bi-clock-history"></i><strong>Transaction History</strong><span>View immutable ledger entries</span></button>
+      <button type="button" class="fh-action" data-bs-toggle="tab" data-bs-target="#usagePane"><i class="bi bi-bar-chart"></i><strong>Service Usage</strong><span>SMS, WhatsApp and APIs</span></button>
+      <button type="button" class="fh-action" data-bs-toggle="tab" data-bs-target="#rechargePane"><i class="bi bi-receipt"></i><strong>Recharge Receipts</strong><span>Orders and payment status</span></button>
+      <button type="button" class="fh-action" data-bs-toggle="tab" data-bs-target="#settingsPane"><i class="bi bi-shield-check"></i><strong>Security &amp; Limits</strong><span>Alerts and spending caps</span></button>
+    </div>
+  </section>
+
+  <section aria-labelledby="service-catalog-title" class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+      <div><h2 id="service-catalog-title" class="fh-section-title mb-1">Payments, Recharge &amp; Bookings</h2><p class="small text-muted mb-0">Demo Provider is active. Every result is sample-only and never moves money.</p></div>
+      <label class="visually-hidden" for="demo-service-search">Search services</label><input id="demo-service-search" class="form-control form-control-sm" style="max-width:250px" placeholder="Search electricity, flight, mobile...">
+    </div>
+    <div class="alert alert-warning py-2 small"><i class="bi bi-info-circle me-1"></i><strong>Demo Mode:</strong> UPI, telecom, BBPS and travel providers are not configured. These workflows are safe sample experiences only.</div>
+    <div id="demo-service-grid" class="fh-service-grid">
+      {% for service in demo_services %}
+      <button type="button" class="fh-service demo-service-launch" data-service="{{ service.code }}" data-bs-toggle="modal" data-bs-target="#demoServiceModal"><i class="bi {{ service.icon }}"></i><strong>{{ service.label }}</strong><small>{{ service.category }} &middot; Demo</small></button>
+      {% endfor %}
+    </div>
+    <div class="card border-0 shadow-sm mt-3"><div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2"><div><strong>SMS &amp; RCS service credits</strong><div class="small text-muted">Messaging credits and usage are separate from the money wallet and are never shown as cash.</div></div><div class="btn-group"><a class="btn btn-outline-primary btn-sm" href="/settings/sms/"><i class="bi bi-chat-dots me-1"></i>SMS</a><a class="btn btn-outline-primary btn-sm" href="{% url 'rcs_messaging:hub' %}"><i class="bi bi-chat-square-dots me-1"></i>RCS Hub</a></div></div></div>
+  </section>
 
   <!-- Main Workspace Tabs & Navigation -->
   <div class="ds-card mb-4">
@@ -172,7 +238,7 @@
               </select>
             </div>
             <div class="col-md-1 d-flex gap-1">
-              <button type="submit" class="btn btn-outline-primary btn-sm flex-grow-1">Filter</button>
+              <button type="submit" class="btn btn-outline-primary btn-sm flex-grow-1" title="Filter transactions"><i class="bi bi-funnel me-1"></i>Filter</button>
               {% if q or entry_type or service_code or status_filter %}
                 <a href="{% url 'billing:wallet_dashboard' %}" class="btn btn-outline-secondary btn-sm" title="Clear"><i class="bi bi-x"></i></a>
               {% endif %}
@@ -198,7 +264,7 @@
               <tbody>
                 {% for tx in transactions %}
                   <tr>
-                    <td class="font-monospace text-muted small">#{{ tx.id }}</td>
+                    <td class="font-monospace text-muted small"><button type="button" class="btn btn-link btn-sm p-0 fh-detail-trigger" data-detail-title="Wallet transaction #{{ tx.id }}" data-detail-body="{{ tx.description|default:'No description' }} | {{ tx.get_service_code_display }} | {{ tx.get_entry_type_display }} | Status: {{ tx.get_status_display }} | Reference: {{ tx.reference|default:'not supplied' }}" data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open transaction {{ tx.id }} details">#{{ tx.id }}</button></td>
                     <td class="small text-muted">{{ tx.created_at|date:"d M Y, H:i" }}</td>
                     <td>
                       {% if tx.entry_type == 'credit' %}
@@ -227,23 +293,21 @@
                       </span>
                     </td>
                     <td class="text-end fw-bold {% if tx.entry_type == 'credit' or tx.entry_type == 'refund' %}text-success{% else %}text-danger{% endif %}">
-                      {% if tx.entry_type == 'credit' or tx.entry_type == 'refund' %}+{% else %}-{% endif %}₹{{ tx.amount_paise|floatformat:2 }}
+                      {% if tx.entry_type == 'credit' or tx.entry_type == 'refund' %}+{% else %}-{% endif %}₹{{ tx.amount_rupees|floatformat:2 }}
                     </td>
                     <td class="text-end font-monospace small text-dark">
-                      ₹{{ tx.balance_after_paise|floatformat:2 }}
+                      ₹{{ tx.balance_after_rupees|floatformat:2 }}
                     </td>
-                    <td class="font-monospace small text-muted" title="{{ tx.reference }}">
-                      {{ tx.reference|truncatechars:18|default:"-" }}
-                    </td>
+                    <td class="font-monospace small text-muted"><button type="button" class="btn btn-link btn-sm p-0 text-start fh-detail-trigger" data-detail-title="Transaction reference" data-detail-body="Reference: {{ tx.reference|default:'not supplied' }} | Transaction #{{ tx.id }} | {{ tx.description|default:'No description' }}" data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open transaction reference details">{{ tx.reference|truncatechars:18|default:"-" }}</button></td>
                     <td>
                       {% if tx.status == 'completed' %}
-                        <span class="badge bg-success-subtle text-success">Completed</span>
+                        <button type="button" class="badge bg-success-subtle text-success border-0 fh-detail-trigger" data-detail-title="Transaction status" data-detail-body="Transaction #{{ tx.id }} is completed." data-bs-toggle="modal" data-bs-target="#hubDetailModal">Completed</button>
                       {% elif tx.status == 'reversed' %}
-                        <span class="badge bg-warning-subtle text-warning">Reversed</span>
+                        <button type="button" class="badge bg-warning-subtle text-warning border-0 fh-detail-trigger" data-detail-title="Transaction status" data-detail-body="Transaction #{{ tx.id }} was reversed." data-bs-toggle="modal" data-bs-target="#hubDetailModal">Reversed</button>
                       {% elif tx.status == 'failed' %}
-                        <span class="badge bg-danger-subtle text-danger">Failed</span>
+                        <button type="button" class="badge bg-danger-subtle text-danger border-0 fh-detail-trigger" data-detail-title="Transaction status" data-detail-body="Transaction #{{ tx.id }} failed." data-bs-toggle="modal" data-bs-target="#hubDetailModal">Failed</button>
                       {% else %}
-                        <span class="badge bg-secondary">{{ tx.status }}</span>
+                        <button type="button" class="badge bg-secondary border-0 fh-detail-trigger" data-detail-title="Transaction status" data-detail-body="Transaction #{{ tx.id }} status: {{ tx.status }}." data-bs-toggle="modal" data-bs-target="#hubDetailModal">{{ tx.status }}</button>
                       {% endif %}
                     </td>
                     <td class="small text-muted" style="max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ tx.description }}">
@@ -272,7 +336,7 @@
                 <ul class="pagination pagination-sm m-0">
                   {% if page_obj.has_previous %}
                     <li class="page-item">
-                      <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if entry_type %}&entry_type={{ entry_type }}{% endif %}{% if service_code %}&service={{ service_code }}{% endif %}">Previous</a>
+                <a class="page-link" title="Previous transaction page" href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if entry_type %}&entry_type={{ entry_type }}{% endif %}{% if service_code %}&service={{ service_code }}{% endif %}"><i class="bi bi-arrow-left me-1"></i>Previous</a>
                     </li>
                   {% endif %}
                   <li class="page-item disabled">
@@ -280,7 +344,7 @@
                   </li>
                   {% if page_obj.has_next %}
                     <li class="page-item">
-                      <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if entry_type %}&entry_type={{ entry_type }}{% endif %}{% if service_code %}&service={{ service_code }}{% endif %}">Next</a>
+                <a class="page-link" title="Next transaction page" href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if entry_type %}&entry_type={{ entry_type }}{% endif %}{% if service_code %}&service={{ service_code }}{% endif %}">Next<i class="bi bi-arrow-right ms-1"></i></a>
                     </li>
                   {% endif %}
                 </ul>
@@ -326,20 +390,20 @@
               <tbody>
                 {% for r in recharges %}
                   <tr>
-                    <td class="font-monospace fw-semibold text-dark">{{ r.order_number }}</td>
+                    <td class="font-monospace fw-semibold text-dark"><button type="button" class="btn btn-link btn-sm p-0 fh-detail-trigger" data-detail-title="Recharge receipt" data-detail-body="Order {{ r.order_number }} | {{ r.get_payment_method_display }} | Total INR {{ r.total_amount_rupees|floatformat:2 }} | Payment reference: {{ r.gateway_payment_id|default:'not supplied' }}" data-bs-toggle="modal" data-bs-target="#hubDetailModal" aria-label="Open recharge order {{ r.order_number }} details">{{ r.order_number }}</button></td>
                     <td class="small text-muted">{{ r.created_at|date:"d M Y, H:i" }}</td>
                     <td><span class="badge bg-light text-dark border">{{ r.get_payment_method_display }}</span></td>
-                    <td class="font-monospace small">₹{{ r.base_amount_paise|floatformat:2 }}</td>
-                    <td class="font-monospace small text-muted">₹{{ r.tax_amount_paise|floatformat:2 }}</td>
+                    <td class="font-monospace small">₹{{ r.base_amount_rupees|floatformat:2 }}</td>
+                    <td class="font-monospace small text-muted">₹{{ r.tax_amount_rupees|floatformat:2 }}</td>
                     <td class="font-monospace fw-bold text-dark">₹{{ r.total_amount_rupees|floatformat:2 }}</td>
                     <td class="font-monospace small text-muted">{{ r.gateway_payment_id|default:"-" }}</td>
                     <td>
                       {% if r.status == 'success' %}
-                        <span class="badge bg-success-subtle text-success">Settled</span>
+                        <button type="button" class="badge bg-success-subtle text-success border-0 fh-detail-trigger" data-detail-title="Recharge status" data-detail-body="Recharge {{ r.order_number }} is settled." data-bs-toggle="modal" data-bs-target="#hubDetailModal">Settled</button>
                       {% elif r.status == 'pending' %}
-                        <span class="badge bg-warning-subtle text-warning">Pending</span>
+                        <button type="button" class="badge bg-warning-subtle text-warning border-0 fh-detail-trigger" data-detail-title="Recharge status" data-detail-body="Recharge {{ r.order_number }} is pending provider confirmation." data-bs-toggle="modal" data-bs-target="#hubDetailModal">Pending</button>
                       {% else %}
-                        <span class="badge bg-danger-subtle text-danger">{{ r.status|title }}</span>
+                        <button type="button" class="badge bg-danger-subtle text-danger border-0 fh-detail-trigger" data-detail-title="Recharge status" data-detail-body="Recharge {{ r.order_number }} status: {{ r.status|title }}." data-bs-toggle="modal" data-bs-target="#hubDetailModal">{{ r.status|title }}</button>
                       {% endif %}
                     </td>
                   </tr>
@@ -419,6 +483,18 @@
 </div>
 
 <!-- ── ADD MONEY / RECHARGE MODAL ── -->
+<div class="modal fade" id="hubDetailModal" tabindex="-1" aria-labelledby="hubDetailModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header"><h2 id="hubDetailModalTitle" class="modal-title fs-5"><i class="bi bi-info-circle me-2"></i>Details</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close details"></button></div><div id="hubDetailModalBody" class="modal-body text-break"></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="bi bi-arrow-left me-1"></i>Back</button></div></div></div>
+</div>
+
+{{ demo_services|json_script:"demo-service-catalog" }}
+<div class="modal fade" id="demoServiceModal" tabindex="-1" aria-labelledby="demoServiceModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow">
+    <div class="modal-header"><div><span class="badge bg-warning text-dark">DEMO PROVIDER</span><h2 id="demoServiceModalTitle" class="modal-title fs-5 mt-1">Demo service</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <form id="demo-service-form"><div class="modal-body"><p id="demo-service-description" class="small text-muted"></p><div id="demo-service-fields" class="row g-3"></div><div id="demo-service-result" class="mt-3"></div><p class="small text-warning mb-0"><i class="bi bi-shield-lock me-1"></i>No wallet balance, bank account, SMS credit, booking inventory or external provider is used.</p></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="bi bi-x-circle me-1"></i>Close</button><button id="demo-service-submit" class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-1"></i>Complete Demo</button></div></form>
+  </div></div>
+</div>
+
 <div class="modal fade" id="addMoneyModal" tabindex="-1" aria-labelledby="addMoneyModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow">
@@ -438,10 +514,10 @@
               <input type="number" id="rechargeAmount" name="amount" class="form-control form-control-lg fw-bold" value="500" min="10" step="10" required>
             </div>
             <div class="d-flex gap-2">
-              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="200">+₹200</button>
-              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="500">+₹500</button>
-              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="1000">+₹1,000</button>
-              <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="2500">+₹2,500</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="200" title="Set recharge amount to INR 200"><i class="bi bi-plus-circle me-1"></i>₹200</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="500" title="Set recharge amount to INR 500"><i class="bi bi-plus-circle me-1"></i>₹500</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="1000" title="Set recharge amount to INR 1,000"><i class="bi bi-plus-circle me-1"></i>₹1,000</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm quick-amt" data-amt="2500" title="Set recharge amount to INR 2,500"><i class="bi bi-plus-circle me-1"></i>₹2,500</button>
             </div>
           </div>
 
@@ -485,7 +561,7 @@
           <input type="hidden" name="razorpay_signature" id="razorpaySignatureInput" value="">
         </div>
         <div class="modal-footer bg-light border-0">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-circle me-1"></i>Cancel</button>
           <button type="button" id="initiateCheckoutBtn" class="btn btn-primary btn-sm px-4">
             <i class="bi bi-shield-lock me-1"></i>Proceed to Pay
           </button>
@@ -495,6 +571,79 @@
   </div>
 </div>
 
+<script>
+  (function () {
+    const detailTitle = document.getElementById("hubDetailModalTitle");
+    const detailBody = document.getElementById("hubDetailModalBody");
+    document.addEventListener("click", event => {
+      const trigger = event.target.closest(".fh-detail-trigger");
+      if (!trigger || !detailTitle || !detailBody) return;
+      detailTitle.textContent = trigger.dataset.detailTitle || "Details";
+      detailBody.textContent = trigger.dataset.detailBody || "No further detail is available.";
+    });
+    document.addEventListener("keydown", event => {
+      if ((event.key === "Enter" || event.key === " ") && event.target.matches('[role="button"].fh-detail-trigger')) {
+        event.preventDefault();
+        event.target.click();
+      }
+    });
+    const catalogNode = document.getElementById("demo-service-catalog");
+    if (!catalogNode) return;
+    const catalog = JSON.parse(catalogNode.textContent);
+    const byCode = Object.fromEntries(catalog.map(service => [service.code, service]));
+    const form = document.getElementById("demo-service-form");
+    const fields = document.getElementById("demo-service-fields");
+    const title = document.getElementById("demoServiceModalTitle");
+    const description = document.getElementById("demo-service-description");
+    const result = document.getElementById("demo-service-result");
+    const submit = document.getElementById("demo-service-submit");
+    let activeService = null;
+    const csrf = () => (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
+    const requestKey = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "demo-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+
+    document.querySelectorAll(".demo-service-launch").forEach(button => button.addEventListener("click", () => {
+      activeService = byCode[button.dataset.service];
+      if (!activeService) return;
+      title.textContent = activeService.label;
+      description.textContent = activeService.description;
+      result.innerHTML = "";
+      fields.innerHTML = activeService.fields.map(([name, label, value]) => `<div class="col-12"><label class="form-label small fw-semibold" for="demo-${name}">${label}</label><input id="demo-${name}" class="form-control" name="${name}" value="${value}" required></div>`).join("");
+      submit.disabled = false;
+      submit.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Complete Demo';
+    }));
+
+    document.getElementById("demo-service-search").addEventListener("input", event => {
+      const term = event.target.value.trim().toLowerCase();
+      document.querySelectorAll(".demo-service-launch").forEach(button => {
+        const service = byCode[button.dataset.service];
+        button.hidden = !!term && !(service.label + " " + service.category + " " + service.description).toLowerCase().includes(term);
+      });
+    });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!activeService) return;
+      const payload = Object.fromEntries(new FormData(form).entries());
+      payload.service = activeService.code;
+      const key = requestKey();
+      submit.disabled = true;
+      submit.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Processing demo...';
+      try {
+        const response = await fetch("{% url 'billing:wallet_demo_service_execute' %}", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json", "X-CSRFToken":csrf(), "Idempotency-Key":key}, body:JSON.stringify(payload)});
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || "Demo could not be completed.");
+        result.innerHTML = `<div class="alert alert-success mb-0"><strong>Demo successful</strong><br><span class="small"></span><br><button type="button" class="btn btn-link btn-sm p-0 fh-detail-trigger" data-detail-title="Demo receipt" data-detail-body="${data.message} Provider: ${data.provider}. Receipt: ${data.reference}." data-bs-toggle="modal" data-bs-target="#hubDetailModal"><i class="bi bi-receipt me-1"></i>${data.reference}</button></div>`;
+        result.querySelector(".small").textContent = data.message;
+      } catch (error) {
+        result.innerHTML = `<div class="alert alert-danger mb-0">${error.message}</div>`;
+        submit.disabled = false;
+        submit.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Complete Demo';
+      } finally {
+        if (submit.disabled) submit.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Complete Demo';
+      }
+    });
+  })();
+</script>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
   (function () {

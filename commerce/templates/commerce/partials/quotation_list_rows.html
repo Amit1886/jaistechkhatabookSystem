@@ -1,3 +1,4 @@
+{% load i18n %}
 {% for q in quotations %}
 <tr>
   <td class="fw-semibold">
@@ -17,54 +18,77 @@
   <td class="text-end fw-bold">{{ q.total_amount|default:0 }}</td>
   <td>
     {% if q.status|lower == "draft" %}
-      <span class="ds-badge ds-badge-muted">Draft</span>
+      <span class="ds-badge ds-badge-muted">{% trans "Draft" %}</span>
     {% elif q.status|lower == "sent" %}
-      <span class="badge bg-warning text-dark">Sent</span>
+      <span class="badge bg-warning text-dark">{% trans "Sent" %}</span>
     {% elif q.status|lower == "verified" %}
-      <span class="badge bg-info text-dark">Verified</span>
+      <span class="badge bg-info text-dark">{% trans "Verified" %}</span>
     {% elif q.status|lower == "approved" %}
-      <span class="badge bg-success">Approved</span>
+      <span class="badge bg-success">{% trans "Internally Approved" %}</span>
     {% elif q.status|lower == "converted" %}
-      <span class="badge bg-success">Converted</span>
+      <span class="badge bg-success">{% trans "Converted" %}</span>
     {% elif q.status|lower == "rejected" %}
-      <span class="ds-badge ds-badge-danger">Rejected</span>
+      <span class="ds-badge ds-badge-danger">{% trans "Rejected" %}</span>
     {% else %}
       <span class="ds-badge ds-badge-muted">{{ q.status }}</span>
     {% endif %}
     {% if q.valid_till and q.valid_till < today %}
-      <span class="badge bg-danger ms-1">Expired</span>
+      <span class="badge bg-danger ms-1">{% trans "Expired" %}</span>
     {% endif %}
   </td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn btn-sm btn-brand-outline dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical me-1"></i>Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:quotation_detail' q.id %}"><i class="bi bi-eye me-2 text-primary"></i>View Quotation</a></li>
-        {% if q.status|lower != 'converted' and q.status|lower != 'approved' and q.status|lower != 'verified' %}
-          <li><a class="dropdown-item" href="{% url 'commerce:quotation_edit' q.id %}"><i class="bi bi-pencil me-2 text-secondary"></i>Edit Quotation</a></li>
-        {% endif %}
-        <li><hr class="dropdown-divider"></li>
+    <div class="action-icon-group">
+      <a href="{% url 'commerce:quotation_detail' q.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'View Quotation' %}" aria-label="{% trans 'View Quotation' %}">
+        <i class="bi bi-eye"></i>
+      </a>
+      {% if q.status|lower != 'converted' and q.status|lower != 'approved' and q.status|lower != 'verified' %}
+        <a href="{% url 'commerce:quotation_edit' q.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Edit Quotation' %}" aria-label="{% trans 'Edit Quotation' %}">
+          <i class="bi bi-pencil"></i>
+        </a>
+      {% endif %}
+      {% if can_manage_quotation_status %}
         {% if q.status|lower == 'sent' %}
-          <li><a class="dropdown-item text-info" href="{% url 'commerce:quotation_action' q.id 'verify' %}"><i class="bi bi-shield-check me-2"></i>Verify</a></li>
+          <form method="post" action="{% url 'commerce:quotation_action' q.id 'verify' %}" class="d-inline" onsubmit="return confirm('Record internal verification for this quotation?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-info btn-sm action-icon-btn" title="{% trans 'Verify Quotation Internally' %}" aria-label="{% trans 'Verify Quotation Internally' %}">
+              <i class="bi bi-shield-check"></i>
+            </button>
+          </form>
         {% endif %}
-        {% if q.status|lower == 'verified' %}
-          <li><a class="dropdown-item text-success" href="{% url 'commerce:quotation_action' q.id 'approve' %}"><i class="bi bi-check-circle me-2"></i>Approve</a></li>
+        {% if q.status|lower == 'sent' or q.status|lower == 'verified' %}
+          <form method="post" action="{% url 'commerce:quotation_action' q.id 'approve' %}" class="d-inline" onsubmit="return confirm('Approve this quotation internally? This does not mean the customer accepted it.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-success btn-sm action-icon-btn" title="{% trans 'Approve Quotation Internally' %}" aria-label="{% trans 'Approve Quotation Internally' %}">
+              <i class="bi bi-check-circle"></i>
+            </button>
+          </form>
         {% endif %}
         {% if q.status|lower != 'converted' and q.status|lower != 'rejected' %}
-          <li><a class="dropdown-item text-danger" href="{% url 'commerce:quotation_action' q.id 'reject' %}"><i class="bi bi-x-circle me-2"></i>Reject</a></li>
+          <form method="post" action="{% url 'commerce:quotation_action' q.id 'reject' %}" class="d-inline" onsubmit="return confirm('Reject this quotation?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-warning btn-sm action-icon-btn" title="{% trans 'Reject Quotation' %}" aria-label="{% trans 'Reject Quotation' %}">
+              <i class="bi bi-x-circle"></i>
+            </button>
+          </form>
         {% endif %}
-        {% if q.status|lower == 'approved' %}
-          <li><a class="dropdown-item text-primary" href="{% url 'commerce:quotation_action' q.id 'convert' %}"><i class="bi bi-cart-check me-2"></i>Convert to Order</a></li>
-        {% endif %}
-        <li><hr class="dropdown-divider"></li>
-        {% if q.status|lower != 'converted' %}
-          <li><a class="dropdown-item text-danger" href="{% url 'commerce:quotation_action' q.id 'delete' %}"><i class="bi bi-trash me-2"></i>Delete</a></li>
-        {% endif %}
-      </ul>
+      {% endif %}
+      {% if q.converted_order %}
+        <a href="{% url 'commerce:order_detail' q.converted_order.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'Open Linked Order' %}" aria-label="{% trans 'Open Linked Order' %}">
+          <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+      {% elif q.status|lower == 'approved' and not q.is_expired %}
+        <a href="{% url 'commerce:quotation_action' q.id 'convert' %}" class="btn btn-outline-success btn-sm action-icon-btn" title="{% trans 'Convert to Order' %}" aria-label="{% trans 'Convert to Order' %}">
+          <i class="bi bi-cart-check"></i>
+        </a>
+      {% endif %}
+      {% if q.status|lower != 'converted' %}
+        <a href="{% url 'commerce:quotation_action' q.id 'delete' %}" class="btn btn-outline-danger btn-sm action-icon-btn" title="{% trans 'Delete Quotation' %}" aria-label="{% trans 'Delete Quotation' %}">
+          <i class="bi bi-trash"></i>
+        </a>
+      {% endif %}
     </div>
   </td>
 </tr>
 {% empty %}
-<tr><td colspan="7" class="text-center text-muted py-4">No quotations found.</td></tr>
+<tr><td colspan="7" class="text-center text-muted py-4">{% trans "No quotations found." %}</td></tr>
 {% endfor %}
-

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Company Profile — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+{% include "company/includes/company_nav.html" %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> {% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> {% trans "Company" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{% trans "Company Profile" %}</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> {% trans "Back to Overview" %}</a>
+      <a href="{% url 'company:payment_gateways' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-credit-card-2-front"></i> {% trans "Payment Gateways" %}</a>
+      <a href="{% url 'core_settings:dashboard' %}" class="btn btn-sm btn-brand-outline"><i class="bi bi-sliders"></i> {% trans "System Settings" %}</a>
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Organizations" %}</span>
+        <i class="bi bi-buildings-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_companies|default:allowed_companies|length }}</div>
+      <div class="ds-kpi-description">{% trans "Authorized Company Entities" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <a href="{% url 'company:branches' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Active Branches" %}</span>
+          <i class="bi bi-geo-alt-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.branches_count|default:1 }}</div>
+        <div class="ds-kpi-description">{% trans "Operating Locations & Hubs" %}</div>
+      </a>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <a href="{% url 'company:users' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Active Members" %}</span>
+          <i class="bi bi-people-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.users_count|default:1 }}</div>
+        <div class="ds-kpi-description">{% trans "Authorized Team Members" %}</div>
+      </a>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "GST Registration" %}</span>
+        <i class="bi bi-shield-check ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{% if company.gst_number %}{{ company.gst_number }}{% else %}{% trans "Not Registered" %}{% endif %}</div>
+      <div class="ds-kpi-description">{% trans "Official Tax Identification" %}</div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Main Edit Form -->
+    <div class="col-lg-8">
+      <div class="ds-card p-4 border rounded bg-white">
+        <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
+          <div>
+            <h4 class="fw-bold mb-1"><i class="bi bi-building-gear text-primary"></i> {% trans "Company Legal & Registration Profile" %}</h4>
+            <span class="text-muted small">{% trans "Update your official organization identity, legal name, GST number, and primary contacts." %}</span>
+          </div>
+          {% if company %}
+          <span class="badge bg-success-subtle text-success px-3 py-2">{% trans "Active Entity" %}</span>
+          {% endif %}
+        </div>
+
+        <form method="POST" action="{% url 'company:profile' %}{% if company %}?company_id={{ company.id }}{% endif %}">
+          {% csrf_token %}
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label for="companyNameInput" class="form-label fw-semibold">{% trans "Company Display Name" %} <span class="text-danger">*</span></label>
+              <input type="text" id="companyNameInput" name="name" class="form-control" value="{{ company.name }}" required {% if not is_authorized %}readonly{% endif %}>
+              <div class="form-text">{% trans "Used across invoices, print vouchers, and dashboard header." %}</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="companyLegalNameInput" class="form-label fw-semibold">{% trans "Legal / Registered Entity Name" %}</label>
+              <input type="text" id="companyLegalNameInput" name="legal_name" class="form-control" value="{{ company.legal_name }}" placeholder="{% trans 'e.g. Acme Enterprises Private Limited' %}" {% if not is_authorized %}readonly{% endif %}>
+              <div class="form-text">{% trans "Official registered business name for tax filings and audit." %}</div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label for="companyGstInput" class="form-label fw-semibold">{% trans "GSTIN / Tax Identification" %}</label>
+              <input type="text" id="companyGstInput" name="gst_number" class="form-control text-uppercase" value="{{ company.gst_number }}" placeholder="22AAAAA0000A1Z5" maxlength="15" {% if not is_authorized %}readonly{% endif %}>
+              <div class="form-text">{% trans "15-digit valid Goods and Services Tax Identification Number." %}</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="companyPhoneInput" class="form-label fw-semibold">{% trans "Primary Contact Phone / Mobile" %}</label>
+              <input type="text" id="companyPhoneInput" name="phone" class="form-control" value="{{ crm_company.mobile|default:'' }}" placeholder="+91-9876543210" {% if not is_authorized %}readonly{% endif %}>
+              <div class="form-text">{% trans "Synchronized with CRM business contact profile." %}</div>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label for="companyEmailInput" class="form-label fw-semibold">{% trans "Primary Business Email" %}</label>
+            <input type="email" id="companyEmailInput" name="email" class="form-control" value="{{ crm_company.email|default:'' }}" placeholder="billing@yourcompany.com" {% if not is_authorized %}readonly{% endif %}>
+            <div class="form-text">{% trans "Official communication address for statements and receipts." %}</div>
+          </div>
+
+          {% if is_authorized %}
+          <div class="d-flex justify-content-end gap-2 border-top pt-3">
+            <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
+            <button type="submit" class="btn btn-brand"><i class="bi bi-check2-circle"></i> {% trans "Save Profile Changes" %}</button>
+          </div>
+          {% else %}
+          <div class="alert alert-secondary mb-0">
+            <i class="bi bi-info-circle"></i> {% trans "Read-only view: You need owner or administrative rights to modify company profile details." %}
+          </div>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
+    <!-- Context & Architecture Panel -->
+    <div class="col-lg-4">
+      <div class="ds-card p-4 border rounded bg-white mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-diagram-3 text-primary"></i> {% trans "Tenant Hierarchy" %}</h5>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "Tenant Organization:" %}</span>
+            <span class="fw-semibold">{{ tenant.name|default:"Primary Tenant" }}</span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "Entity Identifier:" %}</span>
+            <span class="badge bg-light text-dark border">{{ company.id|stringformat:"s"|slice:":8" }}...</span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "Creation Timestamp:" %}</span>
+            <span>{{ company.created_at|date:"M d, Y"|default:"Recently" }}</span>
+          </li>
+          <li class="list-group-item px-0 d-flex justify-content-between">
+            <span class="text-muted">{% trans "CRM Settings ID:" %}</span>
+            <span class="fw-semibold">#{{ crm_company.id|default:"1" }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="ds-card p-4 border rounded bg-white">
+        <h5 class="fw-bold mb-3"><i class="bi bi-shield-check text-primary"></i> {% trans "Compliance & Invoicing" %}</h5>
+        <p class="text-muted small mb-3">
+          {% trans "Updating your company profile automatically synchronizes legal names across outgoing invoices, sales orders, purchase documents, and the GST e-way registry." %}
+        </p>
+        <a href="{% url 'company:reports' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-primary w-100">
+          <i class="bi bi-file-earmark-text"></i> {% trans "Review Company Reports" %}
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -17,6 +17,7 @@ urlpatterns = [
     path("designs/<int:pk>/export/", views.DesignProjectExportView.as_view(), name="design_export"),
     path("designs/<int:pk>/export/png/", views.DesignProjectPngExportView.as_view(), name="design_export_png"),
     path("designs/<int:pk>/export/<str:export_format>/", views.DesignProjectPngExportView.as_view(), name="design_export_image"),
+    path("designs/<int:pk>/versions/", views.design_versions_list_view, name="design_versions_list"),
     path("designs/<int:pk>/versions/<int:version_id>/restore/", views.DesignProjectRestoreVersionView.as_view(), name="design_restore_version"),
     path("templates/", views.DesignTemplateListView.as_view(), name="template_list"),
     path("templates/create/", views.DesignTemplateCreateView.as_view(), name="template_create"),
@@ -35,9 +36,18 @@ urlpatterns = [
     path("editor/advanced/", views.LegacyStudioEditorRedirectView.as_view(), name="legacy_advanced_editor"),
     path("editor/<int:pk>/", views.LegacyStudioProjectEditorRedirectView.as_view(), name="legacy_project_editor"),
     path("designs/<int:pk>/editor/", views.DesignEditorView.as_view(), name="design_editor"),
+    path("designs/<int:pk>/assign-channel/", views.assign_channel_screen_view, name="assign_channel_screen"),
     path("designs/<int:pk>/advanced-editor/", views.DesignAdvancedEditorView.as_view(), name="design_advanced_editor"),
     path("themes/", views.ThemesView.as_view(), name="themes"),
     path("designs/<int:pk>/social/publish/", views.SocialPublishView.as_view(), name="social_publish"),
     path("designs/<int:pk>/ai/suggestions/", views.StudioAISuggestionsView.as_view(), name="ai_suggestions"),
     path("spa/", views.StudioSPAView.as_view(), name="spa"),
+    # Phase 19 — Marketing Intelligence Dashboard
+    path("intelligence/", views.MarketingIntelligenceView.as_view(), name="intelligence_dashboard"),
+    # Phase 16 — Bulk Creative Factory
+    path("bulk-factory/", views.BulkCreativeFactoryView.as_view(), name="bulk_factory"),
+    path("bulk-factory/generate/", views.BulkCreativeGenerateView.as_view(), name="bulk_generate"),
+    # Phase J18-C3 — Unified Document & Channel Assignment
+    path("unified-assignment/status/", views.unified_assignment_status_view, name="unified_assignment_status"),
+    path("unified-assignment/mutate/", views.unified_assignment_mutate_view, name="unified_assignment_mutate"),
 ]

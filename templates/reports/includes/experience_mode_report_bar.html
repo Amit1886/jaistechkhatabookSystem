@@ -1,0 +1,22 @@
+{% if experience_mode == "BEGINNER" %}
+<div class="alert alert-success py-2 px-3 small m-3 mb-0" id="reportBeginnerGuide" role="region" aria-label="Guided Report">
+  <strong>🧭 {{ report_name|default:"Report" }} (Beginner):</strong> {{ beginner_text }}
+</div>
+{% elif experience_mode == "ADVANCED" %}
+<div class="alert alert-primary py-2 px-3 small m-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" id="reportAdvancedBar" role="region" aria-label="Advanced Report">
+  <span><strong>⚡ {{ report_name|default:"Report" }} (Advanced):</strong> {{ advanced_text|default:"Date/account filters and Print/PDF/Excel exports active." }}</span>
+  <span class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'reports:party_ledger' %}" class="btn btn-xs btn-sm btn-outline-primary">📒 Party Ledger</a>
+    <a href="{% url 'reports:day_book' %}" class="btn btn-xs btn-sm btn-outline-primary">📅 Day Book</a>
+  </span>
+</div>
+{% elif experience_mode == "SUPER_ADVANCED" %}
+<div class="alert alert-dark py-2 px-3 small m-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" id="reportSuperBar" role="region" aria-label="Super Advanced Report">
+  <span><strong>🛡️ {{ report_name|default:"Report" }} (Super Advanced):</strong> {{ super_text|default:"Full ledger drill-down, reconciliation & audit trail active." }}</span>
+  <span class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'reports:erp_trial_balance' %}" class="btn btn-xs btn-sm btn-outline-light">⚖️ Trial Balance</a>
+    <a href="{% url 'reports:audit_trail' %}" class="btn btn-xs btn-sm btn-outline-light">📜 Audit Trail</a>
+    <a href="/company/reports/" class="btn btn-xs btn-sm btn-outline-light">📊 Company Reports</a>
+  </span>
+</div>
+{% endif %}

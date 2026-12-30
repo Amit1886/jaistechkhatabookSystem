@@ -18,3 +18,4 @@ print("\nAll clips ordered by ID:")
 all_clips = VideoClip.objects.filter(project=vp16).order_by("id")
 for c in all_clips:
     print(f"  id={c.id} type={getattr(c,'clip_type','?')} dur={c.duration} text={str(getattr(c,'text',''))[:50]}")
+

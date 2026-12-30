@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}Map Bank Account to GL — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>Connected Finance</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:bank_accounts_list' %}" class="text-decoration-none"><i class="bi bi-wallet2 me-1"></i>Bank Accounts</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-diagram-3 me-1"></i>GL Mapping</li>
+      </ol>
+    </nav>
+  </div>
+
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+      <div>
+        <h4 class="mb-0"><i class="bi bi-diagram-3 text-primary me-2"></i>Bank-to-GL Mapping Console</h4>
+        <small class="text-muted">Establish isolated General Ledger subaccount mapping for connected bank account</small>
+      </div>
+      <a href="{% url 'bank_import:bank_accounts_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Accounts
+      </a>
+    </div>
+
+    <div class="card-body p-4">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card bg-light border p-3 mb-3">
+            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-info-circle text-primary me-2"></i>Account Information</h6>
+            <div class="row g-2 small">
+              <div class="col-sm-4 text-muted">Bank Name:</div>
+              <div class="col-sm-8 fw-semibold">{{ account.connection.bank.name }}</div>
+              <div class="col-sm-4 text-muted">Masked Number:</div>
+              <div class="col-sm-8 fw-bold">{{ account.account_number_masked }}</div>
+              <div class="col-sm-4 text-muted">Account Type:</div>
+              <div class="col-sm-8">{{ account.get_account_type_display }}</div>
+              <div class="col-sm-4 text-muted">Statement Balance:</div>
+              <div class="col-sm-8 fw-bold text-success">₹{{ account.current_balance|floatformat:2 }}</div>
+              <div class="col-sm-4 text-muted">Current GL Mapping:</div>
+              <div class="col-sm-8">
+                {% if account.ledger_account %}
+                  <span class="badge bg-success-subtle text-success border border-success">{{ account.ledger_account.code }} - {{ account.ledger_account.name }}</span>
+                {% else %}
+                  <span class="badge bg-warning-subtle text-warning border border-warning">Shared Fallback (GL #BANK)</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Select Target General Ledger Account <span class="text-danger">*</span></label>
+              <select name="target_gl_account_id" id="target_gl_account_id" class="form-select form-select-sm" required>
+                <option value="{{ suggested_gl.id }}" selected>
+                  [Suggested Dedicated] {{ suggested_gl.code }} — {{ suggested_gl.name }}
+                </option>
+                {% for gl in available_gl_accounts %}
+                  {% if gl.id != suggested_gl.id %}
+                    <option value="{{ gl.id }}" {% if account.ledger_account_id == gl.id %}selected{% endif %}>
+                      {{ gl.code }} — {{ gl.name }} ({{ gl.get_account_type_display }})
+                    </option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+              <small class="text-muted">Dedicated subaccount ensures isolated cash book balance and audit trail.</small>
+            </div>
+
+            <div class="card border border-warning-subtle bg-warning-subtle p-3 mb-3">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="reattribute_historical" id="reattribute_historical" value="1">
+                <label class="form-check-label small fw-bold text-dark" for="reattribute_historical">
+                  Reattribute safely matched historical ledger entries to this GL account
+                </label>
+              </div>
+              <small class="text-muted mt-1 d-block">
+                If unchecked, historical ledger entries remain unchanged on their existing accounts, and the new mapping applies only forward.
+              </small>
+            </div>
+
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-check-circle me-1"></i>Save & Apply Mapping
+              </button>
+              <a href="{% url 'bank_import:bank_account_attribution_preview' account.id %}" id="btn_preview" class="btn btn-outline-info btn-sm">
+                <i class="bi bi-eye me-1"></i>Preview Historical Attribution
+              </a>
+            </div>
+          </form>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card border h-100">
+            <div class="card-header bg-white py-2">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-shield-check text-success me-2"></i>Statutory Compliance & Rules</h6>
+            </div>
+            <div class="card-body small">
+              <ul class="mb-0 ps-3 text-muted">
+                <li class="mb-2"><strong>Tenant Isolation:</strong> Bank accounts and General Ledger accounts belong strictly to the authenticated tenant. Cross-tenant mappings are rejected.</li>
+                <li class="mb-2"><strong>Duplicate Mapping Prevention:</strong> A dedicated bank GL subaccount cannot be simultaneously mapped to multiple active bank accounts.</li>
+                <li class="mb-2"><strong>No Silent Historical Mutations:</strong> Changing a bank account mapping never silently updates historical vouchers without explicit user confirmation.</li>
+                <li class="mb-2"><strong>Opening Balance Evidence:</strong> Establishing a mapping does not book an opening balance. Official bank certificates must be uploaded separately.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

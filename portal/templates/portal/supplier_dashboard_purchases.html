@@ -2,59 +2,74 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-screen">
-  <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3 class="mb-0">Purchases Dashboard</h3>
-        <div class="unified-subtitle">Purchase history, top products and demand trends</div>
+        <div class="ds-toolbar-subtitle text-muted small">Purchase order history, top procured items, and demand trends</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'portal:supplier_billing_dashboard' %}" class="btn unified-btn-outline">Billing</a>
+        <a href="{% url 'portal:supplier_billing_dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-wallet2 me-1"></i>Billing
+        </a>
         {% if can_purchase_history %}
-          <a href="{% url 'portal:order_list' %}" class="btn unified-btn-primary">Purchase History</a>
+          <a href="{% url 'portal:order_list' %}" class="btn btn-brand">
+            <i class="bi bi-clock-history me-1"></i>Purchase History
+          </a>
         {% endif %}
       </div>
     </div>
 
-    <div class="unified-body">
+    <div class="ds-card-body p-3">
       <div class="row g-3">
         <div class="col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-              <div class="small text-muted">Total Purchase Orders</div>
-              <div class="display-6 fw-bold">{% if can_purchase_history %}{{ total_purchase_orders|default:"0" }}{% else %}-{% endif %}</div>
-              <div class="small text-muted">Supplier: {{ party.name }}</div>
+          <div class="ds-card p-3 border h-100">
+            <div class="small text-muted fw-semibold text-uppercase mb-1">Total Purchase Orders</div>
+            <div class="display-6 fw-bold text-primary mb-2">
+              {% if can_purchase_history %}{{ total_purchase_orders|default:"0" }}{% else %}-{% endif %}
+            </div>
+            <div class="small text-muted mt-auto pt-2 border-top">
+              <i class="bi bi-building me-1"></i>Supplier: <span class="fw-semibold text-dark">{{ party.name }}</span>
             </div>
           </div>
         </div>
         <div class="col-lg-8">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-              <div class="small text-muted">Recent Purchase Orders</div>
-              <div class="unified-table-wrap mt-2">
-                <table class="table unified-table">
-                  <thead>
-                    <tr><th>#</th><th>Status</th><th class="text-end">Amount</th><th>Date</th></tr>
-                  </thead>
-                  <tbody>
-                    {% if can_purchase_history %}
-                      {% for o in recent_purchase_orders %}
-                        <tr>
-                          <td><a href="{% url 'portal:order_detail' o.id %}">PO #{{ o.id }}</a></td>
-                          <td><span class="badge bg-light text-dark">{{ o.status }}</span></td>
-                          <td class="text-end fw-bold">{{ o.total_amount|default:o.list_total|default:o.total_amount }}</td>
-                          <td>{{ o.created_at|date:"d M Y" }}</td>
-                        </tr>
-                      {% empty %}
-                        <tr><td colspan="4" class="text-center text-muted">No purchase orders yet.</td></tr>
-                      {% endfor %}
-                    {% else %}
-                      <tr><td colspan="4" class="text-center text-muted">Purchase history is disabled for this portal account.</td></tr>
-                    {% endif %}
-                  </tbody>
-                </table>
-              </div>
+          <div class="ds-card p-3 border h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h5 class="fw-bold mb-0 text-primary d-flex align-items-center">
+                <i class="bi bi-card-checklist me-2"></i>Recent Purchase Orders
+              </h5>
+              {% if can_purchase_history %}
+                <a href="{% url 'portal:order_list' %}" class="small text-decoration-none">View All</a>
+              {% endif %}
+            </div>
+            <div class="ds-table-wrap table-responsive">
+              <table class="table ds-table align-middle">
+                <thead>
+                  <tr><th>Order ID</th><th>Status</th><th class="text-end">Amount</th><th>Date</th></tr>
+                </thead>
+                <tbody>
+                  {% if can_purchase_history %}
+                    {% for o in recent_purchase_orders %}
+                      <tr>
+                        <td>
+                          <a href="{% url 'portal:order_detail' o.id %}" class="fw-bold text-decoration-none text-primary">
+                            PO #{{ o.id }}
+                          </a>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">{{ o.status|title }}</span></td>
+                        <td class="text-end fw-bold">{{ o.total_amount|default:o.list_total|default:o.total_amount }}</td>
+                        <td>{{ o.created_at|date:"d M Y" }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="4" class="text-center text-muted py-3">No purchase orders yet.</td></tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="4" class="text-center text-muted py-3">Purchase history is disabled for this portal account.</td></tr>
+                  {% endif %}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -62,60 +77,60 @@
 
       <div class="row g-3 mt-1">
         <div class="col-lg-6">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-              <div class="small text-muted">Top Purchased Products</div>
-              <div class="unified-table-wrap mt-2">
-                <table class="table unified-table">
-                  <thead>
-                    <tr><th>Product</th><th class="text-end">Qty</th><th>Last Purchase</th></tr>
-                  </thead>
-                  <tbody>
-                    {% if can_purchase_history %}
-                      {% for p in purchased_products %}
-                        <tr>
-                          <td>{{ p.product__name|default:"-" }}</td>
-                          <td class="text-end fw-bold">{{ p.total_qty|default:"0" }}</td>
-                          <td>{{ p.last_purchase|date:"d M Y" }}</td>
-                        </tr>
-                      {% empty %}
-                        <tr><td colspan="3" class="text-center text-muted">No data yet.</td></tr>
-                      {% endfor %}
-                    {% else %}
-                      <tr><td colspan="3" class="text-center text-muted">Disabled.</td></tr>
-                    {% endif %}
-                  </tbody>
-                </table>
-              </div>
+          <div class="ds-card p-3 border h-100">
+            <h5 class="fw-bold mb-2 text-primary d-flex align-items-center">
+              <i class="bi bi-box-seam me-2"></i>Top Purchased Products
+            </h5>
+            <div class="ds-table-wrap table-responsive">
+              <table class="table ds-table align-middle">
+                <thead>
+                  <tr><th>Product</th><th class="text-end">Qty</th><th>Last Purchase</th></tr>
+                </thead>
+                <tbody>
+                  {% if can_purchase_history %}
+                    {% for p in purchased_products %}
+                      <tr>
+                        <td class="fw-semibold">{{ p.product__name|default:"-" }}</td>
+                        <td class="text-end fw-bold text-primary">{{ p.total_qty|default:"0" }}</td>
+                        <td>{{ p.last_purchase|date:"d M Y" }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="3" class="text-center text-muted py-3">No purchased products yet.</td></tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="3" class="text-center text-muted py-3">Purchase history is disabled for this portal account.</td></tr>
+                  {% endif %}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
         <div class="col-lg-6">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-              <div class="small text-muted">Demand Trends (last 30 days)</div>
-              <div class="unified-table-wrap mt-2">
-                <table class="table unified-table">
-                  <thead>
-                    <tr><th>Product</th><th class="text-end">Qty Sold</th></tr>
-                  </thead>
-                  <tbody>
-                    {% if can_demand_trends %}
-                      {% for d in demand_trends %}
-                        <tr>
-                          <td>{{ d.product__name|default:"-" }}</td>
-                          <td class="text-end fw-bold">{{ d.qty_sold|default:"0" }}</td>
-                        </tr>
-                      {% empty %}
-                        <tr><td colspan="2" class="text-center text-muted">No demand data yet.</td></tr>
-                      {% endfor %}
-                    {% else %}
-                      <tr><td colspan="2" class="text-center text-muted">Demand trends are disabled for this portal account.</td></tr>
-                    {% endif %}
-                  </tbody>
-                </table>
-              </div>
+          <div class="ds-card p-3 border h-100">
+            <h5 class="fw-bold mb-2 text-primary d-flex align-items-center">
+              <i class="bi bi-graph-up-arrow me-2"></i>Demand Trends (Last 30 Days)
+            </h5>
+            <div class="ds-table-wrap table-responsive">
+              <table class="table ds-table align-middle">
+                <thead>
+                  <tr><th>Product</th><th class="text-end">Qty Sold</th></tr>
+                </thead>
+                <tbody>
+                  {% if can_demand_trends %}
+                    {% for d in demand_trends %}
+                      <tr>
+                        <td class="fw-semibold">{{ d.product__name|default:"-" }}</td>
+                        <td class="text-end fw-bold text-success">{{ d.qty_sold|default:"0" }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="2" class="text-center text-muted py-3">No demand trend data recorded.</td></tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="2" class="text-center text-muted py-3">Demand trends are disabled for this portal account.</td></tr>
+                  {% endif %}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -124,4 +139,3 @@
   </div>
 </div>
 {% endblock %}
-

@@ -1,21 +1,21 @@
-﻿{% load static enterprise_navigation %}
+{% load static enterprise_navigation i18n %}
 {% enterprise_navigation as navigation %}
 <aside id="sidebar" class="sidebar sidebar-style-2 enterprise-sidebar" aria-label="Primary navigation">
   <div class="logo-header enterprise-brand">
     <a href="{% url 'accounts:role_dashboard' %}" class="enterprise-brand-link"><img src="{% static 'img/billentra-logo.png' %}" alt="Billentra"><span class="logo-text">Billentra</span></a>
     <button class="btn-toggle" id="togglePin" type="button" aria-label="Toggle sidebar" aria-expanded="true"><i class="bi bi-layout-sidebar-inset"></i></button>
   </div>
-  <label class="enterprise-search" for="sidebarMenuSearch"><i class="bi bi-search"></i><input id="sidebarMenuSearch" type="search" placeholder="Search menu, tools & settings..." autocomplete="off"><kbd>/</kbd></label>
+  <label class="enterprise-search" for="sidebarMenuSearch"><i class="bi bi-search"></i><input id="sidebarMenuSearch" type="search" placeholder="{% trans 'Search menu, tools & settings...' %}" autocomplete="off"><kbd>/</kbd></label>
   <nav class="enterprise-menu-scroll" aria-label="ERP navigation"><ul class="menu enterprise-menu">
-    <li class="menu-section">Main</li>
-    <li class="nav-leaf {% if request.resolver_match.url_name == 'role_dashboard' %}active{% endif %}" data-search="dashboard"><a href="{% url 'accounts:role_dashboard' %}"><span class="icon"><i class="bi bi-speedometer2"></i></span><span class="label">Dashboard</span></a></li>
+    <li class="menu-section">{% trans "Main" %}</li>
+    <li class="nav-leaf {% if request.resolver_match.url_name == 'role_dashboard' %}active{% endif %}" data-search="dashboard"><a href="{% url 'accounts:role_dashboard' %}"><span class="icon"><i class="bi bi-speedometer2"></i></span><span class="label">{% trans "Dashboard" %}</span></a></li>
     {% for category in navigation %}
     <li class="has-submenu nav-category {% if category.active %}open active{% endif %}" data-search="{{ category.label|lower }}">
       <button class="submenu-toggle" type="button" aria-expanded="{% if category.active %}true{% else %}false{% endif %}"><span class="icon"><i class="bi {{ category.icon }}"></i></span><span class="label">{{ category.label }}</span><i class="bi bi-chevron-right arrow"></i></button>
       <ul class="submenu">{% for item in category.items %}<li data-search="{{ category.label|lower }} {{ item.label|lower }}"><a href="{{ item.url }}" class="{% if item.active %}active{% endif %}"><span class="submenu-icon"><i class="bi {{ item.icon }}"></i></span>{{ item.label }}</a></li>{% endfor %}</ul>
     </li>
     {% endfor %}
-    <li id="sidebarNoResults" class="sidebar-no-results" hidden>No matching tools found</li>
+    <li id="sidebarNoResults" class="sidebar-no-results" hidden>{% trans "No matching tools found" %}</li>
   </ul></nav>
-  <div class="enterprise-user"><span class="enterprise-avatar">{{ request.user.get_username|slice:':1'|upper }}</span><span class="enterprise-user-copy"><strong>{% firstof request.user.get_full_name request.user.username %}</strong><small>{{ demo_user_display.role|default:"User" }}</small></span><a href="{% url 'accounts:logout' %}" title="Logout"><i class="bi bi-box-arrow-right"></i></a></div>
+  <div class="enterprise-user"><span class="enterprise-avatar">{{ request.user.get_username|slice:':1'|upper }}</span><span class="enterprise-user-copy"><strong>{% firstof request.user.get_full_name request.user.username %}</strong><small>{{ demo_user_display.role|default:"User" }}</small></span><a href="{% url 'accounts:logout' %}" title="{% trans 'Logout' %}"><i class="bi bi-box-arrow-right"></i></a></div>
 </aside>

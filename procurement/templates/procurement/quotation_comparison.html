@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Comparative Statement — {{ rfq.rfq_number }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+<style>
+  .table-comparison th, .table-comparison td {
+    vertical-align: middle;
+  }
+  .quote-winner-card {
+    border: 2px solid #22c55e !important;
+    background-color: #f0fdf4;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-bar-chart text-primary me-2"></i>Comparative Statement Matrix</h3>
+        <span class="badge bg-light text-primary border font-monospace">{{ rfq.rfq_number }}</span>
+      </div>
+      <div class="text-muted small">{{ rfq.title }} · Evaluated Commercial Landed Cost Analysis</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'procurement:rfq_detail' rfq_id=rfq.id %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to RFQ
+      </a>
+      <a href="{% url 'procurement:quotation_entry' rfq_id=rfq.id %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-plus me-1"></i>Add Another Quote
+      </a>
+    </div>
+  </div>
+
+  <!-- COMPARISON MATRIX SUMMARY -->
+  {% if comparison.comparison_matrix %}
+  <div class="row g-3 mb-4">
+    {% for q in comparison.comparison_matrix %}
+    <div class="col-md-4">
+      <div class="card h-100 shadow-sm border {% if q.is_lowest_cost %}quote-winner-card{% endif %}">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <h5 class="fw-bold mb-0">
+                <a href="/suppliers/{{ q.supplier_id }}/" class="text-dark text-decoration-none">
+                  {{ q.supplier_name }}
+                </a>
+              </h5>
+              <span class="badge bg-light text-secondary border font-monospace">{{ q.supplier_code }}</span>
+            </div>
+            {% if q.is_lowest_cost %}
+              <span class="badge bg-success"><i class="bi bi-trophy-fill me-1"></i>Lowest Bid</span>
+            {% endif %}
+          </div>
+
+          <div class="my-3">
+            <div class="small text-muted">Total Landed Amount</div>
+            <div class="h3 fw-bold text-{% if q.is_lowest_cost %}success{% else %}primary{% endif %} mb-0 font-monospace">
+              ₹{{ q.total_amount|floatformat:2 }}
+            </div>
+            <div class="small text-muted">Subtotal: ₹{{ q.subtotal_amount|floatformat:2 }} + Tax: ₹{{ q.tax_amount|floatformat:2 }}</div>
+          </div>
+
+          <table class="table table-sm table-borderless small mb-3">
+            <tr><td class="text-muted">Lead Time:</td><td><strong>{{ q.delivery_lead_days }} days</strong></td></tr>
+            <tr><td class="text-muted">Quote Ref:</td><td><code>{{ q.quotation_ref }}</code></td></tr>
+            <tr><td class="text-muted">Status:</td><td><span class="badge bg-info text-dark">{{ q.status|title }}</span></td></tr>
+          </table>
+
+          <div class="border-top pt-3">
+            {% if q.status == 'selected' %}
+              <form action="{% url 'procurement:convert_to_po' quotation_id=q.quotation_id %}" method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success btn-sm w-100">
+                  <i class="bi bi-receipt me-1"></i>Issue Purchase Order (PO)
+                </button>
+              </form>
+            {% else %}
+              <button type="button" class="btn btn-outline-primary btn-sm w-100" data-bs-toggle="modal" data-bs-target="#approvalModal_{{ q.quotation_id }}">
+                <i class="bi bi-shield-check me-1"></i>Select & Submit for Approval
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Approval Submission Modal -->
+    <div class="modal fade" id="approvalModal_{{ q.quotation_id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <form action="{% url 'procurement:submit_quote_approval' rfq_id=rfq.id %}" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="quotation_id" value="{{ q.quotation_id }}">
+            <div class="modal-header">
+              <h5 class="modal-title fw-bold">Submit for Approval: {{ q.supplier_name }}</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <p class="small text-muted">
+                You are submitting quotation <strong>{{ q.quotation_ref }}</strong> (₹{{ q.total_amount|floatformat:2 }}) for commercial approval.
+              </p>
+              {% if not q.is_lowest_cost %}
+              <div class="alert alert-warning small">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                <strong>Note:</strong> This is not the lowest bid. A clear written justification is strictly required by procurement governance policy.
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Justification for Non-Lowest Selection *</label>
+                <textarea name="justification" rows="3" class="form-control form-control-sm" required placeholder="e.g. Higher quality grade, critical faster delivery (3 days vs 14 days), reliable supplier SLA..."></textarea>
+              </div>
+              {% else %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Remarks (Optional)</label>
+                <textarea name="justification" rows="2" class="form-control form-control-sm" placeholder="Lowest evaluated commercial bid meeting all technical specs."></textarea>
+              </div>
+              {% endif %}
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-sm btn-primary">Submit to Approval Queue</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- SIDE-BY-SIDE ITEM-LEVEL DETAIL MATRIX -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h6 class="fw-bold mb-0 text-dark">Detailed Product-Wise Bids Comparison</h6>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-bordered table-comparison align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 25%;">Requested Item</th>
+              {% for q in comparison.comparison_matrix %}
+              <th class="text-center {% if q.is_lowest_cost %}table-success{% endif %}">
+                <strong>{{ q.supplier_name }}</strong><br>
+                <span class="badge bg-light text-dark border">{{ q.quotation_ref }}</span>
+              </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for item_idx in rfq.items.all %}
+            <tr>
+              <td>
+                <div class="fw-bold">{{ item_idx.product.name }}</div>
+                <div class="small text-muted">Req: {{ item_idx.target_quantity|floatformat:2 }} {{ item_idx.unit }}</div>
+              </td>
+              {% for q in comparison.comparison_matrix %}
+                {% for it in q.items %}
+                  {% if it.rfq_item_id == item_idx.id %}
+                  <td class="text-center font-monospace">
+                    {% if it.quoted %}
+                      <div class="fw-bold text-dark">₹{{ it.unit_price|floatformat:2 }} / unit</div>
+                      <div class="small text-muted">Total: ₹{{ it.line_total|floatformat:2 }} (incl. {{ it.tax_percent }}% tax)</div>
+                      <div class="small text-secondary">MOQ: {{ it.moq }} · Lead: {{ it.lead_days }}d</div>
+                    {% else %}
+                      <span class="badge bg-secondary">Not Quoted</span>
+                    {% endif %}
+                  </td>
+                  {% endif %}
+                {% endfor %}
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECENT APPROVAL DECISIONS -->
+  {% if approvals %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-bottom">
+      <h6 class="fw-bold mb-0 text-dark">Approval Governance History</h6>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Approval ID</th>
+              <th>Selected Supplier</th>
+              <th>Submitted By</th>
+              <th>Approver</th>
+              <th>Decision</th>
+              <th>Timestamp</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for app in approvals %}
+            <tr>
+              <td><code>#{{ app.id }}</code></td>
+              <td>{{ app.selected_quotation.supplier.name }} (₹{{ app.commercial_total|floatformat:2 }})</td>
+              <td>{{ app.submitted_by.username }}</td>
+              <td>{{ app.approver.username|default:"Pending" }}</td>
+              <td>
+                <span class="badge bg-{% if app.decision == 'approved' %}success{% elif app.decision == 'rejected' %}danger{% else %}warning text-dark{% endif %}">
+                  {{ app.get_decision_display }}
+                </span>
+              </td>
+              <td>{{ app.decision_timestamp|default:"Awaiting" }}</td>
+              <td>{{ app.remarks|default:app.justification_for_selection|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="text-center py-5 text-muted card border-0 shadow-sm">
+    <i class="bi bi-bar-chart fs-1 opacity-50 mb-2"></i>
+    <div class="fw-bold">No Quotations to Compare</div>
+    <div class="small">At least one supplier quote must be recorded to generate the comparative statement matrix.</div>
+    <div class="mt-3">
+      <a href="{% url 'procurement:quotation_entry' rfq_id=rfq.id %}" class="btn btn-sm btn-primary">Record Quotation</a>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

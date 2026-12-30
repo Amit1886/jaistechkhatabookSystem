@@ -1,0 +1,283 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:party_list' %}">Parties</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Supplier Payables</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-wallet2 text-primary me-2"></i>Accounts Payable & Disbursements</h2>
+    <p class="text-muted small mb-0">Centralized control of vendor invoices, partial payments, split disbursements and due dates</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-outline-primary" onclick="triggerReminders()">
+      <i class="bi bi-bell me-1"></i>Check Due Reminders
+    </button>
+    <a href="{% url 'khataapp:supplier_commitments' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-calendar-event me-1"></i>Commitments Calendar
+    </a>
+    <a href="{% url 'khataapp:supplier_payment_entry' %}" class="btn btn-success">
+      <i class="bi bi-plus-circle me-1"></i>Record Payment
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+<!-- Date Range Filter -->
+<div class="card mb-4 border-0 shadow-sm">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-2">
+        <span class="fw-semibold text-muted small"><i class="bi bi-funnel me-1"></i>Period:</span>
+        <div class="btn-group btn-group-sm" role="group">
+          <a href="?date_filter=today" class="btn btn-outline-secondary {% if date_filter == 'today' %}active{% endif %}">Today</a>
+          <a href="?date_filter=this_week" class="btn btn-outline-secondary {% if date_filter == 'this_week' %}active{% endif %}">This Week</a>
+          <a href="?date_filter=this_month" class="btn btn-outline-secondary {% if date_filter == 'this_month' %}active{% endif %}">This Month</a>
+          <a href="?date_filter=this_quarter" class="btn btn-outline-secondary {% if date_filter == 'this_quarter' %}active{% endif %}">This Quarter</a>
+          <a href="?date_filter=this_year" class="btn btn-outline-secondary {% if date_filter == 'this_year' %}active{% endif %}">This Year</a>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'khataapp:export_supplier_reports' %}?type=outstanding" class="btn btn-sm btn-outline-dark">
+          <i class="bi bi-download me-1"></i>Export Outstanding CSV
+        </a>
+        <a href="{% url 'khataapp:supplier_payment_history' %}" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-clock-history me-1"></i>Disbursement History
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card border-0 shadow-sm bg-primary text-white h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-white-50 small text-uppercase fw-bold">Total Outstanding Payables</div>
+            <h3 class="fw-bold mb-0 mt-1">&#8377;{{ data.kpis.total_payables|floatformat:2 }}</h3>
+          </div>
+          <i class="bi bi-hourglass-split fs-1 text-white-50"></i>
+        </div>
+        <small class="text-white-50 mt-2 d-block">Unpaid vendor purchase bills</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-lg-3">
+    <div class="card border-0 shadow-sm bg-success text-white h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-white-50 small text-uppercase fw-bold">Disbursed (Selected Period)</div>
+            <h3 class="fw-bold mb-0 mt-1">&#8377;{{ data.kpis.total_paid_period|floatformat:2 }}</h3>
+          </div>
+          <i class="bi bi-check2-circle fs-1 text-white-50"></i>
+        </div>
+        <small class="text-white-50 mt-2 d-block">All-Time: &#8377;{{ data.kpis.total_paid_all_time|floatformat:2 }}</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-lg-3">
+    <div class="card border-0 shadow-sm bg-danger text-white h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-white-50 small text-uppercase fw-bold">Overdue Bills</div>
+            <h3 class="fw-bold mb-0 mt-1">&#8377;{{ data.kpis.total_overdue|floatformat:2 }}</h3>
+          </div>
+          <i class="bi bi-exclamation-octagon fs-1 text-white-50"></i>
+        </div>
+        <small class="text-white-50 mt-2 d-block">Requires immediate vendor clearance</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-lg-3">
+    <div class="card border-0 shadow-sm bg-warning text-dark h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-black-50 small text-uppercase fw-bold">Due in Next 7 Days</div>
+            <h3 class="fw-bold mb-0 mt-1">&#8377;{{ data.kpis.total_due_7_days|floatformat:2 }}</h3>
+          </div>
+          <i class="bi bi-calendar-event fs-1 text-black-50"></i>
+        </div>
+        <small class="text-black-50 mt-2 d-block">Due in 30 Days: &#8377;{{ data.kpis.total_due_30_days|floatformat:2 }}</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Aging & Mode Charts Section -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3 border-0">
+        <h5 class="fw-bold mb-0"><i class="bi bi-bar-chart-steps text-info me-2"></i>Payables Aging Analysis</h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Aging Bracket</th>
+                <th class="text-end">Outstanding Amount</th>
+                <th class="text-end">Risk Level</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge bg-success-subtle text-success me-2">0 - 30 Days</span> Current</td>
+                <td class="text-end fw-semibold">&#8377;{{ data.aging.0_30|floatformat:2 }}</td>
+                <td class="text-end"><span class="badge bg-success">Low</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge bg-info-subtle text-info me-2">31 - 60 Days</span> Moderate</td>
+                <td class="text-end fw-semibold">&#8377;{{ data.aging.31_60|floatformat:2 }}</td>
+                <td class="text-end"><span class="badge bg-info text-dark">Medium</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge bg-warning-subtle text-warning me-2">61 - 90 Days</span> Aging</td>
+                <td class="text-end fw-semibold">&#8377;{{ data.aging.61_90|floatformat:2 }}</td>
+                <td class="text-end"><span class="badge bg-warning text-dark">High</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge bg-danger-subtle text-danger me-2">90+ Days</span> Critical Overdue</td>
+                <td class="text-end fw-bold text-danger">&#8377;{{ data.aging.90_plus|floatformat:2 }}</td>
+                <td class="text-end"><span class="badge bg-danger">Critical</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3 border-0">
+        <h5 class="fw-bold mb-0"><i class="bi bi-pie-chart text-primary me-2"></i>Disbursement by Mode</h5>
+      </div>
+      <div class="card-body">
+        {% if data.mode_breakdown %}
+        <ul class="list-group list-group-flush">
+          {% for mode, amt in data.mode_breakdown.items %}
+          <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <div>
+              <span class="badge bg-secondary text-uppercase me-2">{{ mode }}</span>
+              <span class="fw-medium text-capitalize">{{ mode }} Transfers</span>
+            </div>
+            <span class="fw-bold">&#8377;{{ amt|floatformat:2 }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="text-center py-4 text-muted">
+          <i class="bi bi-credit-card fs-1 d-block mb-2 text-secondary"></i>
+          No disbursements recorded for this period.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Top Suppliers with Outstanding Dues -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-0">
+    <h5 class="fw-bold mb-0"><i class="bi bi-truck text-dark me-2"></i>Suppliers with Outstanding Balance</h5>
+    <a href="{% url 'khataapp:party_list' %}?type=supplier" class="btn btn-sm btn-outline-primary">View All Suppliers</a>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Supplier Name</th>
+            <th>Contact / UPI</th>
+            <th>Bank Details</th>
+            <th class="text-end">Total Due Amount</th>
+            <th class="text-center pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sup in data.top_suppliers %}
+          <tr>
+            <td class="ps-3">
+              <a href="{% url 'khataapp:supplier_outstanding_ledger' sup.id %}" class="fw-bold text-decoration-none text-dark">
+                {{ sup.name }}
+              </a>
+            </td>
+            <td>
+              <div><i class="bi bi-telephone text-muted me-1"></i>{{ sup.mobile|default:"-" }}</div>
+              {% if sup.upi_id %}
+              <small class="text-success"><i class="bi bi-qr-code me-1"></i>{{ sup.upi_id }}</small>
+              {% endif %}
+            </td>
+            <td>
+              {% if sup.bank_name %}
+              <div>{{ sup.bank_name }}</div>
+              <small class="text-muted">A/C: {{ sup.account_number }} ({{ sup.ifsc }})</small>
+              {% else %}
+              <span class="text-muted small">No Bank Configured</span>
+              {% endif %}
+            </td>
+            <td class="text-end fw-bold text-danger">&#8377;{{ sup.due_amount|floatformat:2 }}</td>
+            <td class="text-center pe-3">
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'khataapp:supplier_payment_entry' %}?supplier_id={{ sup.id }}" class="btn btn-success" title="Record Payment">
+                  <i class="bi bi-cash me-1"></i>Pay
+                </a>
+                <a href="{% url 'khataapp:supplier_outstanding_ledger' sup.id %}" class="btn btn-outline-secondary" title="View Ledger">
+                  <i class="bi bi-journal-text"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-4 text-muted">
+              <i class="bi bi-check-circle fs-2 text-success d-block mb-1"></i>
+              Great news! No outstanding supplier payables recorded.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function triggerReminders() {
+  fetch("{% url 'khataapp:trigger_due_reminders' %}", {
+    method: "POST",
+    headers: {
+      "X-CSRFToken": "{{ csrf_token }}",
+      "Content-Type": "application/json"
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    alert(data.message);
+  })
+  .catch(err => {
+    alert("Error triggering reminders.");
+  });
+}
+</script>
+{% endblock %}

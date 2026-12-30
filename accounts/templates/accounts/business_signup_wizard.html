@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Billentra — Business Signup Wizard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .wizard-sidebar { background: linear-gradient(180deg, #312e81 0%, #4338ca 100%); color: #fff; border-radius: 1rem; }
+    .step-pill { padding: 0.65rem 0.9rem; border-radius: 0.75rem; cursor: pointer; opacity: 0.75; transition: 0.15s; }
+    .step-pill.active { background: rgba(255,255,255,0.18); opacity: 1; font-weight: 600; }
+    .step-card { display: none; }
+    .step-card.active { display: block; }
+    .btn-touch { min-height: 44px; min-width: 44px; }
+  </style>
+</head>
+<body>
+<div class="container py-4">
+  {% if messages %}
+    {% for m in messages %}
+      <div class="alert alert-{{ m.tags|default:'info' }} alert-dismissible fade show">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form id="businessSignupForm" method="post" action="">
+    {% csrf_token %}
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="wizard-sidebar p-4 h-100">
+          <h4 class="fw-bold mb-1">Billentra ERP</h4>
+          <p class="small opacity-75 mb-4">7-Step Business Onboarding</p>
+          <div class="progress mb-4" style="height: 8px;">
+            <div id="wizardProgressBar" class="progress-bar bg-info" style="width: 14%;"></div>
+          </div>
+          <div id="wizardStepNav" class="d-flex flex-column gap-2">
+            <div class="step-pill active" data-step="1">1. Account Creation</div>
+            <div class="step-pill" data-step="2">2. Personal Information</div>
+            <div class="step-pill" data-step="3">3. Business Information</div>
+            <div class="step-pill" data-step="4">4. GST &amp; PAN Details</div>
+            <div class="step-pill" data-step="5">5. Business Address</div>
+            <div class="step-pill" data-step="6">6. Subscription Plan</div>
+            <div class="step-pill" data-step="7">7. Review &amp; Create</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+          <!-- Step 1 -->
+          <div class="step-card active" data-step="1">
+            <h5 class="fw-bold mb-3">Step 1: Account Creation</h5>
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Mobile Number *</label><input type="tel" name="mobile" id="wizMobile" class="form-control" required></div>
+              <div class="col-md-6"><label class="form-label">Email Address *</label><input type="email" name="email" id="wizEmail" class="form-control" required></div>
+              <div class="col-md-6"><label class="form-label">Password *</label><input type="password" name="password" id="wizPassword" class="form-control" required></div>
+              <div class="col-md-6"><label class="form-label">Confirm Password *</label><input type="password" name="confirm_password" id="wizConfirmPassword" class="form-control" required></div>
+              <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="wizTerms" required><label class="form-check-label" for="wizTerms">I accept Terms &amp; Privacy Policy</label></div></div>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="step-card" data-step="2">
+            <h5 class="fw-bold mb-3">Step 2: Personal Information</h5>
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Full Name *</label><input type="text" name="full_name" id="wizFullName" class="form-control" required></div>
+              <div class="col-md-6"><label class="form-label">Display Name</label><input type="text" name="display_name" id="wizDisplayName" class="form-control"></div>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="step-card" data-step="3">
+            <h5 class="fw-bold mb-3">Step 3: Business Information</h5>
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Company / Business Name *</label><input type="text" name="business_name" id="wizBusinessName" class="form-control" required></div>
+              <div class="col-md-6">
+                <label class="form-label">Business Category</label>
+                <select name="business_category" class="form-select">
+                  <option>Retail</option><option>Wholesale</option><option>Manufacturing</option><option>Distribution</option><option>Services</option><option>Trading</option><option>E-commerce</option><option>Others</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="step-card" data-step="4">
+            <h5 class="fw-bold mb-3">Step 4: GST &amp; PAN Details</h5>
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label d-block">GST Registered?</label>
+                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="gst_registered" id="gstYes" value="yes" checked><label class="form-check-label" for="gstYes">Yes</label></div>
+                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="gst_registered" id="gstNo" value="no"><label class="form-check-label" for="gstNo">No</label></div>
+              </div>
+              <div class="col-md-6" id="gstFieldWrap"><label class="form-label">GSTIN</label><input type="text" name="gst_number" id="wizGst" class="form-control" placeholder="22AAAAA0000A1Z5"></div>
+              <div class="col-md-6"><label class="form-label">PAN</label><input type="text" name="pan_number" id="wizPan" class="form-control" placeholder="AAAAA0000A"></div>
+            </div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="step-card" data-step="5">
+            <h5 class="fw-bold mb-3">Step 5: Business Address</h5>
+            <div class="row g-3">
+              <div class="col-md-4"><label class="form-label">State</label><input type="text" name="state" id="wizState" class="form-control"></div>
+              <div class="col-md-4"><label class="form-label">City</label><input type="text" name="city" id="wizCity" class="form-control"></div>
+              <div class="col-md-4"><label class="form-label">PIN Code</label><input type="text" name="pin_code" id="wizPin" class="form-control"></div>
+              <div class="col-12"><label class="form-label">Full Business Address</label><textarea name="address" id="wizAddress" class="form-control" rows="2"></textarea></div>
+            </div>
+          </div>
+
+          <!-- Step 6 -->
+          <div class="step-card" data-step="6">
+            <h5 class="fw-bold mb-3">Step 6: Subscription Plan</h5>
+            <div class="row g-3">
+              {% for plan in plans %}
+              <div class="col-md-6">
+                <label class="card p-3 border rounded-3 h-100" style="cursor:pointer;">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong>{{ plan.name }}</strong>
+                    <input type="radio" name="plan_id" value="{{ plan.id }}" {% if forloop.first %}checked{% endif %}>
+                  </div>
+                  <div class="text-primary fw-bold mt-1">₹{{ plan.price|default:"0" }}</div>
+                </label>
+              </div>
+              {% empty %}
+              <div class="col-12 text-muted">Free / Standard plan will be assigned automatically.</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Step 7 -->
+          <div class="step-card" data-step="7">
+            <h5 class="fw-bold mb-3">Step 7: Review &amp; Complete Registration</h5>
+            <div id="wizReviewBox" class="bg-light p-3 rounded-3 small mb-3"></div>
+            <button type="submit" id="btnCreateAccount" class="btn btn-primary btn-lg w-100 rounded-pill btn-touch">Create My Billentra Account</button>
+          </div>
+
+          <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+            <button type="button" id="btnWizPrev" class="btn btn-outline-secondary rounded-pill px-4 btn-touch" disabled>Previous</button>
+            <button type="button" id="btnWizNext" class="btn btn-primary rounded-pill px-4 btn-touch">Continue</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+(() => {
+  const DRAFT_KEY = "billentra_signup_draft_v1";
+  let step = 1;
+  const total = 7;
+  const draftFields = ["wizMobile", "wizEmail", "wizFullName", "wizDisplayName", "wizBusinessName", "wizGst", "wizPan", "wizState", "wizCity", "wizPin", "wizAddress"];
+
+  function saveDraft() {
+    try {
+      const data = { step };
+      draftFields.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) data[id] = el.value;
+      });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data.step >= 1 && data.step <= total) step = data.step;
+      draftFields.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && data[id] !== undefined) el.value = data[id];
+      });
+    } catch (_) {}
+  }
+
+  function renderStep() {
+    document.querySelectorAll(".step-card").forEach(el => el.classList.toggle("active", Number(el.dataset.step) === step));
+    document.querySelectorAll(".step-pill").forEach(el => el.classList.toggle("active", Number(el.dataset.step) === step));
+    document.getElementById("wizardProgressBar").style.width = Math.round((step / total) * 100) + "%";
+    document.getElementById("btnWizPrev").disabled = (step === 1);
+    document.getElementById("btnWizNext").classList.toggle("d-none", step === total);
+    saveDraft();
+    if (step === 7) {
+      document.getElementById("wizReviewBox").innerHTML =
+        "<strong>Email:</strong> " + (document.getElementById("wizEmail").value || "-") + "<br>" +
+        "<strong>Mobile:</strong> " + (document.getElementById("wizMobile").value || "-") + "<br>" +
+        "<strong>Name:</strong> " + (document.getElementById("wizFullName").value || "-") + "<br>" +
+        "<strong>Business:</strong> " + (document.getElementById("wizBusinessName").value || "-");
+    }
+  }
+  loadDraft();
+  renderStep();
+  draftFields.forEach(id => document.getElementById(id)?.addEventListener("input", saveDraft));
+  document.getElementById("businessSignupForm")?.addEventListener("submit", () => { try { localStorage.removeItem(DRAFT_KEY); } catch (_) {} });
+  document.getElementById("btnWizNext").addEventListener("click", () => { if (step < total) { step++; renderStep(); } });
+  document.getElementById("btnWizPrev").addEventListener("click", () => { if (step > 1) { step--; renderStep(); } });
+  document.querySelectorAll(".step-pill").forEach(el => el.addEventListener("click", () => { step = Number(el.dataset.step); renderStep(); }));
+  document.querySelectorAll('input[name="gst_registered"]').forEach(r => r.addEventListener("change", () => {
+    document.getElementById("gstFieldWrap").classList.toggle("d-none", document.getElementById("gstNo").checked);
+  }));
+})();
+</script>
+</body>
+</html>

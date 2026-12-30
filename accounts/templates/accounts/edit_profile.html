@@ -1,309 +1,517 @@
-{% extends "accounts/base.html" %}
+{% extends "base.html" %}
 {% load static %}
 
+{% block title %}Profile Management — Billentra{% endblock %}
+
 {% block content %}
-<div class="profile-center">
-  <div class="profile-hero">
-    <div class="hero-left">
-      <h1>Profile & Control Center</h1>
-      <p>Manage identity, security, plan, and preferences in one place.</p>
-    </div>
-    <div class="hero-right">
-      <a href="{% url 'billing:plan_management' %}" class="primary-btn">Upgrade Plan</a>
-      {% if can_manage_users %}
-        <a href="{% url 'billing:users_manage' %}" class="ghost-btn" style="margin-left:8px;">User Management</a>
-      {% endif %}
-    </div>
-  </div>
+<div class="container-fluid py-2 ds-page">
+  {% include "core/includes/messages.html" %}
 
-  <div class="profile-grid">
-    <div class="profile-card">
-      <div class="card-header">
-        <h3>Profile Card</h3>
-        <span class="badge">{% if subscription %}{{ subscription.plan.name }}{% else %}Free{% endif %}</span>
+  <div class="ds-card mb-4">
+    <!-- Header & Breadcrumbs -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+          <a href="{% url 'accounts:dashboard' %}"><i class="bi bi-house-door me-1"></i>Dashboard</a>
+          <span class="sep"> / </span>
+          <span class="current">Profile Management</span>
+        </nav>
+        <h3 class="mb-0"><i class="bi bi-person-badge text-purple me-2"></i>Profile Management Center</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Manage identity, business credentials, security parameters, and regional preferences.</div>
       </div>
-      <div class="profile-info">
-        <div class="avatar-wrap">
-          <img src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}" alt="Avatar">
-        </div>
-        <div>
-          <h2>{{ profile.full_name|default:request.user.username }}</h2>
-          <p>{{ profile.business_name|default:"No business name" }}</p>
-          <div class="tag-row">
-            <span>GST: {{ profile.gst_number|default:"-" }}</span>
-            <span>Mobile: {{ profile.mobile|default:"-" }}</span>
-          </div>
-        </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'billing:plan_management' %}" class="btn btn-brand">
+          <i class="bi bi-arrow-up-circle me-1"></i>Upgrade Plan
+        </a>
+        {% if can_manage_users %}
+          <a href="{% url 'billing:users_manage' %}" class="btn btn-brand-outline">
+            <i class="bi bi-people me-1"></i>User Management
+          </a>
+        {% endif %}
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Dashboard
+        </a>
       </div>
     </div>
 
-    <div class="profile-card">
-      <div class="card-header">
-        <h3>Plan & Usage</h3>
-      </div>
-      <div class="plan-metrics">
-        <div>
-          <div class="metric-label">Locked Features</div>
-          <div class="metric-value">{{ locked_features_count|default:"0" }}</div>
-        </div>
-        <div>
-          <div class="metric-label">Usage</div>
-          <div class="metric-value">{{ usage_summary.usage }}/{{ usage_summary.limit }}</div>
-        </div>
-        <div>
-          <div class="metric-label">Expiry</div>
-          <div class="metric-value">
-            {% if subscription and subscription.end_date %}
-              {{ subscription.end_date|date:"Y-m-d" }}
+    <!-- Profile Overview Hero Card -->
+    <div class="p-4 border-bottom bg-light">
+      <div class="row align-items-center g-3">
+        <div class="col-auto">
+          <div class="position-relative">
+            {% if profile.profile_picture %}
+              <img src="{{ profile.profile_picture.url }}" alt="Profile Avatar" class="rounded-circle border border-2 border-primary shadow-sm" style="width: 80px; height: 80px; object-fit: cover;">
             {% else %}
-              
+              <div class="rounded-circle bg-purple text-white d-flex align-items-center justify-content-center shadow-sm fw-bold fs-3" style="width: 80px; height: 80px; background: #6366f1;">
+                {{ request.user.username|slice:":1"|upper }}
+              </div>
             {% endif %}
           </div>
         </div>
+        <div class="col">
+          <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+            <h4 class="mb-0 fw-bold">{{ profile.full_name|default:request.user.username }}</h4>
+            <span class="badge bg-purple text-white rounded-pill px-3 py-1 font-monospace">
+              {{ subscription.plan.name|default:plan_name }}
+            </span>
+            {% if request.user.email_verified %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">
+                <i class="bi bi-patch-check-fill me-1"></i>Email Verified
+              </span>
+            {% else %}
+              <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill small">
+                <i class="bi bi-clock-history me-1"></i>Email Unverified
+              </span>
+              <button type="button" id="btnSendEmailVerification" class="btn btn-sm btn-outline-primary rounded-pill px-3" style="min-height:36px;" onclick="sendEmailVerificationReq(this)">
+                <i class="bi bi-envelope-check me-1"></i>Send Verification Email
+              </button>
+            {% endif %}
+            {% if request.user.is_otp_verified %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">
+                <i class="bi bi-phone-fill me-1"></i>Mobile Verified
+              </span>
+            {% else %}
+              <span class="badge bg-secondary-subtle text-dark border border-secondary-subtle rounded-pill small" title="SMS/OTP provider not configured">
+                <i class="bi bi-phone me-1"></i>Mobile Unverified
+              </span>
+            {% endif %}
+          </div>
+          <div id="emailVerifyFeedback" class="small mt-1 d-none"></div>
+          <script>
+          async function sendEmailVerificationReq(btn) {
+            const fb = document.getElementById("emailVerifyFeedback");
+            const csrf = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || "";
+            if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
+            try {
+              const r = await fetch("/accounts/email/send-verification/", { method: "POST", headers: { "X-CSRFToken": csrf } });
+              const data = await r.json();
+              fb.classList.remove("d-none", "text-success", "text-danger", "text-warning");
+              if (r.ok && data.ok) {
+                fb.classList.add("text-success");
+                fb.textContent = data.message || "Verification email sent.";
+              } else {
+                fb.classList.add(r.status === 503 ? "text-warning" : "text-danger");
+                fb.textContent = data.error || "Could not send verification email.";
+              }
+            } catch (e) {
+              fb.classList.remove("d-none");
+              fb.classList.add("text-danger");
+              fb.textContent = "Network error while requesting verification email.";
+            } finally {
+              if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-envelope-check me-1"></i>Resend Verification Email'; }
+            }
+          }
+          </script>
+          <p class="text-muted small mb-2">
+            <span class="me-3"><i class="bi bi-building me-1"></i>{{ profile.business_name|default:"Individual Account" }}</span>
+            <span class="me-3"><i class="bi bi-envelope me-1"></i>{{ request.user.email }}</span>
+            <span><i class="bi bi-phone me-1"></i>{{ profile.mobile|default:request.user.mobile|default:"Not provided" }}</span>
+          </p>
+          <div class="d-flex align-items-center gap-3">
+            <div class="small fw-semibold text-muted">Profile Completion:</div>
+            <div class="progress flex-grow-1" style="max-width: 200px; height: 8px;">
+              <div class="progress-bar bg-success" role="progressbar" style="width: {{ profile_completion_percent }}%;" aria-valuenow="{{ profile_completion_percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <span class="small fw-bold text-success">{{ profile_completion_percent }}%</span>
+          </div>
+        </div>
       </div>
-      <a href="{% url 'billing:plan_management' %}" class="ghost-btn">Manage Plan</a>
     </div>
+
+    <!-- Metric Grid -->
+    <div class="ds-metric-grid p-4 border-bottom">
+      <div class="ds-metric-card">
+        <div class="label">Current Plan</div>
+        <div class="value text-purple">{{ plan_name }}</div>
+        <div class="text-muted small">
+          {% if subscription and subscription.end_date %}
+            Valid till {{ subscription.end_date|date:"d M Y" }}
+          {% else %}
+            Standard Lifetime Access
+          {% endif %}
+        </div>
+      </div>
+      <div class="ds-metric-card">
+        <div class="label">Feature Quota</div>
+        <div class="value text-dark">{{ usage_summary.usage|default:0 }} / {{ usage_summary.limit|default:"Unlimited" }}</div>
+        <div class="text-muted small">Consumed capacity</div>
+      </div>
+      <div class="ds-metric-card">
+        <div class="label">Account Status</div>
+        <div class="value text-success"><i class="bi bi-shield-check me-1"></i>Active</div>
+        <div class="text-muted small">Member since {{ request.user.date_joined|date:"M Y" }}</div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="px-4 pt-3 border-bottom bg-white">
+      <ul class="nav nav-tabs border-bottom-0 gap-2" id="profileTab" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active fw-semibold" id="personal-tab" data-bs-toggle="tab" data-bs-target="#personal" type="button" role="tab">
+            <i class="bi bi-person me-2"></i>Personal & Contact
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-semibold" id="business-tab" data-bs-toggle="tab" data-bs-target="#business" type="button" role="tab">
+            <i class="bi bi-briefcase me-2"></i>Business & Company
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-semibold" id="banking-tab" data-bs-toggle="tab" data-bs-target="#banking" type="button" role="tab">
+            <i class="bi bi-bank me-2"></i>Banking & UPI
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-semibold" id="security-tab" data-bs-toggle="tab" data-bs-target="#security" type="button" role="tab">
+            <i class="bi bi-shield-lock me-2"></i>Security & Permissions
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link fw-semibold" id="preferences-tab" data-bs-toggle="tab" data-bs-target="#preferences" type="button" role="tab">
+            <i class="bi bi-sliders me-2"></i>Preferences
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Tab Contents / Main Form -->
+    <form method="POST" enctype="multipart/form-data" id="profileForm">
+      {% csrf_token %}
+
+      <div class="tab-content p-4" id="profileTabContent">
+        <!-- Tab 1: Personal & Contact Information -->
+        <div class="tab-pane fade show active" id="personal" role="tabpanel">
+          <div class="card border rounded-3 shadow-none mb-4">
+            <div class="card-header bg-light py-3">
+              <span class="fw-bold text-dark"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Personal & Contact Information</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="{{ form.full_name.id_for_label }}" class="form-label fw-semibold small text-muted">
+                    Full Name <span class="text-danger">*</span>
+                  </label>
+                  {{ form.full_name }}
+                  {% if form.full_name.errors %}
+                    <div class="text-danger small mt-1">{{ form.full_name.errors }}</div>
+                  {% endif %}
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold small text-muted">Username (System Identifier)</label>
+                  <input type="text" class="form-control bg-light" value="{{ request.user.username }}" readonly disabled>
+                  <div class="form-text small text-muted">Username cannot be changed.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold small text-muted">Email Address <span class="text-danger">*</span></label>
+                  <input type="email" name="email" class="form-control" value="{{ request.user.email }}" required>
+                  <div class="form-text small text-muted">Used for login and notifications.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.mobile.id_for_label }}" class="form-label fw-semibold small text-muted">Mobile Number</label>
+                  {{ form.mobile }}
+                  {% if form.mobile.errors %}
+                    <div class="text-danger small mt-1">{{ form.mobile.errors }}</div>
+                  {% endif %}
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.profile_picture.id_for_label }}" class="form-label fw-semibold small text-muted">
+                    Profile Photo / Avatar
+                  </label>
+                  {{ form.profile_picture }}
+                  <div class="form-text small text-muted">Upload a clear square image (JPG, PNG).</div>
+                </div>
+
+                <div class="col-12">
+                  <label for="{{ form.address.id_for_label }}" class="form-label fw-semibold small text-muted">Residential / Mailing Address</label>
+                  {{ form.address }}
+                  {% if form.address.errors %}
+                    <div class="text-danger small mt-1">{{ form.address.errors }}</div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Business & Company -->
+        <div class="tab-pane fade" id="business" role="tabpanel">
+          <div class="card border rounded-3 shadow-none mb-4">
+            <div class="card-header bg-light py-3">
+              <span class="fw-bold text-dark"><i class="bi bi-building me-2 text-info"></i>Company Credentials</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="{{ form.business_name.id_for_label }}" class="form-label fw-semibold small text-muted">Registered Business / Trade Name</label>
+                  {{ form.business_name }}
+                  {% if form.business_name.errors %}
+                    <div class="text-danger small mt-1">{{ form.business_name.errors }}</div>
+                  {% endif %}
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.business_type.id_for_label }}" class="form-label fw-semibold small text-muted">Business Structure / Type</label>
+                  {{ form.business_type }}
+                  <div class="form-text small text-muted">e.g. Retail, Wholesale, Manufacturing, Services</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.gst_number.id_for_label }}" class="form-label fw-semibold small text-muted">GST Identification Number (GSTIN)</label>
+                  {{ form.gst_number }}
+                  {% if form.gst_number.errors %}
+                    <div class="text-danger small mt-1">{{ form.gst_number.errors }}</div>
+                  {% endif %}
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.plan.id_for_label }}" class="form-label fw-semibold small text-muted">Active Subscription Plan</label>
+                  {{ form.plan }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Banking & Payment -->
+        <div class="tab-pane fade" id="banking" role="tabpanel">
+          <div class="card border rounded-3 shadow-none mb-4">
+            <div class="card-header bg-light py-3">
+              <span class="fw-bold text-dark"><i class="bi bi-wallet-fill me-2 text-success"></i>Settlement & Payment Details</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="{{ form.upi_id.id_for_label }}" class="form-label fw-semibold small text-muted">Primary UPI ID (VPA)</label>
+                  {{ form.upi_id }}
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.bank_name.id_for_label }}" class="form-label fw-semibold small text-muted">Bank Name</label>
+                  {{ form.bank_name }}
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.account_number.id_for_label }}" class="form-label fw-semibold small text-muted">Bank Account Number</label>
+                  {{ form.account_number }}
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.ifsc_code.id_for_label }}" class="form-label fw-semibold small text-muted">IFSC Code</label>
+                  {{ form.ifsc_code }}
+                </div>
+
+                <div class="col-md-6">
+                  <label for="{{ form.qr_code.id_for_label }}" class="form-label fw-semibold small text-muted">Merchant Payment QR Code</label>
+                  {{ form.qr_code }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Security & Permissions -->
+        <div class="tab-pane fade" id="security" role="tabpanel">
+          <div class="row g-4">
+            <div class="col-lg-6">
+              <div class="card border rounded-3 shadow-none h-100">
+                <div class="card-header bg-light py-3">
+                  <span class="fw-bold text-dark"><i class="bi bi-shield-lock me-2 text-warning"></i>Authentication & Session Security</span>
+                </div>
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                      <div class="fw-semibold text-dark">Password Management</div>
+                      <div class="small text-muted">Portal users change password securely via change request.</div>
+                    </div>
+                    <a href="{% url 'portal:change_password' %}" class="btn btn-sm btn-brand-outline">
+                      <i class="bi bi-key me-1"></i>Change Password
+                    </a>
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                      <div class="fw-semibold text-dark">Two-Factor Authentication (2FA)</div>
+                      <div class="small text-muted">Require OTP verification on login attempts.</div>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" data-setting="user_2fa_enabled" id="twoFaToggle">
+                    </div>
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                      <div class="fw-semibold text-dark">OTP Login</div>
+                      <div class="small text-muted">Allow passwordless login via mobile OTP.</div>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" data-setting="user_otp_login" id="otpLoginToggle" checked>
+                    </div>
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center py-2">
+                    <div>
+                      <div class="fw-semibold text-dark">Active Session</div>
+                      <div class="small text-muted">Current IP / browser session is authenticated.</div>
+                    </div>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Online</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card border rounded-3 shadow-none h-100">
+                <div class="card-header bg-light py-3">
+                  <span class="fw-bold text-dark"><i class="bi bi-diagram-3 me-2 text-purple"></i>Billing Role & Hierarchy</span>
+                </div>
+                <div class="card-body">
+                  <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold small text-muted">Access Level</label>
+                      {{ form.billing_access_level }}
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold small text-muted">Role Type</label>
+                      {{ form.billing_role_type }}
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold small text-muted">Child Role</label>
+                      {{ form.billing_child_role }}
+                    </div>
+                  </div>
+
+                  <div class="p-3 bg-light rounded-3 border">
+                    <div class="small fw-semibold text-muted mb-1">Effective Role:</div>
+                    <div class="fw-bold text-dark mb-2">
+                      {{ billing_role.role_label|default:"Standard User" }}
+                      {% if billing_role.child_label %}<span class="text-muted">/ {{ billing_role.child_label }}</span>{% endif %}
+                    </div>
+                    {% if not can_edit_billing %}
+                      <div class="small text-muted"><i class="bi bi-info-circle me-1"></i>Role hierarchy configuration is managed by Organization Admin.</div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Regional & Preferences -->
+        <div class="tab-pane fade" id="preferences" role="tabpanel">
+          <div class="card border rounded-3 shadow-none mb-4">
+            <div class="card-header bg-light py-3">
+              <span class="fw-bold text-dark"><i class="bi bi-sliders me-2 text-primary"></i>Regional & Display Preferences</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold small text-muted">Display Theme</label>
+                  <select class="form-select" data-setting="user_theme">
+                    <option value="light" selected>Light Theme</option>
+                    <option value="dark">Dark Theme</option>
+                  </select>
+                </div>
+
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold small text-muted">Preferred Language</label>
+                  <select class="form-select" data-setting="user_language">
+                    <option value="en" selected>English</option>
+                    <option value="hi">Hindi (हिंदी)</option>
+                    <option value="gu">Gujarati (ગુજરાતી)</option>
+                    <option value="mr">Marathi (मराठी)</option>
+                  </select>
+                </div>
+
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold small text-muted">Primary Currency</label>
+                  <select class="form-select" data-setting="company_currency">
+                    <option value="INR" selected>INR (₹) - Indian Rupee</option>
+                    <option value="USD">USD ($) - US Dollar</option>
+                    <option value="EUR">EUR (€) - Euro</option>
+                  </select>
+                </div>
+
+                <div class="col-12 mt-4">
+                  <h6 class="fw-bold mb-3">Integrated Services Status</h6>
+                  <div class="row g-3">
+                    <div class="col-md-3">
+                      <div class="p-3 border rounded-3 text-center bg-light">
+                        <i class="bi bi-whatsapp fs-3 text-success d-block mb-1"></i>
+                        <span class="small fw-semibold">WhatsApp Gateway</span>
+                        <div class="mt-1">
+                          {% if connected_services.whatsapp %}
+                            <span class="badge bg-success">Connected</span>
+                          {% else %}
+                            <span class="badge bg-secondary">Standby</span>
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="col-md-3">
+                      <div class="p-3 border rounded-3 text-center bg-light">
+                        <i class="bi bi-credit-card-2-front fs-3 text-primary d-block mb-1"></i>
+                        <span class="small fw-semibold">Payment Gateway</span>
+                        <div class="mt-1">
+                          {% if connected_services.payment_gateway %}
+                            <span class="badge bg-success">Active</span>
+                          {% else %}
+                            <span class="badge bg-secondary">Standby</span>
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="col-md-3">
+                      <div class="p-3 border rounded-3 text-center bg-light">
+                        <i class="bi bi-printer fs-3 text-info d-block mb-1"></i>
+                        <span class="small fw-semibold">Thermal Printer</span>
+                        <div class="mt-1"><span class="badge bg-light text-dark border">Ready</span></div>
+                      </div>
+                    </div>
+                    <div class="col-md-3">
+                      <div class="p-3 border rounded-3 text-center bg-light">
+                        <i class="bi bi-key fs-3 text-warning d-block mb-1"></i>
+                        <span class="small fw-semibold">Dynamic API Key</span>
+                        <div class="mt-1"><span class="badge bg-light text-dark border">Secure</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2 border-top bg-light px-4 py-3">
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+        </a>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-check-circle me-1"></i>Save Profile Changes
+          </button>
+        </div>
+      </div>
+    </form>
   </div>
-
-  <form method="POST" enctype="multipart/form-data" class="profile-form">
-    {% csrf_token %}
-    <div class="section-grid">
-      <div class="section-card">
-        <h4>Account & Company</h4>
-        <div class="form-grid">
-          <label>Full Name {{ form.full_name }}</label>
-          <label>Mobile {{ form.mobile }}</label>
-          <label>Business Name {{ form.business_name }}</label>
-          <label>Business Type {{ form.business_type }}</label>
-          <label>GST Number {{ form.gst_number }}</label>
-          <label class="full">Address {{ form.address }}</label>
-        </div>
-      </div>
-
-      <div class="section-card">
-        <h4>Bank & ID</h4>
-        <div class="form-grid">
-          <label>UPI ID {{ form.upi_id }}</label>
-          <label>Account Number {{ form.account_number }}</label>
-          <label>Bank Name {{ form.bank_name }}</label>
-          <label>IFSC Code {{ form.ifsc_code }}</label>
-          <label>Profile Picture {{ form.profile_picture }}</label>
-          <label>QR Code {{ form.qr_code }}</label>
-          <label>Plan {{ form.plan }}</label>
-        </div>
-      </div>
-
-      <div class="section-card">
-        <h4>Billing Hierarchy</h4>
-        <div class="form-grid">
-          <label>Access Level {{ form.billing_access_level }}</label>
-          <label>Role Type {{ form.billing_role_type }}</label>
-          <label>Child Role {{ form.billing_child_role }}</label>
-          <div class="full" style="font-size:11px; color:#64748b;">
-            Current: <b>{{ billing_role.role_label|default:"-" }}</b>{% if billing_role.child_label %} / {{ billing_role.child_label }}{% endif %}
-            {% if not can_edit_billing %}
-              <span style="margin-left:8px;">(Read-only)</span>
-            {% endif %}
-          </div>
-        </div>
-
-        <div id="billingHierarchyPreview" class="ai-list" style="margin-top:10px; color:#334155;">
-          <div style="font-weight:600; margin-bottom:6px;">Capabilities</div>
-          <ul id="billingHierarchyCapabilities" style="margin:0; padding-left:18px;"></ul>
-          <div style="font-weight:600; margin:10px 0 6px;">Permissions</div>
-          <ul id="billingHierarchyPermissions" style="margin:0; padding-left:18px;"></ul>
-          <div style="font-weight:600; margin:10px 0 6px;">Data Access</div>
-          <ul id="billingHierarchyDataAccess" style="margin:0; padding-left:18px;"></ul>
-        </div>
-      </div>
-
-      <div class="section-card">
-        <h4>Security Panel</h4>
-        <div class="security-list">
-          <div class="security-item">
-            <span>Change Password</span>
-            <button type="button" class="ghost-btn">Coming Soon</button>
-          </div>
-          <div class="security-item">
-            <span>2FA / OTP</span>
-            <label class="toggle">
-              <input type="checkbox" data-setting="user_2fa_enabled">
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-          <div class="security-item">
-            <span>OTP Login</span>
-            <label class="toggle">
-              <input type="checkbox" data-setting="user_2fa_enabled">
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-          <div class="security-item">
-            <span>Logout All Devices</span>
-            <button type="button" class="ghost-btn">Coming Soon</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="section-card">
-        <h4>Preferences</h4>
-        <div class="form-grid">
-          <label>Theme
-            <select data-setting="user_theme">
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </label>
-          <label>Language
-            <select data-setting="user_language">
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-              <option value="gu">Gujarati</option>
-              <option value="mr">Marathi</option>
-            </select>
-          </label>
-          <label>Currency
-            <select data-setting="company_currency">
-              <option value="INR">INR</option>
-              <option value="USD">USD</option>
-              <option value="EUR">EUR</option>
-            </select>
-          </label>
-        </div>
-      </div>
-
-      <div class="section-card">
-        <h4>Connected Services</h4>
-        <div class="service-grid">
-          <div class="service-pill">WhatsApp: {% if connected_services.whatsapp %}Connected{% else %}Not connected{% endif %}</div>
-          <div class="service-pill">Payment Gateway: {% if connected_services.payment_gateway %}Connected{% else %}Not connected{% endif %}</div>
-          <div class="service-pill">Printer: Pending</div>
-          <div class="service-pill">API Key: Pending</div>
-        </div>
-      </div>
-
-      <div class="section-card">
-        <h4>AI Assistant</h4>
-        <ul class="ai-list">
-          <li>Complete missing profile details to improve verification score.</li>
-          <li>Consider upgrading to unlock advanced reports.</li>
-          <li>Check settings center for tax configuration.</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="form-actions">
-      <a href="{% url 'accounts:dashboard' %}" class="ghost-btn">Back</a>
-      <button type="submit" class="primary-btn">Save Changes</button>
-    </div>
-  </form>
 </div>
 
-<style>
-  .profile-center { padding: 24px; }
-  .profile-hero { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
-  .profile-hero h1 { margin:0; font-size:26px; }
-  .profile-hero p { margin:4px 0 0; color:#64748b; font-size:12px; }
-  .primary-btn { background:#0f766e; color:#fff; padding:8px 14px; border-radius:999px; text-decoration:none; border:none; }
-  .ghost-btn { background:transparent; color:#0f766e; padding:6px 12px; border-radius:999px; border:1px solid #0f766e; text-decoration:none; }
-  .profile-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap:12px; margin-bottom:16px; }
-  .profile-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px; }
-  .card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-  .badge { background:#e0f2f1; color:#0f766e; padding:4px 8px; border-radius:999px; font-size:11px; }
-  .profile-info { display:flex; gap:12px; align-items:center; }
-  .avatar-wrap img { width:64px; height:64px; border-radius:50%; object-fit:cover; }
-  .tag-row { display:flex; gap:10px; font-size:11px; color:#64748b; }
-  .plan-metrics { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:10px; margin-bottom:10px; }
-  .metric-label { font-size:10px; text-transform:uppercase; color:#94a3b8; }
-  .metric-value { font-size:16px; font-weight:700; }
-  .profile-form { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:16px; }
-  .section-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap:12px; }
-  .section-card { border:1px solid #e2e8f0; border-radius:14px; padding:12px; }
-  .section-card h4 { margin-top:0; }
-  .form-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:10px; font-size:12px; }
-  .form-grid label { display:flex; flex-direction:column; gap:6px; }
-  .form-grid .full { grid-column: 1 / -1; }
-  .security-list { display:flex; flex-direction:column; gap:8px; font-size:12px; }
-  .security-item { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .toggle { position:relative; width:42px; height:22px; }
-  .toggle input { opacity:0; width:0; height:0; }
-  .toggle-slider { position:absolute; inset:0; background:#cbd5f5; border-radius:999px; transition:0.2s; }
-  .toggle-slider:before { content:""; position:absolute; width:16px; height:16px; left:3px; top:3px; border-radius:50%; background:#fff; transition:0.2s; }
-  .toggle input:checked + .toggle-slider { background:#0f766e; }
-  .toggle input:checked + .toggle-slider:before { transform:translateX(18px); }
-  .service-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:8px; }
-  .service-pill { background:#f8fafc; border-radius:999px; padding:6px 10px; font-size:11px; text-align:center; }
-  .ai-list { font-size:12px; color:#64748b; padding-left:18px; }
-  .form-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
-  @media (max-width: 720px) {
-    .profile-hero { flex-direction:column; align-items:flex-start; }
-    .form-actions { flex-direction:column; }
-  }
-</style>
-
 <script>
-  const billingHierarchyCfg = {{ billing_hierarchy_json|safe }};
-  function setList(el, items) {
-    if (!el) return;
-    el.innerHTML = "";
-    (items || []).forEach((t) => {
-      const li = document.createElement("li");
-      li.textContent = String(t);
-      el.appendChild(li);
-    });
-  }
-  function refreshBillingHierarchyPreview() {
-    const roleTypeEl = document.getElementById("id_billing_role_type");
-    const childRoleEl = document.getElementById("id_billing_child_role");
-    const capsEl = document.getElementById("billingHierarchyCapabilities");
-    const permsEl = document.getElementById("billingHierarchyPermissions");
-    const dataEl = document.getElementById("billingHierarchyDataAccess");
-
-    const roleType = roleTypeEl ? String(roleTypeEl.value || "").trim() : "";
-    const childRole = childRoleEl ? String(childRoleEl.value || "").trim() : "";
-
-    const roles = (billingHierarchyCfg && billingHierarchyCfg.roles) || {};
-    const role = roles[roleType] || null;
-
-    if (!role) {
-      setList(capsEl, ["Select a role type to view capabilities."]);
-      setList(permsEl, []);
-      setList(dataEl, []);
-      return;
-    }
-
-    setList(capsEl, role.key_capabilities || role.capabilities || []);
-    setList(permsEl, role.permissions || []);
-    setList(dataEl, role.data_access || []);
-
-    // Rebuild child-role options dynamically based on roleType
-    if (childRoleEl) {
-      const prev = childRole;
-      const children = role.children || [];
-      childRoleEl.innerHTML = "";
-      const opt0 = document.createElement("option");
-      opt0.value = "";
-      opt0.textContent = "—";
-      childRoleEl.appendChild(opt0);
-      children.forEach((c) => {
-        const o = document.createElement("option");
-        o.value = String(c.key || "");
-        o.textContent = String(c.label || c.key || "");
-        childRoleEl.appendChild(o);
-      });
-      // restore if still valid
-      childRoleEl.value = prev;
-    }
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    const roleTypeEl = document.getElementById("id_billing_role_type");
-    const childRoleEl = document.getElementById("id_billing_child_role");
-    if (roleTypeEl) roleTypeEl.addEventListener("change", refreshBillingHierarchyPreview);
-    if (childRoleEl) childRoleEl.addEventListener("change", refreshBillingHierarchyPreview);
-    refreshBillingHierarchyPreview();
+document.addEventListener("DOMContentLoaded", function () {
+  // Add form-control / form-select class to Django form widgets
+  document.querySelectorAll("#profileForm input[type='text'], #profileForm input[type='email'], #profileForm input[type='number'], #profileForm textarea").forEach(el => {
+    el.classList.add("form-control");
+  });
+  document.querySelectorAll("#profileForm select").forEach(el => {
+    el.classList.add("form-select");
   });
 
+  // Settings update binding
   const updateUrl = "{% url 'core_settings:api_settings_update' %}";
   const csrfToken = "{{ csrf_token }}";
   document.querySelectorAll("[data-setting]").forEach(el => {
@@ -317,5 +525,6 @@
       });
     });
   });
+});
 </script>
 {% endblock %}

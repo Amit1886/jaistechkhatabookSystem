@@ -1,0 +1,94 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block pc_title %}Profit & Loss Statement (P&L){% endblock %}
+
+{% block pc_content %}
+<div class="container-fluid px-0">
+  {% include "analytics/_nav_header.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Financial Profit & Loss Statement</h5>
+    <a href="{% url 'analytics:export_report' report_type='pnl' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-download me-1"></i> Export P&L CSV
+    </a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-primary border-4">
+        <div class="text-muted small text-uppercase">Net Sales (Revenue)</div>
+        <div class="fs-4 fw-bold text-dark mt-1">₹{{ pnl.net_sales }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-success border-4">
+        <div class="text-muted small text-uppercase">Gross Profit</div>
+        <div class="fs-4 fw-bold text-success mt-1">₹{{ pnl.gross_profit }}</div>
+        <div class="small text-muted">GP Margin: {{ pnl.gross_profit_margin }}%</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-warning border-4">
+        <div class="text-muted small text-uppercase">Net Profit (Bottom Line)</div>
+        <div class="fs-4 fw-bold {% if pnl.net_profit >= 0 %}text-primary{% else %}text-danger{% endif %} mt-1">₹{{ pnl.net_profit }}</div>
+        <div class="small text-muted">NP Margin: {{ pnl.net_profit_margin }}%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-0">
+      <h6 class="mb-0 fw-bold"><i class="bi bi-journal-text me-2"></i>Income & Expense Ledger Breakdown</h6>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Line Item</th>
+            <th class="text-end" style="width: 250px;">Amount (₹)</th>
+            <th class="text-end" style="width: 150px;">Margin / Ratio</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="fw-bold text-dark">1. Net Sales Revenue</td>
+            <td class="text-end fw-bold text-dark">₹{{ pnl.net_sales }}</td>
+            <td class="text-end text-muted">100.00%</td>
+          </tr>
+          <tr>
+            <td class="ps-4 text-muted">Less: Cost of Goods Sold (COGS)</td>
+            <td class="text-end text-muted">(₹{{ pnl.cogs }})</td>
+            <td class="text-end text-muted">-</td>
+          </tr>
+          <tr class="table-success">
+            <td class="fw-bold text-success">2. Gross Profit</td>
+            <td class="text-end fw-bold text-success">₹{{ pnl.gross_profit }}</td>
+            <td class="text-end fw-bold text-success">{{ pnl.gross_profit_margin }}%</td>
+          </tr>
+          <tr>
+            <td class="ps-4 text-muted">Less: Operating Expenses (OPEX)</td>
+            <td class="text-end text-muted">(₹{{ pnl.operating_expenses }})</td>
+            <td class="text-end text-muted">-</td>
+          </tr>
+          <tr class="table-light">
+            <td class="fw-bold text-dark">3. Operating Profit (EBITDA)</td>
+            <td class="text-end fw-bold text-dark">₹{{ pnl.operating_profit }}</td>
+            <td class="text-end text-dark">{{ pnl.operating_profit_margin }}%</td>
+          </tr>
+          <tr>
+            <td class="ps-4 text-muted">Less: Direct / Other Expenses</td>
+            <td class="text-end text-muted">(₹{{ pnl.total_expenses }})</td>
+            <td class="text-end text-muted">-</td>
+          </tr>
+          <tr class="table-warning">
+            <td class="fw-bold text-dark fs-6">4. Net Profit for Period</td>
+            <td class="text-end fw-bold {% if pnl.net_profit >= 0 %}text-primary{% else %}text-danger{% endif %} fs-6">₹{{ pnl.net_profit }}</td>
+            <td class="text-end fw-bold text-dark fs-6">{{ pnl.net_profit_margin }}%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

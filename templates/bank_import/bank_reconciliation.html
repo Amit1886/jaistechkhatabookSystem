@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Bank Reconciliation Center — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>Connected Finance</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-check2-all me-1"></i>Bank Reconciliation</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+      <div>
+        <h4 class="mb-0"><i class="bi bi-check2-all text-primary me-2"></i>Advanced Bank Reconciliation</h4>
+        <small class="text-muted">Audit synchronized bank statement transactions against Billentra invoices, payments, and vouchers</small>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'bank_import:bank_opening_balances' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-shield-check me-1"></i>Opening Balance Control
+        </a>
+        <a href="{% url 'bank_import:bank_reconciliation_statement' %}" class="btn btn-outline-info btn-sm">
+          <i class="bi bi-file-earmark-spreadsheet me-1"></i>BRS Statement
+        </a>
+        <a href="{% url 'bank_import:connected_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>Dashboard
+        </a>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card-body bg-light border-bottom p-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-auto">
+          <label class="small fw-bold">Account:</label>
+        </div>
+        <div class="col-auto">
+          <select name="account_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Accounts</option>
+            {% for a in accounts %}
+              <option value="{{ a.id }}" {% if selected_account == a.id|stringformat:"s" %}selected{% endif %}>
+                {{ a.connection.bank.name }} - {{ a.account_number_masked }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-auto ms-3">
+          <label class="small fw-bold">Status:</label>
+        </div>
+        <div class="col-auto">
+          <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Statuses</option>
+            {% for s_val, s_lbl in statuses %}
+              <option value="{{ s_val }}" {% if selected_status == s_val %}selected{% endif %}>{{ s_lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </form>
+    </div>
+
+    <!-- Transactions Table -->
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Amount</th>
+            <th>Narration / Counterparty</th>
+            <th>Reference</th>
+            <th>Status</th>
+            <th>Accounting Match Evidence</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in transactions %}
+          <tr>
+            <td class="small">
+              <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="fw-semibold text-primary text-decoration-none">
+                {{ t.transaction_date|date:"d M Y" }}
+              </a>
+            </td>
+            <td>
+              {% if t.transaction_type == 'credit' %}
+                <span class="badge bg-success-subtle text-success border border-success">CR (Inflow)</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger border border-danger">DR (Outflow)</span>
+              {% endif %}
+            </td>
+            <td class="fw-bold">
+              <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="text-decoration-none {% if t.transaction_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                ₹{{ t.amount|floatformat:2 }}
+              </a>
+            </td>
+            <td style="max-width: 250px;">
+              <a href="{% url 'bank_import:transaction_detail' t.id %}" class="text-decoration-none text-dark">
+                <div class="text-truncate">{{ t.description }}</div>
+              </a>
+              {% if t.counterparty_name %}
+                <small class="text-muted d-block">{{ t.counterparty_name }}</small>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="text-decoration-none">
+                <code class="small text-primary">{{ t.reference_number|default:"-" }}</code>
+              </a>
+            </td>
+            <td>
+              {% if t.reconciliation_status == 'matched' %}
+                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Matched</span>
+              {% elif t.reconciliation_status == 'unreconciled' %}
+                <span class="badge bg-warning text-dark">Unreconciled</span>
+              {% elif t.reconciliation_status == 'under_review' %}
+                <span class="badge bg-info text-dark">Under Review</span>
+              {% elif t.reconciliation_status == 'ignored' %}
+                <span class="badge bg-secondary">Ignored</span>
+              {% else %}
+                <span class="badge bg-secondary">{{ t.reconciliation_status }}</span>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if t.reconciliation_notes %}
+                <span class="text-success"><i class="bi bi-link-45deg me-1"></i>{{ t.reconciliation_notes }}</span>
+              {% else %}
+                <span class="text-muted">No auto-match found</span>
+              {% endif %}
+              <div class="mt-1">
+                <a href="{% url 'bank_import:manual_match_action' t.id %}" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                  <i class="bi bi-file-earmark-text me-1"></i>Evidence Review
+                </a>
+              </div>
+            </td>
+            <td>
+              <div class="dropdown">
+                <button class="btn btn-xs btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                  Action
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                  {% if t.reconciliation_status != 'under_review' %}
+                  <li>
+                    <form method="post" action="{% url 'bank_import:manual_match_action' t.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="review">
+                      <button type="submit" class="dropdown-item small text-info"><i class="bi bi-search me-1"></i>Exception Review</button>
+                    </form>
+                  </li>
+                  {% endif %}
+                  {% if t.reconciliation_status != 'ignored' %}
+                  <li>
+                    <form method="post" action="{% url 'bank_import:manual_match_action' t.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="ignore">
+                      <button type="submit" class="dropdown-item small text-muted"><i class="bi bi-eye-slash me-1"></i>Mark Ignored</button>
+                    </form>
+                  </li>
+                  {% endif %}
+                  {% if t.reconciliation_status != 'unreconciled' %}
+                  <li>
+                    <form method="post" action="{% url 'bank_import:manual_match_action' t.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="unmatch">
+                      <button type="submit" class="dropdown-item small text-warning"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset Status</button>
+                    </form>
+                  </li>
+                  {% endif %}
+                </ul>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-4 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+              No statement transactions found. Run a sync or import a statement to view entries.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

@@ -1,52 +1,89 @@
 {% extends "base.html" %}
 {% load static %}
 {% load core_filters %}
+{% load i18n %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen">
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>{{ page_title }}</h3>
-        <div class="unified-subtitle">Create/disable/reset portal access for your {{ party_type }}s</div>
+        <h3>{% trans page_title %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Create/disable/reset portal access for your parties" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'khataapp:party_list' %}?type={{ party_type }}" class="btn unified-btn-outline">Open Parties</a>
-        <a href="{% url 'core_settings:settings_center' %}" class="btn unified-btn-outline">Settings</a>
+        <a href="{% url 'khataapp:party_list' %}?type={{ party_type }}" class="btn btn-brand-outline">{% trans "Open Parties" %}</a>
+        <a href="{% url 'core_settings:settings_center' %}" class="btn btn-brand-outline">{% trans "Settings" %}</a>
       </div>
     </div>
 
-    <div class="unified-list-body">
+    <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% if party_type == 'customer' %}{% trans "Portal Customers" %}{% else %}{% trans "Portal Suppliers" %}{% endif %}</span>
+          <i class="bi bi-people-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_parties|default:parties|length }}</div>
+        <div class="ds-kpi-description">{% trans "Eligible Portal Entities" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Active Logins" %}</span>
+          <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.portal_users_active|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Provisioned & Verified Logins" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--warning">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Unprovisioned" %}</span>
+          <i class="bi bi-person-plus ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-warning">{{ kpis.pending_invites|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Awaiting Credentials Setup" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Self-Service Access" %}</span>
+          <i class="bi bi-shield-check ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{% if portal_role_enabled %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</div>
+        <div class="ds-kpi-description">{% trans "Live Portal Gateway Status" %}</div>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
       {% if not portal_globally_enabled %}
         <div class="alert alert-danger">
-          Portal is disabled in Settings. Customers/Suppliers will not be able to login until it is enabled.
+          {% trans "Portal is disabled in Settings. Customers/Suppliers will not be able to login until it is enabled." %}
         </div>
       {% elif not portal_role_enabled %}
         <div class="alert alert-warning">
-          {{ party_type|title }} portal is disabled in Settings. Logins for this role are currently blocked.
+          {% trans "Portal is disabled in Settings for this role. Logins are currently blocked." %}
         </div>
       {% endif %}
 
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="partyQ">Search</label>
-          <input id="partyQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search party name">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="partyQ">{% trans "Search" %}</label>
+          <input id="partyQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Search party name' %}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Search</button>
-          <a href="{% if party_type == 'customer' %}{% url 'portal:manage_customers' %}{% else %}{% url 'portal:manage_suppliers' %}{% endif %}" class="btn unified-btn-outline">Reset</a>
+          <button type="submit" class="btn btn-brand">{% trans "Search" %}</button>
+          <a href="{% if party_type == 'customer' %}{% url 'portal:manage_customers' %}{% else %}{% url 'portal:manage_suppliers' %}{% endif %}" class="btn btn-brand-outline">{% trans "Reset" %}</a>
         </div>
       </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle">
           <thead>
             <tr>
-              <th>Party</th>
-              <th>Mobile</th>
-              <th>Portal</th>
-              <th>Username</th>
-              <th class="text-end">Action</th>
+              <th>{% trans "Party" %}</th>
+              <th>{% trans "Mobile" %}</th>
+              <th>{% trans "Portal" %}</th>
+              <th>{% trans "Username" %}</th>
+              <th class="text-end">{% trans "Action" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -54,29 +91,31 @@
               {% with pu=portal_map|get_item:p.id %}
               <tr>
                 <td>
-                  <div class="fw-bold">{{ p.name }}</div>
-                  <div class="small text-muted">Owner: {{ p.owner.username|default:p.owner.email }}</div>
+                  <a href="{% url 'khataapp:party_view' p.id %}" class="fw-bold text-decoration-none text-primary">{{ p.name }}</a>
+                  <div class="small text-muted">{% trans "Owner" %}: {% if p.owner %}{{ p.owner.username|default:p.owner.email|default:'-' }}{% else %}{% trans "Unassigned" %}{% endif %}</div>
                 </td>
                 <td>{{ p.mobile|default:"-" }}</td>
                 <td>
                   {% if pu %}
                     {% if pu.is_active %}
-                      <span class="badge bg-success">Enabled</span>
+                      <span class="badge bg-success">{% trans "Enabled" %}</span>
                     {% else %}
-                      <span class="badge bg-secondary">Disabled</span>
+                      <span class="badge bg-secondary">{% trans "Disabled" %}</span>
                     {% endif %}
                   {% else %}
-                    <span class="badge bg-light text-dark">Not created</span>
+                    <span class="badge bg-light text-dark">{% trans "Not created" %}</span>
                   {% endif %}
                 </td>
                 <td>{{ pu.username|default:"-" }}</td>
                 <td class="text-end">
-                  <a href="{% url 'portal:manage_party' p.id %}" class="btn unified-btn-outline btn-sm">Manage</a>
+                  <a href="{% url 'portal:manage_party' p.id %}" class="btn btn-outline-primary btn-sm" title="{% trans 'Manage Portal Access' %}" aria-label="{% trans 'Manage Portal Access' %}">
+                    <i class="bi bi-sliders"></i>
+                  </a>
                 </td>
               </tr>
               {% endwith %}
             {% empty %}
-              <tr><td colspan="5" class="text-center text-muted">No parties found.</td></tr>
+              <tr><td colspan="5" class="text-center text-muted">{% trans "No parties found." %}</td></tr>
             {% endfor %}
           </tbody>
         </table>

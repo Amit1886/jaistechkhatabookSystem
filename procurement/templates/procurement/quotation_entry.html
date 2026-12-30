@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Record Quotation — {{ rfq.rfq_number }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-pencil-square text-primary me-2"></i>Record Supplier Quotation</h3>
+      <div class="text-muted small">Enter commercial bid details for RFQ <strong>{{ rfq.rfq_number }}</strong></div>
+    </div>
+    <a href="{% url 'procurement:rfq_detail' rfq_id=rfq.id %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 border-bottom">
+        <h6 class="fw-bold mb-0 text-dark">Quotation Header</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Supplier *</label>
+            <select name="supplier_id" class="form-select form-select-sm" required>
+              <option value="">Select Supplier...</option>
+              {% for s in suppliers %}
+              <option value="{{ s.id }}" {% if request.GET.supplier == s.id|stringformat:"s" %}selected{% endif %}>
+                {{ s.name }} (SUP-{{ s.id|stringformat:"06d" }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted">Quotation Ref / Quote # *</label>
+            <input type="text" name="quotation_reference" class="form-control form-control-sm" required placeholder="e.g. QT-2026-9901">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold text-muted">Valid Till</label>
+            <input type="date" name="valid_till" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted">Lead Time (Days)</label>
+            <input type="number" name="delivery_lead_days" class="form-control form-control-sm" value="7" min="1">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Payment Terms</label>
+            <input type="text" name="payment_terms" class="form-control form-control-sm" placeholder="e.g. 50% advance, Net 30">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Freight / Logistics Charges (₹)</label>
+            <input type="number" step="0.01" name="freight_charges" class="form-control form-control-sm" value="0.00">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Remarks</label>
+            <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Notes on warranty, packaging...">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ITEM PRICING TABLE -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 border-bottom">
+        <h6 class="fw-bold mb-0 text-dark">Quoted Rates per Item</h6>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="width: 30%;">Product</th>
+                <th style="width: 15%;">Quoted Qty</th>
+                <th style="width: 15%;">Unit Price (₹) *</th>
+                <th style="width: 15%;">GST Rate (%)</th>
+                <th style="width: 15%;">Discount (₹)</th>
+                <th style="width: 10%;">MOQ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for it in rfq.items.all %}
+              <tr>
+                <td>
+                  <div class="fw-bold text-dark">{{ it.product.name }}</div>
+                  <div class="small text-muted">Req: {{ it.target_quantity|floatformat:2 }} {{ it.unit }}</div>
+                </td>
+                <td>
+                  <input type="number" step="0.001" min="0" name="item_{{ it.id }}_quantity" class="form-control form-control-sm" value="{{ it.target_quantity }}">
+                </td>
+                <td>
+                  <input type="number" step="0.01" min="0" name="item_{{ it.id }}_unit_price" class="form-control form-control-sm" placeholder="Price per unit" required>
+                </td>
+                <td>
+                  <input type="number" step="0.01" min="0" name="item_{{ it.id }}_tax_percent" class="form-control form-control-sm" value="18.00">
+                </td>
+                <td>
+                  <input type="number" step="0.01" min="0" name="item_{{ it.id }}_discount" class="form-control form-control-sm" value="0.00">
+                </td>
+                <td>
+                  <input type="number" min="1" name="item_{{ it.id }}_moq" class="form-control form-control-sm" value="1">
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer bg-light p-3 text-end">
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-check-circle me-1"></i>Save Commercial Quotation
+        </button>
+      </div>
+    </div>
+  </form>
+
+</div>
+{% endblock %}

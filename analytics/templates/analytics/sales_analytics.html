@@ -1,0 +1,111 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block pc_title %}Sales Analytics Drilldown{% endblock %}
+
+{% block pc_content %}
+<div class="container-fluid px-0">
+  {% include "analytics/_nav_header.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Sales Performance Overview</h5>
+    <a href="{% url 'analytics:export_report' report_type='sales' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-download me-1"></i> Export CSV
+    </a>
+  </div>
+
+  <!-- KPI Grid -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3 col-sm-6">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small text-uppercase">Gross Sales</div>
+        <div class="fs-4 fw-bold text-dark mt-1">₹{{ sales.gross_sales }}</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small text-uppercase">Net Sales (After Returns)</div>
+        <div class="fs-4 fw-bold text-success mt-1">₹{{ sales.net_sales }}</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small text-uppercase">Discounts Given</div>
+        <div class="fs-4 fw-bold text-warning mt-1">₹{{ sales.total_discount }}</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small text-uppercase">Avg Invoice Value</div>
+        <div class="fs-4 fw-bold text-primary mt-1">₹{{ sales.avg_invoice_val }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <!-- Top Products Table -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-0">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-box-seam me-2"></i>Product Sales Ranking</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th class="text-end">Units Sold</th>
+                <th class="text-end">Total Revenue</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in sales.top_products %}
+              <tr>
+                <td class="fw-semibold">{{ p.name }}</td>
+                <td><span class="badge bg-light text-dark">{{ p.category }}</span></td>
+                <td class="text-end">{{ p.qty }}</td>
+                <td class="text-end fw-bold text-primary">₹{{ p.revenue }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center py-4 text-muted">No sales data found for selected period.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Customers -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-0">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-people me-2"></i>Top Customers by Spend</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th>Customer</th>
+                <th class="text-center">Orders</th>
+                <th class="text-end">Spend</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in sales.top_customers %}
+              <tr>
+                <td class="fw-semibold text-truncate" style="max-width: 130px;">{{ c.customer_name }}</td>
+                <td class="text-center">{{ c.orders_count }}</td>
+                <td class="text-end fw-bold text-dark">₹{{ c.total_spend }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="3" class="text-center py-4 text-muted">No customers found.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

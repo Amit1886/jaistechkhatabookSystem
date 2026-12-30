@@ -106,6 +106,31 @@ def process_inbound_message(self, message_log_id: int) -> dict:
     except Exception:
         pass
 
+    # Phase 5: Consent / STOP handling
+    try:
+        from whatsapp.services.inbound_pipeline import _handle_consent_keywords, _maybe_create_lead
+        text_lower = (msg.body or "").strip().lower()
+        consent_reply = _handle_consent_keywords(owner=owner, phone=msg.from_number, text_lower=text_lower)
+        if consent_reply:
+            msg.parsed_intent = "consent"
+            msg.status = WhatsAppMessage.Status.PROCESSED
+            msg.save(update_fields=["parsed_intent", "status"])
+            outbound = send_text(account=account, to=msg.from_number, text=consent_reply)
+            return {"ok": True, "status": "consent_reply", "outbound_ok": outbound.ok}
+
+        # Phase 5: Lead creation on first contact if configured
+        _maybe_create_lead(
+            owner=owner,
+            customer=customer,
+            account=account,
+            phone=msg.from_number,
+            display_name=getattr(customer, "display_name", "") or "",
+            text=msg.body or "",
+        )
+    except Exception:
+        logger.exception("Error checking consent or lead creation in process_inbound_message")
+
+
     # Store last known location (if message contains it).
     try:
         if (msg.message_type or "").lower() == "location":
@@ -297,69 +322,9 @@ def process_inbound_message(self, message_log_id: int) -> dict:
 
 @shared_task(bind=True, max_retries=1)
 def run_broadcast_campaign(self, campaign_id: str) -> dict:
-    camp = (
-        BroadcastCampaign.objects.select_related("owner", "whatsapp_account")
-        .filter(id=campaign_id)
-        .first()
-    )
-    if not camp:
-        return {"ok": False, "error": "campaign_not_found"}
+    from whatsapp.services.campaign_dispatch import run_campaign_execution
+    return run_campaign_execution(campaign_id)
 
-    if camp.status in {BroadcastCampaign.Status.COMPLETED, BroadcastCampaign.Status.CANCELLED}:
-        return {"ok": True, "status": camp.status}
-
-    camp.status = BroadcastCampaign.Status.RUNNING
-    camp.started_at = timezone.now()
-    camp.error = ""
-    camp.save(update_fields=["status", "started_at", "error", "updated_at"])
-
-    account = camp.whatsapp_account
-    owner = camp.owner
-
-    recipients_qs = Customer.objects.filter(owner=owner, whatsapp_account=account)
-    if camp.target_type == BroadcastCampaign.TargetType.CUSTOMER_TAG:
-        tag = str((camp.target_payload or {}).get("tag") or "").strip().lower()
-        if tag:
-            recipients_qs = recipients_qs.filter(tags__contains=[tag])
-    elif camp.target_type == BroadcastCampaign.TargetType.SELECTED_CUSTOMERS:
-        ids = (camp.target_payload or {}).get("customer_ids") or []
-        if isinstance(ids, list) and ids:
-            recipients_qs = recipients_qs.filter(id__in=ids)
-
-    recipients = list(recipients_qs.order_by("-updated_at")[:5000])
-    sent = 0
-    failed = 0
-
-    for cust in recipients:
-        text = (camp.text or "").strip()
-        if not text:
-            continue
-        res = send_text(account=account, to=cust.phone_number, text=text)
-        sent += 1 if res.ok else 0
-        failed += 0 if res.ok else 1
-        WhatsAppMessage.objects.create(
-            owner=owner,
-            whatsapp_account=account,
-            customer=cust,
-            direction=WhatsAppMessage.Direction.OUTBOUND,
-            from_number=(account.phone_number or "").strip(),
-            to_number=cust.phone_number,
-            body=text,
-            message_type=camp.message_type,
-            provider_message_id=res.provider_message_id,
-            raw_payload={"broadcast_id": str(camp.id), "provider": res.provider, "status_code": res.status_code},
-            status=WhatsAppMessage.Status.PROCESSED if res.ok else WhatsAppMessage.Status.FAILED,
-            error="" if res.ok else (res.response_text or "")[:2000],
-            reference_type="whatsapp.BroadcastCampaign",
-            reference_id=None,
-        )
-
-    camp.status = BroadcastCampaign.Status.COMPLETED if failed == 0 else BroadcastCampaign.Status.FAILED
-    camp.finished_at = timezone.now()
-    camp.stats = {"recipients": len(recipients), "sent": sent, "failed": failed}
-    camp.save(update_fields=["status", "finished_at", "stats", "updated_at"])
-
-    return {"ok": True, "status": camp.status, "sent": sent, "failed": failed}
 
 
 @shared_task

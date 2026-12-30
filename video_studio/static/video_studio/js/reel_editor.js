@@ -121,7 +121,7 @@
       source_url: "",
       text: project.title || "Welcome to Studio",
       start_time: 0,
-      duration: 3.0,
+      duration: Math.max(0.2, Number(extraStyle.duration || 3.0)),
       trim_start: 0,
       order: 0,
       transition: "fade",
@@ -192,8 +192,97 @@
   const redoStack = [];
   const MAX_HISTORY = 30;
 
-  // Image Asset Cache
+  // Persistent project-asset caches. Object URLs are never persisted.
   const imageCache = new Map();
+  const videoCache = new Map();
+  const audioPreviewCache = new Map();
+  let mediaAssets = [];
+
+  function audioForClip(clip) {
+    if (!clip?.source_url) return null;
+    let audio = audioPreviewCache.get(clip.source_url);
+    if (!audio) {
+      audio = document.createElement("audio");
+      audio.preload = "metadata";
+      audio.src = clip.source_url;
+      audio.addEventListener("error", () => {
+        if (isPlaying) toast(`Audio cannot be played: ${clip.text || "selected audio"}`, false);
+      });
+      audioPreviewCache.set(clip.source_url, audio);
+    }
+    return audio;
+  }
+
+  function syncTimelineAudio(shouldPlay) {
+    clips.filter((clip) => clip.clip_type === "audio" && clip.source_url).forEach((clip) => {
+      const audio = audioForClip(clip);
+      if (!audio) return;
+      const track = (project.metadata.tracks || []).find((item) => item.id === clip.style?.track);
+      const active = currentTime >= clip.start_time && currentTime < clip.start_time + clip.duration;
+      const muted = Boolean(clip.style?.muted || track?.muted);
+      audio.muted = muted;
+      audio.volume = Math.max(0, Math.min(1, Number(clip.style?.volume ?? track?.volume ?? 1)));
+      const desiredTime = Math.max(0, currentTime - clip.start_time + Number(clip.trim_start || 0));
+      if (!active || !shouldPlay || muted) {
+        if (!audio.paused) audio.pause();
+        return;
+      }
+      if (Math.abs(audio.currentTime - desiredTime) > 0.25) {
+        try { audio.currentTime = desiredTime; } catch (_) { /* Metadata may still be loading. */ }
+      }
+      if (audio.paused) audio.play().catch(() => {
+        toast(`Browser blocked audio playback for ${clip.text || "audio"}. Click Play again.`, false);
+      });
+    });
+  }
+
+  function getImageAsset(url) {
+    if (!url) return null;
+    if (!imageCache.has(url)) {
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = () => renderCanvasFrame();
+      image.onerror = () => {
+        image.failed = true;
+        renderCanvasFrame();
+      };
+      image.src = url;
+      imageCache.set(url, image);
+    }
+    return imageCache.get(url);
+  }
+
+  function getVideoAsset(url) {
+    if (!url) return null;
+    if (!videoCache.has(url)) {
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      video.muted = true;
+      video.playsInline = true;
+      video.addEventListener("loadeddata", () => renderCanvasFrame(), { once: true });
+      video.addEventListener("error", () => { video.failed = true; renderCanvasFrame(); }, { once: true });
+      video.src = url;
+      videoCache.set(url, video);
+    }
+    return videoCache.get(url);
+  }
+
+  function drawMediaCover(media, boxW, boxH) {
+    const sourceW = media.videoWidth || media.naturalWidth || 0;
+    const sourceH = media.videoHeight || media.naturalHeight || 0;
+    if (!sourceW || !sourceH) return false;
+    const scale = Math.max(boxW / sourceW, boxH / sourceH);
+    const drawW = sourceW * scale;
+    const drawH = sourceH * scale;
+    ctx.save();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 12);
+    else ctx.rect(-boxW / 2, -boxH / 2, boxW, boxH);
+    ctx.clip();
+    ctx.drawImage(media, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+    return true;
+  }
 
   const canvas = $("reelCanvas");
   const ctx = canvas?.getContext("2d");
@@ -419,6 +508,92 @@
   }
 
   // =========================================================
+  // WORKSPACE MODES & COLLAPSIBLE PANELS (Sections 3.B & 3.C)
+  // =========================================================
+
+  let currentStudioMode = "beginner"; // Default beginner-friendly Canva workflow
+  let isLeftDrawerCollapsed = false;
+  let isInspectorCollapsed = false;
+  let isTimelineCollapsed = false;
+
+  function setStudioMode(mode) {
+    currentStudioMode = mode;
+    const body = document.body;
+    const beginnerBtn = $("beginnerModeBtn");
+    const advancedBtn = $("advancedModeBtn");
+
+    if (mode === "beginner") {
+      body.classList.add("mode-beginner");
+      body.classList.remove("mode-advanced");
+      beginnerBtn?.classList.add("active");
+      advancedBtn?.classList.remove("active");
+      // Open templates tab by default in beginner mode
+      switchTab("templates");
+      toast("Switched to Beginner Mode: Canva-style creation with large, clear actions!");
+    } else {
+      body.classList.remove("mode-beginner");
+      body.classList.add("mode-advanced");
+      advancedBtn?.classList.add("active");
+      beginnerBtn?.classList.remove("active");
+      toast("Switched to Advanced Mode: Full multitrack timeline, keyframes & clip controls enabled.");
+    }
+
+    // Immediately recalculate canvas size for the freed or adjusted space
+    setTimeout(() => {
+      fitCanvasToStage();
+      renderCanvasFrame();
+    }, 280);
+  }
+
+  function toggleLeftDrawer() {
+    isLeftDrawerCollapsed = !isLeftDrawerCollapsed;
+    const drawer = $("leftDrawerPanel");
+    const btn = $("toggleLeftDrawerBtn");
+    if (drawer) {
+      drawer.classList.toggle("collapsed", isLeftDrawerCollapsed);
+    }
+    if (btn) {
+      btn.innerHTML = isLeftDrawerCollapsed ? `<i class="bi bi-chevron-bar-right"></i>` : `<i class="bi bi-chevron-bar-left"></i>`;
+    }
+    setTimeout(() => {
+      fitCanvasToStage();
+      renderCanvasFrame();
+    }, 280);
+  }
+
+  function toggleInspector() {
+    isInspectorCollapsed = !isInspectorCollapsed;
+    const inspector = $("inspectorPanel");
+    const btn = $("toggleInspectorBtn");
+    if (inspector) {
+      inspector.classList.toggle("collapsed", isInspectorCollapsed);
+    }
+    if (btn) {
+      btn.innerHTML = isInspectorCollapsed ? `<i class="bi bi-chevron-bar-left"></i>` : `<i class="bi bi-chevron-bar-right"></i>`;
+    }
+    setTimeout(() => {
+      fitCanvasToStage();
+      renderCanvasFrame();
+    }, 280);
+  }
+
+  function toggleTimelineShell() {
+    isTimelineCollapsed = !isTimelineCollapsed;
+    const shell = $("reelTimelineShell");
+    const icon = $("timelineCollapseIcon");
+    if (shell) {
+      shell.classList.toggle("collapsed", isTimelineCollapsed);
+    }
+    if (icon) {
+      icon.className = isTimelineCollapsed ? "bi bi-chevron-up" : "bi bi-chevron-down";
+    }
+    setTimeout(() => {
+      fitCanvasToStage();
+      renderCanvasFrame();
+    }, 280);
+  }
+
+  // =========================================================
   // CANVAS RENDERING ENGINE (Keyframes, Animations, Transitions)
   // =========================================================
 
@@ -584,6 +759,12 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(clip.text || (clip.clip_type === "video" ? "▶ Video Stream" : "Image Media"), 0, 0);
+
+        // Persisted server media is drawn into the stage rather than shown as
+        // a filename-only placeholder.  The fallback label above remains
+        // visible while the browser is still loading the file.
+        const media = clip.clip_type === "image" ? getImageAsset(clip.source_url) : getVideoAsset(clip.source_url);
+        if (media && !media.failed) drawMediaCover(media, boxW, boxH);
 
       } else if (clip.clip_type === "graphic") {
         // Shapes & Badges
@@ -876,7 +1057,9 @@
         wfCanvas.className = "clip-waveform-canvas";
         wfCanvas.width = Math.max(34, Math.round(clip.duration * zoomPixelsPerSecond));
         wfCanvas.height = 28;
-        drawWaveform(wfCanvas, clip.text);
+        const matchingAsset = mediaAssets.find((a) => a.id === clip.style?.asset_id || a.url === clip.source_url);
+        const peaks = matchingAsset?.waveform_peaks || clip.style?.waveform_peaks || [];
+        drawWaveform(wfCanvas, clip.text, peaks);
         card.append(wfCanvas);
       }
 
@@ -1100,8 +1283,8 @@
     renderKeyframeBar();
   }
 
-  // Draw procedural waveform on audio clip cards
-  function drawWaveform(canvasEl, seedText = "") {
+  // Draw waveform on audio clip cards using real peaks or bounded procedural fallback
+  function drawWaveform(canvasEl, seedText = "", peaks = []) {
     const wCtx = canvasEl.getContext("2d");
     if (!wCtx) return;
     const w = canvasEl.width;
@@ -1109,12 +1292,28 @@
     wCtx.clearRect(0, 0, w, h);
     wCtx.fillStyle = "rgba(255, 255, 255, 0.4)";
 
-    const seed = seedText.split("").reduce((acc, c) => acc + c.charCodeAt(0), 42);
-    const bars = Math.floor(w / 3);
-    for (let b = 0; b < bars; b++) {
+    const barWidth = 2;
+    const barGap = 1;
+    const step = barWidth + barGap;
+    const totalBars = Math.floor(w / step);
+
+    if (Array.isArray(peaks) && peaks.length > 0) {
+      for (let b = 0; b < totalBars; b++) {
+        const peakIdx = Math.floor((b / totalBars) * peaks.length);
+        const rawVal = typeof peaks[peakIdx] === "number" ? peaks[peakIdx] : 0.2;
+        const normalized = Math.max(0.08, Math.min(1.0, rawVal));
+        const barH = Math.max(3, normalized * (h - 6));
+        wCtx.fillRect(b * step, (h - barH) / 2, barWidth, barH);
+      }
+      return;
+    }
+
+    // Graceful procedural fallback
+    const seed = (seedText || "audio").split("").reduce((acc, c) => acc + c.charCodeAt(0), 42);
+    for (let b = 0; b < totalBars; b++) {
       const pseudo = Math.abs(Math.sin((b + seed) * 0.45) * Math.cos(b * 0.12));
       const barH = Math.max(3, pseudo * (h - 6));
-      wCtx.fillRect(b * 3, (h - barH) / 2, 2, barH);
+      wCtx.fillRect(b * step, (h - barH) / 2, barWidth, barH);
     }
   }
 
@@ -2265,6 +2464,7 @@
       }
       updatePlayheadPosition();
       renderCanvasFrame();
+      syncTimelineAudio(true);
     }
 
     if (isPlaying) {
@@ -2278,6 +2478,7 @@
     lastTimestamp = null;
     const pBtn = $("playBtn");
     if (pBtn) pBtn.innerHTML = `<i class="bi bi-pause-fill"></i>`;
+    syncTimelineAudio(true);
     animationFrameId = requestAnimationFrame(tick);
   }
 
@@ -2289,6 +2490,7 @@
       cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
     }
+    syncTimelineAudio(false);
   }
 
   function togglePlay() {
@@ -2617,27 +2819,67 @@
         deleteSelectedClips();
       }
 
-      // Arrow Left / Right: Frame stepping (1 frame / 10 frames with shift)
-      if (e.code === "ArrowLeft") {
+      // Arrow keys move a selected unlocked layer.  When no layer is selected
+      // they retain their original frame-seek behaviour.
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)) {
         e.preventDefault();
-        pause();
-        const step = e.shiftKey ? (10 / 30) : (1 / 30);
-        currentTime = Math.max(0, currentTime - step);
-        updatePlayheadPosition();
-        renderCanvasFrame();
+        const selected = clips[selectedClipIndex];
+        if (selected && !selected.style?.locked) {
+          const nudge = e.shiftKey ? 0.05 : 0.01;
+          selected.style.x = Math.max(0.05, Math.min(0.95, Number(selected.style.x ?? 0.5) + (e.code === "ArrowLeft" ? -nudge : e.code === "ArrowRight" ? nudge : 0)));
+          selected.style.y = Math.max(0.05, Math.min(0.95, Number(selected.style.y ?? 0.5) + (e.code === "ArrowUp" ? -nudge : e.code === "ArrowDown" ? nudge : 0)));
+          pushState();
+          renderCanvasFrame();
+          renderInspector();
+          scheduleSave();
+        } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+          pause();
+          const step = e.shiftKey ? (10 / 30) : (1 / 30);
+          currentTime = Math.max(0, Math.min(totalDuration(), currentTime + (e.code === "ArrowLeft" ? -step : step)));
+          updatePlayheadPosition();
+          renderCanvasFrame();
+        }
       }
-      if (e.code === "ArrowRight") {
+
+      // F: Toggle Fullscreen
+      if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        pause();
-        const step = e.shiftKey ? (10 / 30) : (1 / 30);
-        currentTime = Math.min(totalDuration(), currentTime + step);
-        updatePlayheadPosition();
-        renderCanvasFrame();
+        if (!document.fullscreenElement) $("stageViewport")?.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      }
+
+      // Ctrl + [: Toggle Left Tools Panel
+      if ((e.ctrlKey || e.metaKey) && e.key === "[") {
+        e.preventDefault();
+        toggleLeftDrawer();
+      }
+
+      // Ctrl + ]: Toggle Right Properties Panel
+      if ((e.ctrlKey || e.metaKey) && e.key === "]") {
+        e.preventDefault();
+        toggleInspector();
+      }
+
+      // Ctrl + T: Toggle Timeline Shell
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "t") {
+        e.preventDefault();
+        toggleTimelineShell();
       }
     });
 
-    // Window Resize
-    window.addEventListener("resize", fitCanvasToStage);
+    // Beginner vs Advanced Mode Toggle Buttons
+    $("beginnerModeBtn")?.addEventListener("click", () => setStudioMode("beginner"));
+    $("advancedModeBtn")?.addEventListener("click", () => setStudioMode("advanced"));
+
+    // Collapsible Panels Toggle Buttons
+    $("toggleLeftDrawerBtn")?.addEventListener("click", toggleLeftDrawer);
+    $("toggleInspectorBtn")?.addEventListener("click", toggleInspector);
+    $("toggleTimelineShellBtn")?.addEventListener("click", toggleTimelineShell);
+
+    // Window Resize with Canvas Auto-Fit
+    window.addEventListener("resize", () => {
+      fitCanvasToStage();
+    });
 
     // Direct Canvas Dragging of Layers
     const selectionBox = $("layerSelectionBox");
@@ -2759,7 +3001,10 @@
         if (tabName === "brand") loadBrandKits();
         if (tabName === "db") loadProducts("");
         if (tabName === "audio") window._loadAudioList?.();
-        if (tabName === "crm") window._loadContacts?.();
+        if (tabName === "crm") {
+          window._loadContacts?.();
+          window._loadCrmRecords?.();
+        }
         if (tabName === "ads") window._loadCampaigns?.();
         if (tabName === "versions") window._loadVersions?.();
         if (tabName === "publish") window._loadSocialPublish?.();
@@ -2782,6 +3027,307 @@
       });
       fileInput.addEventListener("change", (e) => uploadFiles(e.target.files));
     }
+    loadMediaAssets();
+  }
+
+  function formatAssetSize(size) {
+    const bytes = Number(size || 0);
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function insertAsset(asset) {
+    const clipType = asset.asset_type === "audio" ? "audio" : asset.asset_type;
+    const track = clipType === "audio" ? "track_music_1" : defaultTrackForType(clipType);
+    addClip(clipType, asset.name, {
+      track,
+      source_url: asset.url,
+      asset_id: asset.id,
+      duration: asset.duration || (clipType === "image" ? 3 : 6),
+    });
+  }
+
+  let mediaFilterType = "all";
+  let mediaFilterQuery = "";
+  const selectedMediaIds = new Set();
+
+  function updateMediaBulkBar() {
+    const bar = $("mediaBulkBar");
+    const countEl = $("mediaSelectedCount");
+    if (!bar) return;
+    const count = selectedMediaIds.size;
+    if (count > 0) {
+      bar.style.setProperty("display", "flex", "important");
+      if (countEl) countEl.textContent = `${count} selected`;
+    } else {
+      bar.style.setProperty("display", "none", "important");
+    }
+  }
+
+  function renameMediaAsset(asset) {
+    const newName = prompt("Rename asset:", asset.name);
+    if (!newName || !newName.trim() || newName.trim() === asset.name) return;
+    fetch(config.assetsUrl, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": config.csrfToken,
+      },
+      body: JSON.stringify({ asset_id: asset.id, name: newName.trim() }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.id) {
+          asset.name = data.name;
+          renderMediaAssets();
+          toast("Asset renamed successfully.");
+        } else {
+          toast(data.error || "Rename failed", false);
+        }
+      })
+      .catch(() => toast("Failed to rename asset", false));
+  }
+
+  function deleteMediaAsset(asset) {
+    if (!confirm(`Delete "${asset.name}"? This cannot be undone.`)) return;
+    fetch(`${config.assetsUrl}?asset_id=${asset.id}`, {
+      method: "DELETE",
+      headers: { "X-CSRFToken": config.csrfToken },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.status === "deleted") {
+          mediaAssets = mediaAssets.filter((a) => a.id !== asset.id);
+          selectedMediaIds.delete(asset.id);
+          renderMediaAssets();
+          updateMediaBulkBar();
+          toast("Asset deleted.");
+        } else {
+          toast(data.error || "Cannot delete asset", false);
+        }
+      })
+      .catch(() => toast("Failed to delete asset", false));
+  }
+
+  function executeBulkDelete() {
+    const ids = Array.from(selectedMediaIds);
+    if (!ids.length) return;
+    if (!confirm(`Permanently delete ${ids.length} selected asset(s)? Assets in use by clips or templates will be preserved safely.`)) return;
+
+    fetch(config.assetsUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": config.csrfToken,
+      },
+      body: JSON.stringify({
+        action: "bulk_delete",
+        confirm: true,
+        asset_ids: ids,
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.status === "deleted") {
+          const removedSet = new Set(ids);
+          mediaAssets = mediaAssets.filter((a) => !removedSet.has(a.id));
+          selectedMediaIds.clear();
+          renderMediaAssets();
+          updateMediaBulkBar();
+          toast(`${data.count} asset(s) deleted.`);
+        } else if (data.blocked) {
+          toast(`Cannot delete: ${data.blocked.join(", ")} are in use by project clips/templates.`, false);
+        } else {
+          toast(data.error || "Bulk delete failed", false);
+        }
+      })
+      .catch(() => toast("Failed to perform bulk delete", false));
+  }
+
+  function renderMediaAssets() {
+    const list = $("mediaList");
+    const count = $("mediaCount");
+    if (!list) return;
+
+    const filtered = mediaAssets.filter((asset) => {
+      if (mediaFilterType !== "all" && asset.asset_type !== mediaFilterType) return false;
+      if (mediaFilterQuery && !asset.name.toLowerCase().includes(mediaFilterQuery.toLowerCase())) return false;
+      return true;
+    });
+
+    if (count) count.textContent = String(filtered.length);
+    list.replaceChildren();
+
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.className = "small text-muted text-center py-3";
+      empty.textContent = mediaAssets.length ? "No media matches your filter." : "No uploaded media yet. Upload an image, video, or audio to begin.";
+      list.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((asset) => {
+      const isSelected = selectedMediaIds.has(asset.id);
+      const card = document.createElement("article");
+      card.className = `media-library-card ${isSelected ? "selected" : ""}`;
+
+      // Selection Checkbox
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.className = "media-library-card-check";
+      check.checked = isSelected;
+      check.title = "Select for bulk action";
+      check.addEventListener("change", (e) => {
+        e.stopPropagation();
+        if (check.checked) {
+          selectedMediaIds.add(asset.id);
+        } else {
+          selectedMediaIds.delete(asset.id);
+        }
+        card.classList.toggle("selected", check.checked);
+        updateMediaBulkBar();
+      });
+      card.appendChild(check);
+
+      // Preview Element
+      const preview = document.createElement(asset.asset_type === "video" ? "video" : asset.asset_type === "audio" ? "div" : "img");
+      preview.className = "media-library-preview";
+      if (asset.asset_type === "video") {
+        preview.src = asset.thumbnail_url || asset.url;
+        preview.muted = true;
+        preview.preload = "metadata";
+      } else if (asset.asset_type === "image") {
+        preview.src = asset.thumbnail_url || asset.url;
+        preview.alt = asset.name;
+        preview.loading = "lazy";
+      } else {
+        preview.classList.add("media-library-audio");
+        preview.innerHTML = '<i class="bi bi-music-note-beamed"></i>';
+      }
+
+      // Title & Rename Action
+      const title = document.createElement("div");
+      title.className = "media-library-title";
+
+      const titleText = document.createElement("span");
+      titleText.className = "media-library-title-text";
+      titleText.textContent = asset.name;
+      titleText.title = asset.name;
+
+      const actionsWrap = document.createElement("div");
+      actionsWrap.className = "d-flex gap-1";
+
+      const renameBtn = document.createElement("button");
+      renameBtn.type = "button";
+      renameBtn.className = "media-library-rename-btn";
+      renameBtn.innerHTML = '<i class="bi bi-pencil"></i>';
+      renameBtn.title = "Rename asset";
+      renameBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        renameMediaAsset(asset);
+      });
+
+      const singleDelBtn = document.createElement("button");
+      singleDelBtn.type = "button";
+      singleDelBtn.className = "media-library-rename-btn text-danger";
+      singleDelBtn.innerHTML = '<i class="bi bi-trash"></i>';
+      singleDelBtn.title = "Delete asset";
+      singleDelBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        deleteMediaAsset(asset);
+      });
+
+      actionsWrap.append(renameBtn, singleDelBtn);
+      title.append(titleText, actionsWrap);
+
+      const meta = document.createElement("div");
+      meta.className = "media-library-meta";
+      meta.textContent = `${asset.asset_type} · ${formatAssetSize(asset.size)}${asset.duration ? ` · ${Math.round(asset.duration)}s` : ""}`;
+
+      let waveform = null;
+      if (asset.asset_type === "audio" && Array.isArray(asset.waveform_peaks) && asset.waveform_peaks.length) {
+        waveform = document.createElement("div");
+        waveform.className = "media-library-waveform";
+        waveform.setAttribute("aria-label", "Audio waveform preview");
+        asset.waveform_peaks.slice(0, 48).forEach((peak) => {
+          const bar = document.createElement("i");
+          bar.style.height = `${Math.max(12, Math.min(100, Number(peak || 0) * 100))}%`;
+          waveform.appendChild(bar);
+        });
+      }
+
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "btn btn-sm btn-primary w-100";
+      add.innerHTML = '<i class="bi bi-plus-lg me-1"></i>Add to project';
+      add.addEventListener("click", () => insertAsset(asset));
+
+      card.append(preview, title, meta);
+      if (waveform) card.appendChild(waveform);
+      card.appendChild(add);
+      list.appendChild(card);
+    });
+  }
+
+  function initMediaToolbar() {
+    const searchInput = $("mediaSearchInput");
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        mediaFilterQuery = e.target.value.trim();
+        renderMediaAssets();
+      });
+    }
+
+    document.querySelectorAll(".media-filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".media-filter-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        mediaFilterType = btn.dataset.type || "all";
+        renderMediaAssets();
+      });
+    });
+
+    const selectAllBtn = $("mediaSelectAllBtn");
+    if (selectAllBtn) {
+      selectAllBtn.addEventListener("click", () => {
+        const filtered = mediaAssets.filter((asset) => {
+          if (mediaFilterType !== "all" && asset.asset_type !== mediaFilterType) return false;
+          if (mediaFilterQuery && !asset.name.toLowerCase().includes(mediaFilterQuery.toLowerCase())) return false;
+          return true;
+        });
+        const allSelected = filtered.length > 0 && filtered.every((a) => selectedMediaIds.has(a.id));
+        if (allSelected) {
+          filtered.forEach((a) => selectedMediaIds.delete(a.id));
+        } else {
+          filtered.forEach((a) => selectedMediaIds.add(a.id));
+        }
+        renderMediaAssets();
+        updateMediaBulkBar();
+      });
+    }
+
+    const bulkDeleteBtn = $("mediaBulkDeleteBtn");
+    if (bulkDeleteBtn) {
+      bulkDeleteBtn.addEventListener("click", executeBulkDelete);
+    }
+  }
+
+  function loadMediaAssets() {
+    if (!config.assetsUrl) return;
+    initMediaToolbar();
+    fetch(config.assetsUrl, { credentials: "same-origin" })
+      .then((res) => {
+        if (!res.ok) throw new Error("Media library unavailable");
+        return res.json();
+      })
+      .then((data) => {
+        mediaAssets = Array.isArray(data.assets) ? data.assets : [];
+        renderMediaAssets();
+      })
+      .catch(() => {
+        const list = $("mediaList");
+        if (list) list.textContent = "Unable to load uploaded media.";
+      });
   }
 
   function uploadFiles(files) {
@@ -2797,15 +3343,36 @@
       })
       .then((r) => r.json())
       .then((data) => {
-        if (data.url) {
-          toast(`${file.name} uploaded!`);
-          addClip(data.type === "video" ? "video" : "image", file.name, { source_url: data.url });
+        if (data.url && data.id) {
+          mediaAssets.unshift(data);
+          renderMediaAssets();
+          insertAsset(data);
+          requestAssetDerivatives(data);
+          toast(`${data.name} uploaded and added to the project.`);
         } else {
           toast(data.error || "Upload failed", false);
         }
       })
       .catch(() => toast("Upload failed", false));
     }
+  }
+
+  function requestAssetDerivatives(asset) {
+    if (!config.assetDerivativeUrl || !asset || asset.asset_type === "image") return;
+    fetch(config.assetDerivativeUrl.replace("ASSET_ID", String(asset.id)), {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": config.csrfToken },
+    })
+      .then((response) => response.ok ? response.json() : null)
+      .then((updated) => {
+        if (!updated || !updated.id) return;
+        const index = mediaAssets.findIndex((item) => item.id === updated.id);
+        if (index >= 0) mediaAssets[index] = updated;
+        renderMediaAssets();
+      })
+      // Failure is intentionally non-fatal: browser-native previews still work.
+      .catch(() => {});
   }
 
   function initElementsTab() {
@@ -2869,92 +3436,400 @@
       .catch(() => {});
   }
 
+  let allFetchedTemplates = [];
+  let activeTemplateCategory = "all";
+  let activeTemplateAspect = "all";
+  let activeTemplateSearch = "";
+  let pendingPersonalizeTemplate = null;
+
   function initTemplates() {
+    $("saveAsTemplateBtn")?.addEventListener("click", async () => {
+      // Ensure template snapshots are based on the same canonical project data
+      // that a reload will use, rather than an unsaved browser-only draft.
+      await saveScene();
+      const modalEl = $("saveTemplateModal");
+      if (modalEl && window.bootstrap?.Modal) new window.bootstrap.Modal(modalEl).show();
+    });
+    $("confirmSaveTemplateBtn")?.addEventListener("click", saveCurrentProjectAsTemplate);
+    // Search input listener
+    $("tplSearchInput")?.addEventListener("input", (e) => {
+      activeTemplateSearch = e.target.value.toLowerCase().trim();
+      renderTemplatesGallery();
+    });
+
+    // Aspect filter listener
+    $("tplAspectFilter")?.addEventListener("change", (e) => {
+      activeTemplateAspect = e.target.value;
+      renderTemplatesGallery();
+    });
+
+    // Sort listener
+    $("tplSortSelect")?.addEventListener("change", () => {
+      loadTemplates();
+    });
+
+    // Category chips listener
+    document.querySelectorAll(".tpl-cat-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".tpl-cat-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        activeTemplateCategory = chip.dataset.cat || "all";
+        renderTemplatesGallery();
+      });
+    });
+
+    // Populate catalog products into personalization dropdown
+    if (config.browseUrl) {
+      fetch(config.browseUrl)
+        .then((r) => r.json())
+        .then((data) => {
+          const sel = $("tplProductSelect");
+          if (!sel) return;
+          (data.products || []).forEach((p) => {
+            const opt = document.createElement("option");
+            opt.value = p.id;
+            opt.textContent = `${p.name} - ₹${p.price} (${p.stock} in stock)`;
+            opt.dataset.name = p.name;
+            opt.dataset.price = p.price;
+            opt.dataset.image = p.image || "";
+            sel.appendChild(opt);
+          });
+        })
+        .catch(() => {});
+    }
+
+    // When product is picked in personalization modal, autofill fields
+    $("tplProductSelect")?.addEventListener("change", (e) => {
+      const prodId = e.target.value;
+      if (!prodId) return;
+      const opt = e.target.selectedOptions[0];
+      if (opt) {
+        if ($("tplProductNameInput")) $("tplProductNameInput").value = opt.dataset.name || "";
+        if ($("tplSalePriceInput")) $("tplSalePriceInput").value = `₹${opt.dataset.price || ""}`;
+        if ($("tplDiscountInput")) $("tplDiscountInput").value = "25% OFF";
+      }
+    });
+
+    // Sync ERP variables when personalization modal is requested
+    $("tplRefreshErpBtn")?.addEventListener("click", () => {
+      syncErpToPersonalizeForm();
+    });
+
+    // Apply personalized template button
+    $("applyPersonalizedTemplateBtn")?.addEventListener("click", () => {
+      if (!pendingPersonalizeTemplate) return;
+      applyPersonalizedTemplate(pendingPersonalizeTemplate);
+      const modalEl = $("templatePersonalizeModal");
+      if (modalEl && window.bootstrap?.Modal) {
+        const m = window.bootstrap.Modal.getInstance(modalEl);
+        if (m) m.hide();
+      }
+    });
+
     loadTemplates();
   }
 
   function loadTemplates() {
     const list = $("templatesList");
     if (!list || !config.templatesUrl) return;
-    fetch(config.templatesUrl)
+
+    const sortVal = $("tplSortSelect")?.value || "popular";
+    const url = `${config.templatesUrl}?sort=${sortVal}`;
+
+    fetch(url)
       .then((r) => r.json())
       .then((data) => {
-        list.innerHTML = "";
-        (data.templates || []).forEach((t) => {
-          const card = document.createElement("div");
-          card.className = "sample-asset-btn mb-2";
-          card.innerHTML = `
-            <div class="rounded p-2 text-center text-white fw-bold" style="background:${t.preview_color}; min-width:44px; font-size:11px;">
-              ${escapeHtml(t.category)}
-            </div>
-            <div class="sample-info flex-1">
-              <span class="sample-name">${escapeHtml(t.name)}</span>
-              <span class="sample-type">${t.scenes.length} Scenes · ${t.duration}s</span>
-            </div>
-          `;
-          card.addEventListener("click", () => {
-            if (confirm(`Apply "${t.name}" template? This will load scenes and text overlays.`)) {
-              project.background_color = t.background_color;
-              project.duration = t.duration;
-              project.metadata.scenes = t.scenes;
-              
-              // Load ERP variables into template placeholders if available
-              fetch(config.erpContextUrl || "")
-                .then((r) => r.json())
-                .then((erpData) => {
-                  const vars = erpData.variables || {};
-                  clips = t.clips.map((c, i) => {
-                    let resolvedText = c.text || "";
-                    Object.keys(vars).forEach((k) => {
-                      resolvedText = resolvedText.replaceAll(`{{${k}}}`, vars[k]);
-                    });
-                    return {
-                      id: `c_${Date.now()}_${i}`,
-                      clip_type: c.clip_type,
-                      source_url: c.source_url || (c.clip_type === "image" ? vars.product_image : ""),
-                      text: resolvedText,
-                      start_time: c.start_time,
-                      duration: c.duration,
-                      trim_start: 0,
-                      order: i,
-                      transition: "fade",
-                      style: Object.assign({ track: defaultTrackForType(c.clip_type), font_size: 48, color: "#FFFFFF", animation: "pop", x: 0.5, y: 0.5 }, c.style || {})
-                    };
-                  });
-                  selectedClipIndex = 0;
-                  selectedClipIndices = new Set([0]);
-                  pushState();
-                  refreshAll();
-                  scheduleSave();
-                  toast(`Loaded ${t.name} with Smart ERP Data!`);
-                })
-                .catch(() => {
-                  // Fallback without ERP context
-                  clips = t.clips.map((c, i) => ({
-                    id: `c_${Date.now()}_${i}`,
-                    clip_type: c.clip_type,
-                    source_url: "",
-                    text: c.text,
-                    start_time: c.start_time,
-                    duration: c.duration,
-                    trim_start: 0,
-                    order: i,
-                    transition: "fade",
-                    style: Object.assign({ track: defaultTrackForType(c.clip_type), font_size: 48, color: "#FFFFFF", animation: "pop", x: 0.5, y: 0.5 }, c.style || {})
-                  }));
-                  selectedClipIndex = 0;
-                  selectedClipIndices = new Set([0]);
-                  pushState();
-                  refreshAll();
-                  scheduleSave();
-                  toast(`Loaded ${t.name} template!`);
-                });
-            }
-          });
-          list.appendChild(card);
-        });
+        allFetchedTemplates = data.templates || [];
+        const countBadge = $("tplCountBadge");
+        if (countBadge) countBadge.textContent = allFetchedTemplates.length;
+        renderTemplatesGallery();
+      })
+      .catch(() => {
+        list.innerHTML = `<small class="text-muted p-2 d-block text-center">Failed to load templates.</small>`;
+      });
+  }
+
+  function renderTemplatesGallery() {
+    const list = $("templatesList");
+    if (!list) return;
+
+    let filtered = allFetchedTemplates.filter((t) => {
+      // Category filter
+      if (activeTemplateCategory !== "all") {
+        if (t.category_key !== activeTemplateCategory && t.category !== activeTemplateCategory) {
+          return false;
+        }
+      }
+      // Aspect filter
+      if (activeTemplateAspect !== "all") {
+        if (t.aspect !== activeTemplateAspect) return false;
+      }
+      // Search filter
+      if (activeTemplateSearch) {
+        const text = `${t.name} ${t.description || ""} ${t.category}`.toLowerCase();
+        if (!text.includes(activeTemplateSearch)) return false;
+      }
+      return true;
+    });
+
+    list.innerHTML = "";
+    if (filtered.length === 0) {
+      list.innerHTML = `<div class="p-3 text-center text-muted small"><i class="bi bi-search me-1"></i>No matching templates found. Try searching for "Sale", "Reel", or "Wholesale".</div>`;
+      return;
+    }
+
+    filtered.forEach((t) => {
+      const card = document.createElement("div");
+      card.className = "tpl-gallery-card mb-2";
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="tpl-card-badge text-white" style="background:${t.preview_color}; font-size:9px;">
+            ${escapeHtml(t.category)}
+          </span>
+          <span class="badge bg-dark border border-secondary text-info" style="font-size:10px;">${escapeHtml(t.aspect || "9:16")}</span>
+        </div>
+        ${t.thumbnail_url ? `<img class="tpl-library-thumbnail" src="${escapeHtml(t.thumbnail_url)}" alt="${escapeHtml(t.name)} preview">` : ""}
+        <div class="fw-bold text-white small mb-1">${escapeHtml(t.name)}${t.is_mine ? ' <span class="badge bg-success">My template</span>' : ""}</div>
+        <div class="small text-muted mb-2 text-truncate" style="font-size:11px;">${escapeHtml(t.description || `${t.scenes?.length || 2} scenes · ${t.duration}s duration`)}</div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-xs btn-outline-light flex-1 btn-tpl-personalize"><i class="bi bi-magic me-1 text-warning"></i>Customize</button>
+          <button type="button" class="btn btn-xs btn-primary flex-1 btn-tpl-instant"><i class="bi bi-play-circle me-1"></i>Apply</button>
+        </div>
+        ${t.is_mine ? '<button type="button" class="btn btn-xs btn-outline-info w-100 mt-2 btn-tpl-new-project"><i class="bi bi-files me-1"></i>Use in new project</button>' : ""}
+      `;
+
+      // Quick apply button
+      card.querySelector(".btn-tpl-instant")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (confirm(`Apply "${t.name}" template directly?`)) {
+          applyTemplateDirectly(t);
+        }
+      });
+
+      // Customize with Smart Personalization Form (Section 5)
+      card.querySelector(".btn-tpl-personalize")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openPersonalizeModal(t);
+      });
+      card.querySelector(".btn-tpl-new-project")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        createProjectFromTemplate(t);
+      });
+
+      // Clicking card opens personalize modal
+      card.addEventListener("click", () => {
+        openPersonalizeModal(t);
+      });
+
+      list.appendChild(card);
+    });
+  }
+
+  async function saveCurrentProjectAsTemplate() {
+    const name = $("saveTemplateName")?.value?.trim();
+    if (!name || !config.templateSaveUrl) {
+      toast("Enter a template name first.", false);
+      return;
+    }
+    const button = $("confirmSaveTemplateBtn");
+    if (button) button.disabled = true;
+    try {
+      const res = await fetch(config.templateSaveUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": config.csrfToken },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          name,
+          description: $("saveTemplateDescription")?.value?.trim() || "",
+          category: $("saveTemplateCategory")?.value || "reels_shorts",
+          visibility: "private",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Unable to save template");
+      const modalEl = $("saveTemplateModal");
+      window.bootstrap?.Modal.getInstance(modalEl)?.hide();
+      toast(`Saved reusable template: ${data.name}`);
+      loadTemplates();
+    } catch (error) {
+      toast(error.message || "Template save failed", false);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function createProjectFromTemplate(template) {
+    if (!config.templateCreateProjectBaseUrl) return;
+    const endpoint = config.templateCreateProjectBaseUrl.replace("TEMPLATE_ID", encodeURIComponent(template.id));
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "X-CSRFToken": config.csrfToken },
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Unable to create project");
+      window.location.assign(data.editor_url);
+    } catch (error) {
+      toast(error.message || "Template copy failed", false);
+    }
+  }
+
+  function openPersonalizeModal(t) {
+    pendingPersonalizeTemplate = t;
+    const modalTitle = $("tplModalTitle");
+    if (modalTitle) modalTitle.innerHTML = `<i class="bi bi-magic text-warning me-2"></i>Personalize "${escapeHtml(t.name)}"`;
+    syncErpToPersonalizeForm();
+
+    const modalEl = $("templatePersonalizeModal");
+    if (modalEl && window.bootstrap?.Modal) {
+      new window.bootstrap.Modal(modalEl).show();
+    }
+  }
+
+  function syncErpToPersonalizeForm() {
+    if (!config.erpContextUrl) return;
+    fetch(config.erpContextUrl)
+      .then((r) => r.json())
+      .then((data) => {
+        const v = data.variables || {};
+        if ($("tplBusinessNameInput")) $("tplBusinessNameInput").value = v.business_name || "";
+        if ($("tplWhatsappInput")) $("tplWhatsappInput").value = v.whatsapp || v.phone || "";
+        if ($("tplProductNameInput")) $("tplProductNameInput").value = v.product_name || "";
+        if ($("tplSalePriceInput")) $("tplSalePriceInput").value = v.sale_price || v.price || "";
+        if ($("tplDiscountInput")) $("tplDiscountInput").value = v.discount || "20% OFF";
       })
       .catch(() => {});
+  }
+
+  function applyPersonalizedTemplate(t) {
+    const customVars = {
+      business_name: $("tplBusinessNameInput")?.value || "JaisTech Store",
+      whatsapp: $("tplWhatsappInput")?.value || "+91 98765 43210",
+      phone: $("tplWhatsappInput")?.value || "+91 98765 43210",
+      product_name: $("tplProductNameInput")?.value || "Exclusive Deals",
+      price: $("tplSalePriceInput")?.value || "₹499",
+      sale_price: $("tplSalePriceInput")?.value || "₹399",
+      discount: $("tplDiscountInput")?.value || "20% OFF",
+      offer: $("tplDiscountInput")?.value || "Exclusive Limited Offer",
+      stock: "In Stock",
+      website: "www.jaistech.com"
+    };
+
+    project.background_color = t.background_color || "#0F172A";
+    project.duration = t.duration || 6.0;
+    project.metadata = project.metadata || {};
+    project.metadata.scenes = t.scenes || [
+      { id: "scene_1", name: "Scene 1", duration: project.duration, transition: "fade" }
+    ];
+
+    if (t.aspect === "16:9") {
+      project.width = 1920;
+      project.height = 1080;
+    } else if (t.aspect === "1:1") {
+      project.width = 1080;
+      project.height = 1080;
+    } else {
+      project.width = 1080;
+      project.height = 1920;
+    }
+
+    clips = (t.clips || []).map((c, i) => {
+      let resolvedText = c.text || "";
+      Object.keys(customVars).forEach((k) => {
+        resolvedText = resolvedText.replaceAll(`{{${k}}}`, customVars[k]);
+      });
+      return {
+        id: `c_${Date.now()}_${i}`,
+        clip_type: c.clip_type,
+        source_url: c.source_url || "",
+        text: resolvedText,
+        start_time: c.start_time,
+        duration: c.duration,
+        trim_start: 0,
+        order: i,
+        transition: "fade",
+        style: Object.assign({ track: defaultTrackForType(c.clip_type), font_size: 48, color: "#FFFFFF", animation: "pop", x: 0.5, y: 0.5 }, c.style || {})
+      };
+    });
+
+    selectedClipIndex = 0;
+    selectedClipIndices = new Set([0]);
+    pushState();
+    fitCanvasToStage();
+    refreshAll();
+    scheduleSave();
+    toast(`Created video with personalized template: ${t.name}!`);
+
+    // Post usage to increment popularity
+    if (config.templatesUrl) {
+      fetch(config.templatesUrl, {
+        method: "POST",
+        headers: { "X-CSRFToken": config.csrfToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ template_id: t.id })
+      }).catch(() => {});
+    }
+  }
+
+  function applyTemplateDirectly(t) {
+    project.background_color = t.background_color || "#0F172A";
+    project.duration = t.duration || 6.0;
+    project.metadata = project.metadata || {};
+    project.metadata.scenes = t.scenes || [
+      { id: "scene_1", name: "Scene 1", duration: project.duration, transition: "fade" }
+    ];
+
+    fetch(config.erpContextUrl || "")
+      .then((r) => r.json())
+      .then((erpData) => {
+        const vars = erpData.variables || {};
+        clips = (t.clips || []).map((c, i) => {
+          let resolvedText = c.text || "";
+          Object.keys(vars).forEach((k) => {
+            resolvedText = resolvedText.replaceAll(`{{${k}}}`, vars[k]);
+          });
+          return {
+            id: `c_${Date.now()}_${i}`,
+            clip_type: c.clip_type,
+            source_url: c.source_url || (c.clip_type === "image" ? vars.product_image : ""),
+            text: resolvedText,
+            start_time: c.start_time,
+            duration: c.duration,
+            trim_start: 0,
+            order: i,
+            transition: "fade",
+            style: Object.assign({ track: defaultTrackForType(c.clip_type), font_size: 48, color: "#FFFFFF", animation: "pop", x: 0.5, y: 0.5 }, c.style || {})
+          };
+        });
+        selectedClipIndex = 0;
+        selectedClipIndices = new Set([0]);
+        pushState();
+        fitCanvasToStage();
+        refreshAll();
+        scheduleSave();
+        toast(`Loaded ${t.name} with Smart ERP Data!`);
+      })
+      .catch(() => {
+        clips = (t.clips || []).map((c, i) => ({
+          id: `c_${Date.now()}_${i}`,
+          clip_type: c.clip_type,
+          source_url: "",
+          text: c.text,
+          start_time: c.start_time,
+          duration: c.duration,
+          trim_start: 0,
+          order: i,
+          transition: "fade",
+          style: Object.assign({ track: defaultTrackForType(c.clip_type), font_size: 48, color: "#FFFFFF", animation: "pop", x: 0.5, y: 0.5 }, c.style || {})
+        }));
+        selectedClipIndex = 0;
+        selectedClipIndices = new Set([0]);
+        pushState();
+        fitCanvasToStage();
+        refreshAll();
+        scheduleSave();
+        toast(`Loaded ${t.name} template!`);
+      });
   }
 
   // =========================================================
@@ -3419,6 +4294,21 @@
   function initProductSearch() {
     const input = $("productSearch");
     if (input) input.addEventListener("input", () => loadProducts(input.value));
+    $("addSelectedProductFields")?.addEventListener("click", async () => {
+      const selected = window.__studioSelectedProduct;
+      if (!selected || !config.productInsertFieldsUrl) return toast("Select a product first.", false);
+      const fields = [...document.querySelectorAll("#productFieldPanel input:checked")].map((item) => item.value);
+      if (!fields.length) return toast("Select at least one product field.", false);
+      await saveScene();
+      fetch(config.productInsertFieldsUrl, {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": config.csrfToken },
+        body: JSON.stringify({ product_id: selected.id, fields }),
+      })
+        .then((response) => response.ok ? response.json() : response.json().then((data) => Promise.reject(data)))
+        .then(() => { toast("Product fields added. Reloading the saved project..."); window.location.reload(); })
+        .catch((error) => toast(error.error || "Unable to add selected product fields.", false));
+    });
   }
 
   function loadProducts(query) {
@@ -3442,9 +4332,35 @@
             <button class="btn btn-xs btn-outline-primary w-100 mt-2"><i class="bi bi-plus me-1"></i>Add to Reel</button>
           `;
           card.querySelector("button").addEventListener("click", () => {
-            addClip("text", `${p.name} - ₹${p.price}`, { font_size: 44, color: "#10B981" });
-            toast(`Added ${p.name}`);
+            window.__studioSelectedProduct = p;
+            const panel = $("productFieldPanel");
+            if (panel) panel.style.display = "block";
+            const title = $("productFieldTitle");
+            if (title) title.textContent = `Selected: ${p.name}`;
+            toast(`Choose fields for ${p.name}`);
           });
+          if (p.image_url) {
+            const image = document.createElement("img");
+            image.className = "product-card-image";
+            image.src = p.image_url;
+            image.alt = p.name || "Product image";
+            image.loading = "lazy";
+            card.prepend(image);
+            const addImage = document.createElement("button");
+            addImage.type = "button";
+            addImage.className = "btn btn-xs btn-outline-info w-100 mt-1";
+            addImage.textContent = "Add image";
+            addImage.addEventListener("click", () => addClip("image", p.name, { source_url: p.image_url, product_id: p.id, duration: 3 }));
+            card.appendChild(addImage);
+          }
+          if (p.description) {
+            const addDetails = document.createElement("button");
+            addDetails.type = "button";
+            addDetails.className = "btn btn-xs btn-outline-secondary w-100 mt-1";
+            addDetails.textContent = "Add description";
+            addDetails.addEventListener("click", () => addClip("text", p.description, { font_size: 32, color: "#FFFFFF", product_id: p.id }));
+            card.appendChild(addDetails);
+          }
           list.appendChild(card);
         });
       })
@@ -3460,6 +4376,55 @@
   // =========================================================
 
   function initCrmTab() {
+    let crmSource = "lead";
+    function loadCrmRecords(query = "") {
+      const list = $("crmRecordResults");
+      if (!list || !config.crmRecordsUrl) return;
+      const url = `${config.crmRecordsUrl}?source=${encodeURIComponent(crmSource)}&q=${encodeURIComponent(query)}`;
+      fetch(url, { credentials: "same-origin" })
+        .then((response) => response.ok ? response.json() : Promise.reject())
+        .then((data) => {
+          list.replaceChildren();
+          const records = data.records || [];
+          if (!records.length) {
+            list.textContent = "No authorized records found.";
+            return;
+          }
+          records.forEach((record) => {
+            const row = document.createElement("div");
+            row.className = "p-2 rounded bg-dark border border-secondary mb-1";
+            const label = [record.name, record.company, record.phone || record.email].filter(Boolean).join(" · ");
+            row.innerHTML = `<div class="small fw-bold text-white text-truncate">${escapeHtml(label)}</div><button type="button" class="btn btn-xs btn-outline-info mt-1">Link & add name</button>`;
+            row.querySelector("button").addEventListener("click", () => linkCrmRecord(record));
+            list.appendChild(row);
+          });
+        })
+        .catch(() => { list.textContent = "Unable to load CRM records."; });
+    }
+
+    function linkCrmRecord(record) {
+      fetch(config.crmRecordsUrl, {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": config.csrfToken },
+        body: JSON.stringify({ source: record.source, record_id: record.id }),
+      })
+        .then((response) => response.ok ? response.json() : Promise.reject())
+        .then((data) => {
+          const value = data.record;
+          addClip("text", value.name, { font_size: 40, color: "#38BDF8", crm_source: value.source, crm_record_id: value.id });
+          if (value.phone) addClip("text", value.phone, { font_size: 30, color: "#FFFFFF", crm_source: value.source, crm_record_id: value.id });
+          loadContacts();
+          toast(`${value.name} linked to this project.`);
+        })
+        .catch(() => toast("This CRM record is unavailable.", false));
+    }
+
+    document.querySelectorAll("[data-crm-source]").forEach((button) => button.addEventListener("click", () => {
+      crmSource = button.dataset.crmSource;
+      document.querySelectorAll("[data-crm-source]").forEach((item) => item.classList.toggle("active", item === button));
+      loadCrmRecords($("crmRecordSearch")?.value || "");
+    }));
+    $("crmRecordSearch")?.addEventListener("input", (event) => loadCrmRecords(event.target.value));
     function loadContacts() {
       if (!config.contactListUrl) return;
       fetch(config.contactListUrl)
@@ -3543,6 +4508,7 @@
     });
 
     window._loadContacts = loadContacts;
+    window._loadCrmRecords = loadCrmRecords;
   }
 
   function initAdsTab() {
@@ -3702,13 +4668,37 @@
                 <span class="audio-stock-meta">${escapeHtml(a.audio_type || "audio")} · ${a.duration ? Math.round(a.duration) + "s" : ""}</span>
               </div>
               <div class="d-flex gap-1 align-items-center">
+                <button type="button" class="btn btn-xs btn-outline-info" title="Play preview"><i class="bi bi-play-fill"></i></button>
                 <button type="button" class="btn btn-xs btn-outline-success" title="Add to timeline"><i class="bi bi-plus"></i></button>
                 <button type="button" class="btn btn-xs btn-outline-danger" title="Delete audio"><i class="bi bi-trash3"></i></button>
               </div>
             `;
+            const preview = document.createElement("audio");
+            preview.preload = "metadata";
+            preview.src = a.url || "";
+            preview.addEventListener("loadedmetadata", () => {
+              if (!a.duration && Number.isFinite(preview.duration)) {
+                const meta = div.querySelector(".audio-stock-meta");
+                if (meta) meta.textContent = `${a.audio_type || "audio"} · ${Math.round(preview.duration)}s`;
+              }
+            });
+            preview.addEventListener("error", () => toast(`Audio preview unavailable: ${a.name}`, false));
+            const previewButton = div.querySelector(".btn-outline-info");
+            previewButton.addEventListener("click", () => {
+              if (!a.url) return toast("Audio file is unavailable.", false);
+              if (preview.paused) {
+                preview.play().then(() => { previewButton.innerHTML = '<i class="bi bi-pause-fill"></i>'; })
+                  .catch(() => toast(`Browser cannot play ${a.name}.`, false));
+              } else {
+                preview.pause();
+                previewButton.innerHTML = '<i class="bi bi-play-fill"></i>';
+              }
+            });
+            preview.addEventListener("ended", () => { previewButton.innerHTML = '<i class="bi bi-play-fill"></i>'; });
             div.querySelector(".btn-outline-success").addEventListener("click", () => {
               const targetTrack = a.audio_type === "voiceover" ? "track_voice_1" : (a.audio_type === "sound_effect" ? "track_sfx_1" : "track_music_1");
-              addClip("audio", a.name, { track: targetTrack, source_url: a.file, duration: Math.min(project.duration, a.duration || 6) });
+              if (!a.url) return toast("Audio file is unavailable.", false);
+              addClip("audio", a.name, { track: targetTrack, source_url: a.url, duration: Math.min(project.duration, a.duration || 6) });
               toast(`Added ${a.name} to timeline`);
             });
             div.querySelector(".btn-outline-danger").addEventListener("click", () => {
@@ -4006,11 +4996,259 @@
   }
 
   // =========================================================
+  // PHASE 12: AI PROMPT-TO-VIDEO WIZARD & SCENE REGENERATION
+  // =========================================================
+
+  let wizardPlan = null;
+
+  function initAiVideoWizard() {
+    const promptInput = $("aiWizPrompt");
+    const generateBtn = $("aiWizGenerateBtn");
+    const regenAllBtn = $("aiWizRegenBtn");
+    const applyBtn = $("aiWizApplyBtn");
+    const productSelect = $("aiWizProduct");
+    const discountInput = $("aiWizDiscount");
+    const langSelect = $("aiWizLanguage");
+    const durSelect = $("aiWizDuration");
+    const ratioSelect = $("aiWizAspectRatio");
+    const styleSelect = $("aiWizStyle");
+    const scenesContainer = $("aiWizScenesContainer");
+    const metaSpan = $("aiWizPlanMeta");
+    const clarifyBox = $("aiWizClarificationBox");
+    const summaryBox = $("aiWizResolvedSummary");
+
+    // Populate products dropdown from ERP context
+    if (config.erpContextUrl && productSelect) {
+      fetch(config.erpContextUrl)
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.variables && data.variables.product_name) {
+            const opt = document.createElement("option");
+            opt.value = data.selected_product ? data.selected_product.id : "";
+            opt.textContent = `${data.variables.product_name} (${data.variables.price || ""})`;
+            productSelect.appendChild(opt);
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Quick prompt chips
+    document.querySelectorAll(".wiz-prompt-sample").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        if (promptInput) {
+          promptInput.value = chip.dataset.sample || "";
+          promptInput.focus();
+        }
+      });
+    });
+
+    function renderWizardScenes(plan) {
+      if (!scenesContainer) return;
+      scenesContainer.innerHTML = "";
+      if (!plan || !plan.scenes || !plan.scenes.length) {
+        scenesContainer.innerHTML = `<div class="text-center text-muted p-4">No scenes generated.</div>`;
+        return;
+      }
+
+      plan.scenes.forEach((sc, idx) => {
+        const card = document.createElement("div");
+        card.className = "p-3 rounded bg-dark border border-secondary text-white";
+        card.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <span class="badge bg-primary me-2">Scene ${sc.order || idx + 1}</span>
+              <strong class="text-white">${escapeHtml(sc.name)}</strong>
+              <small class="text-info ms-2">${sc.duration}s · Transition: ${escapeHtml(sc.transition || 'fade')}</small>
+            </div>
+            <button type="button" class="btn btn-xs btn-outline-warning wiz-regen-scene-btn" data-scene-id="${sc.scene_id || 'scene_' + (idx+1)}">
+              <i class="bi bi-arrow-repeat me-1"></i>Regenerate Scene
+            </button>
+          </div>
+          <div class="mb-2">
+            <span class="text-muted small d-block">On-Screen Text:</span>
+            <input type="text" class="inspector-input w-100 wiz-scene-text-input" value="${escapeHtml(sc.on_screen_text || '')}">
+          </div>
+          <div class="small text-muted">
+            <strong>Narration Script:</strong> <em>"${escapeHtml(sc.narration || '')}"</em>
+          </div>
+          ${sc.media ? `<div class="small text-success mt-1"><i class="bi bi-image me-1"></i>Media Asset Attached</div>` : ''}
+        `;
+
+        // Text edit binding
+        const txtInput = card.querySelector(".wiz-scene-text-input");
+        if (txtInput) {
+          txtInput.addEventListener("input", (e) => {
+            sc.on_screen_text = e.target.value;
+            if (sc.clips && sc.clips[0]) {
+              sc.clips[0].text = e.target.value;
+            }
+          });
+        }
+
+        // Single scene regeneration
+        const regenBtn = card.querySelector(".wiz-regen-scene-btn");
+        if (regenBtn) {
+          regenBtn.addEventListener("click", () => {
+            if (!config.promptToVideoUrl) return;
+            regenBtn.disabled = true;
+            regenBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Regenerating...`;
+            fetch(config.promptToVideoUrl, {
+              method: "POST",
+              headers: { "X-CSRFToken": config.csrfToken, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "regenerate_scene",
+                scene_id: sc.scene_id || `scene_${idx+1}`,
+                prompt: promptInput ? promptInput.value.trim() : "",
+                variation_index: Math.floor(Math.random() * 10) + 1
+              })
+            })
+            .then((r) => r.json())
+            .then((data) => {
+              regenBtn.disabled = false;
+              regenBtn.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i>Regenerate Scene`;
+              if (data.regenerated_scene) {
+                plan.scenes[idx] = data.regenerated_scene;
+                renderWizardScenes(plan);
+                toast(`Scene ${idx+1} regenerated!`);
+              }
+            })
+            .catch(() => {
+              regenBtn.disabled = false;
+              regenBtn.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i>Regenerate Scene`;
+              toast("Failed to regenerate scene", false);
+            });
+          });
+        }
+
+        scenesContainer.appendChild(card);
+      });
+
+      if (metaSpan) {
+        metaSpan.textContent = `${plan.duration}s · ${plan.language || 'English'} · ${plan.aspect_ratio || '9:16'}`;
+      }
+      if (regenAllBtn) regenAllBtn.style.display = "inline-block";
+      if (applyBtn) applyBtn.style.display = "inline-block";
+    }
+
+    if (generateBtn) {
+      generateBtn.addEventListener("click", () => {
+        const prompt = promptInput ? promptInput.value.trim() : "";
+        if (!prompt) {
+          toast("Please enter a video prompt description", false);
+          return;
+        }
+        if (!config.promptToVideoUrl) return;
+
+        generateBtn.disabled = true;
+        generateBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Generating Plan...`;
+        if (clarifyBox) clarifyBox.style.display = "none";
+
+        const payload = {
+          action: "plan",
+          prompt: prompt,
+          product_id: productSelect ? productSelect.value : null,
+          discount_pct: discountInput && discountInput.value ? parseInt(discountInput.value) : null,
+          language: langSelect && langSelect.value !== "auto" ? langSelect.value : null,
+          duration: durSelect ? parseFloat(durSelect.value) : 15.0,
+          aspect_ratio: ratioSelect ? ratioSelect.value : "9:16",
+          style: styleSelect ? styleSelect.value : "commercial"
+        };
+
+        fetch(config.promptToVideoUrl, {
+          method: "POST",
+          headers: { "X-CSRFToken": config.csrfToken, "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })
+        .then((r) => r.json())
+        .then((data) => {
+          generateBtn.disabled = false;
+          generateBtn.innerHTML = `<i class="bi bi-magic me-1"></i>Generate Structured Scene Plan`;
+
+          if (data.needs_clarification) {
+            if (clarifyBox) {
+              clarifyBox.innerHTML = `<strong><i class="bi bi-question-circle me-1"></i>Clarification Needed:</strong> ${escapeHtml(data.question || 'Please provide more details')}`;
+              clarifyBox.style.display = "block";
+            }
+            toast("Prompt needs clarification", false);
+            return;
+          }
+
+          if (data.plan) {
+            wizardPlan = data.plan;
+            renderWizardScenes(wizardPlan);
+
+            if (summaryBox && data.pricing) {
+              const pNameEl = $("aiWizResolvedProduct");
+              const pPriceEl = $("aiWizResolvedPrice");
+              const pDiscEl = $("aiWizResolvedDiscount");
+              if (pNameEl) pNameEl.textContent = data.pricing.product_name || "Custom Creative";
+              if (pPriceEl) pPriceEl.textContent = data.pricing.sale_price_display || data.pricing.price_display || "₹499";
+              if (pDiscEl) pDiscEl.textContent = data.pricing.discount_display || "Active";
+              summaryBox.style.display = "flex";
+            }
+            toast("Structured scene plan generated!");
+          }
+        })
+        .catch(() => {
+          generateBtn.disabled = false;
+          generateBtn.innerHTML = `<i class="bi bi-magic me-1"></i>Generate Structured Scene Plan`;
+          toast("Failed to generate AI plan", false);
+        });
+      });
+    }
+
+    if (regenAllBtn) {
+      regenAllBtn.addEventListener("click", () => {
+        if (generateBtn) generateBtn.click();
+      });
+    }
+
+    if (applyBtn) {
+      applyBtn.addEventListener("click", () => {
+        if (!wizardPlan || !config.promptToVideoUrl) return;
+        applyBtn.disabled = true;
+        applyBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Applying...`;
+
+        fetch(config.promptToVideoUrl, {
+          method: "POST",
+          headers: { "X-CSRFToken": config.csrfToken, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "approve",
+            plan: wizardPlan,
+            prompt: promptInput ? promptInput.value.trim() : ""
+          })
+        })
+        .then((r) => r.json())
+        .then((data) => {
+          applyBtn.disabled = false;
+          applyBtn.innerHTML = `<i class="bi bi-check2-circle me-1"></i>Apply Scene Plan to Timeline`;
+          if (data.status === "approved") {
+            // Dismiss modal
+            const modalEl = document.getElementById("aiVideoWizardModal");
+            if (modalEl && window.bootstrap) {
+              const modalInst = bootstrap.Modal.getInstance(modalEl);
+              if (modalInst) modalInst.hide();
+            }
+            toast("AI Video Scene Plan applied to your project! Reloading timeline...");
+            setTimeout(() => { window.location.reload(); }, 600);
+          }
+        })
+        .catch(() => {
+          applyBtn.disabled = false;
+          applyBtn.innerHTML = `<i class="bi bi-check2-circle me-1"></i>Apply Scene Plan to Timeline`;
+          toast("Failed to apply plan", false);
+        });
+      });
+    }
+  }
+
+  // =========================================================
   // BOOTSTRAP INITIALIZATION
   // =========================================================
 
   function init() {
     bindEvents();
+    initAiVideoWizard();
     initCaptions();
     initSmartResize();
     initAiVisualTools();
@@ -4022,6 +5260,8 @@
     initThumbnailTab();
     initSocialPublishTab();
     initAutomationTab();
+    initTemplates();
+    setStudioMode("beginner");
     refreshAll();
   }
 

@@ -8,6 +8,7 @@ from django.shortcuts import render
 from django.http import HttpResponse
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from ledger.services import reporting as gl_reports
 
@@ -66,7 +67,7 @@ def trial_balance(request):
         resp = HttpResponse(content_type="text/csv")
         resp["Content-Disposition"] = f'attachment; filename="trial_balance_{date_from.isoformat()}_{date_to.isoformat()}.csv"'
         w = csv.writer(resp)
-        w.writerow(["Code", "Name", "Type", "Opening DR", "Opening CR", "Period DR", "Period CR", "Closing DR", "Closing CR"])
+        w.writerow([_("Code"), _("Name"), _("Type"), _("Opening DR"), _("Opening CR"), _("Period DR"), _("Period CR"), _("Closing DR"), _("Closing CR")])
         for r in data.get("rows", []):
             w.writerow(
                 [
@@ -130,7 +131,20 @@ def cash_book(request):
 @login_required
 def bank_book(request):
     date_from, date_to = _default_range(request)
-    data = gl_reports.bank_book(owner=request.user, date_from=date_from, date_to=date_to)
+    account_id_raw = (request.GET.get("account_id") or "").strip()
+    account_code = (request.GET.get("account_code") or "").strip().upper() or None
+    account_id = int(account_id_raw) if account_id_raw.isdigit() else None
+
+    if account_id or account_code:
+        data = gl_reports.ledger_statement(
+            owner=request.user,
+            account_id=account_id,
+            account_code=account_code,
+            date_from=date_from,
+            date_to=date_to,
+        )
+    else:
+        data = gl_reports.bank_book(owner=request.user, date_from=date_from, date_to=date_to)
     return JsonResponse(data)
 
 
@@ -143,15 +157,74 @@ def ledger_statement(request):
     account_id = int(account_id_raw) if account_id_raw.isdigit() else None
     party_id = int(party_id_raw) if party_id_raw.isdigit() else None
 
+    # If neither account_code, account_id, nor party_id is given:
+    # Instead of silently pretending a specific account is the entire ledger,
+    # return an explicit prompt/metadata indicating that an account selection is required.
+    if not account_code and not account_id and not party_id:
+        from ledger.models import LedgerAccount
+        available_accounts = list(LedgerAccount.objects.filter(owner=request.user).values("id", "code", "name", "account_type")[:50])
+        return JsonResponse({
+            "status": "selection_required",
+            "message": "Please select a General Ledger Account to view its detailed statement.",
+            "selected_filter": None,
+            "account": None,
+            "entries": [],
+            "running_balance": 0.0,
+            "available_accounts": available_accounts,
+        })
+
     date_from, date_to = _default_range(request)
-    data = gl_reports.ledger_statement(
-        owner=request.user,
-        account_code=account_code,
-        account_id=account_id,
-        party_id=party_id,
-        date_from=date_from,
-        date_to=date_to,
-    )
+    try:
+        from ledger.models import LedgerAccount
+        # Validate that the requested account exists and belongs to the owner
+        if account_id:
+            exists = LedgerAccount.objects.filter(owner=request.user, id=account_id).exists()
+            if not exists:
+                return JsonResponse({
+                    "status": "error",
+                    "message": f"Ledger account with id {account_id} not found.",
+                    "selected_filter": {"account_id": account_id},
+                    "account": None,
+                    "entries": [],
+                    "running_balance": 0.0,
+                }, status=404)
+        elif account_code:
+            exists = LedgerAccount.objects.filter(owner=request.user, code=account_code).exists()
+            if not exists:
+                return JsonResponse({
+                    "status": "error",
+                    "message": f"Ledger account with code '{account_code}' not found.",
+                    "selected_filter": {"account_code": account_code},
+                    "account": None,
+                    "entries": [],
+                    "running_balance": 0.0,
+                }, status=404)
+
+        data = gl_reports.ledger_statement(
+            owner=request.user,
+            account_code=account_code,
+            account_id=account_id,
+            party_id=party_id,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        data["status"] = "success"
+        data["selected_filter"] = {
+            "account_id": account_id,
+            "account_code": account_code,
+            "party_id": party_id,
+            "date_from": str(date_from) if date_from else None,
+            "date_to": str(date_to) if date_to else None,
+        }
+    except Exception as exc:
+        return JsonResponse({
+            "status": "error",
+            "message": str(exc),
+            "account": None,
+            "entries": [],
+            "running_balance": 0.0,
+        }, status=400)
+
     return JsonResponse(data)
 
 

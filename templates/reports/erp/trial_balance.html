@@ -1,68 +1,82 @@
 {% extends 'base.html' %}
-{% block title %}ERP Trial Balance - Billentra{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "ERP Trial Balance - Billentra" %}{% endblock %}
 
 {% block content %}
+{% include "reports/includes/experience_mode_report_bar.html" with report_name="Trial Balance" beginner_text="Total Debits must equal Total Credits across all ledger accounts." %}
 <div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
   <div class="ds-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>ERP Trial Balance</h3>
+        <h3>{% trans "ERP Trial Balance" %}</h3>
         <div class="ds-toolbar-subtitle text-muted small">
-          Double-entry general ledger verification for {{ date_from|date:"d M Y" }} to {{ date_to|date:"d M Y" }}
+          {% blocktrans with dfrom=date_from|date:"d M Y" dto=date_to|date:"d M Y" %}Double-entry general ledger verification for {{ dfrom }} to {{ dto }}{% endblocktrans %}
         </div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a class="btn btn-brand-outline" href="?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}&format=json" target="_blank">
-          <i class="bi bi-code-slash me-1"></i>JSON API
+          <i class="bi bi-code-slash me-1"></i>{% trans "JSON API" %}
         </a>
         <a class="btn btn-brand-outline" href="?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}&download=csv">
-          <i class="bi bi-file-earmark-excel me-1"></i>CSV</a>
+          <i class="bi bi-file-earmark-excel me-1"></i>{% trans "CSV" %}</a>
         <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#trialBalanceTable" data-export-name="erp_trial_balance">
-          <i class="bi bi-printer me-1"></i>Print</button>
+          <i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
         <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#trialBalanceTable">
-          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+          <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
       </div>
     </div>
 
     <div class="ds-card-body p-0">
-      <!-- KPI Metrics Grid -->
-      <div class="ds-metric-grid">
-        <div class="ds-metric-card">
-          <div class="label">Opening Debit / Credit</div>
-          <div class="value text-primary">₹{{ totals.opening_debit|floatformat:2 }}</div>
-          <div class="text-muted small">Cr: ₹{{ totals.opening_credit|floatformat:2 }}</div>
+      <!-- KPI Metrics Grid (Standardized ds-kpi-grid) -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Opening Balance" %}</span>
+            <i class="bi bi-wallet2 ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">₹{{ totals.opening_debit|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Cr:" %} ₹{{ totals.opening_credit|floatformat:2 }}</div>
         </div>
-        <div class="ds-metric-card">
-          <div class="label">Period Debits</div>
-          <div class="value text-danger">₹{{ totals.period_debit|floatformat:2 }}</div>
-          <div class="text-muted small">Total Debit Entries</div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Period Debits" %}</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">₹{{ totals.period_debit|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Total Debit Entries" %}</div>
         </div>
-        <div class="ds-metric-card">
-          <div class="label">Period Credits</div>
-          <div class="value text-success">₹{{ totals.period_credit|floatformat:2 }}</div>
-          <div class="text-muted small">Total Credit Entries</div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Period Credits" %}</span>
+            <i class="bi bi-arrow-down-left-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">₹{{ totals.period_credit|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Total Credit Entries" %}</div>
         </div>
-        <div class="ds-metric-card">
-          <div class="label">Closing Net Position</div>
-          <div class="value fw-bold text-purple">₹{{ totals.closing_debit|floatformat:2 }}</div>
-          <div class="text-muted small">Closing Cr: ₹{{ totals.closing_credit|floatformat:2 }}</div>
+        <div class="ds-kpi-card ds-kpi-card--purple">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Closing Net Position" %}</span>
+            <i class="bi bi-check2-all ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-purple">₹{{ totals.closing_debit|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Closing Cr:" %} ₹{{ totals.closing_credit|floatformat:2 }}</div>
         </div>
       </div>
 
       <!-- Date Filter Bar -->
       <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div style="min-width:180px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="tbFrom">From</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="tbFrom">{% trans "From" %}</label>
           <input id="tbFrom" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
         </div>
         <div style="min-width:180px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="tbTo">To</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="tbTo">{% trans "To" %}</label>
           <input id="tbTo" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
         </div>
         <div class="d-flex gap-2">
           <button class="btn btn-brand" type="submit">
-            <i class="bi bi-funnel me-1"></i>Apply</button>
-          <a class="btn btn-brand-outline" href="{% url 'reports:erp_trial_balance' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+            <i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:erp_trial_balance' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</a>
         </div>
       </form>
 
@@ -75,22 +89,30 @@
         <table class="table ds-table align-middle" id="trialBalanceTable" data-master-list data-page-size="25">
           <thead>
             <tr>
-              <th style="min-width:100px;">Code</th>
-              <th style="min-width:200px;">Account Name</th>
-              <th style="min-width:110px;">Type</th>
-              <th class="text-end" style="min-width:110px;">Op Debit</th>
-              <th class="text-end" style="min-width:110px;">Op Credit</th>
-              <th class="text-end" style="min-width:110px;">Period Dr</th>
-              <th class="text-end" style="min-width:110px;">Period Cr</th>
-              <th class="text-end" style="min-width:110px;">Closing Dr</th>
-              <th class="text-end" style="min-width:110px;">Closing Cr</th>
+              <th style="min-width:100px;">{% trans "Code" %}</th>
+              <th style="min-width:200px;">{% trans "Account Name" %}</th>
+              <th style="min-width:110px;">{% trans "Type" %}</th>
+              <th class="text-end" style="min-width:110px;">{% trans "Op Debit" %}</th>
+              <th class="text-end" style="min-width:110px;">{% trans "Op Credit" %}</th>
+              <th class="text-end" style="min-width:110px;">{% trans "Period Dr" %}</th>
+              <th class="text-end" style="min-width:110px;">{% trans "Period Cr" %}</th>
+              <th class="text-end" style="min-width:110px;">{% trans "Closing Dr" %}</th>
+              <th class="text-end" style="min-width:110px;">{% trans "Closing Cr" %}</th>
             </tr>
           </thead>
           <tbody>
             {% for r in rows %}
-            <tr>
+            <tr {% if r.account_id %}id="account-{{ r.account_id }}"{% endif %}>
               <td><span class="badge bg-light text-dark font-monospace">{{ r.code }}</span></td>
-              <td class="fw-semibold">{{ r.name }}</td>
+              <td class="fw-semibold">
+                {% if r.account_id %}
+                  <a href="{% url 'reports:erp_ledger_statement' %}?account={{ r.account_id }}" class="text-primary text-decoration-none">
+                    {{ r.name }}
+                  </a>
+                {% else %}
+                  {{ r.name }}
+                {% endif %}
+              </td>
               <td><span class="badge bg-secondary">{{ r.account_type|title }}</span></td>
               <td class="text-end">{{ r.opening_debit|floatformat:2 }}</td>
               <td class="text-end">{{ r.opening_credit|floatformat:2 }}</td>
@@ -101,14 +123,14 @@
             </tr>
             {% empty %}
             <tr>
-              <td colspan="9" class="text-center py-4 text-muted">No ledger balances recorded for this period.</td>
+              <td colspan="9" class="text-center py-4 text-muted">{% trans "No ledger balances recorded for this period." %}</td>
             </tr>
             {% endfor %}
           </tbody>
           {% if rows %}
           <tfoot class="table-light fw-bold">
             <tr>
-              <td colspan="3" class="text-end">Verification Totals:</td>
+              <td colspan="3" class="text-end">{% trans "Verification Totals:" %}</td>
               <td class="text-end">{{ totals.opening_debit|floatformat:2 }}</td>
               <td class="text-end">{{ totals.opening_credit|floatformat:2 }}</td>
               <td class="text-end text-danger">{{ totals.period_debit|floatformat:2 }}</td>

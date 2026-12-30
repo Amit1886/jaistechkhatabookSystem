@@ -5,7 +5,7 @@
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
         <div class="va-section-title">Payments</div>
-        <div class="va-help">Select your gateway provider and enable it for checkout.</div>
+        <div class="va-help">Configure one gateway, then choose exactly where it can collect payments.</div>
       </div>
       <div class="va-help">
         Active: <span class="fw-semibold">{{ active_provider|default:"demo" }}</span>
@@ -41,10 +41,30 @@
       {% for f in provider_fields %}
         <div class="col-12 col-lg-6">
           <label class="form-label va-form-label">{{ f.label }}</label>
-          <input class="form-control" name="cfg_{{ f.key }}" value="{{ f.value }}">
+          <input class="form-control"
+                 name="cfg_{{ f.key }}"
+                 value="{{ f.value }}"
+                 {% if f.is_secret %}type="password" autocomplete="new-password" placeholder="{% if f.is_configured %}Saved — leave blank to keep it{% else %}Enter secret{% endif %}"{% endif %}>
+          {% if f.is_secret and f.is_configured %}
+            <div class="va-help mt-1">A secret is saved. Leave this blank to keep it unchanged.</div>
+          {% endif %}
           {% if f.key == "api_base" %}
             <div class="va-help mt-1">Leave empty for default API base.</div>
           {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <hr class="my-4">
+    <div class="va-section-title mb-1">Payment channels</div>
+    <div class="va-help mb-3">Turn channels on only after the gateway has been configured. Changes apply immediately to new payments.</div>
+    <div class="row g-2">
+      {% for channel in payment_channels %}
+        <div class="col-12 col-md-6">
+          <label class="border rounded p-2 w-100 d-flex align-items-center gap-2">
+            <input class="form-check-input m-0" type="checkbox" name="channel_{{ channel.key }}" {% if channel.enabled %}checked{% endif %}>
+            <span class="va-form-label mb-0">{{ channel.label }}</span>
+          </label>
         </div>
       {% endfor %}
     </div>

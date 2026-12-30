@@ -47,16 +47,19 @@ def friendly_error(text: str) -> str:
     key = err.strip()
     low = key.lower()
 
-    # Connection refused / gateway not running (common Windows error)
+    # Gateway unreachable / offline errors (do not show raw gateway_unreachable code)
     if (
-        "winerror 10061" in low
+        "gateway_unreachable" in low
+        or "openwa_gateway_unreachable" in low
+        or "gateway not reachable" in low
+        or "winerror 10061" in low
         or "actively refused" in low
         or "connection refused" in low
         or ("max retries exceeded" in low and "127.0.0.1" in low and "3100" in low)
     ):
         return (
-            "Gateway is OFFLINE. In local dev, it should auto-start when you run `python manage.py runserver`. "
-            "If it stays offline, click 'Restart Gateway Service' in the wizard or start it manually: `cd whatsapp_gateway && npm run start`."
+            "The local WhatsApp gateway is currently offline or unreachable. "
+            "Please start the gateway service (e.g. run start_whatsapp_gateway.bat) or connect using WhatsApp Business API."
         )
 
     # Puppeteer/Chrome launch issues

@@ -1,4 +1,14 @@
 (function () {
+  function _tr(text) {
+    if (window.django && typeof window.django.gettext === "function") {
+      return window.django.gettext(text);
+    }
+    if (typeof gettext === "function") {
+      return gettext(text);
+    }
+    return text;
+  }
+
   const STORE_KEY = "billentra_pos_state_v2";
   const HOLD_KEY = "billentra_pos_holds_v2";
   const QUEUE_KEY = "billentra_pos_offline_queue_v2";
@@ -194,7 +204,7 @@
   function setLineQty(index) {
     const line = state.cart[index];
     if (!line) return;
-    const value = prompt("Quantity", line.qty);
+    const value = prompt(_tr("Quantity"), line.qty);
     if (value === null) return;
     line.qty = Math.max(1, parseInt(value, 10) || 1);
     saveState();
@@ -310,15 +320,25 @@
       return;
     }
     box.innerHTML = rows.map(function (p) {
+      const hasImg = p.image && p.image !== "/static/images/placeholder.png";
+      const imgHtml = hasImg
+        ? `<img src="${p.image}" alt="${p.name}" class="pos-tile-thumb" onerror="this.style.display='none'">`
+        : `<div class="pos-tile-placeholder"><i class="bi bi-box-seam"></i></div>`;
       return `
         <button type="button" class="pos-product-tile" data-product-id="${p.id}">
-          <div>
-            <div class="pos-product-name">${p.name}</div>
-            <div class="pos-product-meta">${p.sku || p.barcode || ""}</div>
+          <div class="pos-tile-top">
+            ${imgHtml}
+            <div class="pos-tile-info">
+              <div class="pos-product-name" title="${p.name}">${p.name}</div>
+              <div class="pos-product-meta font-monospace">${p.sku || p.barcode || ""}</div>
+            </div>
           </div>
-          <div>
+          <div class="pos-tile-bottom">
             <div class="pos-product-price">${fmt(priceFor(p))}</div>
-            <div class="pos-product-meta">${p.category || "General"} | Stock ${p.stock}</div>
+            <div class="pos-product-meta d-flex justify-content-between align-items-center">
+              <span>${p.category || "General"}</span>
+              <span class="badge ${p.stock > 0 ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger"}">Qty ${p.stock}</span>
+            </div>
           </div>
         </button>
       `;
@@ -672,7 +692,7 @@
 
     let tender = t.total;
     if (mode === "cash" || mode === "split") {
-      const value = prompt("Tender amount", fmt(t.total).replace(/,/g, ""));
+      const value = prompt(_tr("Tender amount"), fmt(t.total).replace(/,/g, ""));
       if (value === null) return;
       tender = money(value);
       if (tender < t.total) {
@@ -1115,7 +1135,7 @@
       if (disc) {
         const line = state.cart[Number(disc.dataset.lineDiscount)];
         if (line) {
-          const value = prompt("Line discount", line.discount || 0);
+          const value = prompt(_tr("Line discount"), line.discount || 0);
           if (value !== null) line.discount = money(value);
           saveState();
           renderCart();

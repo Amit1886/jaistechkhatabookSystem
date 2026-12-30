@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from commerce.models import Invoice, Order, OrderItem, Payment, Product
 from khataapp.models import Party
+from payments.services.settlement import gateway_for_owner
 
 from .models import CheckoutCartItem, CheckoutSession, CustomerMembership, CustomerOTPChallenge, KioskDevice, KioskEvent, QueueTicket, SupportRequest
 
@@ -237,7 +238,10 @@ def session_payload(session: CheckoutSession) -> dict:
     items = [item_payload(item) for item in session.items.select_related("product").order_by("id")]
     recommendations = recommend_products(session)
     offers = coupon_suggestions(session)
+    gw = gateway_for_owner(session.owner, "self_checkout")
     return {
+        "gateway_configured": bool(gw),
+        "gateway_provider": "razorpay" if gw else None,
         "session_key": str(session.session_key),
         "kiosk_id": session.kiosk_id,
         "status": session.status,
@@ -818,17 +822,33 @@ def health_ping(*, session: CheckoutSession, data: dict) -> dict:
     return kiosk_snapshot(owner=session.owner)
 
 
-@transaction.atomic
-def complete_checkout(*, session: CheckoutSession, payment_method: str, payment_reference: str = "") -> Invoice:
-    session = CheckoutSession.objects.select_for_update().select_related("customer").get(id=session.id)
+def _checkout_customer(session: CheckoutSession) -> Party:
+    customer = session.customer or Party.objects.filter(owner=session.owner, party_type="customer", name="Self Checkout Customer").first()
+    if not customer:
+        customer = Party.objects.create(owner=session.owner, party_type="customer", name="Self Checkout Customer")
+    return customer
+
+
+def _award_checkout_loyalty(session: CheckoutSession, invoice: Invoice) -> None:
+    """Apply the existing loyalty rule once a checkout has genuinely settled."""
+    if session.customer_id and session.customer_mode != "guest":
+        loyalty = ensure_loyalty(owner=session.owner, party=session.customer)
+        if loyalty:
+            points = max(int(session.total // Decimal("50.00")), 1)
+            loyalty.points = int(loyalty.points or 0) + points
+            loyalty.save(update_fields=["points", "updated_at"])
+            if LoyaltyLedgerEntry:
+                LoyaltyLedgerEntry.objects.create(account=loyalty, owner=session.owner, source=LoyaltyLedgerEntry.Source.INVOICE, points_delta=points, meta={"invoice": invoice.number, "session": str(session.session_key)})
+
+
+def _create_pending_checkout_sale(session: CheckoutSession) -> Invoice:
+    """Create the immutable sale/invoice binding without claiming it is paid."""
     if session.invoice_id:
         return session.invoice
     if session.total <= 0 or not session.items.exists():
         raise ValueError("Cart is empty.")
 
-    customer = session.customer or Party.objects.filter(owner=session.owner, party_type="customer", name="Self Checkout Customer").first()
-    if not customer:
-        customer = Party.objects.create(owner=session.owner, party_type="customer", name="Self Checkout Customer")
+    customer = _checkout_customer(session)
     items = list(session.items.select_for_update().select_related("product"))
     for item in items:
         product = Product.objects.select_for_update().get(id=item.product_id)
@@ -837,27 +857,96 @@ def complete_checkout(*, session: CheckoutSession, payment_method: str, payment_
             raise ValueError(f"Stock changed for {product.name}. Available: {available}.")
 
     order = Order.objects.create(
-        owner=session.owner,
-        party=customer,
-        placed_by="party",
-        status="completed",
-        order_type="SALE",
-        order_source=f"SelfCheckout:{session.kiosk_id}",
-        notes=f"Self checkout session {session.session_key}",
+        owner=session.owner, party=customer, placed_by="party", status="pending", order_type="SALE",
+        order_source=f"SelfCheckout:{session.kiosk_id}", notes=f"Self checkout session {session.session_key}",
     )
     for item in items:
         OrderItem.objects.create(order=order, product=item.product, qty=int(item.quantity), price=item.unit_price, tax_percent=item.tax_percent)
-        if getattr(item.product, "stock", None) is not None:
-            new_stock = max(int(item.product.stock or 0) - int(item.quantity), 0)
-            Product.objects.filter(id=item.product_id).update(stock=new_stock)
     order.tax_percent = max([item.tax_percent for item in items] or [Decimal("0.00")])
-    order.save()
     order.discount_type = "flat" if session.discount_total else "none"
     order.discount_value = session.discount_total
     order.discount_amount = session.discount_total
     order.tax_amount = session.tax_total
     order.save()
-    invoice = Invoice.objects.create(order=order, gst_type="GST" if order.tax_percent > 0 else "NON_GST", amount=session.total, status="paid")
+    invoice = Invoice.objects.create(order=order, gst_type="GST" if order.tax_percent > 0 else "NON_GST", amount=session.total, status="unpaid")
+    session.invoice = invoice
+    session.status = CheckoutSession.Status.PAYMENT_PENDING
+    session.save(update_fields=["invoice", "status", "last_activity_at"])
+    return invoice
+
+
+@transaction.atomic
+def prepare_gateway_checkout(*, session: CheckoutSession):
+    """Bind a pending Razorpay intent to this session's exact invoice.
+
+    This intentionally does not create an accounting payment or paid receipt.
+    """
+    session = CheckoutSession.objects.select_for_update().select_related("customer", "invoice").get(id=session.id)
+    invoice = _create_pending_checkout_sale(session)
+    if invoice.status == "paid":
+        raise ValueError("Checkout is already paid.")
+    from payments.services.settlement import create_razorpay_intent
+    txn, intent = create_razorpay_intent(
+        owner=session.owner, invoice=invoice, amount=invoice.amount, channel="self_checkout",
+        idempotency_key=f"selfcheckout:{session.session_key}",
+    )
+    payload = {**(txn.payload or {}), "self_checkout_session_id": session.id}
+    if payload != txn.payload:
+        txn.payload = payload
+        txn.save(update_fields=["payload"])
+    return invoice, txn, intent
+
+
+@transaction.atomic
+def finalize_gateway_checkout(*, session_id: int, owner, invoice: Invoice, payment_reference: str) -> CheckoutSession:
+    """Finalize the operational side only from canonical verified settlement."""
+    session = CheckoutSession.objects.select_for_update().select_related("invoice", "invoice__order", "customer").get(
+        id=session_id, owner=owner, invoice=invoice
+    )
+    if session.status == CheckoutSession.Status.PAID:
+        return session
+    for item in session.items.select_for_update().select_related("product"):
+        product = Product.objects.select_for_update().get(id=item.product_id)
+        if item.quantity > Decimal(str(product.stock or 0)):
+            raise ValueError(f"Stock changed for {product.name}. Available: {product.stock}.")
+        Product.objects.filter(id=product.id).update(stock=max(int(product.stock or 0) - int(item.quantity), 0))
+    order = invoice.order
+    order.status = "completed"
+    order.save(update_fields=["status"])
+    session.status = CheckoutSession.Status.PAID
+    session.payment_method = "razorpay"
+    session.payment_reference = payment_reference[:100]
+    session.completed_at = timezone.now()
+    session.save(update_fields=["status", "payment_method", "payment_reference", "completed_at", "last_activity_at"])
+    KioskDevice.objects.filter(kiosk_id=session.kiosk_id).update(status=KioskDevice.Status.ONLINE, current_session=None, last_seen_at=timezone.now())
+    KioskEvent.objects.create(session=session, event_type=KioskEvent.EventType.PAYMENT, message="Verified gateway payment received", payload={"method": "razorpay", "invoice": invoice.number})
+    _award_checkout_loyalty(session, invoice)
+    return session
+
+
+@transaction.atomic
+def complete_checkout(*, session: CheckoutSession, payment_method: str, payment_reference: str = "") -> Invoice:
+    """Complete an explicitly confirmed cash sale only.
+
+    Gateway methods must enter through ``prepare_gateway_checkout`` and the
+    authoritative webhook settlement service.  Keeping this check here stops
+    direct callers from bypassing the view-level validation.
+    """
+    session = CheckoutSession.objects.select_for_update().select_related("customer").get(id=session.id)
+    if (payment_method or "").strip().lower() != "cash":
+        raise ValueError("Gateway checkout requires verified provider settlement.")
+    invoice = _create_pending_checkout_sale(session)
+    if invoice.status == "paid":
+        return invoice
+    for item in session.items.select_for_update().select_related("product"):
+        product = Product.objects.select_for_update().get(id=item.product_id)
+        if item.quantity > Decimal(str(product.stock or 0)):
+            raise ValueError(f"Stock changed for {product.name}. Available: {product.stock}.")
+        Product.objects.filter(id=product.id).update(stock=max(int(product.stock or 0) - int(item.quantity), 0))
+    invoice.order.status = "completed"
+    invoice.order.save(update_fields=["status"])
+    invoice.status = "paid"
+    invoice.save(update_fields=["status"])
     reference = payment_reference or f"SELF-{session.session_key}"
     Payment.objects.get_or_create(
         invoice=invoice,
@@ -873,12 +962,5 @@ def complete_checkout(*, session: CheckoutSession, payment_method: str, payment_
     session.save(update_fields=["invoice", "status", "payment_method", "payment_reference", "completed_at", "last_activity_at"])
     KioskDevice.objects.filter(kiosk_id=session.kiosk_id).update(status=KioskDevice.Status.ONLINE, current_session=None, last_seen_at=timezone.now())
     KioskEvent.objects.create(session=session, event_type=KioskEvent.EventType.PAYMENT, message="Payment received", payload={"method": payment_method, "invoice": invoice.number})
-    if session.customer_id and session.customer_mode != "guest":
-        loyalty = ensure_loyalty(owner=session.owner, party=session.customer)
-        if loyalty:
-            points = max(int(session.total // Decimal("50.00")), 1)
-            loyalty.points = int(loyalty.points or 0) + points
-            loyalty.save(update_fields=["points", "updated_at"])
-            if LoyaltyLedgerEntry:
-                LoyaltyLedgerEntry.objects.create(account=loyalty, owner=session.owner, source=LoyaltyLedgerEntry.Source.INVOICE, points_delta=points, meta={"invoice": invoice.number, "session": str(session.session_key)})
+    _award_checkout_loyalty(session, invoice)
     return invoice

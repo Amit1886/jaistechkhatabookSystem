@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Scheduled Report Delivery — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>Reports</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="text-decoration-none"><i class="bi bi-robot me-1"></i>Reconciliation &amp; Scheduler</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-calendar2-check me-1"></i>Schedules</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Navigation Pill Tabs -->
+  <ul class="nav nav-pills mb-3 border-bottom pb-2">
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'reports:scheduled_reconciliation_dashboard' %}">
+        <i class="bi bi-speedometer2 me-1"></i>Dashboard
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'reports:scheduled_setup_wizard' %}">
+        <i class="bi bi-magic me-1"></i>Setup Wizard
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link active" href="{% url 'reports:scheduled_delivery_list' %}">
+        <i class="bi bi-calendar3 me-1"></i>Schedule Manager
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'reports:reconciliation_exception_center' %}">
+        <i class="bi bi-exclamation-triangle me-1"></i>Exception Center
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'reports:reconciliation_approval_center' %}">
+        <i class="bi bi-check2-circle me-1"></i>Approvals
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'reports:scheduled_delivery_logs' %}">
+        <i class="bi bi-journal-text me-1"></i>Delivery Logs
+      </a>
+    </li>
+  </ul>
+
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h3 class="mb-0">Automatic Reconciliation &amp; Report Delivery</h3>
+          <span class="badge bg-primary-subtle text-primary border border-primary">Step 55</span>
+        </div>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Configure automated daily, weekly, or monthly accounting reconciliation and multi-channel delivery (Email &amp; WhatsApp)
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'reports:scheduled_delivery_logs' %}" class="btn btn-outline-secondary">
+          <i class="bi bi-journal-text me-1"></i>Delivery Logs
+        </a>
+        <a href="{% url 'reports:scheduled_delivery_create' %}" class="btn btn-brand">
+          <i class="bi bi-plus-circle me-1"></i>New Schedule
+        </a>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <!-- Schedules Table -->
+      <div class="p-3">
+        <div class="ds-table-wrap table-responsive border rounded bg-white">
+          <table class="table ds-table align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="min-width:180px;">Schedule Name</th>
+                <th style="min-width:110px;">Frequency</th>
+                <th style="min-width:110px;">Exec Time</th>
+                <th style="min-width:110px;">Channel</th>
+                <th style="min-width:180px;">Recipients</th>
+                <th style="min-width:110px;">Status</th>
+                <th style="min-width:140px;">Last Run</th>
+                <th class="text-end" style="min-width:180px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in schedules %}
+              <tr>
+                <td>
+                  <strong class="text-dark">{{ s.name }}</strong>
+                  <div class="text-muted small">
+                    {% if s.attach_pdf %}<span class="badge bg-light text-dark border me-1">PDF</span>{% endif %}
+                    {% if s.attach_excel %}<span class="badge bg-light text-dark border">Excel</span>{% endif %}
+                  </div>
+                </td>
+                <td><span class="badge bg-secondary-subtle text-secondary border">{{ s.get_frequency_display }}</span></td>
+                <td><span class="fw-semibold text-dark">{{ s.execution_time|time:"H:i" }}</span> <small class="text-muted">{{ s.timezone_name }}</small></td>
+                <td><span class="badge bg-info-subtle text-info border">{{ s.get_channel_display }}</span></td>
+                <td>
+                  {% if s.recipient_emails %}
+                    <div class="small text-truncate" style="max-width:220px;" title="{{ s.recipient_emails }}"><i class="bi bi-envelope me-1"></i>{{ s.recipient_emails }}</div>
+                  {% endif %}
+                  {% if s.recipient_whatsapps %}
+                    <div class="small text-truncate text-success" style="max-width:220px;" title="{{ s.recipient_whatsapps }}"><i class="bi bi-whatsapp me-1"></i>{{ s.recipient_whatsapps }}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if s.is_active %}
+                    <span class="badge bg-success">Active</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Paused (OFF)</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if s.last_run_at %}
+                    <span class="small text-dark">{{ s.last_run_at|date:"d M H:i" }}</span>
+                    <div><span class="badge {% if s.last_status == 'success' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} border">{{ s.last_status }}</span></div>
+                  {% else %}
+                    <span class="text-muted small">Never</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <div class="btn-group btn-group-sm">
+                    <a href="{% url 'reports:scheduled_delivery_execute_now' s.id %}" class="btn btn-outline-primary" title="Execute &amp; Reconcile Now" onclick="return confirm('Run immediate accounting reconciliation and delivery?');">
+                      <i class="bi bi-play-fill"></i> Run
+                    </a>
+                    <a href="{% url 'reports:scheduled_delivery_toggle' s.id %}" class="btn btn-outline-secondary" title="Pause / Resume">
+                      {% if s.is_active %}<i class="bi bi-pause-fill"></i>{% else %}<i class="bi bi-check-circle"></i>{% endif %}
+                    </a>
+                    <a href="{% url 'reports:scheduled_delivery_edit' s.id %}" class="btn btn-outline-secondary" title="Edit">
+                      <i class="bi bi-pencil"></i>
+                    </a>
+                    <a href="{% url 'reports:scheduled_delivery_delete' s.id %}" class="btn btn-outline-danger" title="Delete" onclick="return confirm('Delete this schedule?');">
+                      <i class="bi bi-trash"></i>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="8" class="text-center py-5 text-muted">
+                  <i class="bi bi-calendar2-plus display-6 d-block mb-2 text-secondary"></i>
+                  No automated delivery schedules configured. Click "New Schedule" to create one.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

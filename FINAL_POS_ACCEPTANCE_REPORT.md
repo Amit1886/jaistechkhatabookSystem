@@ -163,3 +163,4 @@ The Billentra POS architecture is completely stabilized, regression-free, and pr
 - **Zero Data Loss:** All operations performed without resetting the database.
 - **Hardware Agnostic:** Robust fallback handling when physical ESC/POS printers, serial scales, or payment pin-pads are absent.
 - **Unified Commerce Ledger:** Touchscreen POS, Sales Voucher Entry, and Self-Checkout share synchronized inventory, invoicing, and accounting.
+

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Company Reports — Billentra ERP{% endblock %}
+
+{% block content %}
+{% include "company/includes/company_nav.html" %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> Company</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Company Reports</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Overview</a>
+      <a href="{% url 'reports:all_transactions' %}" class="btn btn-sm btn-brand-outline"><i class="bi bi-list-check"></i> All Transactions</a>
+    </div>
+  </div>
+
+  <!-- Scope Header -->
+  <div class="ds-card p-3 border rounded bg-white mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <div class="rounded-circle p-2 bg-info-subtle text-info fs-4">
+          <i class="bi bi-file-earmark-bar-graph"></i>
+        </div>
+        <div>
+          <h5 class="fw-bold mb-0">Company Reports Hub for {{ company.name }}</h5>
+          <span class="text-muted small">Financial statements, tax audits, executive MIS, and ledger summaries scoped to this company entity.</span>
+        </div>
+      </div>
+      <div>
+        {% if allowed_companies|length > 1 %}
+        <form method="GET" action="{% url 'company:reports' %}" class="d-flex align-items-center gap-2">
+          <label for="companySelectRep" class="small fw-semibold text-nowrap mb-0">Company:</label>
+          <select id="companySelectRep" name="company_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for c in allowed_companies %}
+            <option value="{{ c.id }}" {% if c.id == company.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Catalogued Reports</span>
+        <i class="bi bi-file-earmark-bar-graph-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_reports|default:reports|length }}</div>
+      <div class="ds-kpi-description">Authoritative Business Statements</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Financial Ledgers</span>
+        <i class="bi bi-bank ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">{{ kpis.financial_reports|default:0 }}</div>
+      <div class="ds-kpi-description">Bank Book, Trial Balance & MIS</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Operational Hubs</span>
+        <i class="bi bi-journal-check ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.operational_reports|default:0 }}</div>
+      <div class="ds-kpi-description">Roj Namcha, Receipts & Schedules</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Report Domains</span>
+        <i class="bi bi-collection-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.categories_count|default:1 }}</div>
+      <div class="ds-kpi-description">Distinct Functional Modules</div>
+    </div>
+  </div>
+
+  <!-- Report Cards Grid -->
+  <div class="row g-4">
+    {% for r in reports %}
+    <div class="col-md-6 col-lg-4">
+      <div class="ds-card p-4 border rounded bg-white shadow-sm h-100 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-primary-subtle text-primary border">{{ r.category }}</span>
+            <div class="fs-4 text-primary"><i class="bi {{ r.icon }}"></i></div>
+          </div>
+          <h5 class="fw-bold text-dark mb-2">{{ r.title }}</h5>
+          <p class="text-muted small mb-3">{{ r.description }}</p>
+        </div>
+        <div>
+          <a href="{{ r.url }}" class="btn btn-sm btn-outline-primary w-100">
+            <i class="bi bi-box-arrow-up-right me-1"></i> Generate Report
+          </a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+

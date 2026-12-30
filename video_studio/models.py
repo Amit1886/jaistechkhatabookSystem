@@ -56,6 +56,38 @@ class Audio(models.Model):
         return self.name
 
 
+class VideoStudioAsset(models.Model):
+    """A project-owned uploaded file used by the editor and its timeline.
+
+    Clips deliberately keep their existing ``source_url`` contract for render
+    compatibility; ``asset_id`` is stored in the clip style by the editor.  The
+    asset record supplies ownership, safe storage URLs, and library metadata.
+    """
+
+    TYPE_CHOICES = (("image", "Image"), ("video", "Video"), ("audio", "Audio"))
+
+    project = models.ForeignKey(VideoProject, on_delete=models.CASCADE, related_name="assets")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="video_studio_assets")
+    file = models.FileField(upload_to="video_studio/assets/%Y/%m/")
+    thumbnail = models.ImageField(upload_to="video_studio/thumbnails/%Y/%m/", blank=True, null=True)
+    original_name = models.CharField(max_length=255)
+    asset_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
+    mime_type = models.CharField(max_length=100)
+    size_bytes = models.BigIntegerField(default=0)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    duration = models.FloatField(null=True, blank=True)
+    waveform_peaks = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return self.original_name
+
+
 class ProjectContact(models.Model):
     CONTACT_TYPE_CHOICES = (
         ("customer", "Customer"),
@@ -108,6 +140,7 @@ class VideoRenderJob(models.Model):
         ("encoding", "Encoding"),
         ("uploading", "Uploading"),
         ("completed", "Completed"),
+        ("degraded", "Degraded (Fallback)"),
         ("failed", "Failed"),
     )
     FORMAT_CHOICES = (("mp4", "MP4 (H.264 / AAC)"), ("webm", "WebM (VP9 / Opus)"), ("gif", "GIF Animation"))
@@ -130,6 +163,7 @@ class VideoRenderJob(models.Model):
     file_size_bytes = models.BigIntegerField(default=0)
     render_duration_seconds = models.FloatField(default=0.0)
     settings_snapshot = models.JSONField(default=dict, blank=True)
+    render_quality_report = models.JSONField(default=dict, blank=True)  # Phase 5: quality metrics
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
@@ -153,4 +187,58 @@ class VideoProjectVersion(models.Model):
 
     def __str__(self):
         return f"{self.project.title} - {self.version_label} (v{self.version_number})"
+
+
+class VideoStudioTemplate(models.Model):
+    """
+    Ready-made Video Studio template library model backed by Django database.
+    Supports categorized templates, placeholders, aspect ratios, previews,
+    and structured scenes/clips for beginner-friendly creation.
+    """
+    CATEGORY_CHOICES = (
+        ("retail_wholesale", "Retail & Wholesale Product Ads"),
+        ("festival_seasonal", "Festival Offers & Seasonal Promotions"),
+        ("discount_clearance", "Discount & Clearance Sales"),
+        ("reels_shorts", "Instagram Reels & YouTube Shorts"),
+        ("whatsapp_status", "WhatsApp Status"),
+        ("business_intro", "Business Introductions"),
+        ("product_demo", "Product Demonstrations"),
+        ("testimonials", "Customer Testimonials"),
+        ("new_arrivals", "New Arrivals & Launches"),
+        ("food_restaurant", "Restaurant & Food Promotions"),
+        ("real_estate", "Real Estate Promotions"),
+        ("educational", "Educational & Explainer"),
+        ("corporate", "Corporate Presentations"),
+        ("before_after", "Before & After Promotions"),
+    )
+    VISIBILITY_CHOICES = (("private", "Only me"), ("public", "Public"))
+
+    template_id = models.CharField(max_length=100, unique=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="video_studio_templates")
+    source_project = models.ForeignKey(VideoProject, on_delete=models.SET_NULL, null=True, blank=True, related_name="saved_templates")
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True, default="")
+    category = models.CharField(max_length=50, choices=CATEGORY_CHOICES, default="reels_shorts")
+    aspect_ratio = models.CharField(max_length=20, default="9:16")  # 9:16, 16:9, 1:1, 4:5
+    width = models.PositiveIntegerField(default=1080)
+    height = models.PositiveIntegerField(default=1920)
+    duration = models.FloatField(default=6.0)
+    preview_color = models.CharField(max_length=20, default="#6366F1")
+    background_color = models.CharField(max_length=20, default="#0F172A")
+    thumbnail_url = models.TextField(blank=True, default="")
+    scenes_data = models.JSONField(default=list, blank=True)
+    clips_data = models.JSONField(default=list, blank=True)
+    placeholder_definitions = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+    visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default="private")
+    version = models.PositiveIntegerField(default=1)
+    popularity_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-popularity_count", "-updated_at")
+
+    def __str__(self):
+        return f"{self.name} ({self.get_category_display()})"
 

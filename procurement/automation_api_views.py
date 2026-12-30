@@ -11,9 +11,12 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from core.services.business_context import get_owner_from_request, resolve_business_owner
 
 from ai_ocr.invoice_reader import read_invoice_from_upload
 from whatsapp.api_connector import verify_webhook_secret
@@ -61,7 +64,8 @@ class PurchaseDraftListAPI(generics.ListAPIView):
                 except Exception:
                     pass
             return qs.order_by("-created_at", "-id")
-        return qs.filter(owner=self.request.user).order_by("-created_at", "-id")
+        owner = get_owner_from_request(self.request)
+        return qs.filter(owner=owner).order_by("-created_at", "-id")
 
 
 class PurchaseDraftRetrieveAPI(generics.RetrieveAPIView):
@@ -73,8 +77,9 @@ class PurchaseDraftRetrieveAPI(generics.RetrieveAPIView):
         obj = super().get_object()
         if self.request.user.is_staff or self.request.user.is_superuser:
             return obj
-        if obj.owner_id != self.request.user.id:
-            raise permissions.PermissionDenied("Not allowed.")
+        owner = get_owner_from_request(self.request)
+        if not owner or obj.owner_id != owner.id:
+            raise DRFPermissionDenied("Not allowed.")
         return obj
 
 
@@ -83,7 +88,8 @@ class PurchaseDraftProcessAPI(APIView):
 
     def post(self, request, draft_id: int):
         draft = get_object_or_404(PurchaseDraft, id=draft_id)
-        if not (request.user.is_staff or request.user.is_superuser) and draft.owner_id != request.user.id:
+        owner = get_owner_from_request(request)
+        if not (request.user.is_staff or request.user.is_superuser) and (not owner or draft.owner_id != owner.id):
             return Response({"detail": "Not allowed."}, status=status.HTTP_403_FORBIDDEN)
 
         auto_mode = str(request.data.get("auto_mode") or "").strip().lower() not in {"0", "false", "no", "off"}
@@ -103,7 +109,8 @@ class PurchaseDraftApproveAPI(APIView):
     @transaction.atomic
     def post(self, request, draft_id: int):
         draft = get_object_or_404(PurchaseDraft.objects.select_for_update(), id=draft_id)
-        if not (request.user.is_staff or request.user.is_superuser) and draft.owner_id != request.user.id:
+        owner = get_owner_from_request(request)
+        if not (request.user.is_staff or request.user.is_superuser) and (not owner or draft.owner_id != owner.id):
             return Response({"detail": "Not allowed."}, status=status.HTTP_403_FORBIDDEN)
 
         order = approve_purchase_draft(draft=draft, auto_approved=False, approved_by=request.user)

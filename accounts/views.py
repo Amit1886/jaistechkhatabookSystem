@@ -1,3 +1,5 @@
+import csv
+
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -10,6 +12,7 @@ from django.http import JsonResponse, HttpResponse
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.utils.translation import gettext as _
 from decimal import Decimal
 from django.db.models import Case, When, F, FloatField
 from django.http import HttpResponseForbidden
@@ -24,7 +27,7 @@ from datetime import timedelta
 # accounts/views.py
 
 from accounts.services.snapshot import build_business_snapshot
-from .models import Expense, ExpenseCategory, LoyaltyPoints, LoyaltyProgram, MembershipTier, PointsTransaction, SpecialOffer
+from .models import Expense, ExpenseCategory, LoyaltyPoints, LoyaltyProgram, MembershipTier, PointsTransaction, SpecialOffer, UserProfile as AccountsUserProfile
 import uuid
 import json
 from khataapp.models import UserProfile as KhataProfile
@@ -102,20 +105,40 @@ def can_manage_billing_hierarchy(user) -> bool:
 
 
 def can_manage_linked_users(user) -> bool:
-    # Same gating as billing linked-user management.
+    """
+    Determine whether *user* may manage linked (sub) users.
+
+    Enforcement contract (Step 2C-A / Step 2E-FIX):
+      1. Superuser / staff bypasses are system-level and not subject to ABAC.
+      2. Admin / Super Admin group membership and the
+         ``billing.user.manage_subusers`` permission constitute RBAC allow —
+         ABAC is then layered on top to narrow (deny-only).
+    """
     if not user or not getattr(user, "is_authenticated", False):
         return False
     if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
         return True
+
+    rbac_allowed = False
     try:
         if user.groups.filter(name__in=["Admin", "Super Admin"]).exists():
-            return True
+            rbac_allowed = True
     except Exception:
         pass
-    try:
-        return bool(user.has_permission("billing.user.manage_subusers"))
-    except Exception:
+    if not rbac_allowed:
+        try:
+            rbac_allowed = bool(user.has_permission("billing.user.manage_subusers"))
+        except Exception:
+            pass
+
+    if not rbac_allowed:
         return False
+
+    # ABAC narrowing (can only deny, never grant).  Lazy import to avoid
+    # circular dependency between accounts and enterprise_control at load time.
+    from enterprise_control.abac_service import abac_narrow
+
+    return abac_narrow(rbac_allowed, user, "billing.user.manage_subusers")
 
 # Role Resolution
 # ---------------------------------------------------
@@ -169,6 +192,11 @@ def role_based_redirect(user):
     if role == "staff":
         return redirect("accounts:staff_dashboard")
     return redirect("accounts:customer_dashboard")
+
+@login_required
+def customer_create_redirect(request):
+    """Keep all dashboard/customer entry points on the canonical CRM form."""
+    return redirect("crm:customer_create")
 
 def users_list(request):
     admin_users = User.objects.filter(is_staff=True)  # admin users
@@ -433,6 +461,233 @@ def dashboard(request):
     except Exception:
         smart_dashboard_data = {}
 
+    # Customer/support workspace data is deliberately scoped to the current
+    # user and their company.  A dashboard must never fall back to another
+    # company's data merely because a profile is incomplete.
+    support_workspace = {
+        "company_ready": False,
+        "crm_customers": 0,
+        "open_followups": 0,
+        "recent_calls": 0,
+        "whatsapp_orders_pending": 0,
+        "whatsapp_connected": False,
+        "personal_queries_open": 0,
+    }
+    try:
+        account_profile = (
+            AccountsUserProfile.objects.select_related("company")
+            .filter(user=user)
+            .first()
+        )
+        company = getattr(account_profile, "company", None)
+        if company is not None:
+            from crm.models import CallLog, CustomerProfile, FollowUp
+
+            support_workspace.update(
+                company_ready=True,
+                crm_customers=CustomerProfile.objects.filter(company=company).count(),
+                open_followups=FollowUp.objects.filter(
+                    customer__company=company, completed_at__isnull=True
+                ).count(),
+                recent_calls=CallLog.objects.filter(
+                    customer__company=company,
+                    created_at__gte=timezone.now() - timedelta(days=7),
+                ).count(),
+            )
+    except (OperationalError, ProgrammingError):
+        # Keep the dashboard available while an optional CRM migration is not
+        # present; do not substitute unscoped data.
+        pass
+
+    try:
+        from commerce.models import WhatsAppOrderInbox
+        from whatsapp.models import WhatsAppAccount
+
+        support_workspace.update(
+            whatsapp_orders_pending=WhatsAppOrderInbox.objects.filter(
+                owner=user, status__in=("new", "manual_review")
+            ).count(),
+            whatsapp_connected=WhatsAppAccount.objects.filter(
+                owner=user,
+                is_active=True,
+                status__in=("connected", "active"),
+            ).exists(),
+        )
+    except (OperationalError, ProgrammingError):
+        pass
+
+    try:
+        from reports.models import QueryTicket
+
+        support_workspace["personal_queries_open"] = QueryTicket.objects.filter(
+            owner=user, status__in=("open", "in_progress")
+        ).count()
+    except (OperationalError, ProgrammingError):
+        pass
+
+    # ====
+    # STEP 5 SMART REORDER & PROCUREMENT LIVE METRICS
+    # ====
+    try:
+        from procurement.stock_reorder_service import StockReorderService
+        from commerce.models import Order
+        from procurement.models import (
+            GoodsReceiptNote,
+            ProcurementApproval,
+            ProcurementRFQ,
+            ReplenishmentActivityLog,
+            ReplenishmentProposal,
+            SupplierQuotation,
+            ThreeWayMatch,
+        )
+        from procurement.real_time_replenishment_engine import RealTimeReplenishmentEngine
+
+        # Ensure replenishment proposals are evaluated & synchronized
+        RealTimeReplenishmentEngine.evaluate_all_products(user)
+
+        active_proposals = ReplenishmentProposal.objects.filter(owner=user, is_active=True)
+        today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        replenishment_summary = {
+            "total_active_proposals": active_proposals.count(),
+            "critical_proposals": active_proposals.filter(trigger_condition=ReplenishmentProposal.TriggerCondition.CRITICAL_SAFETY_BREACHED).count(),
+            "out_of_stock_proposals": active_proposals.filter(trigger_condition=ReplenishmentProposal.TriggerCondition.OUT_OF_STOCK).count(),
+            "pending_review_proposals": active_proposals.filter(status=ReplenishmentProposal.ProposalStatus.PENDING_REVIEW).count(),
+            "resolved_today": ReplenishmentProposal.objects.filter(owner=user, status=ReplenishmentProposal.ProposalStatus.RESOLVED, resolved_at__gte=today_start).count(),
+        }
+        replenishment_feed = RealTimeReplenishmentEngine.get_dashboard_feed(user, limit=8)
+        replenishment_proposals_list = list(active_proposals.select_related("product", "warehouse", "preferred_supplier")[:8])
+
+        reorder_summary = StockReorderService.get_dashboard_summary(user)
+        # Top 10 items requiring attention (sorted by severity)
+        severity_rank = {
+            StockReorderService.STATUS_CRITICAL: 1,
+            StockReorderService.STATUS_OUT_OF_STOCK: 2,
+            StockReorderService.STATUS_REORDER_DUE: 3,
+            StockReorderService.STATUS_SUPPLIER_UNAVAILABLE: 4,
+            StockReorderService.STATUS_WATCH: 5,
+            StockReorderService.STATUS_OVERSTOCK: 6,
+            StockReorderService.STATUS_INSUFFICIENT_HISTORY: 7,
+            StockReorderService.STATUS_NORMAL: 8,
+            StockReorderService.STATUS_RULE_NOT_CONFIGURED: 9,
+        }
+        reorder_items = sorted(
+            reorder_summary.get("items", []),
+            key=lambda x: (severity_rank.get(x["status"], 99), -float(x["suggested_reorder_qty"]))
+        )[:10]
+
+        # Exceptions requiring human review
+        reorder_exceptions = [
+            it for it in reorder_summary.get("items", [])
+            if it["status"] in [
+                StockReorderService.STATUS_CRITICAL,
+                StockReorderService.STATUS_OUT_OF_STOCK,
+                StockReorderService.STATUS_REORDER_DUE,
+                StockReorderService.STATUS_SUPPLIER_UNAVAILABLE,
+                StockReorderService.STATUS_OVERSTOCK,
+                StockReorderService.STATUS_INSUFFICIENT_HISTORY,
+                StockReorderService.STATUS_RULE_NOT_CONFIGURED,
+            ]
+        ]
+
+        # Procurement Activity counts
+        active_rfqs_count = ProcurementRFQ.objects.filter(owner=user, status__in=["draft", "sent"]).count()
+        pending_quotes_count = SupplierQuotation.objects.filter(owner=user, status="received").count()
+        open_pos_count = Order.objects.filter(
+            owner=user, order_type="PURCHASE", status__in=["pending", "confirmed", "accepted", "partial"]
+        ).count()
+        pending_grns_count = GoodsReceiptNote.objects.filter(
+            owner=user, status__in=["draft", "submitted", "inspected", "hold"], is_stock_posted=False
+        ).count()
+        grn_metrics = {
+            "total_grns": GoodsReceiptNote.objects.filter(owner=user).count(),
+            "pending_inspection_count": GoodsReceiptNote.objects.filter(owner=user, status__in=["draft", "submitted"], is_stock_posted=False).count(),
+            "inspected_pending_post_count": GoodsReceiptNote.objects.filter(owner=user, status="inspected", is_stock_posted=False).count(),
+            "hold_count": GoodsReceiptNote.objects.filter(owner=user, status="hold").count(),
+            "posted_count": GoodsReceiptNote.objects.filter(owner=user, is_stock_posted=True).count(),
+            "rejected_count": GoodsReceiptNote.objects.filter(owner=user, status="rejected").count(),
+            "recent_grns": list(GoodsReceiptNote.objects.filter(owner=user).select_related("supplier", "warehouse", "purchase_order").order_by("-id")[:5].values(
+                "id", "grn_number", "status", "challan_number", "is_stock_posted", "supplier__name", "warehouse__name", "purchase_order_id"
+            )),
+        }
+        pending_approvals_count = ProcurementApproval.objects.filter(
+            owner=user, decision="pending"
+        ).count()
+        match_exceptions_count = ThreeWayMatch.objects.filter(
+            owner=user, status="exception"
+        ).count()
+
+        procurement_summary = {
+            "active_rfqs": active_rfqs_count,
+            "pending_quotes": pending_quotes_count,
+            "open_pos": open_pos_count,
+            "pending_grns": pending_grns_count,
+            "pending_approvals": pending_approvals_count,
+            "match_exceptions": match_exceptions_count,
+        }
+        from procurement.supplier_rate_comparison_service import SupplierRateComparisonService
+        rate_intelligence = SupplierRateComparisonService.get_dashboard_rate_intelligence(user)
+        from procurement.purchase_requisition_service import PurchaseRequisitionService
+        requisition_metrics = PurchaseRequisitionService.get_dashboard_requisition_metrics(user)
+        from procurement.purchase_order_service import PurchaseOrderService
+        po_supplier_metrics = PurchaseOrderService.get_dashboard_po_supplier_metrics(user)
+    except Exception:
+        reorder_summary = {
+            "total_reorder_due": 0,
+            "total_critical": 0,
+            "total_out_of_stock": 0,
+            "total_overstock": 0,
+            "total_suggested_reorder_qty": 0,
+            "total_pending_incoming_stock": 0,
+            "total_estimated_reorder_cost": 0,
+            "total_active_rules": 0,
+        }
+        reorder_items = []
+        reorder_exceptions = []
+        procurement_summary = {
+            "active_rfqs": 0,
+            "pending_quotes": 0,
+            "open_pos": 0,
+            "pending_grns": 0,
+            "pending_approvals": 0,
+            "match_exceptions": 0,
+        }
+        grn_metrics = {
+            "total_grns": 0,
+            "pending_inspection_count": 0,
+            "inspected_pending_post_count": 0,
+            "hold_count": 0,
+            "posted_count": 0,
+            "rejected_count": 0,
+            "recent_grns": [],
+        }
+        rate_intelligence = {
+            "multi_supplier_products_count": 0,
+            "expiring_quotes_count": 0,
+            "proposals_pending_comparison_count": 0,
+            "proposals_pending_comparison": [],
+            "recent_opportunities": [],
+            "total_snapshots_recorded": 0,
+        }
+        requisition_metrics = {
+            "draft_count": 0,
+            "pending_approval_count": 0,
+            "pending_my_approval_count": 0,
+            "approved_count": 0,
+            "returned_count": 0,
+            "rejected_count": 0,
+            "recent_requisitions": [],
+            "pending_inbox": [],
+        }
+        po_supplier_metrics = {
+            "total_pos": 0,
+            "draft_count": 0,
+            "pending_approval_count": 0,
+            "awaiting_acknowledgment_count": 0,
+            "clarification_count": 0,
+            "accepted_count": 0,
+            "recent_pos": [],
+        }
+
     # ====
     # CONTEXT
     # ====
@@ -464,10 +719,357 @@ def dashboard(request):
         "is_demo_test3_dashboard": is_demo_test3_dashboard,
         "demo_output_state": demo_output_state,
         "smart_dashboard_data": smart_dashboard_data,
+        "support_workspace": support_workspace,
+        "reorder_summary": reorder_summary,
+        "rate_intelligence": rate_intelligence,
+        "requisition_metrics": requisition_metrics,
+        "po_supplier_metrics": po_supplier_metrics,
+        "grn_metrics": grn_metrics,
+        "reorder_items": reorder_items,
+        "reorder_exceptions": reorder_exceptions,
+        "procurement_summary": procurement_summary,
+        "replenishment_summary": locals().get("replenishment_summary", {}),
+        "replenishment_feed": locals().get("replenishment_feed", []),
+        "replenishment_proposals_list": locals().get("replenishment_proposals_list", []),
     }
 
+    from core_settings.models import BranchRoleAssignment
+    from core_settings.branch_rbac import get_effective_permissions
+    _ba = BranchRoleAssignment.objects.filter(user=request.user).order_by("-updated_at").first()
+    if _ba:
+        context["branch_rbac_summary"] = {
+            "branch_id": _ba.branch_id,
+            "role": _ba.role,
+            "permissions": sorted(get_effective_permissions(_ba.role, _ba.custom_permissions)),
+        }
+    from khataapp.models import Transaction as KhataTxn
+    def _net_mode(mode_val):
+        try:
+            cr = KhataTxn.objects.filter(party__owner=request.user, txn_mode=mode_val, txn_type="credit").aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+            dr = KhataTxn.objects.filter(party__owner=request.user, txn_mode=mode_val, txn_type="debit").aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+            return cr - dr
+        except Exception:
+            return Decimal("0.00")
+    inv_val = Decimal("0.00")
+    try:
+        from commerce.models import Product as CommerceProduct
+        for pr in CommerceProduct.objects.filter(owner=request.user).only("stock", "price"):
+            inv_val += Decimal(pr.stock or 0) * (pr.price or Decimal("0.00"))
+    except Exception:
+        pass
+    pending_orders_count = 0
+    try:
+        from commerce.models import Order as CommerceOrder
+        pending_orders_count = CommerceOrder.objects.filter(owner=request.user, status="pending").count()
+    except Exception:
+        pass
+    context["live_erp_financials"] = {
+        "cash_balance": _net_mode("cash"),
+        "bank_balance": _net_mode("bank"),
+        "inventory_valuation": inv_val,
+        "pending_orders_count": pending_orders_count,
+    }
     return render(request, "accounts/dashboard.html", context)
 
+
+@login_required
+def api_dashboard_reorder_live(request):
+    """
+    Lightweight JSON endpoint for live 20-30s polling of Inventory Health & Reorder.
+    Ensures zero page reloads while maintaining real-time business visibility.
+    """
+    from procurement.stock_reorder_service import StockReorderService
+    from commerce.models import Order
+    from procurement.models import (
+        GoodsReceiptNote,
+        ProcurementApproval,
+        ProcurementRFQ,
+        ReplenishmentActivityLog,
+        ReplenishmentProposal,
+        SupplierQuotation,
+        ThreeWayMatch,
+    )
+    from procurement.real_time_replenishment_engine import RealTimeReplenishmentEngine
+    from procurement.supplier_rate_comparison_service import SupplierRateComparisonService
+    user = request.user
+    summary = StockReorderService.get_dashboard_summary(user)
+    RealTimeReplenishmentEngine.evaluate_all_products(user)
+    rate_intel = SupplierRateComparisonService.get_dashboard_rate_intelligence(user)
+    from procurement.purchase_requisition_service import PurchaseRequisitionService
+    requisition_metrics = PurchaseRequisitionService.get_dashboard_requisition_metrics(user)
+    from procurement.purchase_order_service import PurchaseOrderService
+    po_supplier_metrics = PurchaseOrderService.get_dashboard_po_supplier_metrics(user)
+
+    active_proposals = ReplenishmentProposal.objects.filter(owner=user, is_active=True)
+    today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    replenishment_data = {
+        "total_active_proposals": active_proposals.count(),
+        "critical_proposals": active_proposals.filter(trigger_condition=ReplenishmentProposal.TriggerCondition.CRITICAL_SAFETY_BREACHED).count(),
+        "out_of_stock_proposals": active_proposals.filter(trigger_condition=ReplenishmentProposal.TriggerCondition.OUT_OF_STOCK).count(),
+        "pending_review_proposals": active_proposals.filter(status=ReplenishmentProposal.ProposalStatus.PENDING_REVIEW).count(),
+        "resolved_today": ReplenishmentProposal.objects.filter(owner=user, status=ReplenishmentProposal.ProposalStatus.RESOLVED, resolved_at__gte=today_start).count(),
+    }
+    replenishment_feed = RealTimeReplenishmentEngine.get_dashboard_feed(user, limit=8)
+
+    severity_rank = {
+        StockReorderService.STATUS_CRITICAL: 1,
+        StockReorderService.STATUS_OUT_OF_STOCK: 2,
+        StockReorderService.STATUS_REORDER_DUE: 3,
+        StockReorderService.STATUS_SUPPLIER_UNAVAILABLE: 4,
+        StockReorderService.STATUS_WATCH: 5,
+        StockReorderService.STATUS_OVERSTOCK: 6,
+        StockReorderService.STATUS_INSUFFICIENT_HISTORY: 7,
+        StockReorderService.STATUS_NORMAL: 8,
+        StockReorderService.STATUS_RULE_NOT_CONFIGURED: 9,
+    }
+    sorted_items = sorted(
+        summary.get("items", []),
+        key=lambda x: (severity_rank.get(x["status"], 99), -float(x["suggested_reorder_qty"]))
+    )[:10]
+
+    items_data = []
+    for it in sorted_items:
+        items_data.append({
+            "product_id": it["product_id"],
+            "product_name": it["product_name"],
+            "product_sku": it["product_sku"],
+            "warehouse_name": it["warehouse_name"],
+            "physical_stock": str(it["physical_stock"]),
+            "effective_stock": str(it["effective_stock"]),
+            "incoming_stock": str(it["incoming_stock"]),
+            "reorder_point": str(it["reorder_point"]),
+            "suggested_reorder_qty": str(it["suggested_reorder_qty"]),
+            "preferred_supplier_name": it["preferred_supplier_name"],
+            "status": it["status"],
+        })
+
+    active_rfqs_count = ProcurementRFQ.objects.filter(owner=user, status__in=["draft", "sent"]).count()
+    pending_quotes_count = SupplierQuotation.objects.filter(owner=user, status="received").count()
+    open_pos_count = Order.objects.filter(
+        owner=user, order_type="PURCHASE", status__in=["pending", "confirmed", "accepted", "partial"]
+    ).count()
+    pending_grns_count = GoodsReceiptNote.objects.filter(
+        owner=user, status__in=["draft", "submitted", "inspected", "hold"], is_stock_posted=False
+    ).count()
+    grn_metrics = {
+        "total_grns": GoodsReceiptNote.objects.filter(owner=user).count(),
+        "pending_inspection_count": GoodsReceiptNote.objects.filter(owner=user, status__in=["draft", "submitted"], is_stock_posted=False).count(),
+        "inspected_pending_post_count": GoodsReceiptNote.objects.filter(owner=user, status="inspected", is_stock_posted=False).count(),
+        "hold_count": GoodsReceiptNote.objects.filter(owner=user, status="hold").count(),
+        "posted_count": GoodsReceiptNote.objects.filter(owner=user, is_stock_posted=True).count(),
+        "rejected_count": GoodsReceiptNote.objects.filter(owner=user, status="rejected").count(),
+    }
+    pending_approvals_count = ProcurementApproval.objects.filter(
+        owner=user, decision="pending"
+    ).count()
+    match_exceptions_count = ThreeWayMatch.objects.filter(
+        owner=user, status="exception"
+    ).count()
+
+    exceptions_count = sum(
+        1 for it in summary.get("items", [])
+        if it["status"] in [
+            StockReorderService.STATUS_CRITICAL,
+            StockReorderService.STATUS_OUT_OF_STOCK,
+            StockReorderService.STATUS_REORDER_DUE,
+            StockReorderService.STATUS_SUPPLIER_UNAVAILABLE,
+            StockReorderService.STATUS_OVERSTOCK,
+            StockReorderService.STATUS_INSUFFICIENT_HISTORY,
+            StockReorderService.STATUS_RULE_NOT_CONFIGURED,
+        ]
+    )
+
+    data = {
+        "success": True,
+        "timestamp": timezone.now().strftime("%H:%M:%S"),
+        "reorder_due": summary.get("total_reorder_due", 0),
+        "critical_stock": summary.get("total_critical", 0),
+        "out_of_stock": summary.get("total_out_of_stock", 0),
+        "overstock": summary.get("total_overstock", 0),
+        "suggested_qty": str(summary.get("total_suggested_reorder_qty", "0.00")),
+        "incoming_stock": str(summary.get("total_pending_incoming_stock", "0.00")),
+        "est_capital": str(summary.get("total_estimated_reorder_cost", "0.00")),
+        "active_rules": summary.get("total_active_rules", 0),
+        "exceptions_count": exceptions_count,
+        "items": items_data,
+        "replenishment": replenishment_data,
+        "replenishment_feed": replenishment_feed,
+        "rate_intelligence": rate_intel,
+        "requisitions": requisition_metrics,
+        "purchase_orders": po_supplier_metrics,
+        "grn_metrics": grn_metrics,
+        "procurement": {
+            "active_rfqs": active_rfqs_count,
+            "pending_quotes": pending_quotes_count,
+            "open_pos": open_pos_count,
+            "pending_grns": pending_grns_count,
+            "pending_approvals": pending_approvals_count,
+            "match_exceptions": match_exceptions_count,
+        }
+    }
+    return JsonResponse(data)
+
+
+def _team_support_access(request):
+    """Resolve the Team & Support tenant only through an approved bridge."""
+    from accounts.models import UserProfile as AccountUserProfile
+    from apps.platform.identity.models import TenantMembership
+    from core_settings.models import TeamSupportTenantMapping
+
+    profile = AccountUserProfile.objects.select_related("company").filter(user=request.user).first()
+    crm_company = getattr(profile, "company", None)
+    if crm_company is None:
+        return None, None, "Your account is not linked to a CRM company."
+
+    mapping = (
+        TeamSupportTenantMapping.objects.select_related("tenant", "platform_company", "branch")
+        .filter(crm_company=crm_company)
+        .first()
+    )
+    if mapping is None:
+        return None, None, "A superadmin must explicitly approve this company's Platform Identity mapping before Team & Support data can be opened."
+
+    membership = (
+        TenantMembership.objects.select_related("tenant", "company", "branch")
+        .filter(user=request.user, tenant=mapping.tenant, is_active=True)
+        .first()
+    )
+    if membership is None:
+        return mapping, None, "You do not have an active membership in the mapped Team & Support tenant."
+    if membership.company_id and membership.company_id != mapping.platform_company_id:
+        return mapping, None, "Your membership company does not match the approved Team & Support mapping."
+    if mapping.branch_id and membership.branch_id and membership.branch_id != mapping.branch_id:
+        return mapping, None, "Your membership branch does not match the approved Team & Support mapping."
+    return mapping, membership, ""
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def team_support_workspace(request):
+    """Tenant-gated staff directory and internal team-channel workspace."""
+    try:
+        mapping, membership, access_message = _team_support_access(request)
+    except (OperationalError, ProgrammingError):
+        return render(request, "accounts/team_support_workspace.html", {
+            "workspace_ready": False,
+            "access_message": "The Team & Support mapping migration has not been applied yet.",
+        })
+
+    if membership is None:
+        return render(request, "accounts/team_support_workspace.html", {
+            "workspace_ready": False,
+            "access_message": access_message,
+            "mapping": mapping,
+        })
+
+    from apps.platform.workforce.models import Department, EmployeeProfile, Team, TeamChannel, TeamMessage
+
+    tenant = mapping.tenant
+    can_manage = bool(membership.is_owner or request.user.is_superuser)
+    employees = EmployeeProfile.objects.filter(tenant=tenant).select_related(
+        "user", "company", "branch", "department", "designation", "reporting_manager"
+    )
+    search = (request.GET.get("q") or "").strip()
+    worker_type = (request.GET.get("worker_type") or "").strip()
+    lifecycle = (request.GET.get("status") or "").strip()
+    if search:
+        employees = employees.filter(
+            Q(employee_code__icontains=search)
+            | Q(user__username__icontains=search)
+            | Q(user__email__icontains=search)
+        )
+    if worker_type:
+        employees = employees.filter(worker_type=worker_type)
+    if lifecycle:
+        employees = employees.filter(lifecycle_status=lifecycle)
+
+    actor_employee = EmployeeProfile.objects.filter(
+        tenant=tenant, user=request.user, is_active=True,
+    ).first()
+    channels = TeamChannel.objects.filter(tenant=tenant).prefetch_related("members")
+    if not can_manage:
+        channels = channels.filter(members__user=request.user, members__is_active=True).distinct()
+
+    selected_channel_id = request.GET.get("channel") or request.POST.get("channel")
+    selected_channel = channels.filter(pk=selected_channel_id).first() if selected_channel_id else channels.order_by("name").first()
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "send_message":
+            body = (request.POST.get("message") or "").strip()
+            if actor_employee is None:
+                messages.error(request, "An active employee profile is required before sending team messages.")
+            elif selected_channel is None:
+                messages.error(request, "Select an accessible channel before sending a message.")
+            elif not can_manage and not selected_channel.members.filter(pk=actor_employee.pk, is_active=True).exists():
+                messages.error(request, "You are not a member of that channel.")
+            elif not body:
+                messages.error(request, "Message cannot be empty.")
+            else:
+                TeamMessage.objects.create(tenant=tenant, channel=selected_channel, sender=actor_employee, message=body)
+                messages.success(request, "Message sent to the selected team channel.")
+            return redirect(f"{reverse('accounts:team_support_workspace')}?tab=chat&channel={selected_channel.pk if selected_channel else ''}")
+
+        if action == "create_channel":
+            if not can_manage:
+                return HttpResponseForbidden("Only the mapped tenant owner can create channels.")
+            name = (request.POST.get("channel_name") or "").strip()
+            channel_type = request.POST.get("channel_type")
+            member_ids = list(dict.fromkeys(request.POST.getlist("members")))
+            selected_members = EmployeeProfile.objects.filter(
+                tenant=tenant, is_active=True, pk__in=member_ids
+            )
+            if not name:
+                messages.error(request, "Channel name is required.")
+            elif channel_type not in {"team", "direct"}:
+                messages.error(request, "Unsupported channel type.")
+            elif selected_members.count() != len(member_ids):
+                messages.error(request, "Every selected channel member must be an active employee in this tenant.")
+            elif channel_type == "direct" and selected_members.count() != 2:
+                messages.error(request, "A direct channel must have exactly two members.")
+            else:
+                with transaction.atomic():
+                    channel = TeamChannel.objects.create(tenant=tenant, name=name[:180], channel_type=channel_type)
+                    channel.members.set(selected_members)
+                messages.success(request, "Team channel created.")
+                return redirect(f"{reverse('accounts:team_support_workspace')}?tab=chat&channel={channel.pk}")
+
+    messages_qs = TeamMessage.objects.none()
+    if selected_channel is not None:
+        messages_qs = TeamMessage.objects.filter(tenant=tenant, channel=selected_channel).select_related(
+            "sender", "sender__user"
+        ).order_by("-created_at")[:100]
+
+    page = Paginator(employees.order_by("user__username", "employee_code"), 25).get_page(request.GET.get("page"))
+    context = {
+        "workspace_ready": True,
+        "mapping": mapping,
+        "membership": membership,
+        "can_manage": can_manage,
+        "tab": request.GET.get("tab", "team"),
+        "employee_page": page,
+        "employees_for_channels": EmployeeProfile.objects.filter(tenant=tenant, is_active=True).select_related("user").order_by("user__username"),
+        "departments": Department.objects.filter(tenant=tenant, is_active=True).order_by("name"),
+        "teams": Team.objects.filter(tenant=tenant, is_active=True).select_related("department", "manager").prefetch_related("members").order_by("name"),
+        "channels": channels.order_by("name"),
+        "selected_channel": selected_channel,
+        "channel_messages": reversed(messages_qs),
+        "employee_total": EmployeeProfile.objects.filter(tenant=tenant).count(),
+        "active_employee_total": EmployeeProfile.objects.filter(tenant=tenant, lifecycle_status=EmployeeProfile.LifecycleStatus.ACTIVE).count(),
+        "field_agent_total": EmployeeProfile.objects.filter(tenant=tenant, worker_type__in=(EmployeeProfile.WorkerType.FIELD, EmployeeProfile.WorkerType.DELIVERY)).count(),
+        "channel_total": channels.count(),
+        "worker_type": worker_type,
+        "lifecycle": lifecycle,
+        "search": search,
+        "worker_type_choices": EmployeeProfile.WorkerType.choices,
+        "lifecycle_choices": EmployeeProfile.LifecycleStatus.choices,
+    }
+    return render(request, "accounts/team_support_workspace.html", context)
+
+
+# Enforced by EnterprisePermissionMiddleware when the Platform Identity
+# permission is configured; tenant membership checks above remain mandatory.
+team_support_workspace.enterprise_permission_required = "workforce.portal.access"
 
 
 
@@ -1355,6 +1957,13 @@ def party_ledger_pdf(request, party_id):
         "date_from": date_from,
         "date_to": date_to,
     }
+    from printer_config.models import PrintDocumentType
+    from printer_config.services.document_resolver import DocumentTemplateResolver
+
+    context["resolved_template"] = DocumentTemplateResolver.resolve(
+        document_category=PrintDocumentType.REPORT_LAYOUT,
+        user=request.user,
+    )
 
     pdf_bytes = render_to_pdf_bytes("accounts/party_ledger_pdf.html", context, request=request)
 
@@ -1750,7 +2359,11 @@ def edit_profile(request):
         if form.is_valid():
             selected_plan = form.cleaned_data.get("plan")
             user = request.user
-            user.email = form.cleaned_data.get("email", user.email)
+            old_email = (user.email or "").strip().lower()
+            new_email = (form.cleaned_data.get("email", user.email) or "").strip()
+            user.email = new_email
+            if new_email.lower() != old_email and hasattr(user, "email_verified"):
+                user.email_verified = False
             user.first_name = form.cleaned_data.get("full_name", user.first_name)
             if can_edit_billing:
                 user.billing_access_level = (form.cleaned_data.get("billing_access_level") or "").strip()
@@ -1764,6 +2377,8 @@ def edit_profile(request):
                     pass
 
             update_fields = ["email", "first_name"]
+            if hasattr(user, "email_verified"):
+                update_fields.append("email_verified")
             if can_edit_billing:
                 update_fields.extend(["billing_access_level", "billing_role_type", "billing_child_role", "permissions_json"])
             user.save(update_fields=update_fields)
@@ -1792,6 +2407,26 @@ def edit_profile(request):
     subscription = get_active_subscription(request.user)
     locked_count = get_locked_feature_count(request.user)
     usage_summary = get_usage_summary(request.user)
+    connected_services = {"whatsapp": False, "payment_gateway": False, "printer": False, "api_key": False}
+    try:
+        from vendors.models import VendorPaymentGatewayConfig
+        gateways = VendorPaymentGatewayConfig.objects.filter(vendor__owner=request.user, is_active=True)
+        required = {
+            "razorpay": ("key_id", "key_secret"),
+            "paytm": ("merchant_id", "merchant_key"),
+            "stripe": ("publishable_key", "secret_key"),
+        }
+        connected_services["payment_gateway"] = any(
+            all(str((gateway.config or {}).get(key) or "").strip() for key in required.get(gateway.provider, ()))
+            for gateway in gateways
+        )
+    except Exception:
+        pass
+    try:
+        from whatsapp.models import WhatsAppAccount
+        connected_services["whatsapp"] = WhatsAppAccount.objects.filter(owner=request.user, status__in=["active", "connected"]).exists()
+    except Exception:
+        pass
 
     try:
         from billing.hierarchy import billing_hierarchy_config, get_child_label, get_role_label
@@ -1811,9 +2446,23 @@ def edit_profile(request):
     except Exception:
         billing_role_summary = {"access_level": "", "role_type": "", "child_role": "", "role_label": "", "child_label": ""}
         billing_hierarchy_json = "{}"
+    # Calculate profile completion percentage
+    total_fields = 8
+    completed_fields = 0
+    if profile.full_name or request.user.first_name: completed_fields += 1
+    if request.user.email: completed_fields += 1
+    if profile.mobile or request.user.mobile: completed_fields += 1
+    if profile.address: completed_fields += 1
+    if profile.business_name: completed_fields += 1
+    if profile.gst_number: completed_fields += 1
+    if profile.profile_picture: completed_fields += 1
+    if profile.bank_name or profile.upi_id: completed_fields += 1
+    profile_completion_percent = int((completed_fields / total_fields) * 100)
+
     context = {
         "form": form,
         "profile": profile,
+        "profile_completion_percent": profile_completion_percent,
         "admin_logo": admin_profile.profile_picture.url if admin_profile and admin_profile.profile_picture else None,
         "admin_name": admin_profile.business_name if admin_profile else "",
         "admin_address": admin_profile.address if admin_profile else "",
@@ -1827,9 +2476,213 @@ def edit_profile(request):
         "can_manage_users": can_manage_users,
         "billing_role": billing_role_summary,
         "billing_hierarchy_json": billing_hierarchy_json,
+        "connected_services": connected_services,
     }
 
     return render(request, "accounts/edit_profile.html", context)
+
+
+@login_required
+@require_POST
+def send_email_verification_api(request):
+    from django.core import signing
+    from django.core.cache import cache
+    from django.core.mail import send_mail
+    from django.conf import settings as dj_settings
+    import uuid
+
+    user = request.user
+    email = (user.email or "").strip()
+    if not email:
+        return JsonResponse({"ok": False, "error": "No email address on file."}, status=400)
+
+    if getattr(user, "email_verified", False):
+        return JsonResponse({"ok": True, "already_verified": True, "message": "Email is already verified."})
+
+    rate_key = f"email_verify_rl:{user.id}"
+    if cache.get(rate_key):
+        return JsonResponse({"ok": False, "error": "Please wait 60 seconds before requesting another verification email."}, status=429)
+
+    nonce = uuid.uuid4().hex
+    signer = signing.TimestampSigner(salt="billentra-email-verify")
+    token = signer.sign(f"{user.id}:{email.lower()}:{nonce}")
+    verify_url = request.build_absolute_uri(reverse("accounts:verify_email_token", args=[token]))
+
+    smtp_configured = bool(getattr(dj_settings, "EMAIL_HOST", "").strip())
+    if not smtp_configured and getattr(dj_settings, "EMAIL_BACKEND", "").endswith("smtp.EmailBackend"):
+        return JsonResponse({
+            "ok": False,
+            "smtp_configured": False,
+            "error": "SMTP is not configured on this server. Email could not be sent.",
+        }, status=503)
+
+    try:
+        send_mail(
+            subject="Verify your Billentra email address",
+            message=f"Click to verify your email (expires in 24 hours): {verify_url}",
+            from_email=getattr(dj_settings, "DEFAULT_FROM_EMAIL", "noreply@billentra.local"),
+            recipient_list=[email],
+            fail_silently=False,
+        )
+        cache.set(rate_key, True, timeout=60)
+        return JsonResponse({"ok": True, "smtp_configured": smtp_configured, "message": "Verification email sent."})
+    except Exception:
+        return JsonResponse({"ok": False, "smtp_configured": smtp_configured, "error": "Failed to send verification email."}, status=500)
+
+
+@login_required
+def verify_email_token_view(request, token):
+    from django.core import signing
+    from django.core.cache import cache
+
+    signer = signing.TimestampSigner(salt="billentra-email-verify")
+    try:
+        raw = signer.unsign(token, max_age=86400)
+        uid_str, email_str, nonce = raw.split(":", 2)
+    except signing.SignatureExpired:
+        messages.error(request, "Verification link has expired. Please request a new one.")
+        return redirect("accounts:edit_profile")
+    except Exception:
+        messages.error(request, "Invalid verification link.")
+        return redirect("accounts:edit_profile")
+
+    if str(request.user.id) != str(uid_str) or (request.user.email or "").strip().lower() != email_str:
+        messages.error(request, "Verification link does not match your account.")
+        return redirect("accounts:edit_profile")
+
+    used_key = f"email_verify_used:{nonce}"
+    if not cache.add(used_key, True, timeout=86400):
+        messages.error(request, "Verification link has already been used.")
+        return redirect("accounts:edit_profile")
+
+    request.user.email_verified = True
+    request.user.save(update_fields=["email_verified"])
+    messages.success(request, "Email verified successfully!")
+    return redirect("accounts:edit_profile")
+
+
+def business_signup_wizard_view(request):
+    import re
+    from django.contrib.auth import login as auth_login
+    plans = Plan.objects.all().order_by("price") if "Plan" in globals() else []
+
+    if request.method == "POST":
+        mobile = (request.POST.get("mobile") or "").strip()
+        email = (request.POST.get("email") or "").strip().lower()
+        password = request.POST.get("password") or ""
+        confirm_password = request.POST.get("confirm_password") or ""
+        full_name = (request.POST.get("full_name") or "").strip()
+        business_name = (request.POST.get("business_name") or "").strip()
+        gst_registered = request.POST.get("gst_registered") == "yes"
+        gst_number = (request.POST.get("gst_number") or "").strip().upper()
+        pan_number = (request.POST.get("pan_number") or "").strip().upper()
+        address = (request.POST.get("address") or "").strip()
+        state = (request.POST.get("state") or "").strip()
+        city = (request.POST.get("city") or "").strip()
+        pin_code = (request.POST.get("pin_code") or "").strip()
+        plan_id = request.POST.get("plan_id")
+
+        errors = []
+        if not email or "@" not in email:
+            errors.append("Valid email is required.")
+        if not mobile or len(re.sub(r"\D", "", mobile)) < 10:
+            errors.append("Valid 10-digit mobile number is required.")
+        if not password or password != confirm_password:
+            errors.append("Passwords must match and cannot be empty.")
+        if User.objects.filter(email__iexact=email).exists():
+            errors.append("An account with this email already exists.")
+        if User.objects.filter(mobile=mobile).exists():
+            errors.append("An account with this mobile number already exists.")
+        if gst_registered and gst_number and not re.match(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$", gst_number):
+            errors.append("Invalid GSTIN format.")
+        if pan_number and not re.match(r"^[A-Z]{5}[0-9]{4}[A-Z]{1}$", pan_number):
+            errors.append("Invalid PAN format.")
+
+        if errors:
+            for err in errors:
+                messages.error(request, err)
+            return render(request, "accounts/business_signup_wizard.html", {"plans": plans, "post": request.POST})
+
+        with transaction.atomic():
+            base_uname = re.sub(r"[^a-zA-Z0-9_]", "", email.split("@")[0])[:20] or "user"
+            uname = base_uname
+            idx = 1
+            while User.objects.filter(username=uname).exists():
+                uname = f"{base_uname}_{idx}"
+                idx += 1
+            user = User.objects.create_user(
+                username=uname,
+                email=email,
+                password=password,
+                first_name=full_name,
+                mobile=mobile,
+                is_active=True,
+            )
+            selected_plan = Plan.objects.filter(id=plan_id).first() if plan_id else Plan.objects.filter(name__iexact="Free").first()
+            UserProfile.objects.update_or_create(
+                user=user,
+                defaults={
+                    "full_name": full_name,
+                    "mobile": mobile,
+                    "business_name": business_name,
+                    "gst_number": gst_number if gst_registered else "",
+                    "address": f"{address}, {city}, {state} - {pin_code}".strip(", -"),
+                    "plan": selected_plan,
+                },
+            )
+
+        auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, f"Welcome to Billentra, {business_name or full_name or uname}!")
+        if selected_plan and getattr(selected_plan, "price", 0) > 0:
+            return redirect(f"/billing/checkout/?plan_id={selected_plan.id}")
+        return redirect("accounts:dashboard")
+
+    return render(request, "accounts/business_signup_wizard.html", {"plans": plans})
+
+
+@login_required
+def admin_onboarding_monitor_view(request):
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+    from django.http import HttpResponseForbidden
+    from core_settings.models import BranchRoleAssignment
+
+    is_admin = request.user.is_superuser or request.user.is_staff
+    if not is_admin:
+        ba = BranchRoleAssignment.objects.filter(user=request.user).order_by("-updated_at").first()
+        if not ba or ba.role not in ("OWNER", "ADMIN"):
+            return HttpResponseForbidden("Access denied: Owner or Admin role required.")
+
+    qs = User.objects.all() if request.user.is_superuser else User.objects.filter(Q(id=request.user.id) | Q(parent=request.user))
+    qs = qs.select_related("userprofile", "userprofile__plan").order_by("-date_joined")
+
+    q = (request.GET.get("q") or "").strip()
+    status_filter = (request.GET.get("status") or "").strip()
+    if q:
+        qs = qs.filter(Q(username__icontains=q) | Q(email__icontains=q) | Q(first_name__icontains=q) | Q(mobile__icontains=q))
+    if status_filter == "email_pending":
+        qs = qs.filter(email_verified=False)
+    elif status_filter == "mobile_pending":
+        qs = qs.filter(is_otp_verified=False)
+    elif status_filter == "mobile_verified":
+        qs = qs.filter(is_otp_verified=True)
+    elif status_filter == "verified":
+        qs = qs.filter(email_verified=True)
+
+    metrics = {
+        "total": qs.count(),
+        "email_verified": qs.filter(email_verified=True).count(),
+        "email_pending": qs.filter(email_verified=False).count(),
+        "mobile_verified": qs.filter(is_otp_verified=True).count(),
+        "mobile_pending": qs.filter(is_otp_verified=False).count(),
+    }
+    page_obj = Paginator(qs, 25).get_page(request.GET.get("page"))
+    return render(request, "accounts/onboarding_monitor.html", {
+        "metrics": metrics,
+        "page_obj": page_obj,
+        "q": q,
+        "status_filter": status_filter,
+    })
 
 # ----------------- BILLING HIERARCHY API -----------------
 @login_required
@@ -1923,7 +2776,11 @@ def agent_signup_view(request):
     except Exception:
         pass
 
-    if request.method == "POST" and not getattr(settings, "DESKTOP_MODE", False):
+    desktop_bypass_allowed = bool(
+        getattr(settings, "DESKTOP_MODE", False)
+        and getattr(settings, "OTP_BYPASS", False)
+    )
+    if request.method == "POST" and not desktop_bypass_allowed:
         try:
             max_users = int(getattr(settings, "MAX_TEST_USERS", 10))
         except Exception:
@@ -2025,14 +2882,24 @@ def signup_view(request):
     # Limit system to a small number of non-staff users for testing.
     # Admin/staff can still create users via admin if needed.
     # NOTE: Desktop EXE ships with a bundled SQLite that may contain demo/sample users.
-    # Enforcing this limit in DESKTOP_MODE can unintentionally block real signups.
-    if request.method == "POST" and not getattr(settings, "DESKTOP_MODE", False):
+    # Enforcing this limit in DESKTOP_MODE can unintentionally block real signups,
+    # but the desktop-only OTP bypass is the explicit opt-in path that should be
+    # allowed to continue even after the testing cap is reached.
+    desktop_bypass_allowed = bool(
+        getattr(settings, "DESKTOP_MODE", False)
+        and getattr(settings, "OTP_BYPASS", False)
+    )
+    is_ajax = (request.headers.get("x-requested-with") or "").lower() == "xmlhttprequest"
+    max_users = getattr(settings, "MAX_TEST_USERS", None)
+    if request.method == "POST" and not desktop_bypass_allowed and max_users:
         try:
-            max_users = int(getattr(settings, "MAX_TEST_USERS", 10))
+            max_users_int = int(max_users)
         except Exception:
-            max_users = 10
-        if User.objects.filter(is_staff=False, is_superuser=False).count() >= max_users:
-            messages.error(request, f"Signup disabled: testing limit reached ({max_users} users).")
+            max_users_int = 0
+        if max_users_int > 0 and User.objects.filter(is_staff=False, is_superuser=False).count() >= max_users_int:
+            if is_ajax:
+                return JsonResponse({"ok": False, "message": f"Signup disabled: testing limit reached ({max_users_int} users)."}, status=403)
+            messages.error(request, f"Signup disabled: testing limit reached ({max_users_int} users).")
             return redirect("accounts:login")
 
     # Preserve desired post-auth redirect from landing CTAs (e.g. /billing/checkout/?plan_id=...).
@@ -2247,6 +3114,10 @@ def login_view(request):
             if use_otp:
                 # Preserve desired redirect for OTP verification step.
                 try:
+                    # Preserve the selected workspace through the OTP round trip.
+                    # Staff/superuser capability must not override a deliberate
+                    # "User" selection at login.
+                    request.session["login_selected_role"] = role
                     if role == "admin" and (getattr(user, "is_staff", False) or getattr(user, "is_superuser", False)):
                         request.session["post_otp_redirect"] = "/superadmin/"
                     else:
@@ -2332,6 +3203,25 @@ def verify_otp_view(request):
 
     user = get_object_or_404(User, id=user_id)
 
+    # The login selector chooses the initial workspace.  A privileged account
+    # may still intentionally enter the normal user workspace, so do not infer
+    # an admin redirect from staff/superuser flags after OTP verification.
+    selected_login_role = str(request.session.get("login_selected_role") or "user").strip().lower()
+    if selected_login_role not in {"user", "admin"}:
+        selected_login_role = "user"
+
+    def post_otp_workspace_redirect():
+        request.session.pop("login_selected_role", None)
+        next_url = request.session.pop("post_otp_redirect", None)
+        if (
+            selected_login_role == "admin"
+            and (getattr(user, "is_staff", False) or getattr(user, "is_superuser", False))
+            and isinstance(next_url, str)
+            and next_url.startswith("/")
+        ):
+            return redirect(next_url)
+        return role_based_redirect(user)
+
     # ✅ TEMPORARY BYPASS (Render free deploy helper)
     if getattr(settings, "OTP_BYPASS", False):
         user.is_active = True
@@ -2350,12 +3240,7 @@ def verify_otp_view(request):
         if isinstance(next_url, str) and next_url.startswith("/"):
             return redirect(next_url)
 
-        next_url = request.session.pop("post_otp_redirect", None)
-        if isinstance(next_url, str) and next_url.startswith("/"):
-            return redirect(next_url)
-        if user.is_superuser:
-            return redirect("/superadmin/")
-        return redirect("/accounts/dashboard/")
+        return post_otp_workspace_redirect()
 
 
     # ✅ NORMAL FLOW (PRODUCTION SAFE)
@@ -2398,13 +3283,7 @@ def verify_otp_view(request):
             if isinstance(next_url, str) and next_url.startswith("/"):
                 return redirect(next_url)
 
-            next_url = request.session.pop("post_otp_redirect", None)
-            if isinstance(next_url, str) and next_url.startswith("/"):
-                return redirect(next_url)
-            if user.is_superuser:
-                return redirect("/superadmin/")
-            else:
-                return redirect("accounts:role_dashboard")
+            return post_otp_workspace_redirect()
 
     else:
         form = OTPForm()
@@ -2775,7 +3654,9 @@ def _ensure_demo_loyalty_data(user):
 # -------------------------------------------------------
 @login_required
 def create_expense(request):
+    from khataapp.models import Party
     categories = ExpenseCategory.objects.filter(created_by=request.user)
+    parties = Party.objects.filter(owner=request.user).order_by("name")
 
     if request.method == "POST":
         category_name = (request.POST.get("new_category") or "").strip()
@@ -2784,6 +3665,11 @@ def create_expense(request):
         description = (request.POST.get("description") or "").strip()
         amount_paid = request.POST.get("amount_paid")
         vendor_name = (request.POST.get("vendor_name") or "").strip()
+        party_id = (request.POST.get("party_id") or "").strip()
+        if party_id and party_id.isdigit():
+            selected_party = Party.objects.filter(id=int(party_id), owner=request.user).first()
+            if selected_party:
+                vendor_name = selected_party.name
         invoice_number = (request.POST.get("invoice_number") or "").strip()
         payment_mode = (request.POST.get("payment_mode") or "cash").strip()
         gst_amount = request.POST.get("gst_amount") or "0"
@@ -2792,6 +3678,7 @@ def create_expense(request):
         def _expense_context():
             return {
                 "categories": categories,
+                "parties": parties,
                 "today": now().date(),
                 "payment_modes": Expense.PaymentMode.choices,
             }
@@ -2868,20 +3755,152 @@ def create_expense(request):
         )
 
         messages.success(request, f"Expense {expense.expense_number} saved successfully.")
+
+        try:
+            from realtime.services.publisher import publish_tenant_erp_event
+            publish_tenant_erp_event(
+                tenant_id=request.user.id,
+                event_type="accounts.expense_created",
+                entity_type="expense",
+                entity_id=expense.id,
+                action="created",
+                payload={
+                    "expense_number": expense.expense_number,
+                    "amount": str(expense.amount_paid),
+                    "vendor": expense.vendor_name,
+                }
+            )
+        except Exception:
+            pass
+
         return redirect("accounts:expense_list")
 
     return render(request, "accounts/expense_create.html", {
         "categories": categories,
+        "parties": parties,
         "today": now().date(),
         "payment_modes": Expense.PaymentMode.choices,
     })
 
 @login_required
 def expense_list(request):
-    expenses = Expense.objects.filter(created_by=request.user).order_by("-expense_date")
+    q = (request.GET.get("q") or "").strip()
+    category_id = (request.GET.get("category") or "").strip()
+    status = (request.GET.get("status") or "").strip()
+    date_from = (request.GET.get("from") or "").strip()
+    date_to = (request.GET.get("to") or "").strip()
+
+    qs = Expense.objects.filter(created_by=request.user).select_related("category").order_by("-expense_date", "-id")
+
+    if q:
+        qs = qs.filter(
+            Q(description__icontains=q)
+            | Q(vendor_name__icontains=q)
+            | Q(invoice_number__icontains=q)
+            | Q(expense_number__icontains=q)
+        )
+    if category_id:
+        qs = qs.filter(category_id=category_id)
+    if status:
+        qs = qs.filter(approval_status=status)
+    if date_from:
+        qs = qs.filter(expense_date__gte=date_from)
+    if date_to:
+        qs = qs.filter(expense_date__lte=date_to)
+
+    if request.GET.get("export") == "csv":
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="expenses.csv"'
+        writer = csv.writer(response)
+        writer.writerow([_("Expense Number"), _("Date"), _("Category"), _("Vendor"), _("Invoice"), _("Payment Mode"), _("Status"), _("Amount")])
+        for expense in qs:
+            writer.writerow([
+                expense.expense_number,
+                expense.expense_date.isoformat(),
+                getattr(expense.category, "name", ""),
+                expense.vendor_name,
+                expense.invoice_number,
+                expense.get_payment_mode_display(),
+                expense.get_approval_status_display(),
+                str(expense.amount_paid),
+            ])
+        return response
+
+    paginator = Paginator(qs, 25)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    categories = ExpenseCategory.objects.filter(created_by=request.user).order_by("name")
+    total_amount = sum((expense.amount_paid for expense in qs), Decimal("0.00"))
+    approved_amount = sum((expense.amount_paid for expense in qs if expense.approval_status == Expense.ApprovalStatus.APPROVED), Decimal("0.00"))
+    pending_count = sum(1 for expense in qs if expense.approval_status == Expense.ApprovalStatus.SUBMITTED)
+
     return render(request, "accounts/expense_list.html", {
-        "expenses": expenses
+        "page_obj": page_obj,
+        "expenses": page_obj.object_list,
+        "categories": categories,
+        "q": q,
+        "category_id": category_id,
+        "status": status,
+        "date_from": date_from,
+        "date_to": date_to,
+        "total_amount": total_amount,
+        "approved_amount": approved_amount,
+        "pending_count": pending_count,
     })
+
+
+@login_required
+def expense_detail(request, pk):
+    expense = get_object_or_404(
+        Expense.objects.select_related("category", "created_by"),
+        pk=pk,
+        created_by=request.user
+    )
+    # Step 73.15 & Step 73.30: Payee / Party Relationship Resolution
+    from khataapp.models import Party
+    matched_party = None
+    if expense.vendor_name:
+        matched_party = Party.objects.filter(owner=request.user, name__iexact=expense.vendor_name).first()
+
+    available_parties = Party.objects.filter(owner=request.user).order_by("name")
+
+    if request.method == "POST" and request.POST.get("action") == "assign_payee":
+        party_id = (request.POST.get("party_id") or "").strip()
+        custom_payee = (request.POST.get("custom_payee") or "").strip()
+        new_vendor = ""
+        if party_id and party_id.isdigit():
+            p = Party.objects.filter(id=int(party_id), owner=request.user).first()
+            if p:
+                new_vendor = p.name
+        elif custom_payee:
+            new_vendor = custom_payee
+
+        if new_vendor:
+            expense.vendor_name = new_vendor
+            expense.save(update_fields=["vendor_name"])
+            messages.success(request, f"Payee successfully assigned to '{new_vendor}' with authorized audit trail.")
+            return redirect("accounts:expense_view", pk=expense.id)
+
+    # Step 73.15: Reverse Financial Traceability
+    from bank_import.transaction_lineage import TransactionLineageService
+    reverse_lineage = TransactionLineageService.get_reverse_lineage_for_expense(expense.id, request.user)
+
+    return render(request, "accounts/expense_view.html", {
+        "expense": expense,
+        "matched_party": matched_party,
+        "available_parties": available_parties,
+        "reverse_lineage": reverse_lineage,
+    })
+
+
+@login_required
+def expense_delete(request, pk):
+    expense = get_object_or_404(Expense, pk=pk, created_by=request.user)
+    if request.method == "POST":
+        num = expense.expense_number
+        expense.delete()
+        messages.success(request, f"Expense {num} deleted successfully.")
+        return redirect("accounts:expense_list")
+    return redirect("accounts:expense_detail", pk=pk)
 
 @login_required
 @require_POST
@@ -2979,3 +3998,454 @@ def redeem_points(request):
         "message": f"{points} points redeemed successfully",
         "remaining_points": loyalty.available_points,
     })
+
+
+@login_required
+def help_center(request):
+    """Authenticated Help Center & FAQ page with real setup status."""
+    company_status = "Not configured"
+    plan_status = "Status unavailable"
+    printer_status = "Not configured"
+
+    try:
+        from core_settings.company_views import Company
+        if Company.objects.filter(memberships__user=request.user).exists() or getattr(request.user, "is_superuser", False):
+            company_status = "Configured"
+    except Exception:
+        company_status = "Status unavailable"
+
+    try:
+        from printer_config.models import PrinterConfig
+        if PrinterConfig.objects.filter(user=request.user).exists():
+            printer_status = "Configured"
+    except Exception:
+        printer_status = "Status unavailable"
+
+    try:
+        from billing.models import Subscription
+        sub = Subscription.objects.filter(user=request.user, is_active=True).first()
+        if sub:
+            plan_status = f"Active ({getattr(sub, 'plan_name', None) or 'Subscribed'})"
+        else:
+            plan_status = "Not configured"
+    except Exception:
+        plan_status = "Status unavailable"
+
+    from django.db.models import Q
+    from accounts.models import SupportRequest
+    user_reqs = SupportRequest.objects.filter(user=request.user)
+    tq = (request.GET.get("tq") or "").strip()
+    tstatus = (request.GET.get("tstatus") or "").strip()
+    filtered_reqs = user_reqs
+    if tq:
+        filtered_reqs = filtered_reqs.filter(Q(reference__icontains=tq) | Q(subject__icontains=tq))
+    if tstatus:
+        filtered_reqs = filtered_reqs.filter(status=tstatus)
+    my_requests = list(filtered_reqs.order_by("-created_at")[:20])
+    context = {
+        "setup_status": {
+            "company": company_status,
+            "printer": printer_status,
+            "plan": plan_status,
+            "backup": "Status unavailable",
+            "sync": "Status unavailable",
+        },
+        "experience_mode": request.session.get("experience_mode", "BEGINNER"),
+        "my_requests": my_requests,
+        "tq": tq,
+        "tstatus": tstatus,
+        "ticket_counts": {
+            "open": user_reqs.filter(status="open").count(),
+            "in_progress": user_reqs.filter(status="in_progress").count(),
+            "resolved": user_reqs.filter(status__in=("resolved", "closed")).count(),
+        },
+    }
+    return render(request, "accounts/help_center.html", context)
+
+
+@login_required
+def help_center_ask(request):
+    """FAQ-grounded AI Support Assistant endpoint (no external LLM/financial mutation)."""
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "POST required."}, status=405)
+
+    import json
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        payload = {}
+    q = (payload.get("question") or request.POST.get("question") or "").strip().lower()
+    if not q:
+        return JsonResponse({"ok": False, "error": "Please enter a question."}, status=400)
+
+    kb = [
+        (["quotation", "quote", "approve", "convert"], "Quotations", "Create a Draft quotation under Commerce → Quotations, then transition it through Send → Verify → Approve. Once Approved, click Convert to open the prefilled Sales Order form.", "#faq2"),
+        (["challan", "delivery", "invoice", "payment"], "Sales & Documents", "Create Delivery Challans under Commerce → Delivery & Challans (status-only). Create Invoices from Orders, then record Payments under Commerce → Payments (overpayments above outstanding balance are rejected).", "#faq3"),
+        (["pos", "stock", "inventory", "warehouse"], "Inventory & POS", "Open Commerce → POS to search products, add to cart, and complete checkout. Stock movements are tracked per warehouse where inventory tracking is enabled.", "#faq4"),
+        (["ledger", "trial balance", "profit", "balance sheet", "report"], "Accounting & Reports", "View Party Ledger (/reports/party-ledger/), Trial Balance (/reports/erp/trial-balance/), Profit & Loss (/reports/profit-loss/), and Balance Sheet (/reports/balance-sheet/).", "#faq5"),
+        (["print", "pdf", "receipt", "share", "whatsapp", "email"], "Printing & Sharing", "Quotations, Orders, Challans, and Transport Receipts support server-generated PDF (?format=pdf). Payment receipts open at /ledger/receipt/. Live SMTP/WhatsApp delivery requires configured credentials.", "#faq6"),
+        (["role", "branch", "permission", "rbac", "user"], "Company, Branch & Permissions", "Company Owners/Admins manage roles and branch assignments under Company Workspace. Revoking a branch assignment denies protected actions immediately.", "#faq7"),
+        (["beginner", "advanced", "super", "mode"], "Experience Modes", "Beginner provides guided explanations, Advanced adds comparison filters and exports, and Super Advanced exposes ledger drill-downs. Experience Modes never grant RBAC permissions.", "#faq8"),
+    ]
+    for keywords, topic, answer, anchor in kb:
+        if any(k in q for k in keywords):
+            return JsonResponse({
+                "ok": True,
+                "topic": topic,
+                "answer": answer,
+                "faq_anchor": anchor,
+                "mode": "FAQ-grounded assistant (no external LLM key configured)",
+            })
+
+    return JsonResponse({
+        "ok": True,
+        "topic": "General Support",
+        "answer": "I could not find an exact match in the Billentra FAQ. You can search the FAQ categories or open a Problem Report below for human support.",
+        "faq_anchor": None,
+        "mode": "FAQ-grounded assistant (no external LLM key configured)",
+    })
+
+
+@login_required
+def help_center_submit(request):
+    """Validated Support Hub submission for Email Support, Problem Report, and Feature Suggestion."""
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "POST required."}, status=405)
+
+    import json, time
+    from django.conf import settings
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        payload = request.POST
+
+    kind = (payload.get("kind") or "").strip().lower()
+    subject = (payload.get("subject") or "").strip()
+    message = (payload.get("message") or "").strip()
+
+    if kind not in ("email", "problem", "feature"):
+        return JsonResponse({"ok": False, "error": "Invalid support request type."}, status=400)
+    if not subject or not message:
+        return JsonResponse({"ok": False, "error": "Subject and description are required."}, status=400)
+
+    if kind == "email":
+        if not getattr(settings, "EMAIL_HOST", ""):
+            return JsonResponse({
+                "ok": False,
+                "error": "Email delivery is not configured in this environment (EMAIL_HOST is unset).",
+            }, status=503)
+        return JsonResponse({"ok": False, "error": "SMTP delivery not verified in isolated UAT."}, status=503)
+
+    prefix = "SUP" if kind == "problem" else "FEAT"
+    import uuid
+    ref = f"{prefix}-{uuid.uuid4().hex[:8].upper()}"
+    tenant = None
+    try:
+        from core_settings.company_views import get_user_company_context
+        tenant, _, _, _ = get_user_company_context(request.user)
+    except Exception:
+        tenant = None
+
+    from accounts.models import SupportRequest
+    req_obj = SupportRequest.objects.create(
+        reference=ref,
+        kind=kind,
+        user=request.user,
+        tenant=tenant,
+        category=(payload.get("category") or "general")[:64],
+        subject=subject[:200],
+        message=message,
+        status="open",
+    )
+    return JsonResponse({"ok": True, "id": req_obj.id, "reference": req_obj.reference, "status": req_obj.status, "message": f"Saved as {req_obj.reference}."})
+
+
+@login_required
+def support_staff_dashboard(request):
+    """Support Staff / Superuser Ticket Management Dashboard."""
+    from django.core.exceptions import PermissionDenied
+    if not (getattr(request.user, "is_superuser", False) or getattr(request.user, "is_staff", False)):
+        raise PermissionDenied("Support staff access required.")
+
+    from django.db.models import Q
+    from accounts.models import SupportRequest, AgentAvailability
+
+    all_qs = SupportRequest.objects.select_related("user", "tenant").order_by("-created_at")
+    qs = all_qs
+    q = (request.GET.get("q") or "").strip()
+    status_f = (request.GET.get("status") or "").strip()
+    kind_f = (request.GET.get("kind") or "").strip()
+    if q:
+        qs = qs.filter(Q(reference__icontains=q) | Q(subject__icontains=q))
+    if status_f:
+        qs = qs.filter(status=status_f)
+    if kind_f:
+        qs = qs.filter(kind=kind_f)
+
+    avail, _ = AgentAvailability.objects.get_or_create(agent=request.user, defaults={"status": "online"})
+    staff_counts = {
+        "open": all_qs.filter(status="open").count(),
+        "in_progress": all_qs.filter(status="in_progress").count(),
+        "resolved": all_qs.filter(status__in=("resolved", "closed")).count(),
+        "unassigned": all_qs.exclude(assignments__is_active=True).count(),
+        "my_assigned": all_qs.filter(assignments__agent=request.user, assignments__is_active=True).count(),
+    }
+    return render(
+        request,
+        "accounts/support_staff_dashboard.html",
+        {
+            "tickets": qs[:100],
+            "q": q,
+            "status_f": status_f,
+            "kind_f": kind_f,
+            "staff_counts": staff_counts,
+            "availability": avail,
+        },
+    )
+
+
+@login_required
+def support_staff_update_status(request, ticket_id):
+    """Support Staff / Superuser Ticket Status Update (POST + CSRF)."""
+    from django.core.exceptions import PermissionDenied
+    if not (getattr(request.user, "is_superuser", False) or getattr(request.user, "is_staff", False)):
+        raise PermissionDenied("Support staff access required.")
+    if request.method != "POST":
+        return redirect("accounts:support_staff_dashboard")
+
+    from django.db import transaction
+    from django.utils import timezone
+    from accounts.models import SupportRequest, SupportStatusHistory
+    ticket = get_object_or_404(SupportRequest, id=ticket_id)
+    new_status = (request.POST.get("status") or "").strip()
+    if new_status not in ("open", "in_progress", "resolved", "closed"):
+        messages.error(request, "Invalid ticket status.")
+        return redirect("accounts:support_staff_dashboard")
+
+    with transaction.atomic():
+        prev_status = ticket.status
+        ticket.status = new_status
+        update_fields = ["status", "updated_at"]
+        if new_status == "resolved" and ticket.resolved_at is None:
+            ticket.resolved_at = timezone.now()
+            update_fields.append("resolved_at")
+        elif new_status in ("open", "in_progress") and prev_status in ("resolved", "closed"):
+            ticket.resolved_at = None
+            update_fields.append("resolved_at")
+        ticket.save(update_fields=update_fields)
+        SupportStatusHistory.objects.create(
+            ticket=ticket,
+            from_status=prev_status,
+            to_status=new_status,
+            actor=request.user,
+        )
+    messages.success(request, f"Ticket {ticket.reference} updated to {new_status}.")
+    return redirect("accounts:support_staff_dashboard")
+
+
+@login_required
+def support_staff_update_priority(request, ticket_id):
+    """Support Staff / Superuser Ticket Priority & SLA Update (POST + CSRF)."""
+    from django.core.exceptions import PermissionDenied
+    if not (getattr(request.user, "is_superuser", False) or getattr(request.user, "is_staff", False)):
+        raise PermissionDenied("Support staff access required.")
+    if request.method != "POST":
+        return redirect("accounts:support_staff_dashboard")
+
+    from accounts.models import SupportRequest
+    ticket = get_object_or_404(SupportRequest, id=ticket_id)
+    new_priority = (request.POST.get("priority") or "").strip()
+    valid_priorities = {c[0] for c in SupportRequest.PRIORITY_CHOICES}
+    if new_priority not in valid_priorities:
+        messages.error(request, "Invalid ticket priority.")
+        return redirect("accounts:support_staff_dashboard")
+
+    ticket.priority = new_priority
+    ticket.apply_sla_policy(base_time=ticket.created_at, save=False)
+    ticket.save(update_fields=["priority", "sla_response_due_at", "sla_resolution_due_at", "updated_at"])
+    messages.success(request, f"Ticket {ticket.reference} priority updated to {new_priority}.")
+    return redirect("accounts:support_staff_dashboard")
+
+
+@login_required
+def kb_article_detail(request, slug):
+    """Customer-facing Knowledge Base article detail (published articles only)."""
+    from accounts.models import KnowledgeBaseArticle, KnowledgeBaseFeedback
+    article = get_object_or_404(KnowledgeBaseArticle, slug=slug, is_published=True)
+    related = KnowledgeBaseArticle.objects.filter(
+        is_published=True, category=article.category
+    ).exclude(id=article.id)[:4]
+    user_feedback = KnowledgeBaseFeedback.objects.filter(article=article, user=request.user).first()
+    return render(
+        request,
+        "accounts/kb_article_detail.html",
+        {
+            "article": article,
+            "related_articles": related,
+            "user_feedback": user_feedback,
+        },
+    )
+
+
+@login_required
+def kb_article_feedback(request, slug):
+    """Atomic Helpful / Not Helpful feedback for a published Knowledge Base article."""
+    from accounts.models import KnowledgeBaseArticle
+    if request.method != "POST":
+        return redirect("accounts:kb_article_detail", slug=slug)
+    article = get_object_or_404(KnowledgeBaseArticle, slug=slug, is_published=True)
+    val = (request.POST.get("is_helpful") or "").strip().lower()
+    if val not in ("true", "false", "1", "0"):
+        return JsonResponse({"ok": False, "error": "Invalid feedback value."}, status=400)
+    is_helpful = val in ("true", "1")
+    article.record_feedback(request.user, is_helpful)
+    article.refresh_from_db()
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest" or "application/json" in request.headers.get("Accept", ""):
+        return JsonResponse({
+            "ok": True,
+            "helpful_count": article.helpful_count,
+            "not_helpful_count": article.not_helpful_count,
+            "is_helpful": is_helpful,
+        })
+    return redirect("accounts:kb_article_detail", slug=slug)
+
+
+def _resolve_ticket_access(user, ticket_id):
+    from django.core.exceptions import PermissionDenied
+    from accounts.models import SupportRequest
+    ticket = get_object_or_404(SupportRequest, id=ticket_id)
+    is_agent = bool(getattr(user, "is_superuser", False) or getattr(user, "is_staff", False))
+    if not is_agent and ticket.user_id != user.id:
+        raise PermissionDenied("Not authorized for this support ticket.")
+    return ticket, is_agent
+
+
+@login_required
+def support_ticket_messages(request, ticket_id):
+    ticket, is_agent = _resolve_ticket_access(request.user, ticket_id)
+    from accounts.models import SupportMessage
+    qs = SupportMessage.objects.filter(ticket=ticket).select_related("sender").order_by("id")
+    if not is_agent:
+        qs = qs.filter(is_internal=False)
+    after_raw = (request.GET.get("after") or "").strip()
+    if after_raw.isdigit():
+        qs = qs.filter(id__gt=int(after_raw))
+    data = [
+        {
+            "id": m.id,
+            "sender": m.sender.username,
+            "body": m.body,
+            "is_internal": m.is_internal,
+            "client_msg_id": m.client_msg_id,
+            "created_at": m.created_at.isoformat(),
+        }
+        for m in qs[:100]
+    ]
+    return JsonResponse({"ok": True, "ticket": ticket.reference, "messages": data})
+
+
+@login_required
+def support_ticket_send_message(request, ticket_id):
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "POST required."}, status=405)
+    ticket, is_agent = _resolve_ticket_access(request.user, ticket_id)
+    import json, uuid
+    from django.db import transaction
+    from accounts.models import SupportMessage
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        payload = request.POST
+
+    body = (payload.get("body") or "").strip()
+    if not body:
+        return JsonResponse({"ok": False, "error": "Message body is required."}, status=400)
+    client_msg_id = (payload.get("client_msg_id") or "").strip()[:64] or uuid.uuid4().hex[:16]
+    is_internal = bool(payload.get("is_internal", False)) and is_agent
+
+    with transaction.atomic():
+        msg, created = SupportMessage.objects.get_or_create(
+            ticket=ticket,
+            client_msg_id=client_msg_id,
+            defaults={
+                "sender": request.user,
+                "body": body,
+                "is_internal": is_internal,
+            },
+        )
+    return JsonResponse({
+        "ok": True,
+        "created": created,
+        "message": {
+            "id": msg.id,
+            "sender": msg.sender.username,
+            "body": msg.body,
+            "is_internal": msg.is_internal,
+            "client_msg_id": msg.client_msg_id,
+        },
+    })
+
+
+@login_required
+def support_ticket_unread(request, ticket_id):
+    ticket, is_agent = _resolve_ticket_access(request.user, ticket_id)
+    from accounts.models import SupportMessage
+    qs = SupportMessage.objects.filter(ticket=ticket)
+    if not is_agent:
+        qs = qs.filter(is_internal=False)
+    after_raw = (request.GET.get("after") or "").strip()
+    if after_raw.isdigit():
+        qs = qs.filter(id__gt=int(after_raw))
+    return JsonResponse({"ok": True, "unread": qs.count()})
+
+
+@login_required
+def support_ticket_detail(request, ticket_id):
+    """Enterprise Ticket Detail Workspace with activity timeline and live chat."""
+    ticket, is_agent = _resolve_ticket_access(request.user, ticket_id)
+    from accounts.models import SupportMessage, SupportStatusHistory
+    msgs = SupportMessage.objects.filter(ticket=ticket).select_related("sender").order_by("id")
+    if not is_agent:
+        msgs = msgs.filter(is_internal=False)
+    history = SupportStatusHistory.objects.filter(ticket=ticket).select_related("actor").order_by("-created_at")
+    return render(
+        request,
+        "accounts/support_ticket_detail.html",
+        {"ticket": ticket, "is_agent": is_agent, "ticket_messages": msgs, "status_history": history},
+    )
+
+
+@login_required
+def support_staff_availability(request):
+    from django.core.exceptions import PermissionDenied
+    if not (getattr(request.user, "is_superuser", False) or getattr(request.user, "is_staff", False)):
+        raise PermissionDenied("Support staff access required.")
+    if request.method == "POST":
+        from accounts.models import AgentAvailability
+        st = (request.POST.get("status") or "").strip()
+        if st in ("online", "away", "offline"):
+            av, _ = AgentAvailability.objects.get_or_create(agent=request.user)
+            av.status = st
+            av.save(update_fields=["status", "last_seen"])
+    return redirect("accounts:support_staff_dashboard")
+
+
+@login_required
+def support_staff_assign(request, ticket_id):
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.utils import timezone
+    if not (getattr(request.user, "is_superuser", False) or getattr(request.user, "is_staff", False)):
+        raise PermissionDenied("Support staff access required.")
+    if request.method == "POST":
+        from accounts.models import SupportRequest, SupportAssignment
+        ticket = get_object_or_404(SupportRequest, id=ticket_id)
+        with transaction.atomic():
+            SupportAssignment.objects.filter(ticket=ticket, is_active=True).update(
+                is_active=False, unassigned_at=timezone.now()
+            )
+            SupportAssignment.objects.create(
+                ticket=ticket, agent=request.user, assigned_by=request.user, is_active=True
+            )
+    return redirect("accounts:support_staff_dashboard")

@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Bank Reconciliation Statement (BRS) — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Standard CRM/ERP Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>Connected Finance</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-file-earmark-diff me-1"></i>Bank Reconciliation Statement (BRS)</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card card border-0 shadow-sm mb-4">
+    <!-- Toolbar -->
+    <div class="ds-toolbar card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+      <div>
+        <h4 class="mb-0"><i class="bi bi-file-earmark-diff text-primary me-2"></i>Bank Reconciliation Statement (BRS)</h4>
+        <div class="ds-toolbar-subtitle text-muted small">Mathematical reconciliation between Bank Statement Closing Balance and General Ledger Cash Book</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        {% if selected_account %}
+          <a href="{% url 'bank_import:bank_account_map_gl' selected_account.id %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-diagram-3 me-1"></i>Configure GL Mapping
+          </a>
+          <a href="{% url 'bank_import:bank_account_attribution_preview' selected_account.id %}" class="btn btn-outline-info btn-sm">
+            <i class="bi bi-clock-history me-1"></i>Preview Attribution
+          </a>
+        {% endif %}
+        <a href="{% url 'bank_import:mapping_center' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-diagram-3 me-1"></i>Mapping Center
+        </a>
+        <a href="{% url 'bank_import:bank_opening_balances' %}" class="btn btn-outline-warning btn-sm text-dark">
+          <i class="bi bi-shield-check me-1"></i>Opening Evidence
+        </a>
+        <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>Reconciliation Center
+        </a>
+      </div>
+    </div>
+
+    <!-- Step 73.24: Standardized Horizontal KPI Cards (ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <a href="{% url 'bank_import:bank_accounts_list' %}" class="text-decoration-none text-reset">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">CONNECTED ACCOUNTS</span>
+            <i class="bi bi-bank2 ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.connected_accounts|default:accounts|length }}</div>
+          <div class="ds-kpi-description">Active connected bank feeds</div>
+        </a>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <a href="{% url 'bank_import:consolidated_transactions' %}" class="text-decoration-none text-reset">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">STATEMENT CLOSING</span>
+            <i class="bi bi-wallet2 ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ kpis.statement_balance|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Bank statement closing balance</div>
+        </a>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--info">
+        <a href="{% url 'reports:bank_book' %}" class="text-decoration-none text-reset">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">GL CASH BOOK BALANCE</span>
+            <i class="bi bi-journal-text ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ kpis.cash_book_balance|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% if brs.is_dedicated_mapping %}Dedicated GL Subaccount{% else %}Shared Fallback Ledger{% endif %}</div>
+        </a>
+      </div>
+      <div class="ds-kpi-card {% if brs.is_reconciled %}ds-kpi-card--success{% else %}ds-kpi-card--danger{% endif %}">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">UNRECONCILED VARIANCE</span>
+          <i class="bi {% if brs.is_reconciled %}bi-check-circle-fill text-success{% else %}bi-exclamation-octagon-fill text-danger{% endif %} ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value {% if brs.is_reconciled %}text-success{% else %}text-danger{% endif %}">&#8377;{{ kpis.unreconciled_variance|floatformat:2 }}</div>
+        <div class="ds-kpi-description">{% if brs.is_reconciled %}Statement & GL In Perfect Sync{% else %}Pending adjustments / evidence{% endif %}</div>
+      </div>
+    </div>
+
+    <!-- Account Selector Bar -->
+    <div class="card-body bg-light border-bottom p-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-auto">
+          <label class="small fw-bold"><i class="bi bi-funnel me-1"></i>Select Bank Account:</label>
+        </div>
+        <div class="col-auto flex-grow-1" style="max-width: 480px;">
+          <select name="account_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for a in accounts %}
+              <option value="{{ a.id }}" {% if selected_account and selected_account.id == a.id %}selected{% endif %}>
+                {{ a.connection.bank.name }} - {{ a.account_number_masked }} {% if a.ledger_account %}[Mapped: {{ a.ledger_account.code }}]{% else %}[Unmapped - Shared Fallback]{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if selected_account %}
+          <div class="col-auto">
+            {% if selected_account.ledger_account %}
+              <span class="badge bg-success-subtle text-success border border-success">
+                <i class="bi bi-link-45deg me-1"></i>Mapped: {{ selected_account.ledger_account.code }} ({{ selected_account.ledger_account.name }})
+              </span>
+            {% else %}
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning">
+                <i class="bi bi-exclamation-triangle me-1"></i>Unmapped: Shared Generic Ledger (Account #5)
+              </span>
+            {% endif %}
+          </div>
+        {% endif %}
+      </form>
+    </div>
+
+    {% if brs %}
+    <div class="card-body p-4">
+      <!-- Status Notice -->
+      {% if brs.is_reconciled %}
+        <div class="alert alert-success border-0 shadow-sm mb-4">
+          <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+          <strong>BRS Status: RECONCILED</strong> — Bank statement balance exactly matches the adjusted Cash Book balance (₹0.00 variance).
+        </div>
+      {% else %}
+        <div class="alert alert-warning border-0 shadow-sm mb-4">
+          <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+          <strong>BRS Status: {{ brs.status_verdict }}</strong> — Difference of ₹{{ brs.unexplained_difference|floatformat:2|cut:"-" }} detected.
+          <div class="small mt-1 text-dark">{{ brs.explanation_note }}</div>
+        </div>
+      {% endif %}
+
+      <!-- BRS Mathematical Statement Table -->
+      <div class="table-responsive ds-table-wrap mb-4">
+        <table class="table table-bordered align-middle ds-table mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 70%;">Particulars / Reconciliation Line Item</th>
+              <th class="text-end" style="width: 30%;">Amount (INR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="table-primary fw-bold">
+              <td>
+                <a href="{% url 'bank_import:consolidated_transactions' %}" class="text-decoration-none text-dark">
+                  Balance as per Bank Statement (Closing)
+                </a>
+                <span class="badge bg-warning text-dark font-monospace ms-2" style="font-size: 0.72rem;">{{ brs.statement_source_type|default:"SANDBOX_MOCK" }}</span>
+                {% if not brs.has_approved_opening %}
+                  <span class="badge bg-danger-subtle text-danger border border-danger ms-1" style="font-size: 0.72rem;">EVIDENCE PENDING</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a href="{% url 'bank_import:consolidated_transactions' %}" class="text-decoration-none text-dark">
+                  ₹{{ brs.bank_statement_balance|floatformat:2 }}
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td class="ps-4">
+                <a href="{% url 'reports:bank_book' %}" class="fw-bold text-decoration-none text-dark">
+                  Balance as per Cash Book ({% if brs.is_dedicated_mapping %}Dedicated GL Subaccount: {{ brs.gl_account_name }}{% else %}<span class="text-warning">Shared Fallback: {{ brs.gl_account_name }}</span>{% endif %})
+                </a>
+                {% if not brs.is_dedicated_mapping %}
+                  <div class="small text-warning mt-1">
+                    <i class="bi bi-exclamation-triangle me-1"></i>Combined business ledger balance. For independent reconciliation, 
+                    <a href="{% url 'bank_import:bank_account_map_gl' brs.account_id %}" class="fw-bold">configure dedicated GL mapping</a>.
+                  </div>
+                {% endif %}
+              </td>
+              <td class="text-end fw-semibold">
+                <a href="{% url 'reports:bank_book' %}" class="text-decoration-none text-dark">
+                  ₹{{ brs.cash_book_balance|floatformat:2 }}
+                </a>
+              </td>
+            </tr>
+            <tr class="table-light">
+              <td class="ps-4 text-muted">
+                Raw Variance (Bank Statement Closing - Cash Book Balance)
+              </td>
+              <td class="text-end fw-semibold">
+                ₹{{ brs.raw_variance|floatformat:2 }}
+              </td>
+            </tr>
+            <tr>
+              <td class="ps-4 text-success">
+                <a href="{% url 'bank_import:consolidated_transactions' %}?type=credit" class="text-success text-decoration-none">
+                  <i class="bi bi-plus-circle me-1"></i>Add: Unmatched Deposits credited in Bank Statement, not in Cash Book
+                </a>
+                <small class="text-muted d-block">Count: {{ brs.unmatched_credits_count }} unreconciled deposit(s)</small>
+              </td>
+              <td class="text-end text-success">+ ₹{{ brs.unmatched_credits|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td class="ps-4 text-danger">
+                <a href="{% url 'bank_import:consolidated_transactions' %}?type=debit" class="text-danger text-decoration-none">
+                  <i class="bi bi-dash-circle me-1"></i>Less: Unmatched Bank Charges / Withdrawals debited in Bank, not in Cash Book
+                </a>
+                <small class="text-muted d-block">Count: {{ brs.unmatched_debits_count }} unreconciled charge(s)</small>
+              </td>
+              <td class="text-end text-danger">- ₹{{ brs.unmatched_debits|floatformat:2 }}</td>
+            </tr>
+            <tr class="table-light fw-bold">
+              <td class="ps-4">Adjusted Cash Book Closing Balance</td>
+              <td class="text-end">₹{{ brs.adjusted_cash_book|floatformat:2 }}</td>
+            </tr>
+            <tr class="{% if brs.is_reconciled %}table-success{% else %}table-warning{% endif %} fw-bold">
+              <td>
+                Adjusted BRS Variance (Statement Closing - Adjusted Cash Book)
+                {% if brs.pending_opening_evidence %}
+                  <span class="badge bg-danger-subtle text-danger border border-danger ms-2">PENDING EVIDENCE</span>
+                {% endif %}
+              </td>
+              <td class="text-end">₹{{ brs.adjusted_variance|floatformat:2 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Bank Transactions Section -->
+      <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="mb-0 fw-bold"><i class="bi bi-list-check me-2 text-primary"></i>Account Transactions</h5>
+          <a href="{% url 'bank_import:consolidated_transactions' %}?account={{ selected_account.id }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i>View All Transactions
+          </a>
+        </div>
+        <div class="table-responsive ds-table-wrap">
+          <table class="table table-hover table-striped align-middle ds-table mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Date</th>
+                <th>Bank Reference</th>
+                <th>Description / Narration</th>
+                <th class="text-end">Debit</th>
+                <th class="text-end">Credit</th>
+                <th class="text-center">Status</th>
+                <th>Linked Document</th>
+                <th>GL Account</th>
+                <th class="text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in transactions %}
+                <tr>
+                  <td>{{ t.transaction_date|date:"d M Y" }}</td>
+                  <td>
+                    <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="fw-semibold text-decoration-none">
+                      {{ t.reference_number|default:t.provider_transaction_id|default:"-" }}
+                    </a>
+                  </td>
+                  <td>{{ t.description }}</td>
+                  <td class="text-end text-danger font-monospace">
+                    {% if t.transaction_type == 'debit' %}₹{{ t.amount|floatformat:2 }}{% else %}-{% endif %}
+                  </td>
+                  <td class="text-end text-success font-monospace">
+                    {% if t.transaction_type == 'credit' %}₹{{ t.amount|floatformat:2 }}{% else %}-{% endif %}
+                  </td>
+                  <td class="text-center">
+                    {% if t.reconciliation_status == 'matched' %}
+                      <span class="badge bg-success">Matched</span>
+                    {% elif t.reconciliation_status == 'under_review' %}
+                      <span class="badge bg-warning text-dark">Under Review</span>
+                    {% elif t.reconciliation_status == 'ignored' %}
+                      <span class="badge bg-secondary">Ignored</span>
+                    {% else %}
+                      <span class="badge bg-danger">Unreconciled</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if t.matched_invoice %}
+                      <a href="{% url 'commerce:invoice_view' t.matched_invoice.id %}" class="badge bg-light text-dark border text-decoration-none">
+                        <i class="bi bi-file-earmark-text me-1"></i>Inv #{{ t.matched_invoice.invoice_number }}
+                      </a>
+                    {% elif t.matched_payment %}
+                      <a href="{% url 'commerce:payment_view' t.matched_payment.id %}" class="badge bg-light text-dark border text-decoration-none">
+                        <i class="bi bi-cash me-1"></i>Pay #{{ t.matched_payment.id }}
+                      </a>
+                    {% elif t.matched_expense %}
+                      <a href="{% url 'accounts:expense_view' t.matched_expense.id %}" class="badge bg-light text-dark border text-decoration-none">
+                        <i class="bi bi-receipt me-1"></i>Exp #{{ t.matched_expense.id }}
+                      </a>
+                    {% elif t.matched_ledger_entry %}
+                      <span class="badge bg-light text-dark border">
+                        <i class="bi bi-journal me-1"></i>Entry #{{ t.matched_ledger_entry.id }}
+                      </span>
+                    {% else %}
+                      <span class="text-muted small">None</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if t.matched_ledger_entry and t.matched_ledger_entry.account %}
+                      <span class="small font-monospace">{{ t.matched_ledger_entry.account.code }}</span>
+                    {% elif selected_account.ledger_account %}
+                      <span class="small font-monospace text-muted">{{ selected_account.ledger_account.code }}</span>
+                    {% else %}
+                      <span class="small text-muted">-</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-center">
+                    <a href="/transactions/{{ t.id }}/360/?type=bank_transaction" class="btn btn-primary btn-sm py-0 px-2 me-1" title="Open Transaction 360 Kundali">
+                      <i class="bi bi-search"></i> 360
+                    </a>
+                    <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="btn btn-outline-primary btn-sm py-0 px-2" title="View Lineage">
+                      <i class="bi bi-diagram-2"></i>
+                    </a>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="9" class="text-center py-4 text-muted">
+                    No transactions found for this account.
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Variance Root Cause Explanation Box -->
+      <div class="card bg-light border p-3">
+        <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-journal-medical me-2 text-primary"></i>Variance Analysis & Accounting Truth:</h6>
+        <div class="small text-muted">
+          <ul class="mb-1 ps-3">
+            <li><strong>Gross Timing Difference:</strong> Bank Statement closing balance is ₹{{ brs.bank_statement_balance|floatformat:2 }} versus General Ledger Cash Book of ₹{{ brs.cash_book_balance|floatformat:2 }}.</li>
+            <li><strong>Adjusted Cash Book:</strong> Calculated as Cash Book (₹{{ brs.cash_book_balance|floatformat:2 }}) + Unmatched Credits (+₹{{ brs.unmatched_credits|floatformat:2 }}) - Unmatched Debits (-₹{{ brs.unmatched_debits|floatformat:2 }}) = ₹{{ brs.adjusted_cash_book|floatformat:2 }}.</li>
+            <li><strong>Opening Balance Status:</strong> Pre-ERP bank opening balance requires verified certificate upload before GL posting to maintain trial balance integrity.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="card-body text-center py-5 text-muted">
+      <i class="bi bi-bank fs-2 d-block mb-2"></i>
+      No connected bank accounts found to generate BRS.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

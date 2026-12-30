@@ -27,4 +27,11 @@ urlpatterns = [
     path("notes/<int:pk>/edit/", views.return_note_edit, name="return_note_edit"),
     path("notes/<int:pk>/post/", views.return_note_post, name="return_note_post"),
     path("notes/<int:pk>/cancel/", views.return_note_cancel, name="return_note_cancel"),
+
+    # Step 72: Financial Close Control Center
+    path("financial-close/", views.financial_close_dashboard_view, name="financial_close_dashboard"),
+    path("financial-close/periods/new/", views.financial_period_create_view, name="financial_period_create"),
+    path("financial-close/periods/<int:pk>/", views.financial_period_detail_view, name="financial_period_detail"),
+    path("financial-close/periods/<int:pk>/close/", views.financial_period_close_view, name="financial_period_close"),
+    path("financial-close/periods/<int:pk>/reopen/", views.financial_period_reopen_view, name="financial_period_reopen"),
 ]

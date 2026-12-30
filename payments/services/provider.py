@@ -150,7 +150,8 @@ class RazorpayProvider(BasePaymentProvider):
             generated = hmac.new(key_secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
             is_valid = hmac.compare_digest(generated, sig)
         else:
-            is_valid = payload.get("status") in ["captured", "paid", "success"]
+            # A browser-supplied status is not provider verification.
+            is_valid = False
 
         return is_valid, {
             "provider_txn_id": payment_id,

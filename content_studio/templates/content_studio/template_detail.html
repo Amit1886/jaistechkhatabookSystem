@@ -1,6 +1,111 @@
 {% extends "content_studio/base.html" %}
+{% load static %}
 {% block title %}{{ template.title }}{% endblock %}
 {% block header_title %}{{ template.title }}{% endblock %}
-{% block studio_content %}
-<div class="container-fluid py-4"><div class="row g-4"><div class="col-lg-7"><div class="card shadow-sm border-0 overflow-hidden"><div class="ratio ratio-4x3 bg-light">{% if template.preview_image %}<img src="{{ template.preview_image.url }}" class="object-fit-cover" alt="{{ template.title }} preview">{% elif template.thumbnail %}<img src="{{ template.thumbnail.url }}" class="object-fit-cover" alt="{{ template.title }} preview">{% else %}<div class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image display-4"></i></div>{% endif %}</div></div></div><div class="col-lg-5"><div class="card shadow-sm border-0 h-100"><div class="card-body d-flex flex-column"><div class="mb-3"><span class="badge text-bg-light text-capitalize mb-2">{{ template.category }}</span><h2 class="h3">{{ template.title }}</h2><p class="text-muted mb-0">{% if template.is_premium %}Premium{% else %}Free{% endif %} template · opens as a new editable design.</p></div><div class="alert alert-light border small"><i class="bi bi-shield-check me-1"></i>The original template stays unchanged. {{ template.width }}×{{ template.height }} · {{ template.orientation|default:"custom" }} · {{ template.language|upper }}</div><div class="d-flex flex-wrap gap-1 mb-3">{% for tag in template.tags %}<span class="badge text-bg-light">{{ tag }}</span>{% endfor %}</div><form method="post" action="{% url 'content_studio:template_favorite' template.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi {% if is_favorite %}bi-heart-fill{% else %}bi-heart{% endif %} me-1"></i>{% if is_favorite %}Remove favorite{% else %}Save favorite{% endif %}</button></form><form method="post" action="{% url 'content_studio:template_use' template.pk %}" class="mt-auto">{% csrf_token %}<button type="submit" class="btn btn-primary w-100"><i class="bi bi-palette2 me-1"></i>Use this template</button></form><a href="{% url 'content_studio:template_list' %}" class="btn btn-link mt-2">Back to templates</a></div></div></div></div></div>
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card shadow-sm border-0">
+        <div class="card-body text-center bg-light">
+          {% if template.thumbnail %}
+          <img src="{{ template.thumbnail.url }}" alt="{{ template.title }}" class="img-fluid rounded border shadow-sm" style="max-height: 520px;">
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card shadow-sm border-0">
+        <div class="card-body">
+          <h4 class="fw-bold mb-2">{{ template.title }}</h4>
+          <p class="text-muted small mb-3">Category: {{ template.category }}</p>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary preview-tpl-btn" {% if template.thumbnail %}data-preview-src="{{ template.thumbnail.url }}"{% endif %} data-preview-title="{{ template.title|escapejs }}"><i class="bi bi-eye"></i> Preview</button>
+            <form method="post" action="{% url 'content_studio:template_use' template.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary"><i class="bi bi-magic"></i> Customize Template</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="templatePreviewModal" tabindex="-1" aria-hidden="true" style="display:none;">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="previewModalTitle">Template Preview</h5>
+        <div class="btn-group btn-group-sm ms-auto me-2">
+          <button type="button" class="btn btn-outline-secondary" id="previewZoomOut">-</button>
+          <button type="button" class="btn btn-outline-secondary" id="previewZoomReset">100%</button>
+          <button type="button" class="btn btn-outline-secondary" id="previewZoomIn">+</button>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center bg-light overflow-auto" style="max-height: 75vh;">
+        <div id="previewSceneStage"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{{ template.config|json_script:"template-config-data" }}
+<script src="{% static 'content_studio/js/studio_scene_preview.js' %}"></script>
+<script>
+(() => {
+  const modalEl = document.getElementById("templatePreviewModal");
+  const stageEl = document.getElementById("previewSceneStage");
+  let cfg = {};
+  try { cfg = JSON.parse(document.getElementById("template-config-data")?.textContent || "{}"); } catch (_) {}
+  let currentZoom = 0.65;
+  const renderPreview = () => {
+    if (window.StudioScenePreview && stageEl) {
+      window.StudioScenePreview.render(stageEl, cfg, currentZoom);
+    }
+    const zr = document.getElementById("previewZoomReset");
+    if (zr) zr.textContent = `${Math.round((currentZoom / 0.65) * 100)}%`;
+  };
+  const openModal = () => {
+    if (!modalEl) return;
+    currentZoom = 0.65;
+    renderPreview();
+    modalEl.classList.add("show");
+    modalEl.style.display = "block";
+    modalEl.style.opacity = "1";
+    modalEl.style.visibility = "visible";
+    modalEl.style.zIndex = "1055";
+    modalEl.style.background = "rgba(15, 23, 42, 0.55)";
+    modalEl.setAttribute("aria-hidden", "false");
+    document.body.classList.add("modal-open");
+  };
+  const closeModal = () => {
+    if (!modalEl) return;
+    modalEl.classList.remove("show");
+    modalEl.style.display = "none";
+    modalEl.style.opacity = "0";
+    modalEl.style.visibility = "hidden";
+    modalEl.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("modal-open");
+  };
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".preview-tpl-btn");
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const title = document.getElementById("previewModalTitle");
+      if (title) title.textContent = btn.dataset.previewTitle || "Template Preview";
+      openModal();
+      return;
+    }
+    if (e.target.closest("#templatePreviewModal .btn-close") || (modalEl && modalEl.classList.contains("show") && !e.target.closest(".modal-content"))) {
+      closeModal();
+    }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+  document.getElementById("previewZoomIn")?.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); currentZoom = Math.min(1.3, currentZoom + 0.15); renderPreview(); });
+  document.getElementById("previewZoomOut")?.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); currentZoom = Math.max(0.35, currentZoom - 0.15); renderPreview(); });
+  document.getElementById("previewZoomReset")?.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); currentZoom = 0.65; renderPreview(); });
+})();
+</script>
 {% endblock %}

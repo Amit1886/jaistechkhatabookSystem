@@ -161,3 +161,84 @@ class CriticalDesignTestCase(TestCase):
         self.assertEqual(get_resp.status_code, 200)
         self.assertTrue(len(get_resp.json()["attempts"]) >= 1)
         self.assertEqual(get_resp.json()["attempts"][0]["platform"], "facebook")
+
+    def test_visual_template_gallery_renders_image_first_cards_and_filters(self):
+        """Test gallery renders Header, Categories, Search, and Image cards."""
+        from .seed_data import seed_starter_templates
+        seed_starter_templates(self.user)
+
+        # 1. Main Gallery Page
+        res = self.client.get(reverse("content_studio:template_list"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Discover Templates")
+        self.assertContains(res, "Choose a design, customize it, and create your own.")
+        self.assertContains(res, "Blank Design")
+        self.assertContains(res, "starter_restaurant-food-offer")
+
+        # 2. Search filtering
+        res_search = self.client.get(reverse("content_studio:template_list"), {"q": "Burger"})
+        self.assertEqual(res_search.status_code, 200)
+        self.assertContains(res_search, "Gourmet Burger Special")
+        self.assertNotContains(res_search, "Luxury Villa")
+
+        # 3. Category filtering
+        res_cat = self.client.get(reverse("content_studio:template_list"), {"cat": "restaurant-food"})
+        self.assertEqual(res_cat.status_code, 200)
+        self.assertContains(res_cat, "Gourmet Burger Special")
+
+        # 4. Size filtering
+        res_size = self.client.get(reverse("content_studio:template_list"), {"size": "1280x720"})
+        self.assertEqual(res_size.status_code, 200)
+        self.assertContains(res_size, "High CTR YouTube Video Thumbnail")
+        self.assertNotContains(res_size, "Gourmet Burger Special")
+
+        # 5. Video templates tab
+        res_videos = self.client.get(reverse("content_studio:template_list"), {"type": "videos"})
+        self.assertEqual(res_videos.status_code, 200)
+        self.assertContains(res_videos, "Videos and Reels")
+
+    def test_blank_design_themes_screen_and_presets(self):
+        """Test Screen B: Start from a blank design / Themes page with dimensions and actions."""
+        from .seed_data import seed_starter_templates
+        seed_starter_templates(self.user)
+
+        res = self.client.get(reverse("content_studio:themes"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Start from a blank design")
+        self.assertContains(res, "Get started with a design size or upload your own media")
+        self.assertContains(res, "Search for a size or design template")
+        self.assertContains(res, "Popular")
+        self.assertContains(res, "Social Media")
+        self.assertContains(res, "Marketing")
+        self.assertContains(res, "Menus")
+        self.assertContains(res, "Documents")
+        self.assertContains(res, "Digital")
+        self.assertContains(res, "Videos")
+        self.assertContains(res, "Online Ads")
+        self.assertContains(res, "Upload")
+        self.assertContains(res, "Create with AI")
+        self.assertContains(res, "Custom Dimensions")
+        self.assertContains(res, "Instagram Post")
+        self.assertContains(res, "1080 × 1080 px")
+
+        # Category filtering on Themes
+        res_cat = self.client.get(reverse("content_studio:themes"), {"cat": "videos"})
+        self.assertEqual(res_cat.status_code, 200)
+        self.assertContains(res_cat, "YouTube Thumbnail")
+
+        # Search filtering on Themes
+        res_search = self.client.get(reverse("content_studio:themes"), {"q": "Flyer"})
+        self.assertEqual(res_search.status_code, 200)
+        self.assertContains(res_search, "Portrait Flyer")
+
+        # Create blank canvas via size preset form
+        create_res = self.client.post(reverse("content_studio:design_create"), {
+            "title": "Instagram Post Design",
+            "width": 1080,
+            "height": 1080,
+            "background_color": "#FFFFFF",
+        })
+        self.assertEqual(create_res.status_code, 302)
+        project = DesignProject.objects.filter(owner=self.user, title="Instagram Post Design").latest("created_at")
+        self.assertEqual(project.width, 1080)
+        self.assertEqual(project.height, 1080)

@@ -17,17 +17,19 @@
         <div class="ds-toolbar-subtitle text-muted small">Status badges + quick actions</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:add_order' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Add Order</a>
         {% if base_order_type == "PURCHASE" %}
+          <a href="{% url 'commerce:purchase_order_create' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Create Purchase Order</a>
           {% feature_allowed 'ai.ocr' as ai_ocr_allowed %}
           {% if ai_ocr_allowed %}
-            <a href="{% url 'ai_ocr:dashboard' %}" class="btn btn-brand-outline">Upload Invoice Image</a>
+            <a href="{% url 'ai_ocr:dashboard' %}" class="btn btn-brand-outline"><i class="bi bi-file-earmark-arrow-up me-1"></i>Upload Invoice (OCR)</a>
           {% else %}
-            <a href="{% url 'billing:upgrade_plan' %}" class="btn btn-brand-outline locked-feature" data-upgrade-url="{% url 'billing:upgrade_plan' %}" title="Upgrade to unlock">Upload Invoice Image</a>
+            <a href="{% url 'billing:upgrade_plan' %}" class="btn btn-brand-outline locked-feature" data-upgrade-url="{% url 'billing:upgrade_plan' %}" title="Upgrade to unlock"><i class="bi bi-file-earmark-arrow-up me-1"></i>Upload Invoice (OCR)</a>
           {% endif %}
+        {% else %}
+          <a href="{% url 'commerce:add_order' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Add Order</a>
+          <a href="{% url 'commerce:sales_voucher_create' %}" class="btn btn-brand-outline"><i class="bi bi-file-earmark-plus me-1"></i>Create Voucher</a>
+          <a href="{% url 'commerce:sales_voucher_quick_create' %}" class="btn btn-brand-outline"><i class="bi bi-lightning-charge me-1"></i>Voucher Entry</a>
         {% endif %}
-        <a href="{% url 'commerce:sales_voucher_create' %}" class="btn btn-brand-outline"><i class="bi bi-file-earmark-plus me-1"></i>Create Voucher</a>
-        <a href="{% url 'commerce:sales_voucher_quick_create' %}" class="btn btn-brand-outline"><i class="bi bi-lightning-charge me-1"></i>Voucher Entry</a>
         <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#orderTable" data-export-name="orders"><i class="bi bi-printer me-1"></i>Print</button>
         <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#orderTable" data-export-name="orders"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
         <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#orderTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
@@ -35,6 +37,42 @@
     </div>
 
     <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Orders</span>
+            <i class="bi bi-cart ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">Filtered Order Volume</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Confirmed Orders</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">{{ kpis.confirmed_count }}</div>
+          <div class="ds-kpi-description">Processed & Active</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--warning">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Pending Orders</span>
+            <i class="bi bi-hourglass-split ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-warning">{{ kpis.pending_count }}</div>
+          <div class="ds-kpi-description">Awaiting Fulfillment</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Cancelled</span>
+            <i class="bi bi-x-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">{{ kpis.cancelled_count }}</div>
+          <div class="ds-kpi-description">Rejected / Voided</div>
+        </div>
+      </div>
+
       <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
         <div class="flex-grow-1" style="min-width:220px;">
           <label class="form-label fw-semibold mb-1 small text-muted" for="orderQ">Search</label>

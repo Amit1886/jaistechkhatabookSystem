@@ -1,0 +1,109 @@
+version: "3.9"
+
+services:
+  db_staging:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-billentra_staging}
+      POSTGRES_USER: ${POSTGRES_USER:-billentra_staging_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-staging-only}
+    volumes:
+      - billentra_staging_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-billentra_staging_user} -d ${POSTGRES_DB:-billentra_staging}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  redis_staging:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+    command: gunicorn khatapro.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 60
+    env_file:
+      - .env.staging
+    ports:
+      - "8000:8000"
+    depends_on:
+      db_staging:
+        condition: service_healthy
+      redis_staging:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+    profiles: ["workers"]
+    command: celery -A khatapro worker -l info --concurrency=2
+    env_file:
+      - .env.staging
+    depends_on:
+      db_staging:
+        condition: service_healthy
+      redis_staging:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  celery_beat:
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+    profiles: ["workers"]
+    command: celery -A khatapro beat -l info
+    env_file:
+      - .env.staging
+    depends_on:
+      db_staging:
+        condition: service_healthy
+      redis_staging:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  fastapi_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+    profiles: ["workers"]
+    command: uvicorn fastapi_service.main:app --host 0.0.0.0 --port 9000
+    env_file:
+      - .env.staging
+    depends_on:
+      db_staging:
+        condition: service_healthy
+      redis_staging:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+volumes:
+  billentra_staging_pgdata:
+    name: billentra_staging_pgdata

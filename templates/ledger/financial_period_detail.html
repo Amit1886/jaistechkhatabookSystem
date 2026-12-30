@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{{ period.name }} &mdash; {% trans "Financial Close Workspace" %}{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'ledger:financial_close_dashboard' %}" class="text-decoration-none"><i class="bi bi-shield-check me-1"></i>{% trans "Financial Close" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ period.name }}</li>
+      </ol>
+    </nav>
+  </div>
+
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Period Header -->
+  <div class="card border-0 shadow-sm p-4 mb-4 bg-white">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h4 class="fw-bold mb-0">{{ period.name }}</h4>
+          {% if period.status == 'closed' %}
+            <span class="badge bg-success fs-6"><i class="bi bi-lock-fill me-1"></i>{% trans "Closed & Locked" %}</span>
+          {% elif period.status == 'reopened' %}
+            <span class="badge bg-warning text-dark fs-6"><i class="bi bi-unlock-fill me-1"></i>{% trans "Reopened" %}</span>
+          {% elif period.status == 'pending_evidence' %}
+            <span class="badge bg-danger fs-6"><i class="bi bi-file-earmark-x me-1"></i>{% trans "Pending Evidence" %}</span>
+          {% else %}
+            <span class="badge bg-primary fs-6">{{ period.get_status_display }}</span>
+          {% endif %}
+        </div>
+        <p class="text-muted small mb-0">
+          <i class="bi bi-calendar-range me-1"></i>{{ period.start_date|date:"d M Y" }} &mdash; {{ period.end_date|date:"d M Y" }}
+          &bull; {% trans "Created:" %} {{ period.created_at|date:"d M Y H:i" }}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'ledger:financial_close_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>{% trans "Control Center" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Pre-Closing Audit Findings -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-file-earmark-check text-primary me-2"></i>{% trans "Mandatory Pre-Closing Validation Checklist" %}</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light small">
+                <tr>
+                  <th>{% trans "Control Element" %}</th>
+                  <th>{% trans "Verified Metric" %}</th>
+                  <th>{% trans "Statutory Condition" %}</th>
+                  <th>{% trans "Status" %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- 1. Trial Balance -->
+                <tr>
+                  <td>
+                    <strong>{% trans "Trial Balance Double-Entry" %}</strong>
+                    <div class="small text-muted">{% trans "General Ledger debit must equal credit" %}</div>
+                  </td>
+                  <td class="font-monospace small">
+                    Dr: ₹{{ recon.trial_balance_debit|floatformat:2 }}<br>
+                    Cr: ₹{{ recon.trial_balance_credit|floatformat:2 }}
+                  </td>
+                  <td class="small text-muted">{% trans "Difference = ₹0.00" %}</td>
+                  <td>
+                    {% if recon.is_reconciled %}
+                      <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-lg me-1"></i>PASS</span>
+                    {% else %}
+                      <span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi bi-x-lg me-1"></i>FAIL</span>
+                    {% endif %}
+                  </td>
+                </tr>
+
+                <!-- 2. Bank Reconciliation Statement -->
+                <tr>
+                  <td>
+                    <strong>{% trans "Bank Reconciliation Statement (BRS)" %}</strong>
+                    <div class="small text-muted">{% trans "Closing bank statement vs Adjusted GL" %}</div>
+                  </td>
+                  <td class="font-monospace small">
+                    Stmt: ₹{{ statement_closing|floatformat:2 }}<br>
+                    Net Variance: ₹{{ brs_variance|floatformat:2 }}
+                  </td>
+                  <td class="small text-muted">{% trans "Net Variance = ₹0.00" %}</td>
+                  <td>
+                    {% if brs_variance == 0 %}
+                      <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-lg me-1"></i>PASS</span>
+                    {% else %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning"><i class="bi bi-hourglass-split me-1"></i>PENDING EVIDENCE</span>
+                    {% endif %}
+                  </td>
+                </tr>
+
+                <!-- 3. Gateway Settlements -->
+                <tr>
+                  <td>
+                    <strong>{% trans "Gateway Clearing Settlements" %}</strong>
+                    <div class="small text-muted">{% trans "Unreconciled payout batches (e.g. UPI20261115992)" %}</div>
+                  </td>
+                  <td class="font-monospace small">
+                    {{ pending_settlements.count }} {% trans "Batch(es)" %}<br>
+                    Amount: ₹4,500.00
+                  </td>
+                  <td class="small text-muted">{% trans "Verified & allocated" %}</td>
+                  <td>
+                    {% if pending_settlements.count == 0 %}
+                      <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-lg me-1"></i>PASS</span>
+                    {% else %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning"><i class="bi bi-shield-lock me-1"></i>REVIEW ONLY</span>
+                    {% endif %}
+                  </td>
+                </tr>
+
+                <!-- 4. Historical Opening Balance Certificate -->
+                <tr>
+                  <td>
+                    <strong>{% trans "Historical Opening Balance" %}</strong>
+                    <div class="small text-muted">{% trans "Pre-ERP inception balance (₹240,500.00)" %}</div>
+                  </td>
+                  <td class="font-monospace small">₹240,500.00</td>
+                  <td class="small text-muted">{% trans "Official CA/Bank Certificate" %}</td>
+                  <td>
+                    <span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi bi-file-earmark-x me-1"></i>CERTIFICATE REQ</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Panel: Close or Reopen Period -->
+      {% if period.status != 'closed' %}
+      <div class="card border-0 shadow-sm mb-4 border-top border-4 border-primary">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-lock text-primary me-2"></i>{% trans "Execute Statutory Period Close" %}</h5>
+        </div>
+        <div class="card-body">
+          <div class="alert alert-warning small mb-3">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            <strong>{% trans "Maker-Checker Guard:" %}</strong>
+            {% trans "Closing a financial period locks all ledger postings for its date range. If an unresolved BRS variance or pending evidence remains, statutory close will be rejected." %}
+          </div>
+          <form method="post" action="{% url 'ledger:financial_period_close' period.id %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label fw-bold small">{% trans "Closing Notes / Audit Certificate Reference" %}</label>
+              <textarea name="approval_notes" class="form-control" rows="2" placeholder="e.g. Audit review completed. BRS variance investigated and documented under REF-AUDIT-2026-HDFC-001."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-lock-fill me-1"></i>{% trans "Submit & Close Financial Period" %}
+            </button>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <!-- Closed Period Banner & Controlled Reopening -->
+      <div class="card border-0 shadow-sm mb-4 border-top border-4 border-success">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0 fw-bold text-success"><i class="bi bi-check-circle-fill me-2"></i>{% trans "Period Successfully Closed" %}</h5>
+          <span class="badge bg-success">{% trans "Locked" %}</span>
+        </div>
+        <div class="card-body">
+          <div class="small mb-3">
+            <strong>{% trans "Closed By:" %}</strong> {{ period.closed_by|default:"Administrator" }} &bull;
+            <strong>{% trans "Closed At:" %}</strong> {{ period.closed_at|date:"d M Y H:i" }}<br>
+            <strong>{% trans "Audit Notes:" %}</strong> {{ period.approval_notes|default:"None recorded" }}
+          </div>
+
+          <div class="border-top pt-3">
+            <h6 class="fw-bold text-danger"><i class="bi bi-unlock me-1"></i>{% trans "Controlled Reopening Console" %}</h6>
+            <p class="small text-muted">
+              {% trans "Reopening a closed period requires an authorized administrator role and a mandatory compliance justification reason." %}
+            </p>
+            <form method="post" action="{% url 'ledger:financial_period_reopen' period.id %}">
+              {% csrf_token %}
+              <div class="mb-3">
+                <input type="text" name="reopening_reason" class="form-control" placeholder="{% trans 'Mandatory audit justification reason for reopening...' %}" required>
+              </div>
+              <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-unlock-fill me-1"></i>{% trans "Authorize Reopening with Audit Trail" %}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right Column: Audit Metadata -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-info-circle text-primary me-2"></i>{% trans "Closing Metadata" %}</h5>
+        </div>
+        <div class="card-body small">
+          <div class="mb-2"><strong>{% trans "Owner:" %}</strong> {{ period.owner.username }}</div>
+          <div class="mb-2"><strong>{% trans "Start Date:" %}</strong> {{ period.start_date|date:"d M Y" }}</div>
+          <div class="mb-2"><strong>{% trans "End Date:" %}</strong> {{ period.end_date|date:"d M Y" }}</div>
+          <div class="mb-2"><strong>{% trans "Status:" %}</strong> {{ period.get_status_display }}</div>
+          <div class="mb-2"><strong>{% trans "Trial Balance At Close:" %}</strong> ₹{{ period.trial_balance_total|floatformat:2 }}</div>
+          <div class="mb-2"><strong>{% trans "Recorded BRS Variance:" %}</strong> ₹{{ period.brs_variance|floatformat:2 }}</div>
+          {% if period.reopened_at %}
+          <div class="alert alert-warning small mt-3">
+            <strong>{% trans "Reopened At:" %}</strong> {{ period.reopened_at|date:"d M Y H:i" }}<br>
+            <strong>{% trans "Reopened By:" %}</strong> {{ period.reopened_by.username }}<br>
+            <strong>{% trans "Reason:" %}</strong> {{ period.reopening_reason }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

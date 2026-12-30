@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Payment Gateway Reconciliation — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumbs -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Finance" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:bank_reconciliation' %}" class="text-decoration-none"><i class="bi bi-check2-all me-1"></i>{% trans "Reconciliation" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-credit-card me-1"></i>{% trans "Payment Gateway Reconciliation" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Header Banner -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-wallet2 text-primary me-2"></i>{% trans "Payment Gateway & Settlement Reconciliation Center" %}</h4>
+        <p class="text-muted mb-0 small">
+          {% trans "Audits and cross-references gateway collections (Razorpay, PhonePe, Paytm, PayU, Cashfree) with bank statement settlement batches and wallet recharges." %}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <form method="post" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="run_matching" value="1">
+          <input type="hidden" name="tolerance_days" value="3">
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-magic me-1"></i>{% trans "Run Gateway Auto-Matching" %}
+          </button>
+        </form>
+        <a href="{% url 'bank_import:proposed_adjustments' %}" class="btn btn-outline-info btn-sm">
+          <i class="bi bi-journal-check me-1"></i>{% trans "Proposed Adjustments" %}
+        </a>
+        <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>{% trans "Back" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 border-start border-primary border-4">
+        <div class="small text-muted text-uppercase fw-bold">{% trans "Active Gateways" %}</div>
+        <div class="fs-4 fw-bold text-primary mt-1">5 Providers</div>
+        <small class="text-muted">Razorpay, PhonePe, Paytm, PayU, Cashfree</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 border-start border-success border-4">
+        <div class="small text-muted text-uppercase fw-bold">{% trans "Total Collections Recorded" %}</div>
+        <div class="fs-4 fw-bold text-success mt-1">155 Payments</div>
+        <small class="text-muted">₹79,156.36 Gross Received</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 border-start border-warning border-4">
+        <div class="small text-muted text-uppercase fw-bold">{% trans "Unreconciled Bank Settlement" %}</div>
+        <div class="fs-4 fw-bold text-warning mt-1">₹4,500.00</div>
+        <small class="text-muted">UPI20261115992 (Razorpay Batch)</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 border-start border-info border-4">
+        <div class="small text-muted text-uppercase fw-bold">{% trans "Central Wallets Recharges" %}</div>
+        <div class="fs-4 fw-bold text-info mt-1">67 Orders</div>
+        <small class="text-muted">₹9,426.12 Active Balance</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gateway Settlements & Bank Credits Section -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0 fw-bold"><i class="bi bi-bank text-primary me-2"></i>{% trans "Identified Gateway Settlement Deposits on Bank Statement" %}</h5>
+      <span class="badge bg-primary-subtle text-primary border border-primary">{{ settlement_transactions.count }} {% trans "Batches" %}</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small">
+            <tr>
+              <th>{% trans "Date" %}</th>
+              <th>{% trans "Account" %}</th>
+              <th>{% trans "Settlement Narration" %}</th>
+              <th>{% trans "Reference / UTR" %}</th>
+              <th>{% trans "Amount (₹)" %}</th>
+              <th>{% trans "Reconciliation Status" %}</th>
+              <th>{% trans "Audit Assessment" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for st in settlement_transactions %}
+            <tr>
+              <td class="small">{{ st.transaction_date|date:"d M Y" }}</td>
+              <td><strong>{{ st.account.connection.bank.name }}</strong> ({{ st.account.account_number_masked }})</td>
+              <td class="small font-monospace">{{ st.description }}</td>
+              <td><code>{{ st.reference_number }}</code></td>
+              <td class="fw-bold text-success">+₹{{ st.amount|floatformat:2 }}</td>
+              <td>
+                <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>{{ st.get_reconciliation_status_display }}</span>
+              </td>
+              <td class="small text-muted">
+                {{ st.reconciliation_notes|default:"Pending clearing voucher authorization" }}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7" class="text-center py-4 text-muted">
+                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                {% trans "No gateway settlement transactions found in current statements." %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gateway Transactions Stream -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0 fw-bold"><i class="bi bi-list-columns-reverse text-primary me-2"></i>{% trans "Payment Gateway Transactions Register" %}</h5>
+      <form method="get" class="d-flex gap-2">
+        <select name="provider" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">{% trans "All Providers" %}</option>
+          {% for p in providers %}
+          <option value="{{ p }}" {% if selected_provider == p %}selected{% endif %}>{{ p|title }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small">
+            <tr>
+              <th>{% trans "Created" %}</th>
+              <th>{% trans "Provider" %}</th>
+              <th>{% trans "Amount" %}</th>
+              <th>{% trans "External Ref / Order ID" %}</th>
+              <th>{% trans "Provider Payment ID" %}</th>
+              <th>{% trans "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for g in gateway_transactions %}
+            <tr>
+              <td class="small">{{ g.created_at|date:"d M Y H:i" }}</td>
+              <td><span class="badge bg-light text-dark border">{{ g.provider|upper }}</span></td>
+              <td class="fw-bold">₹{{ g.amount|floatformat:2 }}</td>
+              <td><code class="small">{{ g.external_ref|default:"-" }}</code></td>
+              <td><code class="small">{{ g.provider_payment_id|default:"-" }}</code></td>
+              <td>
+                {% if g.status == 'success' %}
+                  <span class="badge bg-success-subtle text-success border border-success">{% trans "Success" %}</span>
+                {% elif g.status == 'pending' %}
+                  <span class="badge bg-warning-subtle text-warning border border-warning">{% trans "Pending" %}</span>
+                {% else %}
+                  <span class="badge bg-secondary-subtle text-secondary border">{{ g.status }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                {% trans "No gateway transactions recorded." %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

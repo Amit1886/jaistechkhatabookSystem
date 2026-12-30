@@ -1,38 +1,119 @@
-{% extends "billing/base.html" %}
+{% extends "base.html" %}
 {% load static %}
+{% load plan_tags %}
 
-{% block billing_content %}
+{% block title %}Choose Your Subscription Plan - Billentra{% endblock %}
 
-<h2 class="billing-title">Choose Your Subscription Plan</h2>
-<p class="current-plan">Current Plan: <strong>{{ current_plan.name }}</strong></p>
+{% block content %}
+<div class="container-fluid py-3 ds-page">
+  <!-- Top Toolbar -->
+  <div class="ds-card mb-3">
+    <div class="ds-card-body">
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="ds-toolbar-title">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1" style="font-size: 0.8rem;">
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
+              <li class="breadcrumb-item"><a href="{% url 'billing:dashboard' %}" class="text-decoration-none">Billing</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Choose Plan</li>
+            </ol>
+          </nav>
+          <h2 class="mb-0 fw-bold">Subscription Plans &amp; Feature Entitlements</h2>
+          <p class="text-muted mb-0">Select or upgrade your business plan with centralized server-side authoritative pricing.</p>
+        </div>
+        <div class="ds-toolbar-actions d-flex align-items-center gap-2">
+          {% if current_plan %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-semibold">
+              <i class="bi bi-patch-check-fill me-1"></i> Current Plan: {{ current_plan.name }}
+            </span>
+          {% else %}
+            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 rounded-pill fw-semibold">
+              <i class="bi bi-info-circle me-1"></i> Free Starter
+            </span>
+          {% endif %}
+          <a href="{% url 'billing:dashboard' %}" class="btn btn-brand-outline btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> <span>Billing Dashboard</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
 
-<div class="plan-container">
+  {% if reason %}
+    <div class="alert alert-info d-flex align-items-center mb-3 py-2" role="alert">
+      <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+      <div><strong>Context Notice:</strong> {{ reason }}</div>
+    </div>
+  {% endif %}
+
+  <!-- Pricing Cards Grid -->
+  <div class="row g-3">
     {% for plan in plans %}
-    <div class="plan-card">
-
-        <h3 class="plan-name">{{ plan.name }}</h3>
-        <p class="plan-description">{{ plan.description }}</p>
-
-        <div class="plan-price">
-            {{ plan.price }} <span>/ month</span>
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="ds-card h-100 d-flex flex-column {% if current_plan and current_plan.id == plan.id %}border-primary shadow-sm{% endif %}">
+        <div class="ds-card-header d-flex justify-content-between align-items-center bg-transparent border-bottom py-3">
+          <h5 class="mb-0 fw-bold text-dark">{{ plan.name }}</h5>
+          {% if current_plan and current_plan.id == plan.id %}
+            <span class="badge bg-primary text-white rounded-pill px-2 py-1" style="font-size: 0.75rem;">Active</span>
+          {% endif %}
         </div>
-
-        <div class="plan-actions">
-            {% if current_plan.id == plan.id %}
-                <button class="btn-active" disabled>Active</button>
-            {% else %}
-                <form method="post">
-                    {% csrf_token %}
-                    <button type="submit" class="btn-select" name="plan_id" value="{{ plan.id }}">
-                        Choose {{ plan.name }}
-                    </button>
-                </form>
+        <div class="ds-card-body flex-grow-1 p-3">
+          <div class="mb-3">
+            <span class="fs-2 fw-bolder text-dark">&#8377;{{ plan.price_monthly|default:plan.price }}</span>
+            <span class="text-muted" style="font-size: 0.85rem;"> / month</span>
+            {% if plan.discount_percent %}
+              <div class="small text-success mt-1">
+                <i class="bi bi-tag-fill me-1"></i> &#8377;{{ plan.price_yearly|default:0 }}/yr ({{ plan.discount_percent }}% off)
+              </div>
             {% endif %}
+          </div>
+          {% if plan.description %}
+            <p class="text-muted small mb-3">{{ plan.description }}</p>
+          {% endif %}
+          <div class="border-top pt-3">
+            <div class="text-uppercase fw-bold text-muted mb-2" style="font-size: 0.7rem; letter-spacing: 0.5px;">Included Entitlements</div>
+            <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+              {% for feature in features %}
+                <li class="py-1 d-flex align-items-center gap-2">
+                  {% if feature.id in plan_features|get_item:plan.id %}
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <span>{{ feature.label }}</span>
+                  {% else %}
+                    <i class="bi bi-dash-circle text-muted opacity-50"></i>
+                    <span class="text-muted text-decoration-line-through">{{ feature.label }}</span>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
         </div>
+        <div class="ds-card-footer bg-light border-top p-3">
+          {% if current_plan and current_plan.id == plan.id %}
+            <button class="btn btn-outline-success btn-sm w-100 disabled" disabled>
+              <i class="bi bi-check-lg me-1"></i> <span>Current Active Plan</span>
+            </button>
+          {% else %}
+            <form method="post" action="{% url 'billing:choose_plan' %}">
+              {% csrf_token %}
+              <input type="hidden" name="plan_id" value="{{ plan.id }}">
+              <button type="submit" class="btn btn-brand btn-sm w-100">
+                <i class="bi bi-arrow-up-circle me-1"></i> <span>Choose {{ plan.name }}</span>
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <div class="ds-card">
+        <div class="ds-card-body text-center py-5 text-muted">
+          <i class="bi bi-credit-card-2-front display-6 text-muted mb-2"></i>
+          <p class="mb-0">No subscription plans are currently active.</p>
+        </div>
+      </div>
     </div>
     {% endfor %}
+  </div>
 </div>
-
-<script src="{% static 'billing/billing.js' %}"></script>
-
 {% endblock %}

@@ -88,6 +88,17 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(CompanyContextMiddleware)
 
+    @app.middleware("http")
+    async def add_locale_contract_headers(request: Request, call_next):
+        accept_lang = request.headers.get("accept-language", "en")
+        # Extract primary language code
+        primary_lang = accept_lang.split(",")[0].split(";")[0].split("-")[0].strip().lower()
+        if primary_lang not in ["en", "hi", "bn", "mr", "gu", "ta", "te"]:
+            primary_lang = "en"
+        response = await call_next(request)
+        response.headers["Content-Language"] = primary_lang
+        return response
+
     app.include_router(health.router)
     app.include_router(settings.router)
     app.include_router(system.router)

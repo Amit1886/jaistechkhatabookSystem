@@ -1,8 +1,8 @@
-<!doctype html>
+{% load i18n %}<!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Sales Voucher - {{ voucher.invoice_no }}</title>
+    <title>{% trans "Sales Voucher" %} - {{ voucher.invoice_no }}</title>
     <style>
       @page {
         size: A4;
@@ -62,35 +62,35 @@
           <td class="col" style="width:65%;">
             <div class="title">{{ issuer.business_name|default:company.company_name|default:"KhataPro" }}</div>
             {% if issuer.address %}<div class="sub muted">{{ issuer.address }}</div>{% endif %}
-            {% if issuer.gst_number %}<div class="sub"><span class="muted">GSTIN:</span> <b>{{ issuer.gst_number }}</b></div>{% endif %}
+            {% if issuer.gst_number %}<div class="sub"><span class="muted">{% trans "GSTIN" %}:</span> <b>{{ issuer.gst_number }}</b></div>{% endif %}
           </td>
           <td class="col" style="width:35%; text-align:right;">
-            <div class="title" style="font-size:14pt;">SALES VOUCHER</div>
-            <div class="sub muted">Voucher No: <b style="color:#111827;">{{ voucher.invoice_no }}</b></div>
-            <div class="sub muted">Date: <b style="color:#111827;">{{ voucher.date|date:"d M Y" }}</b></div>
-            <div class="sub muted">GST: <b style="color:#111827;">{% if voucher.is_gst %}Yes{% else %}No{% endif %}</b></div>
+            <div class="title" style="font-size:14pt;">{% trans "SALES VOUCHER" %}</div>
+            <div class="sub muted">{% trans "Voucher No" %}: <b style="color:#111827;">{{ voucher.invoice_no }}</b></div>
+            <div class="sub muted">{% trans "Date" %}: <b style="color:#111827;">{{ voucher.date|date:"d M Y" }}</b></div>
+            <div class="sub muted">{% trans "GST" %}: <b style="color:#111827;">{% if voucher.is_gst %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</b></div>
           </td>
         </tr>
       </table>
 
       <table class="meta">
         <tr>
-          <td class="k">Party</td>
+          <td class="k">{% trans "Party" %}</td>
           <td class="v"><b>{{ party.name }}</b></td>
-          <td class="k">Order</td>
+          <td class="k">{% trans "Order" %}</td>
           <td class="v">
             {% if voucher.order %}<b>#{{ voucher.order.id }}</b>{% else %}-{% endif %}
           </td>
         </tr>
         <tr>
-          <td class="k">Mobile</td>
+          <td class="k">{% trans "Mobile" %}</td>
           <td class="v">{{ party.mobile|default:"-" }}</td>
-          <td class="k">Party Type</td>
+          <td class="k">{% trans "Party Type" %}</td>
           <td class="v">{{ party.party_type|default:"-" }}</td>
         </tr>
         {% if party.address %}
         <tr>
-          <td class="k">Address</td>
+          <td class="k">{% trans "Address" %}</td>
           <td colspan="3">{{ party.address }}</td>
         </tr>
         {% endif %}
@@ -101,11 +101,11 @@
       <thead>
         <tr>
           <th style="width:5%;">#</th>
-          <th>Description</th>
-          <th style="width:10%;" class="num">Qty</th>
-          <th style="width:12%;" class="num">Rate</th>
-          <th style="width:10%;" class="num">GST%</th>
-          <th style="width:14%;" class="num">Amount</th>
+          <th>{% trans "Description" %}</th>
+          <th style="width:10%;" class="num">{% trans "Qty" %}</th>
+          <th style="width:12%;" class="num">{% trans "Rate" %}</th>
+          <th style="width:10%;" class="num">{% trans "GST" %}%</th>
+          <th style="width:14%;" class="num">{% trans "Amount" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -125,7 +125,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="6" class="muted" style="text-align:center; padding:12pt;">No items.</td>
+            <td colspan="6" class="muted" style="text-align:center; padding:12pt;">{% trans "No items." %}</td>
           </tr>
         {% endfor %}
       </tbody>
@@ -133,16 +133,16 @@
 
     <table class="totals">
       <tr>
-        <td class="k2">Subtotal</td><td class="v2">{{ subtotal }}</td>
-        <td class="k2">GST</td><td class="v2">{% if voucher.is_gst %}{{ gst_total }}{% else %}0.00{% endif %}</td>
-        <td class="k2"><b>Grand Total</b></td><td class="v2"><b>{{ total }}</b></td>
+        <td class="k2">{% trans "Subtotal" %}</td><td class="v2">{{ subtotal }}</td>
+        <td class="k2">{% trans "GST" %}</td><td class="v2">{% if voucher.is_gst %}{{ gst_total }}{% else %}0.00{% endif %}</td>
+        <td class="k2"><b>{% trans "Grand Total" %}</b></td><td class="v2"><b>{{ total }}</b></td>
       </tr>
     </table>
 
     <div id="footer_content">
       <table style="width:100%; border-collapse:collapse;">
         <tr>
-          <td>This is a computer-generated voucher.</td>
+          <td>{% trans "This is a computer-generated voucher." %}</td>
           <td style="text-align:right;">Page <pdf:pagenumber /> of <pdf:pagecount /></td>
         </tr>
       </table>

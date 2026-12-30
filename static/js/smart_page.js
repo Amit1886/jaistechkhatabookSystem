@@ -6,6 +6,9 @@
     const safeMode = VALID_MODES.has(mode) ? mode : "beginner";
     document.querySelectorAll("[data-smart-page]").forEach((root) => {
       root.setAttribute("data-smart-mode", safeMode);
+      root.dispatchEvent(new CustomEvent("billentra:smart-mode-change", {
+        detail: { mode: safeMode },
+      }));
     });
     document.querySelectorAll(".smart-mode-btn").forEach((btn) => {
       const isActive = btn.getAttribute("data-mode") === safeMode;

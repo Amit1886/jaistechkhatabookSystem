@@ -116,21 +116,51 @@ def promote_lead_to_crm(lead: Lead):
                 })
                 crm_customer.save(update_fields=["lifecycle_stage", "metadata"])
     else:
-        crm_customer = CustomerProfile.objects.filter(
-            company=company,
-            metadata__lead_id=lead.pk,
-        ).first()
-        if crm_customer is None:
-            meta = lead.metadata or {}
-            meta["crm_promotion_skipped"] = "no_user_match"
-            lead.metadata = meta
-            lead.save(update_fields=["metadata", "updated_at"])
-            return None
+        # If no user account matches by phone/email, automatically provision a customer User
+        # so lead promotion never fails or gets dropped.
+        username_candidate = (
+            f"lead_{lead.mobile}" if lead.mobile
+            else f"lead_{lead.pk}_{timezone.now().strftime('%s')}"
+        )
+        base_username = username_candidate[:30]
+        final_username = base_username
+        counter = 1
+        while User.objects.filter(username=final_username).exists():
+            final_username = f"{base_username[:25]}_{counter}"
+            counter += 1
+
+        name_parts = (lead.name or "Customer").strip().split(maxsplit=1)
+        first_name = name_parts[0] if name_parts else "Lead"
+        last_name = name_parts[1] if len(name_parts) > 1 else ""
+
+        user = User.objects.create_user(
+            username=final_username,
+            email=lead.email or "",
+            first_name=first_name,
+            last_name=last_name,
+        )
+        if hasattr(user, "mobile") and lead.mobile:
+            user.mobile = lead.mobile
+            user.save(update_fields=["mobile"])
+
+        crm_customer, created = CustomerProfile.objects.get_or_create(
+            user=user,
+            defaults={
+                "company": company,
+                "lifecycle_stage": "lead",
+                "metadata": {
+                    "lead_id": lead.pk,
+                    "lead_source": lead.source,
+                    "campaign_id": lead.campaign_id,
+                },
+            },
+        )
 
     # Link back + mark conversion
     lead.crm_customer = crm_customer
     lead.conversion_status = Lead.ConversionStatus.CONVERTED
-    lead.save(update_fields=["crm_customer", "conversion_status", "updated_at"])
+    lead.status = Lead.Status.WON
+    lead.save(update_fields=["crm_customer", "conversion_status", "status", "updated_at"])
 
     # Auto-create a Deal in the default pipeline (best-effort)
     try:
@@ -147,10 +177,11 @@ def promote_lead_to_crm(lead: Lead):
                 pipeline=default_pipeline, is_active=True
             ).order_by("sort_order").first()
 
-            if first_stage and not Deal.objects.filter(
+            deal = Deal.objects.filter(
                 customer=crm_customer, pipeline=default_pipeline
-            ).exists():
-                Deal.objects.create(
+            ).first()
+            if first_stage and deal is None:
+                deal = Deal.objects.create(
                     company=company,
                     pipeline=default_pipeline,
                     stage=first_stage,
@@ -161,6 +192,22 @@ def promote_lead_to_crm(lead: Lead):
                         "lead_id": lead.pk,
                         "campaign_id": lead.campaign_id,
                         "auto_created": True,
+                    },
+                )
+            if deal:
+                from crm.models import LeadConversion
+                LeadConversion.objects.get_or_create(
+                    lead=lead,
+                    customer=crm_customer,
+                    defaults={
+                        "deal": deal,
+                        "campaign": lead.campaign,
+                        "revenue": deal.value or 0,
+                        "roi_data": {
+                            "lead_source": lead.source,
+                            "campaign_id": lead.campaign_id,
+                            "deal_id": deal.pk,
+                        },
                     },
                 )
     except Exception:

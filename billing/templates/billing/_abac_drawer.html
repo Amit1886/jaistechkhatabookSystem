@@ -1,0 +1,95 @@
+{% comment %}
+  STEP 2C-B — Permission detail drawer (RBAC + ABAC).
+
+  Opens when a permission row is activated.  Everything inside is rendered from
+  the *visual* ABAC payload: human labels only, never condition JSON.
+
+  Expects: `abac` (the batched visual payload) and `rbac` (the matrix payload).
+{% endcomment %}
+<div class="offcanvas offcanvas-end acc-drawer"
+     tabindex="-1"
+     id="accDrawer"
+     aria-labelledby="accDrawerTitle"
+     data-bs-backdrop="true">
+
+  <div class="offcanvas-header">
+    <div>
+      <div class="fw-semibold" id="accDrawerTitle">Permission</div>
+      <code class="small text-muted" id="accDrawerKey"></code>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close permission details"></button>
+  </div>
+
+  <div class="offcanvas-body">
+
+    {% comment %} ---------- Permission ---------- {% endcomment %}
+    <section class="acc-section" aria-label="Permission">
+      <h3 class="acc-section__title"><i class="bi bi-key" aria-hidden="true"></i> Permission</h3>
+      <dl class="acc-kv mb-0">
+        <dt>Permission</dt><dd id="accKvPermission">—</dd>
+        <dt>Module</dt><dd id="accKvModule">—</dd>
+        <dt>Action</dt><dd id="accKvAction">—</dd>
+      </dl>
+    </section>
+
+    {% comment %} ---------- RBAC ---------- {% endcomment %}
+    <section class="acc-section" aria-label="Role based access">
+      <h3 class="acc-section__title"><i class="bi bi-person-badge" aria-hidden="true"></i> RBAC — role access</h3>
+      <dl class="acc-kv">
+        <dt>Role</dt><dd id="accKvRole">—</dd>
+        <dt>Override</dt><dd id="accKvOverride">—</dd>
+        <dt>Scope</dt><dd id="accKvScope">—</dd>
+      </dl>
+      <div class="mt-2" id="accDrawerRbacStage"></div>
+    </section>
+
+    {% comment %} ---------- ABAC rules ---------- {% endcomment %}
+    <section class="acc-section" aria-label="Attribute based conditions">
+      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+        <h3 class="acc-section__title mb-0">
+          <i class="bi bi-shield-check" aria-hidden="true"></i> ABAC — conditions
+        </h3>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="accAddRule" data-acc-edit-rules>
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Add condition
+        </button>
+      </div>
+      <div class="d-flex justify-content-between align-items-center gap-2 mt-1 mb-2">
+        <span class="acc-hint" id="accRuleCount">0 conditions</span>
+        <button type="button" class="btn btn-link btn-sm p-0" id="accRefresh">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
+        </button>
+      </div>
+      <div id="accRuleList"></div>
+      <div class="d-flex gap-2 mt-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-acc-edit-rules>
+          <i class="bi bi-pencil-square" aria-hidden="true"></i> Edit rules
+        </button>
+      </div>
+    </section>
+
+    {% comment %} ---------- Access preview ---------- {% endcomment %}
+    <section class="acc-section" aria-label="Effective access">
+      <h3 class="acc-section__title"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Access preview</h3>
+      <div id="accDrawerPreview"></div>
+    </section>
+
+    <div class="acc-hint">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      Conditions are evaluated by the ABAC engine on the server for the record being acted on.
+      RBAC always runs first: a condition can only narrow access, never grant it.
+    </div>
+  </div>
+
+  <div class="offcanvas-footer border-top p-2 d-flex gap-2 bg-white"
+       style="position:absolute;bottom:0;left:0;right:0">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-acc-why>
+      <i class="bi bi-question-circle" aria-hidden="true"></i> Why?
+    </button>
+    <button type="button" class="btn btn-outline-primary btn-sm" data-acc-test>
+      <i class="bi bi-play-circle" aria-hidden="true"></i> Test Access
+    </button>
+    <button type="button" class="btn btn-primary btn-sm" data-acc-edit-rules>
+      <i class="bi bi-save" aria-hidden="true"></i> Save
+    </button>
+  </div>
+</div>

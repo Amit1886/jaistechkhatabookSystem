@@ -1,0 +1,1229 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shadab Traders - Billentra</title>
+    <link rel="icon" href="file:///C:/Users/hp/Pictures/gethub project/jaistechkhatabookSystem/static/img/billentra-favicon.ico">
+
+    
+      <link rel="stylesheet" href="file:///C:/Users/hp/Pictures/gethub project/jaistechkhatabookSystem/static/vendor/bootstrap/bootstrap-5.3.3.min.css">
+      <link rel="stylesheet" href="file:///C:/Users/hp/Pictures/gethub project/jaistechkhatabookSystem/static/vendor/bootstrap-icons/bootstrap-icons.css">
+    
+
+    
+  <link rel="stylesheet" href="file:///C:/Users/hp/Pictures/gethub project/jaistechkhatabookSystem/static/css/vendor_admin.css">
+  <script src="/jsi18n/"></script>
+
+
+    <style>
+      :root{
+        --brand: #e91e63;
+        --brand2: #ff5a8a;
+        --ink: #0f172a;
+        --muted: rgba(15,23,42,.65);
+        --card: #ffffff;
+        --border: rgba(2,6,23,.08);
+        --bg: #f8fafc;
+      }
+      body { color: var(--ink); }
+      .muted { color: var(--muted); }
+      .store-hero { background: linear-gradient(135deg, var(--brand), var(--brand2)); color:#fff; border-radius: 18px; }
+      .product-card { border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
+      .price { font-weight: 900; letter-spacing: .2px; }
+      .pill { border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; background:#fff; }
+      .btn-brand { background: var(--brand); border-color: var(--brand); color:#fff; }
+      .btn-brand:hover { background: #d81b60; border-color: #d81b60; color:#fff; }
+      .shadow-soft { box-shadow: 0 10px 24px rgba(2,6,23,.08); }
+      .thumb { aspect-ratio: 1/1; object-fit: cover; border-radius: 14px; background: #f1f5f9; }
+      .line-clamp-2{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+      .chip-row{
+        display:flex; gap:10px; overflow-x:auto; padding-bottom: 6px;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+      }
+      .chip-row::-webkit-scrollbar{ height: 6px; }
+      .chip-row::-webkit-scrollbar-thumb{ background: rgba(2,6,23,.10); border-radius: 999px; }
+      .chip-row .pill{ white-space: nowrap; scroll-snap-align: start; }
+      .product-card:hover{ transform: translateY(-2px); transition: transform .12s ease; }
+      .badge-off{
+        background: rgba(34,197,94,.14);
+        color: #166534;
+        border: 1px solid rgba(34,197,94,.22);
+      }
+      .price-mrp{ color: rgba(15,23,42,.45); text-decoration: line-through; }
+      .mega-menu{
+        width: min(1120px, 94vw);
+        border: 1px solid rgba(2,6,23,.10);
+        border-radius: 16px;
+        padding: 14px;
+      }
+      .mega-grid{
+        display:grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px 18px;
+      }
+      .mega-col .mega-title{
+        font-weight: 800;
+        color: var(--brand);
+        font-size: 13px;
+        letter-spacing: .2px;
+        margin-bottom: 8px;
+        text-transform: none;
+      }
+      .mega-col a{
+        display:block;
+        color: rgba(15,23,42,.72);
+        text-decoration:none;
+        padding: 6px 8px;
+        border-radius: 10px;
+      }
+      .mega-col a:hover{
+        background: rgba(233,30,99,.08);
+        color: rgba(15,23,42,.92);
+      }
+      .gallery-main{
+        border-radius: 18px;
+        aspect-ratio: 4/3;
+        object-fit: cover;
+        background:#f1f5f9;
+        width:100%;
+      }
+      .thumb-rail{
+        display:flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      @media (max-width: 768px){
+        .thumb-rail{ flex-direction: row; overflow-x:auto; padding-bottom: 6px; }
+      }
+      .thumb-mini{
+        width: 62px;
+        height: 62px;
+        border-radius: 14px;
+        object-fit: cover;
+        background:#f1f5f9;
+        border: 2px solid transparent;
+        cursor: pointer;
+      }
+      .thumb-mini.active{ border-color: rgba(233,30,99,.55); }
+      .card-soft{ border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
+      .copy-btn{ border: 1px dashed rgba(233,30,99,.45); color: var(--brand); background: rgba(233,30,99,.06); }
+      .copy-btn:hover{ background: rgba(233,30,99,.10); color: #d81b60; }
+      #storeHeroSlider .carousel-item{ min-height: 190px; }
+      #storeHeroSlider .carousel-item > div{ min-height: 190px; }
+      .nav-cats{
+        display:flex;
+        gap: 14px;
+        overflow-x:auto;
+        overflow-y: visible;
+        -webkit-overflow-scrolling: touch;
+      }
+      .nav-cats::-webkit-scrollbar{ height: 6px; }
+      .nav-cats::-webkit-scrollbar-thumb{ background: rgba(2,6,23,.10); border-radius: 999px; }
+      .nav-cats .nav-link{ white-space: nowrap; font-weight: 600; }
+      @media (min-width: 992px){
+        /* Prevent dropdown clipping on desktop */
+        .nav-cats{ overflow: visible; }
+      }
+      /* Improve dropdown usability and avoid accidental close */
+      .navbar .dropdown-menu{ margin-top: .4rem; }
+      .navbar .dropdown-menu.mega-menu{ margin-top: .5rem; }
+      .navbar .dropdown-toggle::after{ margin-left: .35rem; opacity: .75; }
+      .navbar .dropdown-menu{ max-height: min(70vh, 520px); overflow:auto; }
+      .delivery-bar{
+        background: #0b1220;
+        color: #fff;
+        border-bottom: 1px solid rgba(255,255,255,.08);
+      }
+      .delivery-bar a{ color:#fff; text-decoration:none; }
+      .delivery-pill{
+        display:flex; align-items:center; gap:10px;
+        padding: 10px 0;
+      }
+      .delivery-pill .muted2{ color: rgba(255,255,255,.72); }
+      .store-topbar{
+        position: sticky; top: 0; z-index: 1030;
+        background: rgba(248,250,252,.85);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(2,6,23,.06);
+      }
+      .store-topbar .container{ padding-top: 10px; padding-bottom: 10px; }
+      .sticky-cart{
+        position: fixed; left: 0; right: 0; bottom: 0;
+        background:#fff; border-top: 1px solid var(--border);
+        padding: 10px 12px; z-index: 1040;
+      }
+      .sticky-cart .container{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    </style>
+  </head>
+  <body style="background:var(--bg);">
+    
+
+    <div class="container py-3" style="padding-bottom: 80px;">
+      
+
+      
+  <div class="vendor-admin">
+    <div class="va-topbar mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="va-breadcrumb">
+          Admin &gt; Overview
+        </div>
+        <div class="va-title">Shadab Traders</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap align-items-center">
+        
+<form action="/i18n/setlang/" method="post" class="d-inline-flex align-items-center me-2 lang-selector-form">
+    <input type="hidden" name="csrfmiddlewaretoken" value="k3kq559mw4uk6XBNtOCM7n76PGN9yPw29ScPlEzFpY1NIIRipBMXxB6gZm7cY52O">
+    <input name="next" type="hidden" value="/store/demo/vendor/">
+    <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white border-end-0 py-0 px-2" style="font-size:12px; color:#4f46e5;">
+            <i class="bi bi-translate"></i>
+        </span>
+        <select name="language" onchange="this.form.submit()" class="form-select form-select-sm border-start-0 py-1 ps-1 pe-4 fw-semibold text-dark shadow-none" style="font-size:12px; border-radius: 0 6px 6px 0; cursor:pointer;" aria-label="Select Language">
+            <option value="en" >English</option>
+            <option value="hi" selected>हिन्दी</option>
+            <option value="mr" >मराठी</option>
+            <option value="gu" >ગુજરાતી</option>
+        </select>
+    </div>
+</form>
+
+
+        <form class="d-none d-md-block" method="get" action="/store/shadab-traders/vendor/products/" style="min-width: 260px;">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input class="form-control" name="q" placeholder="Search products...">
+          </div>
+        </form>
+        <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#vendorAdminNav">
+          <i class="bi bi-list me-1"></i>Menu
+        </button>
+        <a class="btn btn-sm btn-outline-secondary" href="/store/shadab-traders/">
+          <i class="bi bi-shop me-1"></i>View store
+        </a>
+        
+          <a class="btn btn-sm btn-outline-secondary" href="/accounts/dashboard/">
+            <i class="bi bi-speedometer2 me-1"></i>Billing dashboard
+          </a>
+        
+        <a class="btn btn-sm btn-outline-secondary" href="/accounts/logout/">
+          <i class="bi bi-box-arrow-right me-1"></i>Logout
+        </a>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <aside class="col-12 col-lg-3">
+        <div class="va-sidenav">
+          
+<div class="va-nav">
+  <div class="va-nav-search mb-2">
+    <div class="input-group input-group-sm">
+      <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+      <input class="form-control" placeholder="सेटिंग्स खोजें..."
+             oninput="(function(v){var q=(v.value||'').toLowerCase();document.querySelectorAll('.va-nav a[data-label]').forEach(function(a){a.style.display=a.getAttribute('data-label').indexOf(q)>-1?'flex':'none';});})(this)">
+    </div>
+  </div>
+
+  <div class="d-grid gap-1">
+    <a data-label="overview dashboard" href="/store/shadab-traders/vendor/" class="active">
+      <div class="left"><i class="bi bi-grid-1x2"></i><span>सिंहावलोकन</span></div>
+    </a>
+    <a data-label="orders" href="/store/shadab-traders/vendor/orders/" class="">
+      <div class="left"><i class="bi bi-receipt-cutoff"></i><span>ऑर्डर</span></div>
+    </a>
+    <a data-label="products catalog" href="/store/shadab-traders/vendor/products/" class="">
+      <div class="left"><i class="bi bi-box-seam"></i><span>उत्पाद</span></div>
+    </a>
+    <a data-label="catalogs pricing markets include exclude" href="/store/shadab-traders/vendor/catalogs/" class="">
+      <div class="left"><i class="bi bi-collection"></i><span>कैटलॉग</span></div>
+    </a>
+    <a data-label="rollouts schedules catalog rollout" href="/store/shadab-traders/vendor/catalogs/rollouts/" class="">
+      <div class="left"><i class="bi bi-rocket-takeoff"></i><span>रोलआउट</span></div>
+    </a>
+    <a data-label="discounts coupons offers" href="/store/shadab-traders/vendor/coupons/" class="">
+      <div class="left"><i class="bi bi-tag"></i><span>छूट</span></div>
+    </a>
+    <a data-label="marketing campaigns creatives leads ads whatsapp sms email" href="/store/shadab-traders/vendor/marketing/campaigns/" class="">
+      <div class="left"><i class="bi bi-megaphone"></i><span>मार्केटिंग</span></div>
+    </a>
+  </div>
+
+  <div class="mt-3 mb-1 va-help px-2">सेटिंग्स</div>
+  <div class="d-grid gap-1">
+    <a data-label="general store profile" href="/store/shadab-traders/vendor/settings/general/" class="">
+      <div class="left"><i class="bi bi-gear"></i><span>सामान्य</span></div>
+    </a>
+    <a data-label="plan subscription" href="/store/shadab-traders/vendor/settings/plan/" class="">
+      <div class="left"><i class="bi bi-award"></i><span>प्लान</span></div>
+    </a>
+    <a data-label="billing invoices" href="/store/shadab-traders/vendor/settings/billing/" class="">
+      <div class="left"><i class="bi bi-receipt"></i><span>बिलिंग</span></div>
+    </a>
+    <a data-label="users permissions staff" href="/store/shadab-traders/vendor/settings/users/" class="">
+      <div class="left"><i class="bi bi-people"></i><span>उपयोगकर्ता और अनुमतियां</span></div>
+    </a>
+    <a data-label="payments gateway" href="/store/shadab-traders/vendor/settings/payments/" class="">
+      <div class="left"><i class="bi bi-credit-card"></i><span>भुगतान</span></div>
+    </a>
+    <a data-label="checkout" href="/store/shadab-traders/vendor/settings/checkout/" class="">
+      <div class="left"><i class="bi bi-bag-check"></i><span>चेकआउट</span></div>
+    </a>
+    <a data-label="customer accounts login" href="/store/shadab-traders/vendor/settings/customer-accounts/" class="">
+      <div class="left"><i class="bi bi-person-badge"></i><span>ग्राहक खाते</span></div>
+    </a>
+    <a data-label="shipping delivery" href="/store/shadab-traders/vendor/settings/shipping/" class="">
+      <div class="left"><i class="bi bi-truck"></i><span>शिपिंग और वितरण</span></div>
+    </a>
+    <a data-label="taxes duties" href="/store/shadab-traders/vendor/settings/taxes/" class="">
+      <div class="left"><i class="bi bi-percent"></i><span>कर और शुल्क</span></div>
+    </a>
+    <a data-label="locations warehouses" href="/store/shadab-traders/vendor/settings/locations/" class="">
+      <div class="left"><i class="bi bi-geo-alt"></i><span>स्थान</span></div>
+    </a>
+    <a data-label="markets" href="/store/shadab-traders/vendor/settings/markets/" class="">
+      <div class="left"><i class="bi bi-globe"></i><span>बाजार</span></div>
+    </a>
+    <a data-label="apps integrations" href="/store/shadab-traders/vendor/settings/apps/" class="">
+      <div class="left"><i class="bi bi-grid"></i><span>ऐप्स</span></div>
+    </a>
+    <a data-label="sales channels" href="/store/shadab-traders/vendor/settings/sales-channels/" class="">
+      <div class="left"><i class="bi bi-diagram-3"></i><span>बिक्री चैनल</span></div>
+    </a>
+    <a data-label="domains" href="/store/shadab-traders/vendor/settings/domains/" class="">
+      <div class="left"><i class="bi bi-globe2"></i><span>डोमेन</span></div>
+    </a>
+    <a data-label="customer events" href="/store/shadab-traders/vendor/settings/customer-events/" class="">
+      <div class="left"><i class="bi bi-activity"></i><span>ग्राहक घटनाएं</span></div>
+    </a>
+    <a data-label="notifications whatsapp sms email" href="/store/shadab-traders/vendor/settings/notifications/" class="">
+      <div class="left"><i class="bi bi-bell"></i><span>सूचनाएं</span></div>
+    </a>
+    <a data-label="metafields metaobjects" href="/store/shadab-traders/vendor/settings/metafields/" class="">
+      <div class="left"><i class="bi bi-braces-asterisk"></i><span>मेटाफ़ील्ड</span></div>
+    </a>
+  </div>
+
+  <div class="mt-3 mb-1 va-help px-2">ग्राहक</div>
+  <div class="d-grid gap-1">
+    <a data-label="customers segments" href="/store/shadab-traders/vendor/customers/segments/" class="">
+      <div class="left"><i class="bi bi-funnel"></i><span>खंड</span></div>
+    </a>
+    <a data-label="customers companies b2b" href="/store/shadab-traders/vendor/customers/companies/" class="">
+      <div class="left"><i class="bi bi-building"></i><span>कंपनियां</span></div>
+    </a>
+  </div>
+</div>
+
+        </div>
+      </aside>
+
+      <main class="col-12 col-lg-9">
+        
+  <div class="va-panel p-3 mb-3">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <div class="va-help">Overview</div>
+        <h3 class="fw-bold mb-0">Performance</h3>
+        <div class="va-help small mt-1">
+          Orders, payments, shipping & inventory at a glance.
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary btn-sm" href="/store/shadab-traders/vendor/products/">
+          <i class="bi bi-box-seam me-1"></i>Products
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="/store/shadab-traders/vendor/orders/">
+          <i class="bi bi-receipt-cutoff me-1"></i>Orders
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="/store/shadab-traders/vendor/coupons/">
+          <i class="bi bi-tag me-1"></i>Coupons & Offers
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="/store/shadab-traders/vendor/reports/orders.csv?days=30&paid_only=1">
+          <i class="bi bi-download me-1"></i>30D Paid CSV
+        </a>
+        <button class="btn btn-outline-secondary btn-sm" type="button" id="dashRefreshBtn">
+          <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+        <a class="btn btn-outline-secondary btn-sm" href="/store/shadab-traders/">
+          <i class="bi bi-shop me-1"></i>View Store
+        </a>
+      </div>
+    </div>
+    <div class="va-help small mt-2" id="dashUpdatedAt"></div>
+  </div>
+
+  <div id="vendorKpiSlider" class="carousel slide mb-3" data-bs-ride="carousel" data-bs-interval="4500">
+    <div class="carousel-indicators">
+      <button type="button" data-bs-target="#vendorKpiSlider" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
+      <button type="button" data-bs-target="#vendorKpiSlider" data-bs-slide-to="1" aria-label="Slide 2"></button>
+      <button type="button" data-bs-target="#vendorKpiSlider" data-bs-slide-to="2" aria-label="Slide 3"></button>
+    </div>
+    <div class="carousel-inner">
+      <div class="carousel-item active">
+        <div class="row g-3">
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Sales (Today)</div>
+                <div class="fw-bold fs-4">&#8377;<span id="kpiSalesToday">0</span></div>
+                <div class="muted small">Paid orders: <span id="kpiPaidCount">5</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Sales (7 Days)</div>
+                <div class="fw-bold fs-4">&#8377;<span id="kpiSales7d">0</span></div>
+                <div class="muted small">Last 7 days</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Sales (30 Days)</div>
+                <div class="fw-bold fs-4">&#8377;<span id="kpiSales30d">1350</span></div>
+                <div class="muted small">Paid orders: <span id="kpiPaid30d">5</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Avg order value (30D)</div>
+                <div class="fw-bold fs-4">&#8377;<span id="kpiAov30d">270.00</span></div>
+                <div class="muted small">All-time paid: &#8377;<span id="kpiTotalSales">1350</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="carousel-item">
+        <div class="row g-3">
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Pending orders</div>
+                <div class="fw-bold fs-4"><span id="kpiPending">0</span></div>
+                <div class="muted small">Needs action</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Ready to ship</div>
+                <div class="fw-bold fs-4"><span id="kpiReadyShip">1</span></div>
+                <div class="muted small">Accepted, no shipment</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Low stock</div>
+                <div class="fw-bold fs-4"><span id="kpiLowStock">0</span></div>
+                <div class="muted small">Below threshold</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="muted small">Shipping in transit</div>
+                <div class="fw-bold fs-4"><span id="kpiShipTransit">0</span></div>
+                <div class="muted small">Delivered: <span id="kpiShipDelivered">0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="carousel-item">
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="fw-bold mb-1">Integrations health</div>
+                <div class="d-flex gap-2 flex-wrap mt-2">
+                  
+                    <span class="pill small"><i class="bi bi-credit-card me-1"></i>Payment: razorpay</span>
+                  
+                  
+                    <span class="pill small"><i class="bi bi-truck me-1"></i>Shiprocket: Connected</span>
+                  
+                </div>
+                <div class="muted small mt-2">Tip: Configure providers per vendor to enable live shipping & payments.</div>
+                <a class="btn btn-sm btn-outline-primary mt-3" href="/store/shadab-traders/vendor/orders/?status=accepted">Ship accepted orders</a>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-lg-6">
+            <div class="card product-card shadow-soft h-100">
+              <div class="card-body">
+                <div class="fw-bold mb-1">Payment health</div>
+                <div class="d-flex gap-2 flex-wrap mt-2">
+                  <span class="pill small">Unpaid: <span id="kpiUnpaid">0</span></span>
+                  <span class="pill small">Initiated: <span id="kpiInitiated">0</span></span>
+                  <span class="pill small">Failed: <span id="kpiPayFailed">0</span></span>
+                </div>
+                <div class="muted small mt-2">Reduce failures by validating gateway keys & webhook URLs.</div>
+                <a class="btn btn-sm btn-outline-secondary mt-3" href="/store/shadab-traders/vendor/orders/?payment=failed">See failed payments</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="carousel-control-prev" type="button" data-bs-target="#vendorKpiSlider" data-bs-slide="prev">
+      <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+      <span class="visually-hidden">Previous</span>
+    </button>
+    <button class="carousel-control-next" type="button" data-bs-target="#vendorKpiSlider" data-bs-slide="next">
+      <span class="carousel-control-next-icon" aria-hidden="true"></span>
+      <span class="visually-hidden">Next</span>
+    </button>
+  </div>
+
+  
+
+  <script>
+    (function(){
+      const btn = document.getElementById("dashRefreshBtn");
+      const updated = document.getElementById("dashUpdatedAt");
+      if (!btn) return;
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = String(val ?? "");
+      };
+
+      async function refresh(){
+        btn.disabled = true;
+        const old = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Refreshing';
+        try{
+          const res = await fetch("/api/vendor-dashboard/", {headers: {"Accept":"application/json"}});
+          const data = await res.json();
+          if (!data || !data.ok && data.vendor_id === undefined) throw new Error("bad response");
+
+          const periods = data.periods || {};
+          setText("kpiSalesToday", periods.sales_today);
+          setText("kpiSales7d", periods.sales_7d);
+          setText("kpiSales30d", periods.sales_30d);
+          setText("kpiPaid30d", periods.paid_30d_count);
+          setText("kpiAov30d", periods.aov_30d);
+          setText("kpiTotalSales", (data.totals || {}).total_sales);
+
+          const os = data.orders_by_status || {};
+          setText("kpiPending", os.pending || 0);
+          setText("kpiReadyShip", data.ready_to_ship_count || 0);
+
+          const ps = data.payments_by_status || {};
+          setText("kpiUnpaid", ps.unpaid || 0);
+          setText("kpiInitiated", ps.initiated || 0);
+          setText("kpiPayFailed", ps.failed || 0);
+          setText("kpiPaidCount", ps.paid || 0);
+
+          const ss = data.shipments_by_status || {};
+          setText("kpiShipTransit", ss.in_transit || 0);
+          setText("kpiShipDelivered", ss.delivered || 0);
+
+          setText("kpiLowStock", (data.inventory_alerts || []).length || 0);
+
+          if (updated && data.last_updated){
+            const d = new Date(data.last_updated);
+            updated.textContent = "Last updated: " + (isNaN(d.getTime()) ? String(data.last_updated) : d.toLocaleString());
+          }
+        }catch(e){
+          if (updated) updated.textContent = "Refresh failed. Please reload the page.";
+        }finally{
+          btn.innerHTML = old;
+          btn.disabled = false;
+        }
+      }
+
+      btn.addEventListener("click", refresh);
+      // auto refresh every 30s when tab is visible
+      setInterval(function(){
+        if (document.visibilityState === "visible") refresh();
+      }, 30000);
+    })();
+  </script>
+
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-lg-8">
+      <div class="card product-card shadow-soft h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <div class="fw-bold">Performance (Last 14 days)</div>
+            <div class="d-flex gap-2 flex-wrap">
+              <span class="pill small">Orders: 5</span>
+              <span class="pill small">Pending: 0</span>
+              <span class="pill small">Delivered: 0</span>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="fw-semibold">Revenue</div>
+                <div class="muted small">Paid only</div>
+              </div>
+              <div class="mt-2">
+                <svg viewBox="0 0 120 34" width="100%" height="44" role="img" aria-label="Revenue trend">
+                  <polyline fill="none" stroke="rgba(233,30,99,.9)" stroke-width="2.6" points="0.0,34.0 9.2,34.0 18.5,34.0 27.7,34.0 36.9,34.0 46.2,34.0 55.4,34.0 64.6,34.0 73.8,34.0 83.1,34.0 92.3,34.0 101.5,34.0 110.8,34.0 120.0,34.0"></polyline>
+                </svg>
+              </div>
+              <div class="d-flex justify-content-between mt-1 muted small">
+                <span>29 Oct</span>
+                <span>11 Nov</span>
+              </div>
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="fw-semibold">Orders</div>
+                <div class="muted small">Count</div>
+              </div>
+              <div class="mt-2">
+                <svg viewBox="0 0 120 34" width="100%" height="44" role="img" aria-label="Orders trend">
+                  <polyline fill="none" stroke="rgba(15,23,42,.8)" stroke-width="2.6" points="0.0,34.0 9.2,34.0 18.5,34.0 27.7,34.0 36.9,34.0 46.2,34.0 55.4,34.0 64.6,34.0 73.8,34.0 83.1,34.0 92.3,34.0 101.5,34.0 110.8,34.0 120.0,34.0"></polyline>
+                </svg>
+              </div>
+              <div class="d-flex justify-content-between mt-1 muted small">
+                <span>29 Oct</span>
+                <span>11 Nov</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 d-flex gap-2 flex-wrap">
+            <span class="pill small">Unpaid: 0</span>
+            <span class="pill small">Initiated: 0</span>
+            <span class="pill small">Payment failed: 0</span>
+            <span class="pill small">Rejected: 0</span>
+            <span class="pill small">Low stock: 0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-4">
+      <div class="card product-card shadow-soft h-100">
+        <div class="card-body">
+          <div class="fw-bold mb-2">Shipping snapshot</div>
+          <div class="d-flex gap-2 flex-wrap">
+            <span class="pill small">Created: 4</span>
+            <span class="pill small">Pickup: 0</span>
+            <span class="pill small">In transit: 0</span>
+            <span class="pill small">Delivered: 0</span>
+            <span class="pill small">Failed: 0</span>
+          </div>
+          <hr>
+          <div class="fw-bold mb-2">Top products</div>
+          <div class="list-group list-group-flush">
+            
+              <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div class="text-truncate">Shadab Demo Atta 5kg</div>
+                <span class="pill small">5 sold</span>
+              </div>
+            
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-lg-6">
+      <div class="card product-card shadow-soft h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="fw-bold">Action center</div>
+            <span class="pill small">Pending: 0</span>
+          </div>
+          
+            <div class="muted small">No pending orders right now.</div>
+          
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-6">
+      <div class="card product-card shadow-soft h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="fw-bold">Recent activity</div>
+            <a class="btn btn-sm btn-outline-secondary" href="/store/shadab-traders/vendor/orders/">Orders</a>
+          </div>
+          <div class="list-group list-group-flush">
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261021-1884C7C6</div>
+                  <div class="muted small">अक्टूबर 21, 2026, 7:41 बजे</div>
+                </div>
+                <div class="muted small">accepted · Accepted in Billing (central)</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261017-DC39D90F</div>
+                  <div class="muted small">अक्टूबर 21, 2026, 7:40 बजे</div>
+                </div>
+                <div class="muted small">accepted · Accepted in Billing (central)</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261021-1884C7C6</div>
+                  <div class="muted small">अक्टूबर 21, 2026, 4:03 बजे</div>
+                </div>
+                <div class="muted small">pending · Payment received (Razorpay checkout)</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261021-1884C7C6</div>
+                  <div class="muted small">अक्टूबर 21, 2026, 4:02 बजे</div>
+                </div>
+                <div class="muted small">pending · Order placed (storefront)</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261017-FCA26DCF</div>
+                  <div class="muted small">अक्टूबर 17, 2026, 7:13 बजे</div>
+                </div>
+                <div class="muted small">accepted · Accepted in Billing (central)</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261017-FCA26DCF</div>
+                  <div class="muted small">अक्टूबर 17, 2026, 7 बजे</div>
+                </div>
+                <div class="muted small">pending · Payment received (Razorpay checkout)</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261017-FCA26DCF</div>
+                  <div class="muted small">अक्टूबर 17, 2026, 6:59 बजे</div>
+                </div>
+                <div class="muted small">pending · Order placed (storefront)</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261017-DC39D90F</div>
+                  <div class="muted small">अक्टूबर 17, 2026, 12:57 बजे</div>
+                </div>
+                <div class="muted small">pending · Payment success (demo). Ref=DEMO-20261017072756</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261017-DC39D90F</div>
+                  <div class="muted small">अक्टूबर 17, 2026, 12:27 बजे</div>
+                </div>
+                <div class="muted small">pending · Payment failed (demo).</div>
+              </div>
+            
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold">SO-20261017-DC39D90F</div>
+                  <div class="muted small">अक्टूबर 17, 2026, 12:27 बजे</div>
+                </div>
+                <div class="muted small">pending · Payment success (demo). Ref=DEMO-20261017065734</div>
+              </div>
+            
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card product-card shadow-soft">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div class="fw-bold">Recent orders</div>
+        <a class="btn btn-sm btn-outline-primary" href="/store/shadab-traders/vendor/orders/">View all</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Status</th>
+              <th>Payment</th>
+              <th>Shipping</th>
+              <th class="text-end">Total</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            
+              <tr>
+                <td class="fw-semibold">SO-20261021-1884C7C6</td>
+                <td>accepted</td>
+                <td>paid</td>
+                <td>
+                  
+                    <div class="small fw-semibold">created</div>
+                    <div class="muted small text-truncate" style="max-width:180px;">
+                      -
+                    </div>
+                  
+                </td>
+                <td class="text-end">&#8377;270.00</td>
+                <td class="text-end">
+                  <a class="btn btn-sm btn-outline-primary" href="/store/shadab-traders/vendor/orders/5/">Open</a>
+                </td>
+              </tr>
+            
+              <tr>
+                <td class="fw-semibold">SO-20261017-FCA26DCF</td>
+                <td>accepted</td>
+                <td>paid</td>
+                <td>
+                  
+                    <div class="small fw-semibold">created</div>
+                    <div class="muted small text-truncate" style="max-width:180px;">
+                      -
+                    </div>
+                  
+                </td>
+                <td class="text-end">&#8377;270.00</td>
+                <td class="text-end">
+                  <a class="btn btn-sm btn-outline-primary" href="/store/shadab-traders/vendor/orders/4/">Open</a>
+                </td>
+              </tr>
+            
+              <tr>
+                <td class="fw-semibold">SO-20261017-DC39D90F</td>
+                <td>accepted</td>
+                <td>paid</td>
+                <td>
+                  
+                    <span class="muted small">Not created</span>
+                    
+                      <form method="post" action="/store/shadab-traders/vendor/orders/3/shipping/create/" class="mt-1">
+                        <input type="hidden" name="csrfmiddlewaretoken" value="k3kq559mw4uk6XBNtOCM7n76PGN9yPw29ScPlEzFpY1NIIRipBMXxB6gZm7cY52O">
+                        <input type="hidden" name="provider" value="shiprocket">
+                        <button class="btn btn-sm btn-outline-primary" type="submit">Create</button>
+                      </form>
+                    
+                  
+                </td>
+                <td class="text-end">&#8377;270.00</td>
+                <td class="text-end">
+                  <a class="btn btn-sm btn-outline-primary" href="/store/shadab-traders/vendor/orders/3/">Open</a>
+                </td>
+              </tr>
+            
+              <tr>
+                <td class="fw-semibold">SO-20261016-F8B58BCF</td>
+                <td>accepted</td>
+                <td>paid</td>
+                <td>
+                  
+                    <div class="small fw-semibold">created</div>
+                    <div class="muted small text-truncate" style="max-width:180px;">
+                      -
+                    </div>
+                  
+                </td>
+                <td class="text-end">&#8377;270.00</td>
+                <td class="text-end">
+                  <a class="btn btn-sm btn-outline-primary" href="/store/shadab-traders/vendor/orders/2/">Open</a>
+                </td>
+              </tr>
+            
+              <tr>
+                <td class="fw-semibold">SO-20261016-77024F1D</td>
+                <td>accepted</td>
+                <td>paid</td>
+                <td>
+                  
+                    <div class="small fw-semibold">created</div>
+                    <div class="muted small text-truncate" style="max-width:180px;">
+                      -
+                    </div>
+                  
+                </td>
+                <td class="text-end">&#8377;270.00</td>
+                <td class="text-end">
+                  <a class="btn btn-sm btn-outline-primary" href="/store/shadab-traders/vendor/orders/1/">Open</a>
+                </td>
+              </tr>
+            
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+      </main>
+    </div>
+  </div>
+
+  <div class="offcanvas offcanvas-start va-offcanvas" tabindex="-1" id="vendorAdminNav" style="width: 320px;">
+    <div class="offcanvas-header">
+      <div>
+        <div class="va-help">Vendor admin</div>
+        <div class="fw-bold">Shadab Traders</div>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body pt-0">
+      <div class="va-sidenav" style="position: static;">
+        
+<div class="va-nav">
+  <div class="va-nav-search mb-2">
+    <div class="input-group input-group-sm">
+      <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+      <input class="form-control" placeholder="सेटिंग्स खोजें..."
+             oninput="(function(v){var q=(v.value||'').toLowerCase();document.querySelectorAll('.va-nav a[data-label]').forEach(function(a){a.style.display=a.getAttribute('data-label').indexOf(q)>-1?'flex':'none';});})(this)">
+    </div>
+  </div>
+
+  <div class="d-grid gap-1">
+    <a data-label="overview dashboard" href="/store/shadab-traders/vendor/" class="active">
+      <div class="left"><i class="bi bi-grid-1x2"></i><span>सिंहावलोकन</span></div>
+    </a>
+    <a data-label="orders" href="/store/shadab-traders/vendor/orders/" class="">
+      <div class="left"><i class="bi bi-receipt-cutoff"></i><span>ऑर्डर</span></div>
+    </a>
+    <a data-label="products catalog" href="/store/shadab-traders/vendor/products/" class="">
+      <div class="left"><i class="bi bi-box-seam"></i><span>उत्पाद</span></div>
+    </a>
+    <a data-label="catalogs pricing markets include exclude" href="/store/shadab-traders/vendor/catalogs/" class="">
+      <div class="left"><i class="bi bi-collection"></i><span>कैटलॉग</span></div>
+    </a>
+    <a data-label="rollouts schedules catalog rollout" href="/store/shadab-traders/vendor/catalogs/rollouts/" class="">
+      <div class="left"><i class="bi bi-rocket-takeoff"></i><span>रोलआउट</span></div>
+    </a>
+    <a data-label="discounts coupons offers" href="/store/shadab-traders/vendor/coupons/" class="">
+      <div class="left"><i class="bi bi-tag"></i><span>छूट</span></div>
+    </a>
+    <a data-label="marketing campaigns creatives leads ads whatsapp sms email" href="/store/shadab-traders/vendor/marketing/campaigns/" class="">
+      <div class="left"><i class="bi bi-megaphone"></i><span>मार्केटिंग</span></div>
+    </a>
+  </div>
+
+  <div class="mt-3 mb-1 va-help px-2">सेटिंग्स</div>
+  <div class="d-grid gap-1">
+    <a data-label="general store profile" href="/store/shadab-traders/vendor/settings/general/" class="">
+      <div class="left"><i class="bi bi-gear"></i><span>सामान्य</span></div>
+    </a>
+    <a data-label="plan subscription" href="/store/shadab-traders/vendor/settings/plan/" class="">
+      <div class="left"><i class="bi bi-award"></i><span>प्लान</span></div>
+    </a>
+    <a data-label="billing invoices" href="/store/shadab-traders/vendor/settings/billing/" class="">
+      <div class="left"><i class="bi bi-receipt"></i><span>बिलिंग</span></div>
+    </a>
+    <a data-label="users permissions staff" href="/store/shadab-traders/vendor/settings/users/" class="">
+      <div class="left"><i class="bi bi-people"></i><span>उपयोगकर्ता और अनुमतियां</span></div>
+    </a>
+    <a data-label="payments gateway" href="/store/shadab-traders/vendor/settings/payments/" class="">
+      <div class="left"><i class="bi bi-credit-card"></i><span>भुगतान</span></div>
+    </a>
+    <a data-label="checkout" href="/store/shadab-traders/vendor/settings/checkout/" class="">
+      <div class="left"><i class="bi bi-bag-check"></i><span>चेकआउट</span></div>
+    </a>
+    <a data-label="customer accounts login" href="/store/shadab-traders/vendor/settings/customer-accounts/" class="">
+      <div class="left"><i class="bi bi-person-badge"></i><span>ग्राहक खाते</span></div>
+    </a>
+    <a data-label="shipping delivery" href="/store/shadab-traders/vendor/settings/shipping/" class="">
+      <div class="left"><i class="bi bi-truck"></i><span>शिपिंग और वितरण</span></div>
+    </a>
+    <a data-label="taxes duties" href="/store/shadab-traders/vendor/settings/taxes/" class="">
+      <div class="left"><i class="bi bi-percent"></i><span>कर और शुल्क</span></div>
+    </a>
+    <a data-label="locations warehouses" href="/store/shadab-traders/vendor/settings/locations/" class="">
+      <div class="left"><i class="bi bi-geo-alt"></i><span>स्थान</span></div>
+    </a>
+    <a data-label="markets" href="/store/shadab-traders/vendor/settings/markets/" class="">
+      <div class="left"><i class="bi bi-globe"></i><span>बाजार</span></div>
+    </a>
+    <a data-label="apps integrations" href="/store/shadab-traders/vendor/settings/apps/" class="">
+      <div class="left"><i class="bi bi-grid"></i><span>ऐप्स</span></div>
+    </a>
+    <a data-label="sales channels" href="/store/shadab-traders/vendor/settings/sales-channels/" class="">
+      <div class="left"><i class="bi bi-diagram-3"></i><span>बिक्री चैनल</span></div>
+    </a>
+    <a data-label="domains" href="/store/shadab-traders/vendor/settings/domains/" class="">
+      <div class="left"><i class="bi bi-globe2"></i><span>डोमेन</span></div>
+    </a>
+    <a data-label="customer events" href="/store/shadab-traders/vendor/settings/customer-events/" class="">
+      <div class="left"><i class="bi bi-activity"></i><span>ग्राहक घटनाएं</span></div>
+    </a>
+    <a data-label="notifications whatsapp sms email" href="/store/shadab-traders/vendor/settings/notifications/" class="">
+      <div class="left"><i class="bi bi-bell"></i><span>सूचनाएं</span></div>
+    </a>
+    <a data-label="metafields metaobjects" href="/store/shadab-traders/vendor/settings/metafields/" class="">
+      <div class="left"><i class="bi bi-braces-asterisk"></i><span>मेटाफ़ील्ड</span></div>
+    </a>
+  </div>
+
+  <div class="mt-3 mb-1 va-help px-2">ग्राहक</div>
+  <div class="d-grid gap-1">
+    <a data-label="customers segments" href="/store/shadab-traders/vendor/customers/segments/" class="">
+      <div class="left"><i class="bi bi-funnel"></i><span>खंड</span></div>
+    </a>
+    <a data-label="customers companies b2b" href="/store/shadab-traders/vendor/customers/companies/" class="">
+      <div class="left"><i class="bi bi-building"></i><span>कंपनियां</span></div>
+    </a>
+  </div>
+</div>
+
+      </div>
+    </div>
+  </div>
+
+    </div>
+
+    
+
+    
+
+    
+      <script src="file:///C:/Users/hp/Pictures/gethub project/jaistechkhatabookSystem/static/vendor/bootstrap/bootstrap-5.3.3.bundle.min.js"></script>
+    
+
+    
+      <script>
+         (function(){
+           const hasGoogleMaps = false;
+           const statusEl = document.getElementById("locStatus");
+           function setStatus(msg){
+             if (!statusEl) return;
+             statusEl.textContent = msg || "";
+           }
+           function setOsmFrame(lat, lng){
+             const frame = document.getElementById("osmMapFrame");
+             if (!frame) return;
+             const d = 0.02;
+            const left = (lng - d), right = (lng + d), top = (lat + d), bottom = (lat - d);
+            const url =
+              "https://www.openstreetmap.org/export/embed.html?bbox=" +
+              encodeURIComponent([left, bottom, right, top].join(",")) +
+              "&layer=mapnik&marker=" + encodeURIComponent(lat + "," + lng);
+            frame.src = url;
+          }
+
+          function applyDeliveryToCheckout(){
+            try{
+              const lat = document.getElementById("locLat")?.value || "";
+              const lng = document.getElementById("locLng")?.value || "";
+              const label = document.getElementById("locLabel")?.value || "";
+              const pin = document.getElementById("locPincode")?.value || "";
+              const cLat = document.getElementById("checkoutLat");
+              const cLng = document.getElementById("checkoutLng");
+              const cLine1 = document.getElementById("checkoutLine1");
+              const cPin = document.getElementById("checkoutPincode");
+              if (cLat) cLat.value = lat;
+              if (cLng) cLng.value = lng;
+              if (cLine1 && label) cLine1.value = label;
+              if (cPin && pin) cPin.value = pin;
+            }catch(e){}
+          }
+           window.__applyDeliveryToCheckout = applyDeliveryToCheckout;
+
+           async function nominatimReverse(lat, lng){
+             try{
+               const canvas = document.getElementById("deliveryCanvas");
+               const base = canvas ? (canvas.getAttribute("data-geo-reverse-url") || "") : "";
+               const url = base ? (base + "?lat=" + encodeURIComponent(lat) + "&lng=" + encodeURIComponent(lng)) : "";
+               if (!url) return null;
+               const res = await fetch(url, {headers: {"Accept":"application/json"}});
+               if (!res.ok) return null;
+               return await res.json();
+             }catch(e){ return null; }
+           }
+
+           async function nominatimSearch(q){
+             try{
+               const canvas = document.getElementById("deliveryCanvas");
+               const base = canvas ? (canvas.getAttribute("data-geo-search-url") || "") : "";
+               const url = base ? (base + "?limit=6&q=" + encodeURIComponent(q)) : "";
+               if (!url) return [];
+               const res = await fetch(url, {headers: {"Accept":"application/json"}});
+               if (!res.ok) return [];
+               const data = await res.json();
+               return Array.isArray(data) ? data : [];
+             }catch(e){ return []; }
+           }
+
+           const labelEl = document.getElementById("locLabel");
+           const pinEl = document.getElementById("locPincode");
+           let labelEdited = false;
+           let pinEdited = false;
+           if (labelEl){
+             labelEl.addEventListener("input", function(){ labelEdited = true; }, {passive:true});
+           }
+           if (pinEl){
+             pinEl.addEventListener("input", function(){ pinEdited = true; }, {passive:true});
+           }
+
+           function setLabelAndPin(label, pincode, opts){
+             const force = !!(opts && opts.force);
+             const treatAsEmpty = function(v){
+               const s = (v || "").trim();
+                return !s || s.toLowerCase() === "current location";
+             };
+             if (labelEl && label){
+               if (force || (!labelEdited && treatAsEmpty(labelEl.value))){
+                 labelEl.value = label;
+               }
+             }
+             if (pinEl && pincode){
+               if (force || (!pinEdited && !(pinEl.value || "").trim())){
+                 pinEl.value = pincode;
+               }
+             }
+           }
+
+           async function autofillFromLatLng(lat, lng, opts){
+             const data = await nominatimReverse(lat, lng);
+             if (!data) return;
+             const label = data.display_name || "";
+             const pincode = (data.address && (data.address.postcode || data.address.postal_code)) || "";
+              // Prefill but keep editable: only fill when user hasn't edited (or placeholder).
+             setLabelAndPin(label, pincode, opts);
+           }
+
+          // OSM preview init (only when Google key is not set)
+          const frame = document.getElementById("osmMapFrame");
+          if (frame){
+            const latV = parseFloat(document.getElementById("locLat")?.value || "") || 26.4499;
+            const lngV = parseFloat(document.getElementById("locLng")?.value || "") || 80.3319;
+            setOsmFrame(latV, lngV);
+            if (!hasGoogleMaps) autofillFromLatLng(latV, lngV);
+          }
+
+           // GPS button works even without Google Maps
+           const useGps = document.getElementById("useGpsBtn");
+           if (useGps && navigator.geolocation){
+             useGps.addEventListener("click", function(){
+               setStatus("Detecting your location…");
+               navigator.geolocation.getCurrentPosition(function(pos){
+                 const lat = pos.coords.latitude;
+                 const lng = pos.coords.longitude;
+                 const latEl = document.getElementById("locLat");
+                 const lngEl = document.getElementById("locLng");
+                 if (latEl) latEl.value = lat.toFixed(6);
+                 if (lngEl) lngEl.value = lng.toFixed(6);
+                 setOsmFrame(lat, lng);
+                 if (!hasGoogleMaps) autofillFromLatLng(lat, lng, {force:true});
+                 setStatus("Location detected. You can edit the address if needed.");
+                 setTimeout(function(){ setStatus(""); }, 3500);
+               }, function(err){
+                 setStatus("Location not available. Please allow permission or type address manually.");
+               }, {enableHighAccuracy:true, timeout:10000});
+             });
+           }
+
+           // If user already granted location permission, auto-fill on open (no prompt).
+           const canvas = document.getElementById("deliveryCanvas");
+           if (canvas && navigator.geolocation && navigator.permissions && navigator.permissions.query){
+             canvas.addEventListener("shown.bs.offcanvas", async function(){
+               try{
+                 const latNow = (document.getElementById("locLat")?.value || "").trim();
+                 const lngNow = (document.getElementById("locLng")?.value || "").trim();
+                 if (latNow && lngNow) return;
+                 const perm = await navigator.permissions.query({name: "geolocation"});
+                 if (perm && perm.state === "granted"){
+                   navigator.geolocation.getCurrentPosition(function(pos){
+                     const lat = pos.coords.latitude;
+                     const lng = pos.coords.longitude;
+                     const latEl = document.getElementById("locLat");
+                     const lngEl = document.getElementById("locLng");
+                     if (latEl) latEl.value = lat.toFixed(6);
+                     if (lngEl) lngEl.value = lng.toFixed(6);
+                     setOsmFrame(lat, lng);
+                     if (!hasGoogleMaps) autofillFromLatLng(lat, lng);
+                   }, function(){}, {enableHighAccuracy:true, timeout:6000});
+                 }
+               }catch(e){}
+             }, {passive:true});
+           }
+
+          // Nominatim search suggestions (only when Google key is not set)
+           const searchEl = document.getElementById("locSearch");
+           const sugEl = document.getElementById("locSuggestions");
+           let t = null;
+           let searchSeq = 0;
+           function clearSug(){
+             if (!sugEl) return;
+             sugEl.style.display = "none";
+             sugEl.innerHTML = "";
+           }
+           function showSug(items){
+             if (!sugEl) return;
+             sugEl.innerHTML = "";
+             if (!items.length){ clearSug(); return; }
+             items.forEach(function(it){
+              const a = document.createElement("button");
+              a.type = "button";
+              a.className = "list-group-item list-group-item-action";
+              a.textContent = it.display_name || "Select";
+                a.addEventListener("click", function(){
+                  const lat = parseFloat(it.lat);
+                  const lng = parseFloat(it.lon);
+                  const latEl = document.getElementById("locLat");
+                  const lngEl = document.getElementById("locLng");
+                  if (latEl) latEl.value = isFinite(lat) ? lat.toFixed(6) : "";
+                  if (lngEl) lngEl.value = isFinite(lng) ? lng.toFixed(6) : "";
+                 let pc = "";
+                 try{ pc = (it.address && (it.address.postcode || it.address.postal_code)) || ""; }catch(e){}
+                 setLabelAndPin(it.display_name || "", pc || "", {force:true});
+                 labelEdited = true;
+                 pinEdited = true;
+                 setOsmFrame(lat, lng);
+                 // Fill any missing parts (safe: won't override edited fields)
+                 autofillFromLatLng(lat, lng);
+                 clearSug();
+               });
+               sugEl.appendChild(a);
+             });
+             sugEl.style.display = "";
+           }
+           if (searchEl && sugEl && !hasGoogleMaps){
+             searchEl.addEventListener("input", function(){
+               const q = (searchEl.value || "").trim();
+               if (t) clearTimeout(t);
+               if (q.length < 3){ clearSug(); return; }
+               t = setTimeout(async function(){
+                 const reqId = ++searchSeq;
+                 const results = await nominatimSearch(q);
+                 if (reqId !== searchSeq) return;
+                 showSug(results);
+               }, 550);
+             });
+             searchEl.addEventListener("keydown", function(ev){
+               if (ev.key === "Escape") clearSug();
+             });
+             document.addEventListener("click", function(ev){
+               if (!sugEl) return;
+               if (ev.target === searchEl || sugEl.contains(ev.target)) return;
+               clearSug();
+             });
+           }
+        })();
+      </script>
+    
+
+    
+
+    
+    
+  </body>
+</html>

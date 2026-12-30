@@ -10,6 +10,14 @@ from django.utils.text import slugify
 from decimal import Decimal
 import secrets
 from django.apps import apps
+
+from saas.utils.permissions import (
+    LEGACY_PERMISSION_FALSY,
+    LEGACY_PERMISSION_MISSING,
+    LEGACY_PERMISSION_TRUTHY,
+    canonical_permission_key,
+    legacy_permission_value,
+)
  
 
 
@@ -252,7 +260,24 @@ class User(AbstractUser):
     USERNAME_FIELD = "email"  # login by email
     REQUIRED_FIELDS = ["username", "mobile"]
 
+    def clean(self):
+        super().clean()
+        if self.username:
+            qs = User.objects.filter(username__iexact=self.username)
+            if self.pk:
+                qs = qs.exclude(pk=self.pk)
+            if qs.exists():
+                from django.core.exceptions import ValidationError
+                raise ValidationError({"username": "A user with that username already exists (case-insensitive)."})
+
     def save(self, *args, **kwargs):
+        if self.username:
+            qs = User.objects.filter(username__iexact=self.username)
+            if self.pk:
+                qs = qs.exclude(pk=self.pk)
+            if qs.exists():
+                from django.core.exceptions import ValidationError
+                raise ValidationError("A user with that username already exists (case-insensitive).")
         was_creating = self._state.adding
         if not self.referral_code:
             # Short, URL-safe code (no PII). Retry on the extremely rare collision.
@@ -283,6 +308,34 @@ class User(AbstractUser):
     def has_permission(self, key: str) -> bool:
         """
         JSON-based RBAC (Phase A).
+
+        Phase 1B / F9 + F10 precedence, Phase 1C / F1 ABAC parity:
+            1. is_active / superuser / staff / owner bypasses
+               (ABAC is NOT applied to these system-level bypasses)
+            2. ``feature.*`` subscription gate
+            3. APGS explicit decision is AUTHORITATIVE:
+               - APGS ALLOW -> True   (a legacy False can no longer veto it: F10)
+               - APGS DENY  -> False  (a legacy True can no longer grant it: F9)
+               - APGS NO_DECISION -> continue below
+            4. legacy ``permissions_json`` overlay (both spellings)
+            5. hardcoded ``primary_role`` defaults
+            6. APGS wildcard / Django ``has_perm`` / group-name fallback
+            7. ABAC narrowing (F1): deny-only, fail-open on unexpected ABAC
+               errors, applied to the RBAC grant produced by steps 2-6
+
+        The legacy overlay is still consulted before the role defaults and the
+        Django layers, so every documented compatibility rule (both spellings
+        readable, explicit ``False`` beating a role default, non-permission keys
+        preserved) is unchanged; only an explicit APGS decision now outranks it.
+
+        Step 7 mirrors ``enterprise_control.services.user_can`` so the two
+        resolvers can no longer disagree (F1): an applicable ABAC deny rule —
+        or an ABAC allow rule whose conditions are unsatisfied — narrows the
+        grant to a deny through every caller of ``has_permission`` (including
+        ``saas.utils.permissions.user_has_permission`` and the
+        ``@require_permission`` decorator).  ABAC can never grant by itself:
+        when steps 2-6 deny, the result is ``False`` before ABAC is consulted,
+        exactly as ``abac_service.get_effective_abac_decision`` documents.
         """
         if not self.is_active:
             return False
@@ -291,15 +344,35 @@ class User(AbstractUser):
         if (self.primary_role or "").strip().lower() == "owner":
             return True
 
+        if not self._has_permission_rbac(key):
+            return False
+
+        # F1 fix: apply the SAME deny-only ABAC narrowing user_can applies.
+        # Lazy import (mirroring accounts/views.py and services.user_can) keeps
+        # the module-level import graph free of an accounts -> enterprise_control
+        # dependency; abac_narrow itself fails open on unexpected ABAC errors.
+        from enterprise_control.abac_service import abac_narrow
+
+        return abac_narrow(True, self, key)
+
+    def _has_permission_rbac(self, key: str) -> bool:
+        """
+        RBAC layers only (no ABAC): feature gate -> APGS decision -> legacy
+        overlay -> hardcoded role defaults -> Django ``has_perm`` / group-name.
+
+        Called by :meth:`has_permission` after the documented
+        is_active / superuser / staff / owner bypasses have already been
+        resolved, so those bypasses are never subject to ABAC narrowing.
+        """
         k = (key or "").strip()
         if not k:
             return False
 
         # Allow dotted permission keys in code (`order.create`) while storing canonical keys
         # as slugs (`order_create`). Feature keys (`feature.<key>`) are handled separately.
-        canonical = k
-        if not (k.startswith("feature.") or k.startswith("feature:")) and "." in k:
-            canonical = k.replace(".", "_")
+        # `canonical_permission_key` is the single definition of that spelling, shared with
+        # the legacy-overlay read below.
+        canonical = canonical_permission_key(k)
 
         # Subscription feature gate (Phase A):
         # Use explicit feature-keys to avoid accidentally gating normal RBAC permissions.
@@ -320,14 +393,34 @@ class User(AbstractUser):
                 # If billing module isn't ready during migrations, don't hard-fail.
                 pass
 
+        # --- Step 1: APGS explicit decision wins over the legacy overlay (F9/F10) ---
+        try:
+            from saas.utils.apgs import apgs_decision
+
+            decision = apgs_decision(self, canonical)
+            if decision == "allow":
+                return True
+            if decision == "deny":
+                return False
+            # APGS_NO_DECISION: fall through to the legacy overlay.
+        except Exception:
+            # APGS unavailable: preserve the pre-Phase-1B behaviour and let the
+            # overlay decide (the old code never reached APGS before the overlay).
+            pass
+
         try:
             blob = self.permissions_json or {}
             if isinstance(blob, dict):
-                v = blob.get(canonical) if canonical != k else blob.get(k)
-                if v in {True, 1, "1", "true", "yes", "on"}:
-                    return True
-                if v in {False, 0, "0", "false", "no", "off"}:
-                    return False
+                # N1: a stored key is recognised in BOTH the dotted and the
+                # underscored spelling, so the billing sub-user toggles (dotted)
+                # and the seeded toggles (underscored) are both enforceable.
+                # An explicit False still means "denied" -- it is not a missing key.
+                v = legacy_permission_value(blob, k)
+                if v is not LEGACY_PERMISSION_MISSING:
+                    if v in LEGACY_PERMISSION_TRUTHY:
+                        return True
+                    if v in LEGACY_PERMISSION_FALSY:
+                        return False
         except Exception:
             pass
 
@@ -408,7 +501,7 @@ class OTP(models.Model):
         self.save(update_fields=["verified"])
 
     def __str__(self):
-        return f"OTP {self.code} for {self.user} ({self.purpose})"
+        return f"OTP for {self.user} ({self.purpose})"
 
 
 # ----------------- USER PROFILE MODEL -----------------
@@ -819,3 +912,191 @@ class SpecialOffer(models.Model):
 # @receiver(post_save, sender=settings.AUTH_USER_MODEL)  # signals removed (Phase A)
 def create_loyalty_account(sender, instance, created, **kwargs):
     return None
+
+
+class SupportRequest(models.Model):
+    KIND_CHOICES = [
+        ("problem", "Problem Report"),
+        ("feature", "Feature Suggestion"),
+    ]
+    STATUS_CHOICES = [
+        ("open", "Open"),
+        ("in_progress", "In Progress"),
+        ("resolved", "Resolved"),
+        ("closed", "Closed"),
+    ]
+    PRIORITY_CHOICES = [
+        ("low", "Low"),
+        ("normal", "Normal"),
+        ("high", "High"),
+        ("urgent", "Urgent"),
+    ]
+    SLA_TARGETS_HOURS = {
+        "urgent": (1, 4),
+        "high": (4, 24),
+        "normal": (8, 48),
+        "low": (24, 72),
+    }
+
+    reference = models.CharField(max_length=32, unique=True, db_index=True)
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="support_requests",
+    )
+    tenant = models.ForeignKey(
+        "platform_identity.Tenant",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="support_requests",
+    )
+    category = models.CharField(max_length=64, default="general")
+    subject = models.CharField(max_length=200)
+    message = models.TextField()
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="open")
+    priority = models.CharField(max_length=16, choices=PRIORITY_CHOICES, default="normal", db_index=True)
+    first_response_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    sla_response_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    sla_resolution_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["user", "created_at"]),
+            models.Index(fields=["tenant", "status"]),
+        ]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} ({self.status})"
+
+    def apply_sla_policy(self, base_time=None, save=False):
+        from datetime import timedelta
+        from django.utils import timezone
+        base = base_time or self.created_at or timezone.now()
+        resp_h, res_h = self.SLA_TARGETS_HOURS.get(self.priority, (8, 48))
+        self.sla_response_due_at = base + timedelta(hours=resp_h)
+        self.sla_resolution_due_at = base + timedelta(hours=res_h)
+        if save:
+            self.save(update_fields=["sla_response_due_at", "sla_resolution_due_at", "updated_at"])
+
+    def sla_state(self, now=None):
+        from datetime import timedelta
+        from django.utils import timezone
+        if self.status in ("resolved", "closed"):
+            return "resolved"
+        now = now or timezone.now()
+        due = self.sla_resolution_due_at or self.sla_response_due_at
+        if not due:
+            return "within_sla"
+        if now > due:
+            return "overdue"
+        if due - now <= timedelta(hours=2):
+            return "due_soon"
+        return "within_sla"
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if is_new and (self.sla_response_due_at is None or self.sla_resolution_due_at is None):
+            self.apply_sla_policy(base_time=self.created_at, save=True)
+
+
+class SupportMessage(models.Model):
+    ticket = models.ForeignKey(SupportRequest, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="support_messages")
+    body = models.TextField()
+    client_msg_id = models.CharField(max_length=64)
+    is_internal = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["ticket", "client_msg_id"], name="uniq_support_msg_client_id"),
+        ]
+        indexes = [models.Index(fields=["ticket", "created_at"])]
+        ordering = ["created_at"]
+
+
+class SupportStatusHistory(models.Model):
+    ticket = models.ForeignKey(SupportRequest, on_delete=models.CASCADE, related_name="status_history")
+    from_status = models.CharField(max_length=16)
+    to_status = models.CharField(max_length=16)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="support_status_changes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class SupportAssignment(models.Model):
+    ticket = models.ForeignKey(SupportRequest, on_delete=models.CASCADE, related_name="assignments")
+    agent = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="support_assignments")
+    assigned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="support_assignments_made")
+    is_active = models.BooleanField(default=True)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    unassigned_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["ticket"], condition=models.Q(is_active=True), name="uniq_active_support_assignment"),
+        ]
+        ordering = ["-assigned_at"]
+
+
+class AgentAvailability(models.Model):
+    STATUS_CHOICES = [("online", "Online"), ("away", "Away"), ("offline", "Offline")]
+    agent = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="support_availability")
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="offline")
+    last_seen = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-last_seen"]
+
+
+class KnowledgeBaseArticle(models.Model):
+    slug = models.SlugField(max_length=120, unique=True)
+    title = models.CharField(max_length=200)
+    category = models.CharField(max_length=64, default="general", db_index=True)
+    keywords = models.CharField(max_length=300, blank=True, default="")
+    summary = models.TextField(blank=True, default="")
+    body = models.TextField()
+    is_published = models.BooleanField(default=True, db_index=True)
+    helpful_count = models.PositiveIntegerField(default=0)
+    not_helpful_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "title"]
+
+    def __str__(self):
+        return self.title
+
+    def record_feedback(self, user, is_helpful: bool):
+        """Atomically record or update user feedback and sync counts from DB."""
+        from django.db import transaction
+        with transaction.atomic():
+            KnowledgeBaseFeedback.objects.update_or_create(
+                article=self,
+                user=user,
+                defaults={"is_helpful": bool(is_helpful)},
+            )
+            self.helpful_count = self.feedbacks.filter(is_helpful=True).count()
+            self.not_helpful_count = self.feedbacks.filter(is_helpful=False).count()
+            self.save(update_fields=["helpful_count", "not_helpful_count"])
+
+
+class KnowledgeBaseFeedback(models.Model):
+    article = models.ForeignKey(KnowledgeBaseArticle, on_delete=models.CASCADE, related_name="feedbacks")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="kb_feedbacks")
+    is_helpful = models.BooleanField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("article", "user")]
+

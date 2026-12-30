@@ -17,6 +17,7 @@ from .services import (
     add_scan,
     assign_queue_ticket,
     complete_checkout,
+    prepare_gateway_checkout,
     continue_as_guest,
     create_support_request,
     health_ping,
@@ -46,7 +47,9 @@ def kiosk(request):
         session = CheckoutSession.objects.create(owner=request.user, kiosk_id=kiosk_id)
     recalculate_session(session)
     health_ping(session=session, data={"source": "kiosk_load"})
-    return render(request, "selfcheckout/kiosk.html", {"checkout_session": session, "cart_state": session_payload(session)})
+    from content_studio.channel_runtime import resolve_channel_screen_design
+    channel_design = resolve_channel_screen_design("selfcheckout", user=request.user, kiosk=session)
+    return render(request, "selfcheckout/kiosk.html", {"checkout_session": session, "cart_state": session_payload(session), "channel_screen_design": channel_design})
 
 
 @login_required
@@ -412,27 +415,9 @@ def rfid(request, session_key):
 @login_required
 @require_POST
 def nfc_tap(request, session_key):
-    session = get_object_or_404(CheckoutSession, owner=request.user, session_key=session_key)
-    try:
-        invoice = complete_checkout(
-            session=session,
-            payment_method=request.POST.get("method") or "nfc_tap",
-            payment_reference=request.POST.get("reference") or f"NFC-{session.session_key.hex[:10].upper()}",
-        )
-        session.refresh_from_db()
-        payload = {
-            "ok": True,
-            "invoice_id": invoice.id,
-            "invoice_number": invoice.number,
-            "amount": str(invoice.amount),
-            "verification_token": f"VERIFY-{invoice.id}-{session.session_key.hex[:8].upper()}",
-            "cart": session_payload(session),
-        }
-        publish_payment(session, payload)
-        publish_inventory_sync(request.user)
-        return JsonResponse(payload)
-    except Exception as exc:
-        return JsonResponse({"ok": False, "detail": str(exc)}, status=400)
+    # A device tap is browser/device evidence, not a bank settlement.  Route
+    # it through the same pending gateway intent instead of issuing a receipt.
+    return pay(request, session_key)
 
 
 @login_required
@@ -478,21 +463,92 @@ def remove_cart_item(request, session_key, item_id):
 def pay(request, session_key):
     session = get_object_or_404(CheckoutSession, owner=request.user, session_key=session_key)
     try:
-        invoice = complete_checkout(session=session, payment_method=request.POST.get("method") or "upi", payment_reference=request.POST.get("reference") or "")
+        method = (request.POST.get("method") or "upi").strip().lower()
+        if method == "cash":
+            # Cash remains an explicit server-side confirmation path.  It does
+            # not accept a browser-supplied gateway result.
+            if str(request.POST.get("cash_confirmed") or "").lower() != "true":
+                return JsonResponse({"ok": False, "detail": "Cash payment requires explicit confirmation."}, status=400)
+            invoice = complete_checkout(session=session, payment_method="cash", payment_reference=request.POST.get("reference") or "")
+            session.refresh_from_db()
+            payload = {
+                "ok": True, "paid": True, "invoice_id": invoice.id,
+                "invoice_number": invoice.number, "amount": str(invoice.amount),
+                "verification_token": f"VERIFY-{invoice.id}-{session.session_key.hex[:8].upper()}",
+                "cart": session_payload(session),
+            }
+            publish_payment(session, payload)
+            publish_inventory_sync(request.user)
+            return JsonResponse(payload)
+
+        from payments.services.payment_orchestrator import UniversalPaymentOrchestrator
+        try:
+            checkout_res = UniversalPaymentOrchestrator.initiate_checkout(
+                amount=invoice.amount,
+                invoice=invoice,
+                order=session.order,
+                user=request.user,
+                channel="selfcheckout",
+                idempotency_key=f"SC-{session.id}-{session.session_key.hex[:8]}",
+            )
+            from payments.models import PaymentTransaction
+            txn = PaymentTransaction.objects.get(id=checkout_res["transaction_id"])
+            intent = checkout_res.get("raw_response", {})
+        except Exception as exc:
+            return JsonResponse({"ok": False, "detail": str(exc)}, status=400)
+        order_id = str(request.POST.get("gateway_order_id") or "")
+        payment_id = str(request.POST.get("gateway_payment_id") or "")
+        signature = str(request.POST.get("gateway_signature") or "")
+        if any((order_id, payment_id, signature)):
+            if not all((order_id, payment_id, signature)):
+                return JsonResponse({"ok": False, "detail": "Incomplete gateway callback proof."}, status=400)
+            from payments.services.settlement import record_browser_signature
+            record_browser_signature(
+                transaction_id=txn.id, owner=request.user, order_id=order_id,
+                payment_id=payment_id, signature=signature,
+            )
         session.refresh_from_db()
         payload = {
-            "ok": True,
+            "ok": True, "paid": False, "pending": True,
             "invoice_id": invoice.id,
             "invoice_number": invoice.number,
             "amount": str(invoice.amount),
-            "verification_token": f"VERIFY-{invoice.id}-{session.session_key.hex[:8].upper()}",
+            "transaction_id": txn.id,
+            "gateway_intent": intent,
+            "detail": "Payment is pending verified gateway confirmation.",
             "cart": session_payload(session),
         }
-        publish_payment(session, payload)
-        publish_inventory_sync(request.user)
         return JsonResponse(payload)
     except Exception as exc:
         return JsonResponse({"ok": False, "detail": str(exc)}, status=400)
+
+
+@login_required
+def payment_status(request, session_key):
+    session = get_object_or_404(
+        CheckoutSession.objects.select_related("invoice", "customer"),
+        owner=request.user,
+        session_key=session_key,
+    )
+    paid = (
+        session.status == CheckoutSession.Status.PAID
+        and session.invoice is not None
+        and session.invoice.status == "paid"
+    )
+    return JsonResponse({
+        "ok": True,
+        "paid": paid,
+        "status": session.status,
+        "payment_method": session.payment_method,
+        "invoice_id": session.invoice_id,
+        "invoice_number": getattr(session.invoice, "number", "") if session.invoice_id else "",
+        "verification_token": (
+            f"VERIFY-{session.invoice_id}-{session.session_key.hex[:8].upper()}"
+            if session.invoice_id
+            else ""
+        ),
+        "cart": session_payload(session),
+    })
 
 
 @login_required
@@ -593,3 +649,34 @@ def live_products(request):
         {"ok": True, "products": products, "count": len(products)},
         json_dumps_params={"separators": (",", ":")}
     )
+
+
+@login_required
+def selfcheckout_receipt_print(request, session_key):
+    """Render Self-Checkout receipt using Universal DocumentTemplateResolver."""
+    from django.http import HttpResponse
+    from django.shortcuts import get_object_or_404
+    from printer_config.models import PrintDocumentType
+    from printer_config.services.document_resolver import (
+        DocumentContextBuilder,
+        DocumentTemplateRenderer,
+        DocumentTemplateResolver,
+    )
+
+    session = get_object_or_404(CheckoutSession, session_key=session_key, owner=request.user)
+    tpl = DocumentTemplateResolver.resolve(document_category=PrintDocumentType.RECEIPT, user=request.user)
+    ctx = DocumentContextBuilder.build(
+        document_category=PrintDocumentType.RECEIPT,
+        document_obj=session,
+        extra={
+            "document_title": f"Self-Checkout Receipt #{session.id}",
+            "order_number": str(session.session_key)[:8].upper(),
+            "total_amount": getattr(session, "total_amount", "0.00"),
+        },
+    )
+    html = DocumentTemplateRenderer.render(
+        template_obj=tpl,
+        fallback_template="printer/payment_receipt.html",
+        context=ctx,
+    )
+    return HttpResponse(html)

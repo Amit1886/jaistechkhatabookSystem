@@ -1,0 +1,178 @@
+{% extends "enterprise_control_center/admin/base.html" %}
+{% load i18n %}
+
+{% block title %}Universal Multilingual Registry — Enterprise Control Center{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">Universal Multilingual Registry & Translation Management</h3>
+      <p class="text-muted mb-0">Platform Admin management for English and Eighth Schedule Indian Languages</p>
+    </div>
+    <div class="d-flex gap-2">
+      <span class="badge bg-primary px-3 py-2 fs-6">Enabled: {{ enabled_count }} / {{ total_count }}</span>
+      <span class="badge bg-success px-3 py-2 fs-6">Pilot Coverage: {{ pilot_coverage_pct }}%</span>
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for msg in messages %}
+      <div class="alert alert-{{ msg.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small">Total Registered Languages</div>
+        <div class="fs-4 fw-bold text-dark">{{ total_count }}</div>
+        <div class="small text-success mt-1">22 Scheduled + English</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small">Active / Live Languages</div>
+        <div class="fs-4 fw-bold text-primary">{{ enabled_count }}</div>
+        <div class="small text-muted mt-1">English (en) & Hindi (hi)</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small">Standardized Accounting Terms</div>
+        <div class="fs-4 fw-bold text-warning">{{ glossary_terms|length }}</div>
+        <div class="small text-muted mt-1">GST, Invoices, Vouchers</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small">Security Isolation Mode</div>
+        <div class="fs-4 fw-bold text-success">Superuser Only</div>
+        <div class="small text-muted mt-1">Strict RBAC / Tenant Isolated</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Languages Table -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="mb-0 fw-bold">Eighth Schedule Language Registry</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Order</th>
+            <th>Locale</th>
+            <th>Language (English)</th>
+            <th>Native Name</th>
+            <th>Script</th>
+            <th>Direction</th>
+            <th>Status</th>
+            <th>Approval</th>
+            <th>Fallback</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lang in languages %}
+          <tr>
+            <td>{{ lang.display_order }}</td>
+            <td><code>{{ lang.locale }}</code></td>
+            <td class="fw-bold">{{ lang.name_en }}</td>
+            <td><span class="fs-6">{{ lang.name_native }}</span></td>
+            <td><span class="badge bg-light text-dark border">{{ lang.script }} ({{ lang.script_name }})</span></td>
+            <td>
+              {% if lang.direction == "rtl" %}
+                <span class="badge bg-warning text-dark">RTL</span>
+              {% else %}
+                <span class="badge bg-secondary">LTR</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.is_enabled %}
+                <span class="badge bg-success">Active</span>
+              {% else %}
+                <span class="badge bg-light text-muted border">Disabled</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.approval_status == "approved" %}
+                <span class="badge bg-success">Approved</span>
+              {% elif lang.approval_status == "review" %}
+                <span class="badge bg-info text-dark">Review</span>
+              {% else %}
+                <span class="badge bg-warning text-dark">Pending</span>
+              {% endif %}
+            </td>
+            <td><code>{{ lang.fallback_locale }}</code></td>
+            <td>
+              <form method="POST" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_enabled">
+                <input type="hidden" name="locale" value="{{ lang.locale }}">
+                {% if lang.is_enabled %}
+                  <input type="hidden" name="is_enabled" value="false">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" {% if lang.locale == 'en' %}disabled title="Default English cannot be disabled"{% endif %}>
+                    Disable
+                  </button>
+                {% else %}
+                  <input type="hidden" name="is_enabled" value="true">
+                  <button type="submit" class="btn btn-sm btn-outline-success">
+                    Enable
+                  </button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Accounting & GST Glossary -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="mb-0 fw-bold">Standardized Accounting & GST Terminology Glossary</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Source Term (English)</th>
+            <th>Domain</th>
+            <th>Definition</th>
+            <th>Approval Requirement</th>
+            <th>Available Translations</th>
+            <th>Approved Count</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for term in glossary_terms %}
+          <tr>
+            <td class="fw-bold">{{ term.term }}</td>
+            <td><span class="badge bg-light text-dark border">{{ term.domain }}</span></td>
+            <td class="small text-muted">{{ term.definition }}</td>
+            <td>
+              {% if term.requires_human_approval %}
+                <span class="badge bg-danger">Human Approval Required</span>
+              {% else %}
+                <span class="badge bg-secondary">Standard</span>
+              {% endif %}
+            </td>
+            <td>{{ term.translations_count }}</td>
+            <td><span class="badge bg-success">{{ term.approved_count }} Approved</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

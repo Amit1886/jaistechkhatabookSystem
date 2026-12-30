@@ -1,64 +1,112 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
+{% include 'commerce/includes/workflow_stepper.html' with active_step='invoice' %}
 <div class="container-fluid py-2 ds-page unified-list-screen" data-ajax-list-wrap data-ajax-url="{{ request.path }}" data-export-scope>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-receipt me-1"></i>{% trans "Invoices" %}</li>
+      </ol>
+    </nav>
+  </div>
+
   <div class="ds-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Invoice List</h3>
-        <div class="ds-toolbar-subtitle text-muted small">Generated invoices with unified actions</div>
+        <h3>{% trans "Invoice List" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Generated invoices with unified actions" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:add_invoice' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Create Invoice</a>
-        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#invoiceTable" data-export-name="invoices"><i class="bi bi-printer me-1"></i>Print</button>
-        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#invoiceTable" data-export-name="invoices"><i class="bi bi-file-earmark-excel me-1"></i><i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV</button>
-        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#invoiceTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+        <a href="{% url 'commerce:add_invoice' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>{% trans "Create Invoice" %}</a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#invoiceTable" data-export-name="invoices"><i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#invoiceTable" data-export-name="invoices"><i class="bi bi-file-earmark-excel me-1"></i>{% trans "CSV" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#invoiceTable"><i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
       </div>
     </div>
 
     <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Invoices" %}</span>
+            <i class="bi bi-receipt ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">{% trans "Filtered Invoices" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Billed" %}</span>
+            <i class="bi bi-currency-rupee ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">₹{{ kpis.total_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Gross Invoice Value" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Collected Amount" %}</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">₹{{ kpis.paid_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Settled & Cleared" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Outstanding Balance" %}</span>
+            <i class="bi bi-clock-history ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">₹{{ kpis.unpaid_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{{ kpis.unpaid_count }} {% trans "Pending Invoices" %}</div>
+        </div>
+      </div>
+
       <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="invoiceQ">Search</label>
-          <input id="invoiceQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search invoice/order/party">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="invoiceQ">{% trans "Search" %}</label>
+          <input id="invoiceQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Search invoice/order/party' %}">
         </div>
         <div style="min-width:160px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="invoiceStatus">Status</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="invoiceStatus">{% trans "Status" %}</label>
           <select id="invoiceStatus" name="status" class="form-select">
-            <option value="">All</option>
-            <option value="unpaid" {% if status == 'unpaid' %}selected{% endif %}>Pending</option>
-            <option value="paid" {% if status == 'paid' %}selected{% endif %}>Accepted</option>
-            <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Rejected</option>
+            <option value="">{% trans "All" %}</option>
+            <option value="unpaid" {% if status == 'unpaid' %}selected{% endif %}>{% trans "Pending" %}</option>
+            <option value="paid" {% if status == 'paid' %}selected{% endif %}>{% trans "Accepted" %}</option>
+            <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>{% trans "Rejected" %}</option>
           </select>
         </div>
         <div style="min-width:160px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">{% trans "From" %}</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
         <div style="min-width:160px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">{% trans "To" %}</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
-          <button type="button" class="btn btn-brand-outline" data-ajax-reset><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <button type="button" class="btn btn-brand-outline" data-ajax-reset><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</button>
         </div>
       </form>
 
-      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">Loading…</div>
+      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">{% trans "Loading…" %}</div>
 
       <div class="ds-table-wrap">
         <table class="table ds-table" id="invoiceTable">
           <thead>
             <tr>
               <th>#</th>
-              <th>Invoice No</th>
-              <th>Order</th>
-              <th>Party</th>
-              <th>Status</th>
-              <th class="text-end">Amount</th>
-              <th>Date</th>
-              <th class="text-end">Actions</th>
+              <th>{% trans "Invoice No" %}</th>
+              <th>{% trans "Order" %}</th>
+              <th>{% trans "Party" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th class="text-end">{% trans "Amount" %}</th>
+              <th>{% trans "Date" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
             </tr>
           </thead>
           <tbody data-ajax-tbody>

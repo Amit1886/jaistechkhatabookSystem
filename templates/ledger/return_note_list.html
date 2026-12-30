@@ -21,6 +21,42 @@
     </div>
 
     <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total {{ note_label|default:"Notes" }}</span>
+            <i class="bi bi-file-earmark-diff ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">Adjustments & Return Entries</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Adjustment Value</span>
+            <i class="bi bi-currency-rupee ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">₹{{ kpis.total_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Ledger Reversal Total</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Classification</span>
+            <i class="bi bi-tag ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ note_label|default:"Notes" }}</div>
+          <div class="ds-kpi-description">Party Return Document</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Audit Status</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">Active</div>
+          <div class="ds-kpi-description">GL Reconciliation Posture</div>
+        </div>
+      </div>
+
       <div class="ds-table-wrap">
         <table class="table ds-table" id="noteTable">
           <thead>

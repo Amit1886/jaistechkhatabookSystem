@@ -24,9 +24,7 @@ def sync_commerce_product_to_storefront(*, commerce_product) -> None:
     from vendors.models import Vendor
     from storefront.models import VendorProductListing
 
-    vendor = Vendor.objects.filter(owner_id=owner_id, is_active=True).only("id", "primary_warehouse_id").first()
-    if not vendor or not vendor.primary_warehouse_id:
-        return
+    vendor = Vendor.objects.filter(owner_id=owner_id, is_active=True).first()
 
     # Category mapping (per-owner commerce.Category -> global products.Category)
     cat_obj = None
@@ -63,27 +61,29 @@ def sync_commerce_product_to_storefront(*, commerce_product) -> None:
     else:
         catalog_product = CatalogProduct.objects.create(**({"sku": sku, "barcode": barcode, **defaults}))
 
-    # Mirror stock.
+    # Mirror stock if primary warehouse configured.
     try:
         stock_i = int(getattr(commerce_product, "stock", 0) or 0)
     except Exception:
         stock_i = 0
 
-    inv, _ = WarehouseInventory.objects.get_or_create(
-        warehouse_id=vendor.primary_warehouse_id,
-        product=catalog_product,
-        defaults={"available_qty": stock_i, "reserved_qty": 0},
-    )
-    if inv.available_qty != stock_i:
-        inv.available_qty = stock_i
-        inv.save(update_fields=["available_qty", "updated_at"])
+    if vendor:
+        if vendor.primary_warehouse_id:
+            inv, _ = WarehouseInventory.objects.get_or_create(
+                warehouse_id=vendor.primary_warehouse_id,
+                product=catalog_product,
+                defaults={"available_qty": stock_i, "reserved_qty": 0},
+            )
+            if inv.available_qty != stock_i:
+                inv.available_qty = stock_i
+                inv.save(update_fields=["available_qty", "updated_at"])
 
-    # Ensure draft listing.
-    VendorProductListing.objects.get_or_create(
-        vendor=vendor,
-        product=catalog_product,
-        defaults={"is_online": False},
-    )
+        # Ensure draft listing.
+        VendorProductListing.objects.get_or_create(
+            vendor=vendor,
+            product=catalog_product,
+            defaults={"is_online": False},
+        )
 
     # Sync single commerce image into ProductMedia (image) if present.
     try:

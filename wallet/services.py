@@ -136,6 +136,8 @@ def debit_wallet(
     """
     Authoritative debit operation with row-level locking, balance gating, and strict idempotency.
     """
+    from khatapro.test_safety import require_financial_debit
+    require_financial_debit("central wallet")
     if amount_paise <= 0:
         raise InvalidWalletOperationError("Debit amount must be strictly positive.")
 

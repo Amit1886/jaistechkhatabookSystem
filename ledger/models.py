@@ -3,6 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -140,6 +141,16 @@ class LedgerTransaction(models.Model):
         ]
         ordering = ["-date", "-id"]
 
+    def save(self, *args, **kwargs):
+        if self.pk and hasattr(self, "immutable_posting"):
+            raise ValidationError("Immutable journal headers cannot be changed; create a reversal instead.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if hasattr(self, "immutable_posting"):
+            raise ValidationError("Immutable journals cannot be deleted; create a reversal instead.")
+        return super().delete(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"{self.voucher_type} {self.reference_no or self.reference_id} ({self.date})"
 
@@ -210,6 +221,83 @@ class Receipt(models.Model):
         return self.receipt_no or f"{self.reference_type}:{self.reference_id}"
 
 
+class ImmutableJournalPosting(models.Model):
+    """Immutable evidence for journals created through the new posting contract.
+
+    Historical journals deliberately have no automatic evidence/backfill.  This
+    lets the new contract be introduced without rewriting accounting history.
+    """
+
+    transaction = models.OneToOneField(
+        LedgerTransaction,
+        on_delete=models.PROTECT,
+        related_name="immutable_posting",
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="immutable_journal_postings",
+        db_index=True,
+    )
+    source_type = models.CharField(max_length=100, db_index=True)
+    source_id = models.PositiveBigIntegerField(db_index=True)
+    fingerprint = models.CharField(max_length=64)
+    posted_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="immutable_journals_posted",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "source_type", "source_id"],
+                name="uniq_immutable_journal_source",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["owner", "source_type", "source_id"], name="idx_immutable_journal_src"),
+        ]
+
+
+class JournalReversal(models.Model):
+    """Append-only link between an immutable journal and its inverse journal."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="journal_reversals",
+        db_index=True,
+    )
+    original_transaction = models.OneToOneField(
+        LedgerTransaction,
+        on_delete=models.PROTECT,
+        related_name="reversal_request",
+    )
+    reversal_transaction = models.OneToOneField(
+        LedgerTransaction,
+        on_delete=models.PROTECT,
+        related_name="reverses_transaction",
+        null=True,
+        blank=True,
+    )
+    reason = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="journal_reversals_created",
+    )
+
+    class Meta:
+        indexes = [models.Index(fields=["owner", "created_at"], name="idx_journal_reversal_date")]
+
+
 class LedgerEntry(models.Model):
     """
     General Ledger line (double-entry).
@@ -266,6 +354,18 @@ class LedgerEntry(models.Model):
             models.Index(fields=["party"], name="idx_glent_party"),
         ]
         ordering = ["transaction_id", "line_no", "id"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            transaction_id = self.transaction_id
+            if ImmutableJournalPosting.objects.filter(transaction_id=transaction_id).exists():
+                raise ValidationError("Immutable journal entries cannot be changed; create a reversal instead.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if ImmutableJournalPosting.objects.filter(transaction_id=self.transaction_id).exists():
+            raise ValidationError("Immutable journal entries cannot be deleted; create a reversal instead.")
+        return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
         amount = self.debit if self.debit > 0 else self.credit
@@ -568,3 +668,94 @@ class ReturnNoteItem(models.Model):
 
     def __str__(self) -> str:
         return f"{self.note_id} - {self.product_id} x {self.quantity}"
+
+
+class FinancialPeriod(models.Model):
+    """
+    Step 72: Financial Close Period Model.
+    Tracks financial period boundaries, closing statuses, maker-checker sign-offs,
+    and audit trail. Prevents unauthorized journal postings once marked CLOSED.
+    """
+    class CloseStatus(models.TextChoices):
+        NOT_STARTED = "not_started", "Not Started"
+        IN_PROGRESS = "in_progress", "In Progress"
+        PENDING_EVIDENCE = "pending_evidence", "Pending Evidence"
+        PENDING_APPROVAL = "pending_approval", "Pending Approval"
+        RECONCILIATION_EXCEPTION = "reconciliation_exception", "Reconciliation Exception"
+        READY_FOR_REVIEW = "ready_for_review", "Ready for Review"
+        APPROVED = "approved", "Approved"
+        CLOSED = "closed", "Closed"
+        REOPENED = "reopened", "Reopened"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="financial_periods",
+        db_index=True,
+    )
+    name = models.CharField(max_length=150, help_text="e.g. FY 2026-27 Q3 or November 2026 Close")
+    start_date = models.DateField(db_index=True)
+    end_date = models.DateField(db_index=True)
+    status = models.CharField(
+        max_length=30,
+        choices=CloseStatus.choices,
+        default=CloseStatus.NOT_STARTED,
+        db_index=True,
+    )
+
+    # Readiness & Checklist Flags
+    trial_balance_balanced = models.BooleanField(default=False)
+    bank_reconciled = models.BooleanField(default=False)
+    cash_reconciled = models.BooleanField(default=False)
+    gateway_reconciled = models.BooleanField(default=False)
+    exceptions_resolved = models.BooleanField(default=False)
+    evidence_attached = models.BooleanField(default=False)
+
+    # Metadata & Amounts at time of review
+    trial_balance_total = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    brs_variance = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    notes = models.TextField(blank=True, default="")
+
+    # Maker-Checker controls
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="closed_financial_periods",
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_financial_periods",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approval_notes = models.TextField(blank=True, default="")
+
+    # Controlled Reopening
+    reopened_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reopened_financial_periods",
+    )
+    reopened_at = models.DateTimeField(null=True, blank=True)
+    reopening_reason = models.TextField(blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-end_date", "-start_date"]
+        indexes = [
+            models.Index(fields=["owner", "status"], name="idx_finper_owner_stat"),
+            models.Index(fields=["start_date", "end_date"], name="idx_finper_dates"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.get_status_display()})"
+

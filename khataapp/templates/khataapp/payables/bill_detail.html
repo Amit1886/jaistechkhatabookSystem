@@ -1,0 +1,177 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}Purchase Bill #{{ order.id }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Bill #{{ order.id }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-receipt text-primary me-2"></i>Purchase Bill #{{ order.id }}</h2>
+    <p class="text-muted small mb-0">Vendor: <strong>{{ order.party.name }}</strong> | Invoice No: {{ order.invoice_number|default:"N/A" }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'khataapp:supplier_outstanding_ledger' order.party.id %}" class="btn btn-outline-secondary">
+      <i class="bi bi-journal-text me-1"></i>Vendor Ledger
+    </a>
+    {% if current_due > 0 %}
+    <a href="{% url 'khataapp:supplier_payment_entry' %}?order_id={{ order.id }}" class="btn btn-success">
+      <i class="bi bi-cash-stack me-1"></i>Pay Now (&#8377;{{ current_due|floatformat:2 }})
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+{% include "core/includes/messages.html" %}
+<!-- Overview Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-light h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-bold">Total Bill Amount</span>
+        <h3 class="fw-bold text-dark mt-1">&#8377;{{ total_bill|floatformat:2 }}</h3>
+        <small class="text-muted">Bill Date: {{ order.created_at|date:"d M Y" }}</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-light h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-bold">Total Disbursed (Paid)</span>
+        <h3 class="fw-bold text-success mt-1">&#8377;{{ total_paid|floatformat:2 }}</h3>
+        <small class="text-muted">{{ payments.count }} Payment(s) recorded</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-light h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-bold">Outstanding Balance Due</span>
+        <h3 class="fw-bold {% if current_due > 0 %}text-danger{% else %}text-success{% endif %} mt-1">
+          &#8377;{{ current_due|floatformat:2 }}
+        </h3>
+        <small class="text-muted">Status: <span class="badge {% if order.status == 'PAID' %}bg-success{% elif order.status == 'PARTIAL' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ order.status }}</span></small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bill Items Table -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 border-0">
+    <h5 class="fw-bold mb-0"><i class="bi bi-box-seam me-2 text-primary"></i>Purchased Items</h5>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Item / Product</th>
+            <th class="text-end">Quantity</th>
+            <th class="text-end">Unit Price</th>
+            <th class="text-end pe-3">Total Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in order.items.all %}
+          <tr>
+            <td class="ps-3 fw-semibold">{{ item.product.name }}</td>
+            <td class="text-end">{{ item.quantity }}</td>
+            <td class="text-end">&#8377;{{ item.unit_price|floatformat:2 }}</td>
+            <td class="text-end pe-3 fw-bold">&#8377;{{ item.total_price|floatformat:2 }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" class="text-center py-3 text-muted">No line items detailed in this purchase record.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Linked Payment Disbursements -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-0">
+    <h5 class="fw-bold mb-0"><i class="bi bi-clock-history me-2 text-success"></i>Disbursement History for this Bill</h5>
+    {% if current_due > 0 %}
+    <a href="{% url 'khataapp:supplier_payment_entry' %}?order_id={{ order.id }}" class="btn btn-sm btn-outline-success">
+      <i class="bi bi-plus me-1"></i>Add Partial Payment
+    </a>
+    {% endif %}
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Payment ID</th>
+            <th>Payment Date</th>
+            <th>Mode</th>
+            <th>Reference / UTR</th>
+            <th>Disbursed Bank A/C</th>
+            <th class="text-end">Amount</th>
+            <th class="text-center pe-3">Receipt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pay in payments %}
+          <tr>
+            <td class="ps-3 fw-bold">#{{ pay.id }}</td>
+            <td>{{ pay.payment_date|date:"d M Y" }}</td>
+            <td><span class="badge bg-secondary text-uppercase">{{ pay.payment_mode }}</span></td>
+            <td>
+              <div>{{ pay.reference|default:"-" }}</div>
+              {% if pay.utr_number %}<small class="text-muted">UTR: {{ pay.utr_number }}</small>{% endif %}
+            </td>
+            <td>
+              {% if pay.bank_account %}
+                {{ pay.bank_account.connection.bank.name }} ({{ pay.bank_account.account_number_masked }})
+              {% else %}
+                <span class="text-muted small">Cash / External</span>
+              {% endif %}
+            </td>
+            <td class="text-end fw-bold text-success">&#8377;{{ pay.amount|floatformat:2 }}</td>
+            <td class="text-center pe-3">
+              <div class="d-inline-flex gap-1">
+                {% if pay.status == 'pending_approval' %}
+                <form method="post" action="{% url 'khataapp:supplier_payment_approve' pay.id %}" class="d-inline" onsubmit="var b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.innerText='Approving...';}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn btn-sm btn-success" title="Approve karne par Payment Completed hoga, Bill due kam hoga, aur GL Voucher ek hi baar post hoga">
+                    <i class="bi bi-check2-circle"></i> Approve
+                  </button>
+                </form>
+                {% endif %}
+                <a href="{% url 'khataapp:supplier_payment_receipt' pay.id %}" target="_blank" class="btn btn-sm btn-outline-dark" title="View Receipt">
+                  <i class="bi bi-printer"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-4 text-muted">
+              No payments have been recorded against this purchase bill yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -13,6 +13,42 @@
       </div>
     </div>
 
+    <!-- Step 73.23: Standardized Horizontal KPI Cards (ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">TOTAL TRANSACTIONS</span>
+          <i class="bi bi-receipt ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_txns|default:0 }}</div>
+        <div class="ds-kpi-description">Recorded customer transactions</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">TOTAL JAMA / CREDIT</span>
+          <i class="bi bi-arrow-down-left-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">&#8377;{{ kpis.total_credit|floatformat:2 }}</div>
+        <div class="ds-kpi-description">Payments & credits received</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--danger">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">TOTAL UDHAR / DEBIT</span>
+          <i class="bi bi-arrow-up-right-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-danger">&#8377;{{ kpis.total_debit|floatformat:2 }}</div>
+        <div class="ds-kpi-description">Sales & debits given</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">CURRENT CLOSING BALANCE</span>
+          <i class="bi bi-wallet2 ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">&#8377;{{ kpis.closing_balance|floatformat:2 }}</div>
+        <div class="ds-kpi-description">Net outstanding customer balance</div>
+      </div>
+    </div>
+
     <div class="unified-body">
       <!-- CSRF token for JS (CSRF_COOKIE_HTTPONLY=True so cookie can't be read in JS) -->
       <form id="csrf-form" style="display:none;">{% csrf_token %}</form>

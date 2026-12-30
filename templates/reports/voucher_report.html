@@ -127,19 +127,19 @@
               </td>
               <td>{{ v.notes|default:"-" }}</td>
               <td class="text-end">
-                <div class="dropdown">
-                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical me-1"></i>Actions</button>
-                  <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' v.id %}"><i class="bi bi-eye me-1"></i>View</a></li>
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' v.id %}"><i class="bi bi-pencil me-1"></i>Edit</a></li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li>
-                      <form method="post" action="{% url 'khataapp:transaction_delete' v.id %}" onsubmit="return confirm('Delete this voucher?')" style="margin:0;">
-                        {% csrf_token %}
-                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
-                      </form>
-                    </li>
-                  </ul>
+                <div class="action-icon-group">
+                  <a href="{% url 'khataapp:transaction_view' v.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Voucher" aria-label="View Voucher">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{% url 'khataapp:transaction_edit' v.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="Edit Voucher" aria-label="Edit Voucher">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <form method="post" action="{% url 'khataapp:transaction_delete' v.id %}" onsubmit="return confirm('Delete this voucher?')" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="Delete Voucher" aria-label="Delete Voucher">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
                 </div>
               </td>
             </tr>

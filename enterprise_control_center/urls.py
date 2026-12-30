@@ -1,4 +1,4 @@
-﻿from django.urls import path
+from django.urls import path
 from django.views.generic import RedirectView
 from . import views
 
@@ -26,5 +26,7 @@ urlpatterns = [
     path("users/communication-queue/", views.user_communication_queue, name="user_communication_queue"),
     path("users/<int:user_id>/edit/", views.user_edit, name="user_edit"),
     path("users/<int:user_id>/delete/", views.user_delete, name="user_delete"),
+    path("languages/", views.language_management_page, name="language_management_page"),
+    path("languages/<str:locale>/toggle/", views.language_toggle_status, name="language_toggle_status"),
 ]
 

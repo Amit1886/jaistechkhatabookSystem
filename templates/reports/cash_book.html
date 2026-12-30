@@ -2,6 +2,7 @@
 {% block title %}Cash Book{% endblock %}
 
 {% block content %}
+{% include "reports/includes/experience_mode_report_bar.html" with report_name="Cash Book" beginner_text="Opening Cash + Receipts minus Payments equals Closing Cash." %}
 <div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
   <!-- Standard CRM Breadcrumb -->
   <div class="ds-breadcrumb-bar mb-3">
@@ -26,23 +27,43 @@
         <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#cashBookTable" data-export-name="cash_book">
           <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
         <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#cashBookTable">
-          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+          <i class="bi bi-file-earmark-pdf me-1"></i>Print</button>
       </div>
     </div>
 
     <div class="ds-card-body p-0">
-      <div class="ds-metric-grid">
-        <div class="ds-metric-card">
-          <div class="label">Total Inflow (Receipts)</div>
-          <div class="value text-success">&#8377;{{ total_in|floatformat:2 }}</div>
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Inflow (Receipts)</span>
+            <i class="bi bi-arrow-down-left-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ total_in|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Cash Receipts Inflow</div>
         </div>
-        <div class="ds-metric-card">
-          <div class="label">Total Outflow (Payments)</div>
-          <div class="value text-danger">&#8377;{{ total_out|floatformat:2 }}</div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Outflow (Payments)</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ total_out|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Cash Outflow & Expenses</div>
         </div>
-        <div class="ds-metric-card">
-          <div class="label">Net Cash Balance</div>
-          <div class="value {% if balance >= 0 %}text-primary{% else %}text-danger{% endif %}">&#8377;{{ balance|floatformat:2 }}</div>
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Net Cash Balance</span>
+            <i class="bi bi-wallet2 ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value {% if balance >= 0 %}text-primary{% else %}text-danger{% endif %}">&#8377;{{ balance|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Verified In-Hand Cash</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Closing Status</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-info">{% if balance >= 0 %}Balanced{% else %}Deficit{% endif %}</div>
+          <div class="ds-kpi-description">Cash Register Posture</div>
         </div>
       </div>
 
@@ -99,41 +120,58 @@
             {% for t in transactions %}
             <tr>
               <td>
-                <a href="{% url 'khataapp:transaction_view' t.id %}" class="fw-semibold text-decoration-none text-primary">
+                <a href="{% url 'khataapp:transaction_view' t.id %}" class="fw-semibold text-decoration-none text-primary" title="Click to view Cash Transaction details">
                   <i class="bi bi-receipt me-1"></i>#{{ t.id }}
                 </a>
+                <a href="/transactions/{{ t.id }}/360/?type=khata_transaction" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+                  360
+                </a>
               </td>
-              <td>{{ t.date|date:"d M Y" }}</td>
               <td>
-                <a href="{% url 'khataapp:party_view' t.party.id %}" class="fw-semibold text-decoration-none">
-                  {{ t.party.name }}
+                <a href="/transactions/{{ t.id }}/360/?type=khata_transaction" class="text-decoration-none text-dark fw-bold" title="Click to view full transaction Kundali">
+                  <i class="bi bi-calendar-event me-1 text-primary"></i>{{ t.date|date:"d M Y" }}
+                </a>
+              </td>
+              <td>
+                <a href="{% url 'khataapp:party_view' t.party.id %}" class="fw-semibold text-decoration-none text-primary" title="Click to view Party Profile">
+                  <i class="bi bi-person me-1"></i>{{ t.party.name }}
                 </a>
               </td>
               <td>
                 {% if t.txn_type == 'credit' %}
-                  <span class="badge bg-success">Cash In</span>
+                  <button type="button" class="btn btn-sm btn-outline-success fw-bold clickable-source-btn" data-ref-type="khata_transaction" data-ref-id="{{ t.id }}" title="Click to view Cash Inflow provenance">
+                    <i class="bi bi-arrow-down-left me-1"></i>Cash In
+                  </button>
                 {% else %}
-                  <span class="badge bg-danger">Cash Out</span>
+                  <button type="button" class="btn btn-sm btn-outline-danger fw-bold clickable-source-btn" data-ref-type="khata_transaction" data-ref-id="{{ t.id }}" title="Click to view Cash Outflow provenance">
+                    <i class="bi bi-arrow-up-right me-1"></i>Cash Out
+                  </button>
                 {% endif %}
               </td>
               <td class="text-end fw-bold {% if t.txn_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
-                &#8377;{{ t.amount|floatformat:2 }}
+                <button type="button" class="btn btn-sm {% if t.txn_type == 'credit' %}btn-outline-success{% else %}btn-outline-danger{% endif %} fw-bold font-monospace clickable-source-btn" data-ref-type="khata_transaction" data-ref-id="{{ t.id }}" title="Click to view financial origin">
+                  {% if t.txn_type == 'credit' %}+{% else %}-{% endif %}&#8377;{{ t.amount|floatformat:2 }}
+                </button>
               </td>
-              <td>{{ t.notes|default:"-" }}</td>
+              <td>
+                <a href="{% url 'khataapp:transaction_view' t.id %}" class="text-decoration-none text-muted" title="Click to view notes">
+                  {{ t.notes|default:"-" }}
+                </a>
+              </td>
               <td class="text-end">
-                <div class="dropdown">
-                  <button type="button" class="btn btn-brand-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical me-1"></i>Actions</button>
-                  <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' t.id %}"><i class="bi bi-eye me-1 text-primary"></i>View</a></li>
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' t.id %}"><i class="bi bi-pencil me-1 text-secondary"></i>Edit</a></li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li>
-                      <form method="post" action="{% url 'khataapp:transaction_delete' t.id %}" onsubmit="return confirm('Delete this cash entry?')" style="margin:0;">
-                        {% csrf_token %}
-                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
-                      </form>
-                    </li>
-                  </ul>
+                <div class="action-icon-group">
+                  <a href="{% url 'khataapp:transaction_view' t.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Transaction" aria-label="View Transaction">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{% url 'khataapp:transaction_edit' t.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="Edit Transaction" aria-label="Edit Transaction">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <form method="post" action="{% url 'khataapp:transaction_delete' t.id %}" onsubmit="return confirm('Delete this cash entry?')" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="Delete Cash Entry" aria-label="Delete Cash Entry">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
                 </div>
               </td>
             </tr>

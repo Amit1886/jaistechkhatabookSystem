@@ -250,14 +250,27 @@ def _send_whatsapp(*, user, body: str) -> dict:
 
 def _send_rcs(*, user, body: str) -> dict:
     from smart_dashboard.models import DeliveryLog
+    from wallet.rcs_billing import dispatch_rcs_message
+
+    res = dispatch_rcs_message(
+        owner=user,
+        to=getattr(user, "username", "recipient"),
+        message_type="text",
+        body=body,
+        provider="google_rbm",
+    )
 
     DeliveryLog.objects.create(
         notification=None,
         channel="rcs",
-        status="skipped",
-        failure_reason="RCS not yet implemented",
+        status="skipped" if res.get("status") == "not_configured" else "failed",
+        failure_reason=res.get("error", "RCS provider not configured"),
     )
-    return {"status": "skipped", "provider": "none"}
+    return {
+        "status": res.get("status", "skipped"),
+        "provider": res.get("provider", "google_rbm"),
+        "error": res.get("error", ""),
+    }
 
 
 def _get_user_employee_profile(user):

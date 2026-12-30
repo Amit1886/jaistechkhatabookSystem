@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 import django.db.models.deletion
 from django.conf import settings
@@ -28,11 +28,16 @@ def repair_phase1_studio_schema(apps, schema_editor):
     template_table = "content_studio_designtemplate"
     template_columns = columns(template_table)
     if template_columns:
+        is_recommended_def = (
+            "boolean NOT NULL DEFAULT FALSE"
+            if connection.vendor == "postgresql"
+            else "bool NOT NULL DEFAULT 0"
+        )
         for column_name, definition in (
             ("width", "integer NOT NULL DEFAULT 1080"),
             ("height", "integer NOT NULL DEFAULT 1080"),
             ("orientation", "varchar(16) NOT NULL DEFAULT ''"),
-            ("is_recommended", "bool NOT NULL DEFAULT 0"),
+            ("is_recommended", is_recommended_def),
         ):
             add_column(template_table, column_name, definition)
 

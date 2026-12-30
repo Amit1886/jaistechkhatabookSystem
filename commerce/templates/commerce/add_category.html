@@ -1,23 +1,60 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
-{% block title %}Add Category - Products{% endblock %}
+{% block title %}{% trans "Add Category" %} - {% trans "Products" %}{% endblock %}
 
 {% block content %}
 <div class="container-fluid py-2 ds-page">
   <div class="ds-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Product Categories</h3>
-        <div class="ds-toolbar-subtitle text-muted small">Manage item groupings, classifications & catalog taxonomy</div>
+        <h3>{% trans "Product Categories" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Manage item groupings, classifications & catalog taxonomy" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a href="{% url 'commerce:add_product' %}" class="btn btn-brand">
-          <i class="bi bi-plus-lg me-1"></i>Add Product
+          <i class="bi bi-plus-lg me-1"></i>{% trans "Add Product" %}
         </a>
         <a href="{% url 'commerce:product_list' %}" class="btn btn-brand-outline">
-          <i class="bi bi-boxes me-1"></i>Product List
+          <i class="bi bi-boxes me-1"></i>{% trans "Product List" %}
         </a>
+      </div>
+    </div>
+
+    <!-- Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid mb-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Total Categories" %}</span>
+          <i class="bi bi-tags-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_categories|default:categories.count }}</div>
+        <div class="ds-kpi-description">{% trans "Configured Product Categories" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Assigned Categories" %}</span>
+          <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.assigned_categories|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Categories Linked to Products" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--warning">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Unassigned" %}</span>
+          <i class="bi bi-tag ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-warning">{{ kpis.unassigned_categories|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Empty Groups Awaiting Items" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Catalog Items" %}</span>
+          <i class="bi bi-boxes ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.total_products|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Products Under Grouping" %}</div>
       </div>
     </div>
 
@@ -27,22 +64,22 @@
       <!-- Create Category Form Card -->
       <div class="ds-card p-3 mb-4 bg-light border">
         <h5 class="fw-bold mb-3 text-dark">
-          <i class="bi bi-tag-fill text-primary me-2"></i>Create New Category
+          <i class="bi bi-tag-fill text-primary me-2"></i>{% trans "Create New Category" %}
         </h5>
         <form method="post" id="categoryForm" action="{% url 'commerce:add_category' %}">
           {% csrf_token %}
           <div class="row g-3">
             <div class="col-md-5">
-              <label for="name" class="form-label fw-semibold small text-muted">Category Name <span class="text-danger">*</span></label>
-              <input type="text" name="name" id="name" class="form-control" placeholder="e.g. Beverages, Electronics, Groceries" required autofocus>
+              <label for="name" class="form-label fw-semibold small text-muted">{% trans "Category Name" %} <span class="text-danger">*</span></label>
+              <input type="text" name="name" id="name" class="form-control" placeholder="{% trans 'e.g. Beverages, Electronics, Groceries' %}" required autofocus>
             </div>
             <div class="col-md-5">
-              <label for="description" class="form-label fw-semibold small text-muted">Description (Optional)</label>
-              <input type="text" name="description" id="description" class="form-control" placeholder="Brief note or classification details">
+              <label for="description" class="form-label fw-semibold small text-muted">{% trans "Description" %} ({% trans "Optional" %})</label>
+              <input type="text" name="description" id="description" class="form-control" placeholder="{% trans 'Brief note or classification details' %}">
             </div>
             <div class="col-md-2 d-flex align-items-end">
               <button type="submit" class="btn btn-brand w-100">
-                <i class="bi bi-check-lg me-1"></i>Save
+                <i class="bi bi-check-lg me-1"></i>{% trans "Save" %}
               </button>
             </div>
           </div>
@@ -51,7 +88,7 @@
 
       <!-- Categories Table -->
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <h5 class="fw-bold mb-0 text-dark">Existing Categories ({{ categories|length }})</h5>
+        <h5 class="fw-bold mb-0 text-dark">{% trans "Existing Categories" %} ({{ categories|length }})</h5>
       </div>
 
       <div class="ds-table-wrap table-responsive">
@@ -59,9 +96,9 @@
           <thead>
             <tr>
               <th style="width:60px;">#</th>
-              <th>Category Name</th>
-              <th>Description</th>
-              <th class="text-end" style="width:140px;">Actions</th>
+              <th>{% trans "Category Name" %}</th>
+              <th>{% trans "Description" %}</th>
+              <th class="text-end" style="width:140px;">{% trans "Actions" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -75,15 +112,15 @@
               </td>
               <td class="text-muted">{{ c.description|default:"-" }}</td>
               <td class="text-end">
-                <div class="d-flex gap-1 justify-content-end">
+                <div class="action-icon-group">
                   {% if can_edit %}
-                    <a class="btn btn-sm btn-brand-outline" href="{% url 'commerce:category_edit' c.id %}" title="Edit Category" aria-label="Edit Category">
-                      <i class="bi bi-pencil me-1"></i>Edit
+                    <a class="btn btn-outline-secondary btn-sm action-icon-btn" href="{% url 'commerce:category_edit' c.id %}" title="{% trans 'Edit Category' %}" aria-label="{% trans 'Edit Category' %}">
+                      <i class="bi bi-pencil"></i>
                     </a>
                   {% endif %}
                   {% if can_delete %}
-                    <a class="btn btn-sm btn-outline-danger" href="{% url 'commerce:category_delete' c.id %}" onclick="return confirm('Delete category {{ c.name }}?')" title="Delete Category" aria-label="Delete Category">
-                      <i class="bi bi-trash me-1"></i>Delete
+                    <a class="btn btn-outline-danger btn-sm action-icon-btn" href="{% url 'commerce:category_delete' c.id %}" onclick="return confirm('{% trans 'Delete this category?' %}')" title="{% trans 'Delete Category' %}" aria-label="{% trans 'Delete Category' %}">
+                      <i class="bi bi-trash"></i>
                     </a>
                   {% endif %}
                 </div>
@@ -93,7 +130,7 @@
             <tr>
               <td colspan="4" class="text-center py-4 text-muted">
                 <i class="bi bi-tags display-6 d-block mb-2 text-secondary"></i>
-                No categories created yet. Use the form above to add your first category.
+                {% trans "No categories created yet. Use the form above to add your first category." %}
               </td>
             </tr>
             {% endfor %}

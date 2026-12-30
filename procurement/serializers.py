@@ -5,7 +5,21 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from khataapp.models import Party
-from procurement.models import SupplierPriceHistory, SupplierProduct, SupplierRating
+from procurement.models import SupplierPriceHistory, SupplierProduct, SupplierProductPriceSlab, SupplierRating
+
+
+class SupplierProductPriceSlabSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SupplierProductPriceSlab
+        fields = [
+            "id",
+            "supplier_product",
+            "min_quantity",
+            "max_quantity",
+            "price",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
 
 
 class SupplierSerializer(serializers.ModelSerializer):
@@ -50,6 +64,7 @@ class SupplierProductSerializer(serializers.ModelSerializer):
     supplier_name = serializers.CharField(source="supplier.name", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
     product_sku = serializers.CharField(source="product.sku", read_only=True)
+    price_slabs = SupplierProductPriceSlabSerializer(many=True, read_only=True)
 
     class Meta:
         model = SupplierProduct
@@ -64,6 +79,15 @@ class SupplierProductSerializer(serializers.ModelSerializer):
             "price",
             "moq",
             "delivery_days",
+            "supplier_sku",
+            "credit_days",
+            "is_preferred",
+            "effective_from",
+            "effective_to",
+            "currency",
+            "tax_inclusive",
+            "freight_charges",
+            "price_slabs",
             "last_updated",
             "is_active",
         ]

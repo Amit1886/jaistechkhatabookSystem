@@ -1,0 +1,67 @@
+﻿whatsapp\admin.py:50: def masked_gateway_api_key(self, obj: WhatsAppAccount) -> str:
+whatsapp\admin.py:51: return _mask(getattr(obj, "gateway_api_key", ""))
+whatsapp\control_views.py:90: gateway_api_key = (request.POST.get("gateway_api_key") or "").strip()
+whatsapp\control_views.py:109: if gateway_api_key:
+whatsapp\control_views.py:110: acc.gateway_api_key = gateway_api_key
+whatsapp\models.py:59: gateway_api_key = EncryptedTextField(blank=True, default="")
+whatsapp\serializers.py:29: gateway_api_key = serializers.CharField(write_only=True, required=False, allow_blank=True)
+whatsapp\serializers.py:34: gateway_api_key_masked = serializers.SerializerMethodField()
+whatsapp\serializers.py:70: "gateway_api_key",
+whatsapp\serializers.py:71: "gateway_api_key_masked",
+whatsapp\serializers.py:84: def get_gateway_api_key_masked(self, obj: WhatsAppAccount) -> str:
+whatsapp\serializers.py:85: return _mask(getattr(obj, "gateway_api_key", ""))
+whatsapp\serializers.py:117: gw_key = validated_data.pop("gateway_api_key", None)
+whatsapp\serializers.py:126: acc.gateway_api_key = gw_key
+whatsapp\serializers.py:135: gw_key = validated_data.pop("gateway_api_key", None)
+whatsapp\serializers.py:145: instance.gateway_api_key = gw_key
+whatsapp\setup_views.py:23: url = str(getattr(settings, "WA_GATEWAY_BASE_URL", "") or getattr(settings, "WHATSAPP_GATEWAY_BASE_URL", "") or "").strip().rstrip("/")
+whatsapp\setup_views.py:29: def _default_gateway_api_key() -> str:
+whatsapp\setup_views.py:30: return str(getattr(settings, "WA_GATEWAY_API_KEY", "") or getattr(settings, "WHATSAPP_GATEWAY_API_KEY", "") or "")
+whatsapp\setup_views.py:197: gateway_api_key = (_default_gateway_api_key() or "").strip()
+whatsapp\setup_views.py:199: messages.error(request, "Gateway Base URL is not set. Ask admin or set WA_GATEWAY_BASE_URL in .env.")
+whatsapp\setup_views.py:232: if gateway_api_key:
+whatsapp\setup_views.py:233: acc.gateway_api_key = gateway_api_key
+whatsapp\setup_views.py:234: elif _default_gateway_api_key():
+whatsapp\setup_views.py:235: acc.gateway_api_key = _default_gateway_api_key()
+whatsapp\setup_views.py:289: gateway_api_key = (request.POST.get("gateway_api_key") or "").strip() or (_default_gateway_api_key() or "").strip()
+whatsapp\setup_views.py:311: if gateway_api_key:
+whatsapp\setup_views.py:312: acc.gateway_api_key = gateway_api_key
+whatsapp\setup_views.py:336: api_key = (request.POST.get("gateway_api_key") or "").strip()
+whatsapp\setup_views.py:339: selected.gateway_api_key = api_key
+whatsapp\setup_views.py:344: if not (selected.gateway_api_key or "").strip():
+whatsapp\setup_views.py:345: selected.gateway_api_key = (_default_gateway_api_key() or "").strip()
+whatsapp\setup_views.py:506: "default_gateway_api_key": _default_gateway_api_key(),
+whatsapp\setup_views.py:565: if not (account.gateway_api_key or "").strip():
+whatsapp\setup_views.py:566: account.gateway_api_key = _default_gateway_api_key()
+whatsapp\setup_views.py:567: updated.append("gateway_api_key")
+whatsapp\hub\serializers.py:7: - Credentials (access_token, app_secret, gateway_api_key, webhook_secret)
+whatsapp\hub\serializers.py:55: # meta_access_token, meta_app_secret, gateway_api_key,
+whatsapp\hub\switch_service.py:89: api_key=account.gateway_api_key or "",
+whatsapp\hub\switch_service.py:98: #   gateway_api_key   → per-account API key  (falls back to OPENWA_API_KEY env)
+whatsapp\hub\switch_service.py:109: (account.gateway_api_key or "").strip()
+whatsapp\hub\tests\test_api_connector.py:176: # Django settings WA_GATEWAY_BASE_URL should not point to UltraMsg
+whatsapp\hub\tests\test_api_connector.py:177: self.assertNotIn("ultramsg.com", getattr(settings, "WA_GATEWAY_BASE_URL", "").lower())
+whatsapp\hub\tests\test_api_connector.py:179: with patch.object(settings, "WA_GATEWAY_BASE_URL", "https://api.ultramsg.com/instance123"):
+whatsapp\hub\tests\test_api_connector.py:185: Verify that WA_GATEWAY_AUTOSTART defaults to False and WA_GATEWAY_BASE_URL defaults safely.
+whatsapp\hub\tests\test_api_connector.py:186: If environment specifies an ultramsg host, WA_GATEWAY_BASE_URL evaluates to "" (safe failover),
+whatsapp\hub\tests\test_api_connector.py:191: gw_url = getattr(settings, "WA_GATEWAY_BASE_URL", "")
+whatsapp\hub\tests\test_api_connector.py:194: f"WA_GATEWAY_BASE_URL should either be empty (if ultramsg in env) or 127.0.0.1:3100, got: {gw_url}"
+whatsapp\hub\tests\test_api_connector.py:309: with patch.object(settings, "WA_GATEWAY_BASE_URL", "http://127.0.0.1:3100"), \
+whatsapp\hub\tests\test_api_connector.py:310: patch.object(settings, "WA_GATEWAY_API_KEY", "custom_key"), \
+whatsapp\hub\tests\test_openwa.py:482: self.acc.gateway_api_key = "SUPER_SECRET_OPENWA_KEY"
+whatsapp\hub\tests\test_openwa.py:483: self.acc.save(update_fields=["gateway_api_key"])
+whatsapp\hub\tests\test_serialization.py:44: "meta_access_token", "meta_app_secret", "gateway_api_key",
+whatsapp\hub\tests\test_serialization.py:87: gw.gateway_api_key = _FAKE_APIKEY
+whatsapp\hub\tests\test_serialization.py:88: gw.save(update_fields=["gateway_api_key"])
+whatsapp\management\commands\setup_whatsapp_demo.py:68: gateway_base_url = str(getattr(settings, "WA_GATEWAY_BASE_URL", "") or getattr(settings, "WHATSAPP_GATEWAY_BASE_URL", "") or "").strip()
+whatsapp\management\commands\setup_whatsapp_demo.py:69: gateway_api_key = str(getattr(settings, "WA_GATEWAY_API_KEY", "") or getattr(settings, "WHATSAPP_GATEWAY_API_KEY", "") or "").strip()
+whatsapp\management\commands\setup_whatsapp_demo.py:71: raise CommandError("WA_GATEWAY_BASE_URL is not configured in Django settings/.env")
+whatsapp\management\commands\setup_whatsapp_demo.py:91: gateway_api_key=gateway_api_key,
+whatsapp\management\commands\setup_whatsapp_demo.py:102: if gateway_api_key:
+whatsapp\management\commands\setup_whatsapp_demo.py:103: acc.gateway_api_key = gateway_api_key
+whatsapp\services\friendly_errors.py:8: "gateway_api_key_not_configured": "Gateway API key not configured (set GATEWAY_API_KEY in whatsapp_gateway/.env).",
+whatsapp\services\gateway_autostart.py:125: base_url = str(getattr(settings, "WA_GATEWAY_BASE_URL", "") or "").strip()
+whatsapp\services\gateway_autostart.py:127: logger.debug("WA_GATEWAY_BASE_URL not set; skipping autostart")
+whatsapp\services\gateway_autostart.py:232: - Kills the process listening on WA_GATEWAY_BASE_URL port (if owned by current user)
+whatsapp\services\gateway_autostart.py:237: base_url = str(getattr(settings, "WA_GATEWAY_BASE_URL", "") or "").strip()
+whatsapp\services\provider_clients.py:37: api_key=account.gateway_api_key,

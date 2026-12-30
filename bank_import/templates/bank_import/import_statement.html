@@ -1,63 +1,347 @@
-{% extends "core/bulk_upload_base.html" %}
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
 
-{% block title %}Import Bank Statement{% endblock %}
-
-{% block pc_badges %}
-  <span class="badge bg-info text-dark fw-bold">Automation</span>
-{% endblock %}
+{% block title %}{% trans "Bank Statement Import & Live Preview" %} — Billentra{% endblock %}
 
 {% block content %}
-  {{ block.super }}
+<div class="ds-page container-fluid py-2">
+  <!-- CRM Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Banking" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-file-earmark-arrow-up me-1"></i>{% trans "Import Bank Statement" %}</li>
+      </ol>
+    </nav>
+  </div>
 
-  {% if recent_logs %}
-    <div class="container-fluid py-2">
-      <div class="unified-card">
-        <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h3 class="mb-0">Recent Imports</h3>
-            <div class="unified-subtitle">Last 20 uploads</div>
+  {% include "core/includes/messages.html" %}
+
+  <!-- Top Hero Header -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h3 class="fw-bold mb-1"><i class="bi bi-file-earmark-arrow-up text-primary me-2"></i>{% trans "Bank Statement Import & Live Preview" %}</h3>
+        <p class="text-muted mb-0 small">
+          {% trans "Drag-and-drop or browse any bank CSV/XLSX. Preview parsed rows, debits, credits and columns instantly before importing into Connected Banking." %}
+        </p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="data:text/csv;charset=utf-8,Date,Narration,Reference,Debit,Credit,Balance%0A15/11/2026,Customer UPI Payment,UPI20261115881,,1250.00,241250.00%0A15/11/2026,Office Stationery Vendor,NEFT20261115771,850.00,,240400.00%0A" download="sample_bank_statement.csv" class="btn btn-brand-outline btn-sm">
+          <i class="bi bi-download me-1"></i>{% trans "Download Sample CSV" %}
+        </a>
+        <a href="{% url 'bank_import:bank_sync_history' %}" class="btn btn-brand-outline btn-sm">
+          <i class="bi bi-clock-history me-1"></i>{% trans "View Import History" %}
+        </a>
+        <a href="{% url 'bank_import:consolidated_transactions' %}" class="btn btn-brand-outline btn-sm">
+          <i class="bi bi-list-columns-reverse me-1"></i>{% trans "Transaction List" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Form Card -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <form method="post" enctype="multipart/form-data" id="uploadForm">
+      {% csrf_token %}
+      <input type="hidden" name="import_now" value="1">
+      <input type="hidden" name="bulk_token" id="bulkTokenInput" value="{{ bulk_token|default:'' }}">
+
+      <div class="row g-3">
+        <!-- Target Bank Account -->
+        <div class="col-md-6">
+          <label class="form-label fw-semibold text-dark small"><i class="bi bi-bank2 me-1 text-primary"></i>{% trans "Target Connected Bank Account" %}</label>
+          {{ form.account }}
+          <div class="form-text small">{% trans "Transactions will be bound to this account in the General Ledger & BRS feeds." %}</div>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label fw-semibold text-dark small"><i class="bi bi-sliders me-1 text-primary"></i>{% trans "Auto-Column Detection" %}</label>
+          <div class="p-2 border rounded bg-light small text-muted d-flex align-items-center justify-content-between">
+            <span><i class="bi bi-check-circle-fill text-success me-1"></i>Standard CSV (UTF-8, UTF-8 BOM, Tab, Semicolon)</span>
+            <span class="badge bg-secondary-subtle text-secondary">Auto</span>
           </div>
         </div>
-        <div class="unified-body">
-          <div class="unified-table-wrap">
-            <table class="table unified-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Status</th>
-                  <th>Total Rows</th>
-                  <th>Created</th>
-                  <th>Failed</th>
-                  <th>Uploaded</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for l in recent_logs %}
-                  <tr>
-                    <td>{{ l.id }}</td>
-                    <td>
-                      {% if l.status == 'imported' %}
-                        <span class="badge bg-success">Imported</span>
-                      {% elif l.status == 'failed' %}
-                        <span class="badge bg-danger">Failed</span>
-                      {% elif l.status == 'previewed' %}
-                        <span class="badge bg-info text-dark">Previewed</span>
-                      {% else %}
-                        <span class="badge bg-secondary">{{ l.status }}</span>
-                      {% endif %}
-                    </td>
-                    <td>{{ l.summary.total_rows|default:"-" }}</td>
-                    <td>{{ l.summary.created|default:"-" }}</td>
-                    <td>{{ l.summary.failed|default:"-" }}</td>
-                    <td>{{ l.created_at|date:"d M Y, H:i" }}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
+
+        <!-- Drag & Drop Upload Zone -->
+        <div class="col-12">
+          <div id="dropZone" class="border border-2 border-dashed rounded p-4 text-center bg-light" style="cursor: pointer; transition: all 0.2s;">
+            <i class="bi bi-cloud-arrow-up fs-1 text-primary mb-2 d-block"></i>
+            <h5 class="fw-bold mb-1">{% trans "Choose a bank statement file or drag it here" %}</h5>
+            <p class="text-muted small mb-3">{% trans "Supports .CSV, .XLSX, and tab-delimited bank statements up to 10MB" %}</p>
+            <input type="file" id="fileInput" name="file" accept=".csv,.xlsx" style="display: none;">
+            <button type="button" class="btn btn-brand btn-sm" onclick="document.getElementById('fileInput').click();">
+              <i class="bi bi-folder2-open me-1"></i>{% trans "Browse File" %}
+            </button>
+            <div id="fileInfoBadge" class="mt-3" style="display: none;">
+              <span class="badge bg-success-subtle text-success fs-6 border border-success-subtle px-3 py-2">
+                <i class="bi bi-file-earmark-check me-1"></i><span id="selectedFileName">filename.csv</span> (<span id="selectedFileSize">0 KB</span>)
+              </span>
+              <button type="button" class="btn btn-sm btn-link text-danger ms-2 text-decoration-none" id="clearFileBtn">
+                <i class="bi bi-x-circle me-1"></i>{% trans "Replace" %}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Button -->
+      <div class="mt-4 pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <a href="{% url 'bank_import:connected_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>{% trans "Back to Banking" %}
+        </a>
+        <div class="d-flex gap-2">
+          <button type="submit" id="submitImportBtn" class="btn btn-brand px-4" disabled>
+            <i class="bi bi-upload me-1"></i>{% trans "Upload & Import Transactions" %}
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Live Automatic Preview Section -->
+  <div id="previewCard" class="ds-card p-4 mb-4 bg-white border rounded shadow-sm" style="display: none;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2 border-bottom">
+      <div>
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-table text-primary me-2"></i>{% trans "Instant Statement Preview & Column Detection" %}</h5>
+        <small class="text-muted">{% trans "Inspected in-memory. Verify totals before committing to database." %}</small>
+      </div>
+      <div id="previewStatusBadge">
+        <span class="badge bg-success"><i class="bi bi-check2-all me-1"></i>{% trans "Parsing Successful" %}</span>
+      </div>
+    </div>
+
+    <!-- Preview Metric Summary Grid -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm border-start border-4 border-primary">
+          <div class="card-body py-2 px-3">
+            <span class="text-muted small fw-semibold">{% trans "Total Rows Detected" %}</span>
+            <h4 class="fw-bold mb-0 text-dark" id="previewTotalRows">0</h4>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm border-start border-4 border-success">
+          <div class="card-body py-2 px-3">
+            <span class="text-muted small fw-semibold">{% trans "Total Credits (Inflow)" %}</span>
+            <h4 class="fw-bold mb-0 text-success" id="previewTotalCredit">+₹0.00</h4>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm border-start border-4 border-danger">
+          <div class="card-body py-2 px-3">
+            <span class="text-muted small fw-semibold">{% trans "Total Debits (Outflow)" %}</span>
+            <h4 class="fw-bold mb-0 text-danger" id="previewTotalDebit">-₹0.00</h4>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm border-start border-4 border-info">
+          <div class="card-body py-2 px-3">
+            <span class="text-muted small fw-semibold">{% trans "Valid / Detected Rows" %}</span>
+            <h4 class="fw-bold mb-0 text-info" id="previewValidRows">0 / 0</h4>
           </div>
         </div>
       </div>
     </div>
-  {% endif %}
-{% endblock %}
 
+    <!-- Sample Table Wrap -->
+    <div class="table-responsive border rounded mb-2">
+      <table class="table table-hover align-middle mb-0" id="previewTable">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>{% trans "Date" %}</th>
+            <th>{% trans "Narration / Description" %}</th>
+            <th>{% trans "Reference / UTR" %}</th>
+            <th class="text-end">{% trans "Debit" %}</th>
+            <th class="text-end">{% trans "Credit" %}</th>
+            <th class="text-end">{% trans "Balance" %}</th>
+            <th>{% trans "Detected Movement" %}</th>
+          </tr>
+        </thead>
+        <tbody id="previewTableBody">
+          <!-- Populated via AJAX live preview -->
+        </tbody>
+      </table>
+    </div>
+    <div class="small text-muted text-end">
+      <em>{% trans "Showing first 15 preview sample rows. All rows will be ingested upon clicking 'Upload & Import Transactions'." %}</em>
+    </div>
+  </div>
+
+  <!-- Recent Import History Section -->
+  {% if recent_logs %}
+  <div class="ds-card p-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-secondary me-2"></i>{% trans "Recent Import Batches" %}</h5>
+        <small class="text-muted">{% trans "Historical statement ingestion audits and deduplication stats" %}</small>
+      </div>
+      <a href="{% url 'bank_import:bank_sync_history' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-journal-text me-1"></i>{% trans "All Logs" %}
+      </a>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th># Batch</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Target Bank Account" %}</th>
+            <th class="text-center">{% trans "Rows" %}</th>
+            <th class="text-center">{% trans "Imported" %}</th>
+            <th class="text-center">{% trans "Skipped (Dup)" %}</th>
+            <th>{% trans "Timestamp" %}</th>
+            <th class="text-end">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in recent_logs %}
+          <tr>
+            <td>
+              <a href="{% url 'bank_import:batch_detail' l.id %}" class="fw-bold text-decoration-none">
+                #BATCH-{{ l.id }}
+              </a>
+            </td>
+            <td>
+              {% if l.status == 'imported' %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle">{% trans "Imported" %}</span>
+              {% elif l.status == 'failed' %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{% trans "Failed" %}</span>
+              {% elif l.status == 'previewed' %}
+                <span class="badge bg-info-subtle text-info border border-info-subtle">{% trans "Previewed" %}</span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary">{{ l.status }}</span>
+              {% endif %}
+            </td>
+            <td class="small">{{ l.summary.target_account_name|default:"Primary Operating Account" }}</td>
+            <td class="text-center font-monospace">{{ l.summary.total_rows|default:"-" }}</td>
+            <td class="text-center font-monospace text-success fw-bold">{{ l.summary.created|default:"-" }}</td>
+            <td class="text-center font-monospace text-warning fw-bold">{{ l.summary.skipped|default:"0" }}</td>
+            <td class="small text-muted">{{ l.created_at|date:"d M Y, H:i" }}</td>
+            <td class="text-end">
+              <a href="{% url 'bank_import:batch_detail' l.id %}" class="btn btn-brand-outline btn-sm action-icon-btn" title="{% trans 'View Batch Details' %}">
+                <i class="bi bi-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Smart Drag & Drop and Instant Preview JavaScript -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const fileInput = document.getElementById("fileInput");
+  const dropZone = document.getElementById("dropZone");
+  const submitBtn = document.getElementById("submitImportBtn");
+  const fileInfoBadge = document.getElementById("fileInfoBadge");
+  const fileNameSpan = document.getElementById("selectedFileName");
+  const fileSizeSpan = document.getElementById("selectedFileSize");
+  const clearBtn = document.getElementById("clearFileBtn");
+
+  const previewCard = document.getElementById("previewCard");
+  const previewTotalRows = document.getElementById("previewTotalRows");
+  const previewTotalCredit = document.getElementById("previewTotalCredit");
+  const previewTotalDebit = document.getElementById("previewTotalDebit");
+  const previewValidRows = document.getElementById("previewValidRows");
+  const previewTableBody = document.getElementById("previewTableBody");
+
+  // Drag and drop events
+  ['dragenter', 'dragover'].forEach(eventName => {
+    dropZone.addEventListener(eventName, (e) => {
+      e.preventDefault();
+      dropZone.classList.add("border-primary", "bg-white");
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-primary", "bg-white");
+    });
+  });
+
+  dropZone.addEventListener('drop', (e) => {
+    if (e.dataTransfer.files.length) {
+      fileInput.files = e.dataTransfer.files;
+      handleFileSelected();
+    }
+  });
+
+  fileInput.addEventListener('change', handleFileSelected);
+
+  clearBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInput.value = "";
+    fileInfoBadge.style.display = "none";
+    previewCard.style.display = "none";
+    submitBtn.disabled = true;
+  });
+
+  function handleFileSelected() {
+    if (!fileInput.files.length) return;
+    const file = fileInput.files[0];
+    fileNameSpan.textContent = file.name;
+    fileSizeSpan.textContent = (file.size / 1024).toFixed(1) + " KB";
+    fileInfoBadge.style.display = "inline-block";
+    submitBtn.disabled = false;
+
+    // Trigger Instant Live Preview AJAX
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+
+    fetch("{% url 'bank_import:live_preview_api' %}", {
+      method: "POST",
+      body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        previewTotalRows.textContent = data.total_rows;
+        previewTotalCredit.textContent = "+₹" + data.total_credit.toLocaleString('en-IN', {minimumFractionDigits: 2});
+        previewTotalDebit.textContent = "-₹" + data.total_debit.toLocaleString('en-IN', {minimumFractionDigits: 2});
+        previewValidRows.textContent = data.valid_rows + " / " + data.total_rows;
+
+        previewTableBody.innerHTML = "";
+        data.preview_rows.forEach(r => {
+          const tr = document.createElement("tr");
+          const debitHtml = r.debit > 0 ? `<span class="text-danger fw-bold">-₹${r.debit.toFixed(2)}</span>` : `<span class="text-muted">&mdash;</span>`;
+          const creditHtml = r.credit > 0 ? `<span class="text-success fw-bold">+₹${r.credit.toFixed(2)}</span>` : `<span class="text-muted">&mdash;</span>`;
+          const balHtml = r.balance !== null ? `₹${r.balance.toFixed(2)}` : `&mdash;`;
+          const badgeClass = r.credit > 0 ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle';
+
+          tr.innerHTML = `
+            <td class="text-muted small">${r.index}</td>
+            <td class="font-monospace small"><strong>${r.date}</strong></td>
+            <td class="small">${r.description}</td>
+            <td class="small font-monospace text-primary">${r.reference}</td>
+            <td class="text-end font-monospace small">${debitHtml}</td>
+            <td class="text-end font-monospace small">${creditHtml}</td>
+            <td class="text-end font-monospace small text-muted">${balHtml}</td>
+            <td><span class="badge ${badgeClass} small">${r.type}</span></td>
+          `;
+          previewTableBody.appendChild(tr);
+        });
+
+        previewCard.style.display = "block";
+      }
+    })
+    .catch(err => {
+      console.warn("Live preview error:", err);
+    });
+  }
+});
+</script>
+{% endblock %}

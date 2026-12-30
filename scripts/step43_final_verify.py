@@ -54,3 +54,4 @@ status = "✅" if r.status_code in (400, 404) else "❌"
 print(f"  {status} PDF export (unsupported): HTTP {r.status_code}")
 
 print(f"\n{'All checks PASSED ✅' if all_pass else 'Some checks FAILED ❌'}")
+

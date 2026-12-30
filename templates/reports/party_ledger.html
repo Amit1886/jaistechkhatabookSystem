@@ -27,9 +27,27 @@
         <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#partyLedgerTable" data-export-name="party_ledger">
           <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
         <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#partyLedgerTable">
-          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+          <i class="bi bi-file-earmark-pdf me-1"></i>Print</button>
       </div>
     </div>
+    {% if experience_mode == "BEGINNER" %}
+      <div class="alert alert-success py-2 px-3 small m-3 mb-0" id="partyLedgerBeginnerGuide">
+        <strong>🧭 Ledger Guide:</strong> <strong>Debit (DR)</strong> increases what the party owes you; <strong>Credit (CR)</strong> records payments/advances received. <strong>Closing Balance</strong> = Opening + Debit − Credit.
+      </div>
+    {% elif experience_mode == "ADVANCED" %}
+      <div class="alert alert-primary py-2 px-3 small m-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" id="partyLedgerAdvancedBar">
+        <span><strong>⚡ Advanced Ledger:</strong> Use date &amp; party filters below.</span>
+        <span class="text-muted">Use the Print, Excel, and PDF buttons above to export.</span>
+      </div>
+    {% elif experience_mode == "SUPER_ADVANCED" %}
+      <div class="alert alert-dark py-2 px-3 small m-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" id="partyLedgerSuperBar">
+        <span><strong>🛡️ Super Advanced Ledger:</strong> Full debit/credit audit &amp; accounting reconciliation links active.</span>
+        <span class="d-flex gap-2 flex-wrap">
+          <a href="/company/reports/" class="btn btn-xs btn-sm btn-outline-light">📊 Company Reports</a>
+          <a href="/reports/audit-trail/" class="btn btn-xs btn-sm btn-outline-light">📜 Audit Trail</a>
+        </span>
+      </div>
+    {% endif %}
 
     <div class="ds-card-body p-0">
       <!-- KPI Metrics Grid -->
@@ -162,15 +180,17 @@
               </td>
               <td>{{ item.notes|default:"-" }}</td>
               <td class="text-end">
-                {% if item.action_url %}
-                  <a href="{{ item.action_url }}" class="btn btn-sm btn-brand-outline" title="View details">
-                    <i class="bi bi-eye"></i>
-                  </a>
-                {% else %}
-                  <button type="button" class="btn btn-sm btn-light disabled" title="No details available">
-                    <i class="bi bi-eye text-muted"></i>
-                  </button>
-                {% endif %}
+                <div class="action-icon-group">
+                  {% if item.action_url %}
+                    <a href="{{ item.action_url }}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View details" aria-label="View details">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                  {% else %}
+                    <button type="button" class="btn btn-outline-secondary btn-sm action-icon-btn disabled" title="No details available" aria-label="No details available">
+                      <i class="bi bi-eye text-muted"></i>
+                    </button>
+                  {% endif %}
+                </div>
               </td>
             </tr>
             {% empty %}

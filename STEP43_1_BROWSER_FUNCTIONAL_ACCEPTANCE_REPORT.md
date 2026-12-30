@@ -197,3 +197,4 @@ Step 43.1 functional acceptance is **complete and passing**. The Design Editor a
 6. ✅ Support clip editing via the clip edit API
 
 The only limitation is PDF export, which is **correctly and intentionally unsupported** by the existing render engine.
+

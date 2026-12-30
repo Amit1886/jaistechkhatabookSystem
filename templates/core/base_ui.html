@@ -1,6 +1,7 @@
 {% load static %}
+{% load i18n %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
 <head>
     <meta charset="UTF-8">
     <title>{{ company.company_name|default:"Billentra" }}</title>
@@ -32,6 +33,19 @@
     <link rel="stylesheet" href="{% static 'css/enterprise_evolution.css' %}?v=20260512a">
     <link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
     <link rel="stylesheet" href="{% static 'css/global_page_header.css' %}?v=20261101a">
+    <link rel="stylesheet" href="{% static 'css/rtl_foundation.css' %}?v=20261107a">
+    <link rel="stylesheet" href="{% static 'css/omni_search.css' %}?v=20261126a">
+    <script src="{% url 'javascript-catalog' %}"></script>
+    <script>
+        window.__BILLENTRA_I18N__ = {
+            locale: "{{ LANGUAGE_CODE|default:'en' }}",
+            direction: "{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}",
+            isRTL: {% if LANGUAGE_BIDI %}true{% else %}false{% endif %}
+        };
+        {% if permission_context_json %}
+        window.__BILLENTRA_PERMISSION_CONTEXT__ = {{ permission_context_json|safe }};
+        {% endif %}
+    </script>
     {% block extra_css %}{% endblock %}
 </head>
 
@@ -63,23 +77,31 @@
                     <div class="dropdown-menu dropdown-menu-end shadow-sm p-2 topbar-profile-menu">
                         <div class="fw-semibold">User, {{ demo_user_display.name|default:"Demotest3" }}</div>
                         <div class="small text-muted">{{ demo_user_display.business_name|default:"Main Branch" }}</div>
-                        <div class="small mt-2"><span class="badge bg-success">Online</span> <span class="badge bg-secondary">{{ demo_user_display.role|default:"User" }}</span></div>
-                        <div class="small text-muted mt-2">Last login: {{ demo_user_display.last_login|date:"d M Y H:i"|default:"Current session" }}</div>
+                        <div class="small mt-2"><span class="badge bg-success">{% trans "Online" %}</span> <span class="badge bg-secondary">{{ demo_user_display.role|default:"User" }}</span></div>
+                        <div class="small text-muted mt-2">{% trans "Last login" %}: {{ demo_user_display.last_login|date:"d M Y H:i"|default:"Current session" }}</div>
                         <div class="dropdown-divider"></div>
-                        <a class="dropdown-item px-0" href="{% url 'accounts:edit_profile' %}">Profile</a>
+                        <a class="dropdown-item px-0" href="{% url 'accounts:edit_profile' %}">{% trans "Profile" %}</a>
                     </div>
                 </div>
             </div>
 
             <div class="topbar-center">
+                <button type="button" class="topbar-omni-search-btn" id="globalSearchTrigger" data-action="omni-search" aria-label="Search records">
+                    <i class="bi bi-search"></i>
+                    <span>Search records, parties, documents...</span>
+                    <kbd>Ctrl K</kbd>
+                </button>
             </div>
 
             <div class="topbar-right">
+                <!-- Multilingual Language Selector (English & Hindi) -->
+                {% include "core/_language_selector.html" %}
+
                 {% if request.user.is_authenticated %}
                     {% load smart_dashboard_tags %}
                     {% notification_bell %}
                     <a class="btn-logout" href="{% url 'accounts:logout' %}">
-                        Logout
+                        {% trans "Logout" %}
                     </a>
                 {% endif %}
             </div>
@@ -137,6 +159,10 @@
 <script src="{% static 'js/select2_init.js' %}?v=20260302a" defer></script>
 <script src="{% static 'js/prevent_double_actions.js' %}" defer></script>
 <script src="{% static 'js/global_page_header.js' %}?v=20261101a" defer></script>
+<script src="{% static 'js/universal_permission_runtime.js' %}?v=20261108a" defer></script>
+<script src="{% static 'js/universal_clickable_content.js' %}?v=20261123a" defer></script>
+<script src="{% static 'js/omni_search_modal.js' %}?v=20261126a" defer></script>
+<script src="{% static 'js/universal_realtime_erp.js' %}?v=20261123a" defer></script>
 
 <style>
   .topbar {
@@ -472,13 +498,13 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" data-confirm-title>Confirm</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h5 class="modal-title" data-confirm-title>{% trans "Confirm" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
       </div>
-      <div class="modal-body" data-confirm-body>Are you sure you want to continue?</div>
+      <div class="modal-body" data-confirm-body>{% trans "Are you sure you want to continue?" %}</div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-danger" data-confirm-ok>Yes, Continue</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+        <button type="button" class="btn btn-danger" data-confirm-ok>{% trans "Yes, Continue" %}</button>
       </div>
     </div>
   </div>
@@ -487,13 +513,13 @@
 <!-- Locked Feature Modal -->
 <div id="lockedFeatureModal" class="locked-modal hidden">
     <div class="locked-modal-card">
-        <div class="locked-modal-header"> Feature Locked</div>
+        <div class="locked-modal-header">{% trans "Feature Locked" %}</div>
         <div class="locked-modal-body">
-            This feature requires Pro or Enterprise plan.
+            {% trans "This feature requires Pro or Enterprise plan." %}
         </div>
         <div class="locked-modal-actions">
-            <button id="lockedModalClose" class="locked-btn ghost">Close</button>
-            <a id="lockedModalUpgrade" class="locked-btn primary" href="/billing/upgrade/">Go to Upgrade</a>
+            <button id="lockedModalClose" class="locked-btn ghost">{% trans "Close" %}</button>
+            <a id="lockedModalUpgrade" class="locked-btn primary" href="{% url 'billing:choose_plan' %}">{% trans "Go to Upgrade" %}</a>
         </div>
     </div>
 </div>
@@ -573,10 +599,11 @@
     }
 
     function titleForType(type) {
-      if (type === "success") return "Saved Successfully";
-      if (type === "error") return "Action Failed";
-      if (type === "warning") return "Attention";
-      return "Notification";
+      const gettext = (window.django && window.django.gettext) ? window.django.gettext : function(s) { return s; };
+      if (type === "success") return gettext("Saved Successfully");
+      if (type === "error") return gettext("Action Failed");
+      if (type === "warning") return gettext("Attention");
+      return gettext("Notification");
     }
 
     function iconHtmlForType(type) {
@@ -615,6 +642,26 @@
     });
   })();
 </script>
+
+<!-- Universal Financial Source Explanation Drawer -->
+<style>#universalSourceDrawer:not(.show){display:none!important;}</style>
+<div class="offcanvas offcanvas-end shadow-lg" tabindex="-1" id="universalSourceDrawer" aria-labelledby="universalSourceDrawerLabel" style="width: 580px; max-width: 95vw; z-index: 1080;">
+  <div class="offcanvas-header bg-dark text-white py-3">
+    <div>
+      <h5 class="offcanvas-title fw-bold" id="universalSourceDrawerLabel">
+        <i class="bi bi-shield-check text-success me-2"></i>Financial Source & Lineage Trace
+      </h5>
+      <div class="small text-white-50" id="universalSourceSubtitle">Inspecting transactional provenance</div>
+    </div>
+    <button type="button" class="btn-close btn-close-white text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body p-0" id="universalSourceBody">
+    <div class="p-4 text-center text-muted">
+      <div class="spinner-border text-primary mb-2" role="status"></div>
+      <div>Loading transaction provenance...</div>
+    </div>
+  </div>
+</div>
 
 </body>
 </html>

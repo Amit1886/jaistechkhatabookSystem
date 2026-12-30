@@ -493,8 +493,24 @@ admin.site.register(User, CustomUserAdmin)
 # Otp View Admin
 @admin.register(OTP)
 class OTPAdmin(admin.ModelAdmin):
-    list_display = ("user", "code", "created_at")
-    search_fields = ("user__username",)
+    list_display = ("user", "purpose", "masked_code", "created_at", "expires_at", "verified")
+    search_fields = ("user__username", "user__email", "user__mobile")
+    readonly_fields = ("masked_code", "created_at", "expires_at", "verified", "resend_count")
+    fields = ("user", "purpose", "sent_to_email", "sent_to_mobile", "masked_code", "expires_at", "verified", "resend_count")
+
+    @admin.display(description="Code")
+    def masked_code(self, obj):
+        if not obj or not obj.code:
+            return ""
+        return f"{obj.code[:2]}**{obj.code[-1:]}" if len(obj.code) >= 4 else "***"
+
+    def has_add_permission(self, request):
+        # Disallow manual creation of OTPs through admin UI to prevent bypass of secure generators
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        # OTP records are read-only historical records
+        return False
 
 # Other models
 admin.site.register(UserProfile)

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Delivery &amp; Reconciliation Logs — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>Reports</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_delivery_list' %}" class="text-decoration-none">Scheduled Delivery</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Audit Logs</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3 class="mb-0">Reconciliation &amp; Delivery Audit Logs</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Immutable history of automated accounting reconciliation runs and dispatch results.
+        </div>
+      </div>
+      <a href="{% url 'reports:scheduled_delivery_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Schedules
+      </a>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <div class="p-3">
+        <div class="ds-table-wrap table-responsive border rounded bg-white">
+          <table class="table ds-table align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="min-width:140px;">Execution Time</th>
+                <th style="min-width:160px;">Schedule Name</th>
+                <th style="min-width:120px;">Reconciled?</th>
+                <th style="min-width:110px;">Variance</th>
+                <th style="min-width:140px;">Email Status</th>
+                <th style="min-width:140px;">WhatsApp Status</th>
+                <th style="min-width:110px;">Status</th>
+                <th>Details / Errors</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for l in logs %}
+              <tr>
+                <td>
+                  <span class="fw-semibold text-dark">{{ l.executed_at|date:"d M Y" }}</span>
+                  <div class="text-muted small">{{ l.executed_at|date:"h:i:s A" }}</div>
+                </td>
+                <td><strong class="text-dark">{{ l.schedule.name }}</strong></td>
+                <td>
+                  {% if l.is_reconciled %}
+                    <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check2-circle me-1"></i>Passed</span>
+                  {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi bi-x-circle me-1"></i>Imbalance</span>
+                  {% endif %}
+                </td>
+                <td class="fw-bold {% if l.variance_amount == 0 %}text-success{% else %}text-danger{% endif %}">
+                  &#8377;{{ l.variance_amount|floatformat:2 }}
+                </td>
+                <td>
+                  {% if l.email_delivered %}
+                    <span class="badge bg-success"><i class="bi bi-envelope-check me-1"></i>Sent</span>
+                  {% else %}
+                    <span class="text-muted small">{{ l.email_response|default:"-"|truncatechars:30 }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if l.whatsapp_delivered %}
+                    <span class="badge bg-success"><i class="bi bi-whatsapp me-1"></i>Delivered</span>
+                  {% else %}
+                    <span class="text-muted small">{{ l.whatsapp_response|default:"-"|truncatechars:30 }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if l.status == 'success' %}
+                    <span class="badge bg-success">Success</span>
+                  {% elif l.status == 'failed_reconciliation' %}
+                    <span class="badge bg-danger">Reconciliation Block</span>
+                  {% elif l.status == 'skipped' %}
+                    <span class="badge bg-secondary">Skipped</span>
+                  {% else %}
+                    <span class="badge bg-warning text-dark">Delivery Issue</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted small">{{ l.error_details|default:"Reconciliation and delivery completed without discrepancies." }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="8" class="text-center py-5 text-muted">
+                  <i class="bi bi-journal-x display-6 d-block mb-2 text-secondary"></i>
+                  No execution or delivery logs found.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

@@ -24,9 +24,21 @@ def ensure_template_schema(apps, schema_editor):
         "orientation": "varchar(16) NOT NULL DEFAULT ''",
         "width": "integer NOT NULL DEFAULT 1080",
         "height": "integer NOT NULL DEFAULT 1080",
-        "is_public": "bool NOT NULL DEFAULT 0",
-        "is_featured": "bool NOT NULL DEFAULT 0",
-        "is_recommended": "bool NOT NULL DEFAULT 0",
+        "is_public": (
+            "boolean NOT NULL DEFAULT FALSE"
+            if connection.vendor == "postgresql"
+            else "bool NOT NULL DEFAULT 0"
+        ),
+        "is_featured": (
+            "boolean NOT NULL DEFAULT FALSE"
+            if connection.vendor == "postgresql"
+            else "bool NOT NULL DEFAULT 0"
+        ),
+        "is_recommended": (
+            "boolean NOT NULL DEFAULT FALSE"
+            if connection.vendor == "postgresql"
+            else "bool NOT NULL DEFAULT 0"
+        ),
         "usage_count": "integer NOT NULL DEFAULT 0",
     }
     for name, definition in definitions.items():

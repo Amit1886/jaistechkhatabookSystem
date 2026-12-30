@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Import Batch Details" %} #BATCH-{{ log.id }} — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Banking" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:bank_sync_history' %}" class="text-decoration-none"><i class="bi bi-clock-history me-1"></i>{% trans "Import History" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">#BATCH-{{ log.id }}</li>
+      </ol>
+    </nav>
+  </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <div class="ds-card p-4 bg-white border rounded shadow-sm mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 pb-3 mb-3 border-bottom">
+      <div>
+        <h4 class="fw-bold mb-1">
+          <i class="bi bi-folder-check text-primary me-2"></i>{% trans "Import Statement Batch" %} #BATCH-{{ log.id }}
+          {% if log.status == 'imported' %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 ms-2">{% trans "Successfully Ingested" %}</span>
+          {% elif log.status == 'failed' %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle fs-6 ms-2">{% trans "Failed" %}</span>
+          {% else %}
+            <span class="badge bg-info-subtle text-info border border-info-subtle fs-6 ms-2">{{ log.get_status_display }}</span>
+          {% endif %}
+        </h4>
+        <p class="text-muted mb-0 small">
+          {% trans "File:" %} <span class="fw-semibold text-dark">{{ log.file.name|default:"Direct Ingestion" }}</span> &bull;
+          {% trans "Uploaded By:" %} <span class="fw-semibold text-dark">{{ log.owner.username }}</span> &bull;
+          {% trans "Timestamp:" %} {{ log.created_at|date:"d M Y, H:i" }}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'bank_import:bank_sync_history' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>{% trans "Back to History" %}
+        </a>
+        <a href="{% url 'bank_import:import' %}" class="btn btn-brand btn-sm">
+          <i class="bi bi-upload me-1"></i>{% trans "Upload Another Statement" %}
+        </a>
+      </div>
+    </div>
+
+    <!-- Batch Summary Metrics Grid (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid mb-4">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Total Rows in Statement" %}</span>
+          <i class="bi bi-file-earmark-spreadsheet ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ log.total_rows_count }}</div>
+        <div class="ds-kpi-description">{% trans "Total parsed raw records" %}</div>
+      </div>
+
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Imported Records" %}</span>
+          <i class="bi bi-check2-circle ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ log.imported_count }}</div>
+        <div class="ds-kpi-description">{% trans "Ingested transactions" %}</div>
+      </div>
+
+      <div class="ds-kpi-card ds-kpi-card--warning">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Duplicates Skipped" %}</span>
+          <i class="bi bi-filter-circle ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-warning">{{ log.skipped_count }}</div>
+        <div class="ds-kpi-description">{% trans "Pre-existing reference matches" %}</div>
+      </div>
+
+      <div class="ds-kpi-card ds-kpi-card--danger">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Failed Rows" %}</span>
+          <i class="bi bi-exclamation-triangle ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-danger">{{ log.failed_count }}</div>
+        <div class="ds-kpi-description">{% trans "Format or validation errors" %}</div>
+      </div>
+    </div>
+
+    <!-- Transactions in this Batch -->
+    <h5 class="fw-bold mb-3"><i class="bi bi-list-check text-secondary me-2"></i>{% trans "Transactions Ingested in this Batch" %}</h5>
+    <div class="table-responsive border rounded">
+      <table class="table ds-table align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>{% trans "Date & UTR" %}</th>
+            <th>{% trans "Narration" %}</th>
+            <th class="text-end">{% trans "Debit" %}</th>
+            <th class="text-end">{% trans "Credit" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th class="text-end">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in batch_txns %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>
+              <a href="{% url 'bank_import:transaction_detail' t.id %}" class="fw-bold text-primary text-decoration-none">
+                {{ t.transaction_date|date:"d M Y" }}
+              </a>
+              <div class="small font-monospace text-muted">{{ t.reference_number|default:"-" }}</div>
+            </td>
+            <td class="small">{{ t.description }}</td>
+            <td class="text-end font-monospace">
+              {% if t.transaction_type == 'debit' %}
+                <span class="text-danger fw-bold">-₹{{ t.amount|floatformat:2 }}</span>
+              {% else %}&mdash;{% endif %}
+            </td>
+            <td class="text-end font-monospace">
+              {% if t.transaction_type == 'credit' %}
+                <span class="text-success fw-bold">+₹{{ t.amount|floatformat:2 }}</span>
+              {% else %}&mdash;{% endif %}
+            </td>
+            <td>
+              <span class="badge bg-secondary-subtle text-secondary">{{ t.get_reconciliation_status_display }}</span>
+            </td>
+            <td class="text-end">
+              <a href="{% url 'bank_import:transaction_detail' t.id %}" class="btn btn-outline-primary btn-sm action-icon-btn">
+                <i class="bi bi-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-4 text-muted">
+              {% trans "No individual transaction records currently linked directly to this batch." %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -20,6 +20,29 @@ def _company(user):
     return getattr(getattr(user, "userprofile", None), "company", None)
 
 
+class LeadFormPermission(permissions.BasePermission):
+    action_keys = {
+        "list": "form.view", "retrieve": "form.view", "create": "form.create",
+        "update": "form.edit", "partial_update": "form.edit", "destroy": "form.edit",
+        "embed_code": "form.view", "qr_code": "form.manage", "submissions": "submission.view", "fields": "form.view",
+    }
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_superuser or user.is_staff:
+            return True
+        key = self.action_keys.get(getattr(view, "action", "list"), "form.view")
+        try:
+            if not user.has_permission(key):
+                return False
+            from enterprise_control.abac_service import get_effective_abac_decision
+            return get_effective_abac_decision("allow", user, key).final_decision == "allow"
+        except Exception:
+            return False
+
+
 # ─── Serializers ──────────────────────────────────────────────────────────────
 
 class LeadFormFieldSerializer(drf_serializers.ModelSerializer):
@@ -84,7 +107,7 @@ class LeadFormViewSet(viewsets.ModelViewSet):
     """
     queryset = LeadForm.objects.prefetch_related("fields").all()
     serializer_class   = LeadFormSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [LeadFormPermission]
 
     def get_queryset(self):
         qs   = super().get_queryset()
@@ -128,7 +151,7 @@ class LeadFormViewSet(viewsets.ModelViewSet):
 class LeadFormFieldViewSet(viewsets.ModelViewSet):
     queryset           = LeadFormField.objects.all()
     serializer_class   = LeadFormFieldSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [LeadFormPermission]
 
     def get_queryset(self):
         qs   = super().get_queryset()
@@ -141,7 +164,7 @@ class LeadFormFieldViewSet(viewsets.ModelViewSet):
 class LeadFormSubmissionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset           = LeadFormSubmission.objects.select_related("form", "lead").all()
     serializer_class   = LeadFormSubmissionSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [LeadFormPermission]
 
     def get_queryset(self):
         qs   = super().get_queryset()

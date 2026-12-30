@@ -2,6 +2,7 @@
 {% load static %}
 {% block pc_title %}Customer: {{ customer.user.get_full_name|default:customer.user.username }}{% endblock %}
 {% block content %}
+<div class="ds-page">
 <style>
   .crm-page { min-height: calc(100vh - 200px); }
   .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
@@ -38,7 +39,12 @@
       <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
       <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm ms-2"><i class="bi bi-people me-1"></i>All Customers</a>
     </div>
-    <a href="#" class="btn btn-purple btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{% url 'crm:customer_360' customer.pk %}" class="btn btn-success btn-sm text-white fw-bold">
+        <i class="bi bi-speedometer2 me-1"></i>Open 360° Workspace
+      </a>
+      <button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+    </div>
   </div>
 
   <!-- Customer Header Card -->
@@ -255,7 +261,6 @@
             {% if party.upi_id %}<tr><td class="text-muted py-1">UPI ID</td><td>{{ party.upi_id }}</td></tr>{% endif %}
             {% if party.whatsapp_number %}<tr><td class="text-muted py-1">WhatsApp</td><td>{{ party.whatsapp_number }}</td></tr>{% endif %}
             {% if party.sms_number %}<tr><td class="text-muted py-1">SMS Number</td><td>{{ party.sms_number }}</td></tr>{% endif %}
-            {% if party.bank_account_number %}<tr><td class="text-muted py-1">Bank A/C</td><td>{{ party.bank_account_number }}</td></tr>{% endif %}
             <tr><td class="text-muted py-1">Opening Balance</td><td>{{ party.opening_balance|default:"0" }}</td></tr>
             <tr><td class="text-muted py-1">Total Due</td><td>{{ party.total_due|default:"0" }}</td></tr>
             <tr><td class="text-muted py-1">Credit Period</td><td>{{ party.credit_period|default:"—" }}</td></tr>
@@ -441,7 +446,7 @@
                 </div>
                 <div class="col-md-4">
                   <label class="text-muted small">Assigned To</label>
-                  <div class="small">{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username|default:"Unassigned" }}</div>
+                  <div class="small">{% if lead.assigned_to %}{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}{% else %}Unassigned{% endif %}</div>
                 </div>
                 <div class="col-md-6">
                   <label class="text-muted small">Next Follow-up</label>
@@ -475,7 +480,7 @@
                   {% for activity in lead_activities %}
                     <tr>
                       <td class="small">{{ activity.activity_type|default:"Note" }}</td>
-                      <td class="small text-muted">{{ activity.actor.get_full_name|default:activity.actor.username|default:"—" }}</td>
+                      <td class="small text-muted">{% if activity.actor %}{{ activity.actor.get_full_name|default:activity.actor.username }}{% else %}—{% endif %}</td>
                       <td class="text-end small text-muted">{{ activity.created_at|date:"M d, Y H:i" }}</td>
                     </tr>
                   {% endfor %}
@@ -837,4 +842,5 @@
     </div>
   </div>
 </div>
+</div><!-- .ds-page -->
 {% endblock %}

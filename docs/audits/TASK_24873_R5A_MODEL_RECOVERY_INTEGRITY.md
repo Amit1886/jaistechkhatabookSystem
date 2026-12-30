@@ -1,0 +1,2 @@
+# TASK 24873-R5A — Model Recovery Integrity
+- **Verified Present**: `Product` (12 fields), `SalesVoucher` approval fields, `DocumentShareLink`, `DocumentShareAudit`, `ProductPriceHistory`, `CustomerProductPrice`, `DeliveryChallan`, `DeliveryChallanItem`, `TransportReceipt`, `OrderItem` (`0031`/`0032` fields), `Quotation` (`converted_at`, `converted_by`), `Stock` (`in_transit_quantity`), `StockEntry` (`0033` fields).

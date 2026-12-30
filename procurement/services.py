@@ -29,6 +29,100 @@ class SupplierOptionScore:
     score_price: Decimal
     score_delivery: Decimal
     score_rating: Decimal
+    is_preferred: bool = False
+    credit_days: int = 0
+    supplier_sku: str = ""
+    currency: str = "INR"
+    tax_inclusive: bool = False
+    freight_charges: Decimal = DECIMAL_ZERO
+    effective_from: Any = None
+    effective_to: Any = None
+
+
+def get_supplier_product_rate_for_quantity(
+    supplier_product: SupplierProduct,
+    quantity: Decimal | int | float,
+    as_of_date: Any = None,
+) -> tuple[Decimal, bool, str]:
+    """
+    Resolve effective unit price for a given quantity and date based on price slabs.
+    Returns: (unit_price, is_valid_date, currency)
+    """
+    from datetime import date
+    if as_of_date is None:
+        as_of_date = date.today()
+    elif hasattr(as_of_date, "date"):
+        as_of_date = as_of_date.date()
+
+    # 1. Check date validity if configured
+    is_valid_date = True
+    if supplier_product.effective_from and as_of_date < supplier_product.effective_from:
+        is_valid_date = False
+    if supplier_product.effective_to and as_of_date > supplier_product.effective_to:
+        is_valid_date = False
+
+    # 2. Match quantity price slab
+    qty_int = int(quantity)
+    slabs = supplier_product.price_slabs.all().order_by("-min_quantity")
+    for s in slabs:
+        if qty_int >= s.min_quantity:
+            if s.max_quantity is None or qty_int <= s.max_quantity:
+                return (s.price, is_valid_date, supplier_product.currency)
+
+    # 3. Fallback to base price
+    return (supplier_product.price, is_valid_date, supplier_product.currency)
+
+
+def calculate_landed_cost(
+    supplier_product: SupplierProduct,
+    quantity: Decimal | int | float,
+    tax_percent: Decimal | None = None,
+    as_of_date: Any = None,
+) -> dict[str, Any]:
+    """
+    Calculate comprehensive landed cost for a purchase item:
+    - Base unit price (from slabs or base)
+    - Item total
+    - Freight allocation
+    - Tax (exclusive or inclusive)
+    - Total landed cost and landed unit cost
+    """
+    qty_dec = _to_decimal(quantity, Decimal("1.00"))
+    unit_price, is_valid_date, currency = get_supplier_product_rate_for_quantity(
+        supplier_product, quantity, as_of_date
+    )
+
+    base_amount = (unit_price * qty_dec).quantize(Decimal("0.01"))
+    freight = _to_decimal(supplier_product.freight_charges)
+
+    tax_pct = _to_decimal(tax_percent, Decimal("0.00"))
+    if supplier_product.tax_inclusive:
+        # Tax is already inside base_amount
+        # base_amount = taxable + tax
+        tax_multiplier = Decimal("1.00") + (tax_pct / Decimal("100.00"))
+        taxable_amount = (base_amount / tax_multiplier).quantize(Decimal("0.01")) if tax_multiplier > 0 else base_amount
+        tax_amount = base_amount - taxable_amount
+        total_cost = base_amount + freight
+    else:
+        # Tax is added on top of base_amount
+        taxable_amount = base_amount
+        tax_amount = (taxable_amount * (tax_pct / Decimal("100.00"))).quantize(Decimal("0.01"))
+        total_cost = base_amount + tax_amount + freight
+
+    landed_unit_cost = (total_cost / qty_dec).quantize(Decimal("0.01")) if qty_dec > 0 else Decimal("0.00")
+
+    return {
+        "unit_price": unit_price,
+        "quantity": qty_dec,
+        "currency": currency,
+        "is_valid_date": is_valid_date,
+        "taxable_amount": taxable_amount,
+        "tax_amount": tax_amount,
+        "tax_inclusive": supplier_product.tax_inclusive,
+        "freight_charges": freight,
+        "total_landed_cost": total_cost,
+        "landed_unit_cost": landed_unit_cost,
+    }
 
 
 def _to_decimal(val: Any, default: Decimal = DECIMAL_ZERO) -> Decimal:
@@ -150,10 +244,19 @@ def rank_suppliers_for_product(
                 score_price=price_score.quantize(Decimal("0.0001")),
                 score_delivery=delivery_score.quantize(Decimal("0.0001")),
                 score_rating=rating_score.quantize(Decimal("0.0001")),
+                is_preferred=bool(getattr(opt, "is_preferred", False)),
+                credit_days=int(getattr(opt, "credit_days", 0) or 0),
+                supplier_sku=str(getattr(opt, "supplier_sku", "") or ""),
+                currency=str(getattr(opt, "currency", "INR") or "INR"),
+                tax_inclusive=bool(getattr(opt, "tax_inclusive", False)),
+                freight_charges=_to_decimal(getattr(opt, "freight_charges", Decimal("0.00"))),
+                effective_from=getattr(opt, "effective_from", None),
+                effective_to=getattr(opt, "effective_to", None),
             )
         )
 
-    scored.sort(key=lambda x: (x.score_total, x.score_price, x.score_delivery, x.avg_rating), reverse=True)
+    # Sort preferred supplier first, then by score_total, score_price, etc.
+    scored.sort(key=lambda x: (1 if x.is_preferred else 0, x.score_total, x.score_price, x.score_delivery, x.avg_rating), reverse=True)
     return scored
 
 

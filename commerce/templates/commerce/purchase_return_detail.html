@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Purchase Return PR-{{ purchase_return.id }} | Billentra{% endblock %}
+{% block content %}
+<div class="container py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-1">Purchase Return PR-{{ purchase_return.id }}</h1>
+      <span class="badge bg-secondary text-uppercase">{{ purchase_return.status }}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'commerce:purchase_return_print' purchase_return.id %}" class="btn btn-outline-dark btn-sm" target="_blank">Print Preview</a>
+      <a href="{% url 'commerce:purchase_return_print' purchase_return.id %}?format=pdf" class="btn btn-outline-primary btn-sm">Download PDF</a>
+      {% if purchase_return.status == 'draft' %}
+      <form method="post" action="{% url 'commerce:purchase_return_action' purchase_return.id 'submit' %}" class="d-inline">{% csrf_token %}<button class="btn btn-info btn-sm">Submit</button></form>
+      {% endif %}
+      {% if purchase_return.status == 'draft' or purchase_return.status == 'submitted' %}
+      <form method="post" action="{% url 'commerce:purchase_return_action' purchase_return.id 'approve' %}" class="d-inline-flex gap-1 align-items-center">
+        {% csrf_token %}
+        <select name="warehouse" class="form-select form-select-sm" style="width:auto;">
+          <option value="">Default Warehouse</option>
+          {% for wh in warehouses %}<option value="{{ wh.id }}">{{ wh.name }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-success btn-sm">Approve & Dispatch</button>
+      </form>
+      <form method="post" action="{% url 'commerce:purchase_return_action' purchase_return.id 'reject' %}" class="d-inline">{% csrf_token %}<button class="btn btn-warning btn-sm">Reject</button></form>
+      {% endif %}
+      {% if purchase_return.status != 'cancelled' %}
+      <form method="post" action="{% url 'commerce:purchase_return_action' purchase_return.id 'cancel' %}" class="d-inline">{% csrf_token %}<button class="btn btn-danger btn-sm">Cancel / Reverse</button></form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card card-body mb-3">
+    <div class="row g-3">
+      <div class="col-md-4"><strong>Supplier:</strong> {{ purchase_return.party.name }}</div>
+      <div class="col-md-4"><strong>Product:</strong> {{ purchase_return.product.name }}</div>
+      <div class="col-md-4"><strong>Order Ref:</strong> {% if purchase_return.order %}#{{ purchase_return.order.id }}{% else %}N/A{% endif %}</div>
+      <div class="col-md-4"><strong>Quantity:</strong> {{ purchase_return.qty }}</div>
+      <div class="col-md-4"><strong>Amount:</strong> {{ purchase_return.amount }}</div>
+      <div class="col-md-4"><strong>Date:</strong> {{ purchase_return.created_at|date:"Y-m-d H:i" }}</div>
+      <div class="col-12"><strong>Reason:</strong> {{ purchase_return.reason|default:"-" }}</div>
+    </div>
+  </div>
+  <div class="card card-body mb-3">
+    <h2 class="h6 mb-2">StockLedger Movements</h2>
+    {% for se in stock_entries %}
+    <div class="small">{{ se.reference_type }} | {{ se.movement|upper }} | In: {{ se.quantity_in }} | Out: {{ se.quantity_out }} | Warehouse: {{ se.warehouse.name|default:"Default" }}</div>
+    {% empty %}
+    <p class="text-muted mb-0">No StockLedger movements posted.</p>
+    {% endfor %}
+  </div>
+  <div class="card card-body">
+    <h2 class="h6 mb-2">Accounting Ledger Postings</h2>
+    {% for txn in gl_txns %}
+    <div class="small text-muted">{{ txn.voucher_type|upper }} | {{ txn.reference_no }} | Debit: {{ txn.total_debit }} | Credit: {{ txn.total_credit }}</div>
+    {% empty %}
+    <p class="text-muted mb-0">No ledger postings yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -16,7 +16,8 @@
         <nav class="studio-smart-nav" aria-label="Content Studio navigation">
             <a href="{% url 'content_studio:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2"></i><span>Overview</span></a>
             <a href="{% url 'content_studio:design_list' %}" class="{% if 'design_' in request.resolver_match.url_name %}active{% endif %}"><i class="bi bi-image"></i><span>Designs</span></a>
-            <a href="{% url 'content_studio:template_list' %}" class="{% if 'template' in request.resolver_match.url_name %}active{% endif %}"><i class="bi bi-collection"></i><span>Templates</span></a>
+            <a href="{% url 'content_studio:template_list' %}" class="{% if request.resolver_match.url_name == 'template_list' or 'template_' in request.resolver_match.url_name %}active{% endif %}"><i class="bi bi-collection"></i><span>Templates</span></a>
+            <a href="{% url 'content_studio:themes' %}" class="{% if request.resolver_match.url_name == 'themes' %}active{% endif %}"><i class="bi bi-aspect-ratio"></i><span>Blank Design</span></a>
             <a href="{% url 'content_studio:brand_list' %}" class="{% if 'brand' in request.resolver_match.url_name %}active{% endif %}"><i class="bi bi-droplet"></i><span>Brand kits</span></a>
             <a href="{% url 'video_studio:project_list' %}" class="{% if 'video_studio' in request.resolver_match.app_name %}active{% endif %}"><i class="bi bi-camera-reels"></i><span>Video & Reels</span></a>
         </nav>

@@ -38,8 +38,21 @@ def _get_global_setting(key: str, default: Any = "") -> Any:
 def voice_dashboard(request):
     if not bool(_get_global_setting("ai_tools_enabled", True)) or not bool(_get_global_setting("voice_enabled", True)):
         return render(request, "voice/disabled.html", {})
-    recent = VoiceCommand.objects.filter(owner=request.user).order_by("-created_at")[:30]
-    return render(request, "voice/dashboard.html", {"recent": recent})
+    user_commands = VoiceCommand.objects.filter(owner=request.user)
+    recent = user_commands.order_by("-created_at")[:30]
+    total_commands = user_commands.count()
+    created_entries_count = user_commands.filter(status=VoiceCommand.Status.CREATED).count()
+    parsed_commands_count = user_commands.filter(status__in=[VoiceCommand.Status.PARSED, VoiceCommand.Status.CREATED]).count()
+    failed_commands_count = user_commands.filter(status=VoiceCommand.Status.FAILED).count()
+
+    kpis = {
+        "total_commands": total_commands,
+        "created_entries": created_entries_count,
+        "parsed_commands": parsed_commands_count,
+        "failed_commands": failed_commands_count,
+    }
+
+    return render(request, "voice/dashboard.html", {"recent": recent, "kpis": kpis})
 
 
 def _redirect_for_reference(reference_type: str, reference_id: int | None) -> str:

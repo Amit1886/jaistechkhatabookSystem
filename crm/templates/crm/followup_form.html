@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}Schedule Follow-up — CRM{% endblock %}
+{% block content %}
+<style>
+  :root { --crm-purple: #7c3aed; }
+  .followup-form-page { max-width: 650px; margin: 0 auto; padding: 32px 16px; }
+  .form-header { background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); border-radius: 12px; color: #fff; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 8px 20px -4px rgba(124,58,237,.35); }
+  .form-header h1 { font-size: 20px; font-weight: 700; margin: 0; }
+  .form-header p { opacity: .85; font-size: 13px; margin: 4px 0 0; }
+  .form-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.05); overflow: hidden; }
+  .form-body { padding: 24px; }
+  .form-label { font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 6px; display: block; }
+  .form-control, .form-select { border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: 13px; padding: 10px 14px; width: 100%; transition: border-color .15s, box-shadow .15s; }
+  .form-control:focus, .form-select:focus { border-color: var(--crm-purple); box-shadow: 0 0 0 3px rgba(124,58,237,.1); outline: none; }
+  .form-actions { padding: 16px 24px; background: #f9fafb; border-top: 1px solid #f3f4f6; display: flex; justify-content: flex-end; gap: 10px; }
+  .btn-save { background: var(--crm-purple); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; padding: 10px 24px; cursor: pointer; transition: background .15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-save:hover { background: #5b21b6; }
+  .btn-cancel { background: #f3f4f6; color: #374151; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; padding: 10px 20px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+  .btn-cancel:hover { background: #e5e7eb; }
+</style>
+
+<div class="followup-form-page">
+  <div class="form-header">
+    <div style="font-size:12px;opacity:.8;margin-bottom:4px;">
+      <a href="{% url 'crm:dashboard' %}" style="color:#fff;text-decoration:none;">CRM</a> / 
+      <a href="{% url 'crm:followups_list' %}" style="color:#fff;text-decoration:none;">Follow-ups</a> / Schedule
+    </div>
+    <h1><i class="bi bi-calendar-plus me-2"></i>Schedule Follow-up</h1>
+    <p>Set a reminder date, customer and task title for timely business execution.</p>
+  </div>
+
+  <form method="post" action="{% url 'crm:followup_create' %}" class="form-card">
+    {% csrf_token %}
+    <div class="form-body">
+      <div class="mb-3">
+        <label class="form-label">Customer Account <span class="text-danger">*</span></label>
+        <select name="customer" class="form-select" required>
+          <option value="">— Select customer —</option>
+          {% for c in customers %}
+          <option value="{{ c.pk }}" {% if selected_customer_id == c.pk %}selected{% endif %}>
+            {{ c.user.get_full_name|default:c.user.username }} {% if c.user.mobile %}({{ c.user.mobile }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Task Title / Action Item <span class="text-danger">*</span></label>
+        <input name="title" class="form-control" placeholder="e.g. Call client for feedback, Share updated quotation..." required>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Scheduled Due Date &amp; Time <span class="text-danger">*</span></label>
+        <input type="datetime-local" name="due_at" class="form-control" value="{{ default_due_at|default:'' }}" required>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Notes / Instructions (Optional)</label>
+        <textarea name="notes" class="form-control" rows="3" placeholder="Additional details or instructions..."></textarea>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a href="{% url 'crm:followups_list' %}" class="btn-cancel">Cancel</a>
+      <button type="submit" class="btn-save">
+        <i class="bi bi-calendar-check"></i> Save Follow-up
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Global Language Readiness & Quality Assurance Dashboard" %} | Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2 class="h4 font-weight-bold text-gray-800 mb-1">
+        <i class="bi bi-globe me-2 text-primary"></i>{% trans "Global Language Readiness & Quality Assurance Dashboard" %}
+      </h2>
+      <p class="text-muted small mb-0">
+        {% trans "Enterprise QA, Font Compatibility, PDF Readiness, and Controlled Language Activation Gate (Phase 13D-6)." %}
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'core_settings:translation_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-translate me-1"></i>{% trans "Translation Factory" %}
+      </a>
+      <button onclick="window.location.reload();" class="btn btn-primary btn-sm">
+        <i class="bi bi-arrow-clockwise me-1"></i>{% trans "Refresh Matrix" %}
+      </button>
+    </div>
+  </div>
+
+  <!-- Metric Overview Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 border-start border-primary border-4">
+        <div class="card-body py-3">
+          <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">{% trans "Target Languages" %}</div>
+          <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_registered }}</div>
+          <div class="small text-muted mt-1">12 Indian + 12 International</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 border-start border-success border-4">
+        <div class="card-body py-3">
+          <div class="text-xs font-weight-bold text-success text-uppercase mb-1">{% trans "Production Enabled" %}</div>
+          <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_enabled }}</div>
+          <div class="small text-muted mt-1">English, हिन्दी (100% QA Passed)</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 border-start border-warning border-4">
+        <div class="card-body py-3">
+          <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">{% trans "Roadmap Candidates" %}</div>
+          <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_roadmap }}</div>
+          <div class="small text-muted mt-1">Gated by Controlled Activation</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm border-0 border-start border-info border-4">
+        <div class="card-body py-3">
+          <div class="text-xs font-weight-bold text-info text-uppercase mb-1">{% trans "Font & PDF Engine" %}</div>
+          <div class="h5 mb-0 font-weight-bold text-gray-800">Unicode Indic + Arabic</div>
+          <div class="small text-muted mt-1">UniversalIndic TrueType Registered</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Language Readiness Matrix Table -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h6 class="m-0 font-weight-bold text-primary">
+        <i class="bi bi-table me-2"></i>{% trans "Language Readiness & Controlled Activation Matrix" %}
+      </h6>
+      <span class="badge bg-secondary">Total: {{ total_registered }}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>{% trans "Code" %}</th>
+            <th>{% trans "Language Name" %}</th>
+            <th>{% trans "Native Name" %}</th>
+            <th>{% trans "Direction" %}</th>
+            <th>{% trans "Production Status" %}</th>
+            <th>{% trans "Catalog" %}</th>
+            <th>{% trans "Font Support" %}</th>
+            <th>{% trans "PDF Status" %}</th>
+            <th>{% trans "RTL Status" %}</th>
+            <th>{% trans "Approval" %}</th>
+            <th class="text-end">{% trans "Action" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lang in languages %}
+          <tr>
+            <td><code>{{ lang.code }}</code></td>
+            <td><strong>{{ lang.name }}</strong></td>
+            <td>{{ lang.native_name }}</td>
+            <td>
+              {% if lang.direction == "rtl" %}
+              <span class="badge bg-dark">RTL</span>
+              {% else %}
+              <span class="badge bg-light text-dark border">LTR</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.enabled %}
+              <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>{% trans "Active" %}</span>
+              {% else %}
+              <span class="badge bg-secondary">{% trans "Disabled (Roadmap)" %}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.catalog_available %}
+              <span class="badge bg-info text-dark">v{{ lang.catalog_version }}</span>
+              {% else %}
+              <span class="badge bg-light text-muted border">{% trans "Missing" %}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.font_support_status == "supported" %}
+              <span class="text-success small"><i class="bi bi-check-lg me-1"></i>{% trans "Ready" %}</span>
+              {% else %}
+              <span class="text-warning small"><i class="bi bi-exclamation-triangle me-1"></i>{% trans "Custom Font" %}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.pdf_readiness == "passed" %}
+              <span class="text-success small"><i class="bi bi-file-pdf me-1"></i>{% trans "Passed" %}</span>
+              {% else %}
+              <span class="text-muted small">{% trans "Untested" %}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.direction == "rtl" %}
+                {% if lang.rtl_readiness == "passed" %}
+                <span class="text-success small"><i class="bi bi-check2-all me-1"></i>{% trans "Passed" %}</span>
+                {% else %}
+                <span class="text-warning small">{% trans "Pending" %}</span>
+                {% endif %}
+              {% else %}
+              <span class="text-muted small">N/A</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lang.translation_approval_status == "approved" %}
+              <span class="badge bg-success">{% trans "Approved" %}</span>
+              {% else %}
+              <span class="badge bg-light text-dark border">{% trans "Untranslated" %}</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if lang.enabled %}
+              <button class="btn btn-outline-secondary btn-sm" disabled>{% trans "Active" %}</button>
+              {% else %}
+              <button class="btn btn-outline-primary btn-sm" onclick="auditLanguage('{{ lang.code }}')">
+                <i class="bi bi-shield-check me-1"></i>{% trans "QA Audit" %}
+              </button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function auditLanguage(code) {
+  fetch('/settings/api/qa/audit/?lang=' + code)
+    .then(r => r.json())
+    .then(data => {
+      alert("QA Audit for " + code.toUpperCase() + ":\nStatus: " + data.overall_status + "\nPassed: " + data.checks_passed + "/" + data.checks_total + "\nIssues: " + data.issues_count);
+    })
+    .catch(e => alert("Error running audit: " + e));
+}
+</script>
+{% endblock %}

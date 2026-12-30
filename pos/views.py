@@ -42,6 +42,8 @@ class POSView(TemplateView):
                 gateway_name = getattr(gw, "provider", "razorpay").capitalize()
         ctx["gateway_configured"] = gateway_configured
         ctx["gateway_name"] = gateway_name
+        from content_studio.channel_runtime import resolve_channel_screen_design
+        ctx["channel_screen_design"] = resolve_channel_screen_design("pos", user=user)
         terminal = None
         if user and user.is_authenticated:
             terminal = POSTerminal.objects.filter(user=user, is_active=True).first()
@@ -114,6 +116,15 @@ def _product_payload(product):
         .aggregate(total=Sum("available_qty"))["total"]
         or 0
     )
+    if not stock:
+        # Check authoritative commerce.Product master stock
+        try:
+            from commerce.models import Product as CommerceProduct
+            cp = CommerceProduct.objects.filter(sku=product.sku).first()
+            if cp:
+                stock = int(getattr(cp, "stock", 0) or 0)
+        except Exception:
+            pass
     return {
         "id": product.id,
         "name": product.name,
@@ -336,8 +347,15 @@ def checkout(request):
     discount_total = _money(request.data.get("discount_total"))
     payments = request.data.get("payments") or []
     payment_mode = (request.data.get("payment_mode") or (payments[0].get("mode") if payments else "cash")).lower()
-    gateway_payment = payment_mode == "razorpay"
     tender_total = sum((_money(p.get("amount")) for p in payments), Decimal("0.00"))
+
+    # Multi-Tenant Gateway Universal Orchestration
+    try:
+        from payments.models.gateway_config import TenantPaymentGatewayConfig
+        online_providers = {c[0] for c in TenantPaymentGatewayConfig.Provider.choices}
+    except (ImportError, ModuleNotFoundError):
+        online_providers = set()
+    gateway_payment = payment_mode in online_providers or payment_mode in ("gateway", "online")
 
     order_items = []
     subtotal = Decimal("0.00")
@@ -350,6 +368,18 @@ def checkout(request):
             product = Product.objects.filter(id=product_id, is_active=True).first()
             if not product:
                 return response.Response({"detail": f"Product not found: {product_id}"}, status=status.HTTP_400_BAD_REQUEST)
+            if getattr(product, "track_inventory", False) and not getattr(product, "allow_oos", False):
+                from django.db.models import Sum
+                try:
+                    from commerce.models import WarehouseStock
+                    available = WarehouseStock.objects.filter(product=product).aggregate(total=Sum("qty"))["total"] or 0
+                except (ImportError, Exception):
+                    available = 0
+                if available < qty:
+                    return response.Response(
+                        {"detail": f"Insufficient stock for {product.name}: available {available}, requested {qty}."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
             unit_price = _money(item.get("unit_price") or item.get("price") or product.b2c_price)
         else:
             unit_price = _money(item.get("unit_price") or item.get("price"))
@@ -489,13 +519,22 @@ def checkout(request):
         )
         payment_reference = client_ref or bill.bill_number
         if gateway_payment:
-            from payments.services.settlement import PaymentError, create_razorpay_intent
+            from payments.services.payment_orchestrator import UniversalPaymentOrchestrator
             try:
-                payment_txn, intent = create_razorpay_intent(
-                    owner=request.user, invoice=commerce_invoice, amount=commerce_invoice.amount,
-                    channel="pos", idempotency_key=client_ref or f"POS-{bill.id}", platform_order=platform_order,
+                target_provider = payment_mode if payment_mode in online_providers else None
+                checkout_res = UniversalPaymentOrchestrator.initiate_checkout(
+                    amount=commerce_invoice.amount,
+                    invoice=commerce_invoice,
+                    order=platform_order,
+                    preferred_provider=target_provider,
+                    user=request.user,
+                    channel="pos",
+                    idempotency_key=client_ref or f"POS-{bill.id}",
                 )
-            except PaymentError as exc:
+                from payments.models import PaymentTransaction
+                payment_txn = PaymentTransaction.objects.get(id=checkout_res["transaction_id"])
+                intent = checkout_res.get("raw_response", {})
+            except Exception as exc:
                 transaction.set_rollback(True)
                 return response.Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             return response.Response({
@@ -938,4 +977,19 @@ def pos_receipt_print_api(request):
 
     terminal = POSTerminal.objects.filter(pk=terminal_id).first() if terminal_id else None
     res = dispatch_receipt_print(invoice_id, terminal=terminal, printer_type=printer_type)
+    from printer_config.models import PrintDocumentType
+    from printer_config.services.document_resolver import DocumentTemplateResolver
+
+    tpl = DocumentTemplateResolver.resolve(document_category=PrintDocumentType.CASH_MEMO, user=request.user)
+    if isinstance(res, dict):
+        if tpl:
+            res["resolved_template_id"] = tpl.id
+            res["resolved_template_name"] = tpl.name
+        if invoice_id:
+            res["fallback_print_url"] = f"/commerce/invoices/{invoice_id}/print/?doc_category=cash_memo"
+        else:
+            fb = res.get("fallback_print_url")
+            if fb and "doc_category=" not in fb:
+                sep = "&" if "?" in fb else "?"
+                res["fallback_print_url"] = f"{fb}{sep}doc_category=cash_memo"
     return JsonResponse(res)

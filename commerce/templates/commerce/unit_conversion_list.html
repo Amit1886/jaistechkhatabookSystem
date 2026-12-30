@@ -1,29 +1,66 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
 {% block content %}
 <div class="container-fluid py-2 ds-page unified-list-screen" data-export-scope>
   <div class="ds-card">
     <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Unit Conversion Master</h3>
-        <div class="ds-toolbar-subtitle text-muted small">Multi-UOM packaging and measurement conversion ratios</div>
+        <h3>{% trans "Unit Conversion Master" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Multi-UOM packaging and measurement conversion ratios" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a href="{% url 'commerce:unit_list' %}" class="btn btn-brand-outline">
-          <i class="bi bi-rulers me-1"></i>Base Units
+          <i class="bi bi-rulers me-1"></i>{% trans "Base Units" %}
         </a>
         {% if erp_can_edit %}
           <a href="{% url 'commerce:unit_conversion_create' %}" class="btn btn-brand">
-            <i class="bi bi-plus-lg me-1"></i>Add Unit Conversion
+            <i class="bi bi-plus-lg me-1"></i>{% trans "Add Unit Conversion" %}
           </a>
         {% endif %}
         <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#conversionTable" data-export-name="unit_conversions">
-          <i class="bi bi-printer me-1"></i>Print</button>
+          <i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
         <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#conversionTable" data-export-name="unit_conversions">
-          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+          <i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}</button>
         <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#conversionTable">
-          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+          <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
+      </div>
+    </div>
+
+    <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Total Conversions" %}</span>
+          <i class="bi bi-arrow-left-right ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_conversions|default:conversions|length }}</div>
+        <div class="ds-kpi-description">{% trans "Multi-UOM Configured Factors" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Mapped Products" %}</span>
+          <i class="bi bi-boxes ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.mapped_products|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Items with Alternate Packaging" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--info">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Secondary Units" %}</span>
+          <i class="bi bi-box-seam ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.distinct_secondary_units|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Distinct Alternate Packaging Units" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Avg Multiplier" %}</span>
+          <i class="bi bi-calculator ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.avg_multiplier|default:"1.0" }}x</div>
+        <div class="ds-kpi-description">{% trans "Average Packaging Ratio" %}</div>
       </div>
     </div>
 
@@ -32,12 +69,12 @@
 
       <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="form-label fw-semibold mb-1 small text-muted" for="convQ">Search Conversions</label>
-          <input id="convQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search product or unit name...">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="convQ">{% trans "Search Conversions" %}</label>
+          <input id="convQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Search product or unit name...' %}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
-          <a href="{% url 'commerce:unit_conversion_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <a href="{% url 'commerce:unit_conversion_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</a>
         </div>
       </form>
 
@@ -45,12 +82,12 @@
         <table class="table ds-table align-middle" id="conversionTable">
           <thead>
             <tr>
-              <th>Item / Product</th>
-              <th>Alternate Unit</th>
-              <th>Conversion Ratio</th>
-              <th>Status</th>
-              <th>Last Updated</th>
-              <th class="text-end">Actions</th>
+              <th>{% trans "Item / Product" %}</th>
+              <th>{% trans "Alternate Unit" %}</th>
+              <th>{% trans "Conversion Ratio" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th>{% trans "Last Updated" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -69,22 +106,22 @@
               </td>
               <td>
                 {% if c.is_active %}
-                  <span class="badge bg-success-subtle text-success border">Active</span>
+                  <span class="badge bg-success-subtle text-success border">{% trans "Active" %}</span>
                 {% else %}
-                  <span class="badge bg-secondary-subtle text-secondary border">Inactive</span>
+                  <span class="badge bg-secondary-subtle text-secondary border">{% trans "Inactive" %}</span>
                 {% endif %}
               </td>
               <td class="text-muted small">{{ c.updated_at|date:"d M Y, H:i" }}</td>
               <td class="text-end">
-                <div class="d-flex gap-1 justify-content-end align-items-center">
+                <div class="action-icon-group">
                   {% if erp_can_edit %}
-                    <a href="{% url 'commerce:unit_conversion_edit' c.id %}" class="btn btn-outline-secondary btn-sm" title="Edit">
-                      <i class="bi bi-pencil me-1"></i>Edit
+                    <a href="{% url 'commerce:unit_conversion_edit' c.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Edit Unit Conversion' %}" aria-label="{% trans 'Edit Unit Conversion' %}">
+                      <i class="bi bi-pencil"></i>
                     </a>
                   {% endif %}
                   {% if erp_can_delete %}
-                    <a href="{% url 'commerce:unit_conversion_delete' c.id %}" class="btn btn-outline-danger btn-sm" title="Delete">
-                      <i class="bi bi-trash me-1"></i>Delete
+                    <a href="{% url 'commerce:unit_conversion_delete' c.id %}" class="btn btn-outline-danger btn-sm action-icon-btn" title="{% trans 'Delete Unit Conversion' %}" aria-label="{% trans 'Delete Unit Conversion' %}">
+                      <i class="bi bi-trash"></i>
                     </a>
                   {% endif %}
                 </div>
@@ -93,7 +130,7 @@
             {% empty %}
             <tr>
               <td colspan="6" class="text-center text-muted py-4">
-                No unit conversions configured yet. Click <strong>Add Unit Conversion</strong> above to define secondary packaging UOMs.
+                {% trans "No unit conversions configured yet. Click Add Unit Conversion above to define secondary packaging UOMs." %}
               </td>
             </tr>
             {% endfor %}
@@ -108,4 +145,3 @@
   </div>
 </div>
 {% endblock %}
-

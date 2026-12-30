@@ -10,6 +10,13 @@
   </a>
   {% endif %}
 
+  <a href="{% url 'document_templates_settings' %}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-palette"></i> {% trans "Change Template" %}{% if resolved_template %} ({{ resolved_template.name }}){% endif %}
+  </a>
+  <a href="{% url 'print_settings_view' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-gear"></i> {% trans "Print Settings" %}
+  </a>
+
   <div class="d-flex align-items-center gap-1 ms-auto">
     <label for="universalPaperSize" class="small text-muted mb-0">{% trans "Paper" %}:</label>
     <select id="universalPaperSize" class="form-select form-select-sm" style="width:auto;" onchange="BillentraPrint && BillentraPrint.setPaper(this.value)">

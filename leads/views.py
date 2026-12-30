@@ -17,6 +17,8 @@ import logging
 
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.utils import timezone
+from django.core.exceptions import PermissionDenied
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -37,6 +39,46 @@ def _company(user):
     return getattr(getattr(user, "userprofile", None), "company", None)
 
 
+def _crm_permission(user, key, resource=None):
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        base_allowed = True
+    else:
+        try:
+            base_allowed = bool(user.has_permission(key))
+        except Exception:
+            base_allowed = False
+    if not base_allowed:
+        return False
+    try:
+        from enterprise_control.abac_service import get_effective_abac_decision
+        return get_effective_abac_decision("allow", user, key, resource=resource).final_decision == "allow"
+    except Exception:
+        return base_allowed
+
+
+class LeadPermission(permissions.BasePermission):
+    action_keys = {
+        "list": "lead.view", "retrieve": "lead.view", "create": "lead.create",
+        "update": "lead.edit", "partial_update": "lead.edit", "destroy": "lead.archive",
+        "assign": "lead.assign", "merge": "lead.merge", "convert": "lead.convert",
+        "move_stage": "lead.edit", "archive": "lead.archive", "restore": "lead.edit",
+    }
+
+    def has_permission(self, request, view):
+        key = self.action_keys.get(getattr(view, "action", "list"), "lead.view")
+        return _crm_permission(request.user, key)
+
+
+class LeadActivityPermission(LeadPermission):
+    action_keys = {
+        "list": "activity.view", "retrieve": "activity.view",
+        "create": "activity.create", "update": "activity.create",
+        "partial_update": "activity.create", "destroy": "activity.create",
+    }
+
+
 # ─── LeadViewSet ──────────────────────────────────────────────────────────────
 
 class LeadViewSet(viewsets.ModelViewSet):
@@ -47,7 +89,7 @@ class LeadViewSet(viewsets.ModelViewSet):
         "company", "assigned_to", "campaign", "crm_customer", "pincode"
     ).prefetch_related("activities").all()
     serializer_class = LeadSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [LeadPermission]
 
     # ── queryset scoping ───────────────────────────────────────────────────────
 
@@ -59,6 +101,11 @@ class LeadViewSet(viewsets.ModelViewSet):
 
         company = _company(user)
         qs = qs.filter(models.Q(company=company) | models.Q(company__isnull=True))
+        include_archived = self.action == "restore" or self.request.query_params.get("include_archived") in {"1", "true", "yes"}
+        if not include_archived:
+            qs = qs.filter(is_archived=False)
+        elif self.action != "restore" and not _crm_permission(user, "lead.view_archived"):
+            qs = qs.filter(is_archived=False)
 
         role = (getattr(user, "role", "") or "").strip().lower()
         if role in {"agent", "super_agent"}:
@@ -74,10 +121,13 @@ class LeadViewSet(viewsets.ModelViewSet):
         company = _company(user)
         data = dict(serializer.validated_data)
         data.setdefault("source", "manual")
-        gateway = LeadIngestionGateway(company=company)
-        result = gateway.ingest(data)
-        # result is already saved; return it via the serializer data
-        serializer.instance = result["lead"]
+        lead, _is_new = LeadIngestionGateway.ingest(
+            source=data.get("source", "manual"),
+            raw_payload=data,
+            company=company,
+            actor=user,
+        )
+        serializer.instance = lead
 
     # ── POST /leads/ingest/ ────────────────────────────────────────────────────
 
@@ -91,21 +141,25 @@ class LeadViewSet(viewsets.ModelViewSet):
           { source, name, mobile, email, ..., utm_source, ... }
         """
         company = _company(request.user)
-        gateway = LeadIngestionGateway(company=company)
         try:
-            result = gateway.ingest(request.data)
+            source = str(request.data.get("source") or "webhook")
+            lead, is_new = LeadIngestionGateway.ingest(
+                source=source,
+                raw_payload=dict(request.data),
+                company=company,
+                actor=request.user,
+            )
         except Exception as exc:
             logger.exception("Lead ingestion error: %s", exc)
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        lead = result["lead"]
         return Response(
             {
-                "action": result["action"],   # "created" | "merged" | "updated"
+                "action": "created" if is_new else "merged",
                 "lead": LeadSerializer(lead, context={"request": request}).data,
-                "duplicate_found": result.get("duplicate_found", False),
+                "duplicate_found": not is_new,
             },
-            status=status.HTTP_201_CREATED if result["action"] == "created" else status.HTTP_200_OK,
+            status=status.HTTP_201_CREATED if is_new else status.HTTP_200_OK,
         )
 
     # ── POST /leads/{id}/assign/ ───────────────────────────────────────────────
@@ -122,6 +176,26 @@ class LeadViewSet(viewsets.ModelViewSet):
         assign_lead(lead, assigned_to=assignee, actor=request.user, reason=str(request.data.get("reason") or ""))
         return Response(LeadSerializer(lead, context={"request": request}).data)
 
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        lead = self.get_object()
+        lead.is_archived = True
+        lead.archived_at = timezone.now()
+        lead.archived_by = request.user
+        lead.save(update_fields=["is_archived", "archived_at", "archived_by", "updated_at"])
+        LeadActivity.objects.create(lead=lead, actor=request.user, activity_type="system", note="Lead archived")
+        return Response(LeadSerializer(lead, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        lead = self.get_object()
+        lead.is_archived = False
+        lead.archived_at = None
+        lead.archived_by = None
+        lead.save(update_fields=["is_archived", "archived_at", "archived_by", "updated_at"])
+        LeadActivity.objects.create(lead=lead, actor=request.user, activity_type="system", note="Lead restored")
+        return Response(LeadSerializer(lead, context={"request": request}).data)
+
     # ── POST /leads/{id}/convert/ ──────────────────────────────────────────────
 
     @action(detail=True, methods=["post"])
@@ -131,7 +205,7 @@ class LeadViewSet(viewsets.ModelViewSet):
         if lead.conversion_status == "converted":
             return Response({"detail": "Lead already converted."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            customer = promote_lead_to_crm(lead, actor=request.user)
+            customer = promote_lead_to_crm(lead)
         except Exception as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
@@ -266,10 +340,16 @@ class LeadViewSet(viewsets.ModelViewSet):
 
 # ─── LeadActivityViewSet ──────────────────────────────────────────────────────
 
-class LeadActivityViewSet(viewsets.ReadOnlyModelViewSet):
+class LeadActivityViewSet(viewsets.ModelViewSet):
     queryset = LeadActivity.objects.select_related("lead", "actor").all()
     serializer_class = LeadActivitySerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [LeadActivityPermission]
+
+    def perform_create(self, serializer):
+        lead = serializer.validated_data["lead"]
+        if lead.company != _company(self.request.user) and not self.request.user.is_superuser:
+            raise PermissionDenied("Lead is outside the current company.")
+        serializer.save(actor=self.request.user)
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -286,7 +366,7 @@ class LeadDuplicateRuleViewSet(viewsets.ModelViewSet):
     """Manage per-company duplicate detection rules."""
     queryset = LeadDuplicateRule.objects.all()
     serializer_class = LeadDuplicateRuleSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [LeadPermission]
 
     def get_queryset(self):
         if self.request.user.is_superuser:
@@ -321,19 +401,21 @@ class WebhookIngestView(APIView):
             except Exception:
                 pass
 
-        gateway = LeadIngestionGateway(company=company)
         try:
-            result = gateway.ingest(payload)
+            lead, is_new = LeadIngestionGateway.ingest(
+                source=source,
+                raw_payload=payload,
+                company=company,
+            )
         except Exception as exc:
             logger.exception("Webhook ingest error [source=%s]: %s", source, exc)
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        lead = result["lead"]
         return Response(
             {
-                "action": result["action"],
+                "action": "created" if is_new else "merged",
                 "lead_id": lead.pk,
-                "duplicate_found": result.get("duplicate_found", False),
+                "duplicate_found": not is_new,
             },
-            status=status.HTTP_201_CREATED if result["action"] == "created" else status.HTTP_200_OK,
+            status=status.HTTP_201_CREATED if is_new else status.HTTP_200_OK,
         )

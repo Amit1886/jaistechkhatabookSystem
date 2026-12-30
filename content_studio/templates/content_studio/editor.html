@@ -23,12 +23,167 @@
       <button type="button" class="btn btn-sm btn-outline-light" id="undoBtn" title="Undo (Ctrl+Z)"><i class="bi bi-arrow-counterclockwise"></i></button>
       <button type="button" class="btn btn-sm btn-outline-light" id="redoBtn" title="Redo (Ctrl+Y)"><i class="bi bi-arrow-clockwise"></i></button>
       <button type="button" class="btn btn-sm btn-outline-light" id="duplicateBtn" title="Duplicate (Ctrl+D)"><i class="bi bi-copy"></i></button>
+      <button type="button" class="btn btn-sm btn-outline-light" id="groupBtn" title="Group (Ctrl+G)"><i class="bi bi-collection"></i></button>
+      <button type="button" class="btn btn-sm btn-outline-light" id="ungroupBtn" title="Ungroup (Ctrl+Shift+G)"><i class="bi bi-Exclude"></i></button>
       <button type="button" class="btn btn-sm btn-outline-light" id="deleteBtn" title="Delete"><i class="bi bi-trash"></i></button>
       <button type="button" class="btn btn-sm btn-outline-light" id="fullscreenBtn" title="Fullscreen"><i class="bi bi-arrows-fullscreen"></i></button>
-      <button type="button" class="btn btn-sm btn-primary" id="saveBtn"><i class="bi bi-save me-1"></i>Save</button>
+      <button type="button" class="btn btn-sm btn-brand" id="saveBtn"><i class="bi bi-save me-1"></i>Save</button>
+      <div class="btn-group btn-group-sm" id="easyProToggleGroup" role="group" aria-label="Editor mode">
+        <button type="button" class="btn btn-outline-secondary" id="modeEasyBtn">Easy</button>
+        <button type="button" class="btn btn-dark active" id="modeProBtn">Pro</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="versionHistoryBtn"><i class="bi bi-clock-history me-1"></i>History</button>
+      <div class="modal fade" id="versionHistoryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Version History</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <div id="versionHistoryList" class="list-group mb-3 small">Loading versions...</div>
+              <div id="versionPreviewWrap" class="d-none border rounded p-2 bg-light text-center">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="badge bg-warning text-dark">Historical Preview</span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="versionPreviewClose">Return to Current</button>
+                </div>
+                <div id="versionPreviewStage" class="overflow-auto" style="max-height:55vh;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <script src="{% static 'content_studio/js/studio_scene_preview.js' %}"></script>
+      <script>
+      document.getElementById("versionHistoryBtn")?.addEventListener("click", async () => {
+        const modalEl = document.getElementById("versionHistoryModal");
+        const listEl = document.getElementById("versionHistoryList");
+        const prevWrap = document.getElementById("versionPreviewWrap");
+        const prevStage = document.getElementById("versionPreviewStage");
+        if (modalEl && modalEl.parentElement !== document.body) document.body.appendChild(modalEl);
+        if (window.bootstrap?.Modal && modalEl) new window.bootstrap.Modal(modalEl).show();
+        prevWrap?.classList.add("d-none");
+        listEl.innerHTML = "Loading versions...";
+        try {
+          const r = await fetch("{% url 'content_studio:design_versions_list' project.id %}", { credentials: "same-origin" });
+          const j = await r.json();
+          if (!j.ok || !j.versions.length) { listEl.innerHTML = '<div class="text-muted p-2">No saved versions yet.</div>'; return; }
+          listEl.replaceChildren();
+          j.versions.forEach((v, idx) => {
+            const row = document.createElement("div");
+            row.className = "list-group-item d-flex justify-content-between align-items-center gap-2";
+            row.innerHTML = `<div><strong>v${v.version_number}</strong> ${idx === 0 ? '<span class="badge bg-success ms-1">Latest</span>' : ''}<div class="text-muted">${v.note || 'Snapshot'} · ${v.created_at}</div></div><div class="btn-group btn-group-sm"><button type="button" class="btn btn-outline-primary ver-prev-btn">Preview</button><button type="button" class="btn btn-outline-danger ver-rest-btn">Restore</button></div>`;
+            row.querySelector(".ver-prev-btn").addEventListener("click", () => {
+              if (!window.StudioScenePreview || !prevStage) return;
+              prevWrap.classList.remove("d-none");
+              window.StudioScenePreview.render(prevStage, v.snapshot, 0.5);
+            });
+            row.querySelector(".ver-rest-btn").addEventListener("click", async () => {
+              if (!confirm(`Restore version v${v.version_number}?`)) return;
+              const fd = new FormData();
+              fd.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+              const url = "{% url 'content_studio:design_restore_version' project.id 0 %}".replace("/0/", "/" + v.id + "/");
+              const rr = await fetch(url, { method: "POST", body: fd, credentials: "same-origin" });
+              if (rr.ok) window.location.reload();
+              else alert("Restore failed");
+            });
+            listEl.appendChild(row);
+          });
+        } catch (_) { listEl.innerHTML = '<div class="text-danger p-2">Failed to load versions.</div>'; }
+      });
+      document.getElementById("versionPreviewClose")?.addEventListener("click", () => document.getElementById("versionPreviewWrap")?.classList.add("d-none"));
+      </script>
+      <div id="easyDesignerPanel" class="d-none position-fixed bottom-0 start-0 m-3 p-3 bg-white border rounded shadow-sm" style="width:290px;z-index:1040;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="small">Easy Designer</strong>
+          <button type="button" class="btn-close btn-sm" id="easyPanelClose" aria-label="Close"></button>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="easyBgColor">Page Background</label>
+          <input type="color" class="form-control form-control-color form-control-sm w-100" id="easyBgColor" value="{{ project.background_color|default:'#FFFFFF' }}">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="easyFontFamily">Typography</label>
+          <select class="form-select form-select-sm" id="easyFontFamily">
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Courier New">Courier New</option>
+          </select>
+        </div>
+        <div class="form-check form-switch mb-1">
+          <input class="form-check-input" type="checkbox" id="easyShowHeader" checked>
+          <label class="form-check-label small" for="easyShowHeader">Show Header Elements</label>
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="easyShowFooter" checked>
+          <label class="form-check-label small" for="easyShowFooter">Show Footer Elements</label>
+        </div>
+      </div>
+      <script>
+      (() => {
+        const easyBtn = document.getElementById("modeEasyBtn");
+        const proBtn = document.getElementById("modeProBtn");
+        const panel = document.getElementById("easyDesignerPanel");
+        const setMode = (isEasy) => {
+          panel?.classList.toggle("d-none", !isEasy);
+          easyBtn?.classList.toggle("btn-dark", isEasy);
+          easyBtn?.classList.toggle("active", isEasy);
+          easyBtn?.classList.toggle("btn-outline-secondary", !isEasy);
+          proBtn?.classList.toggle("btn-dark", !isEasy);
+          proBtn?.classList.toggle("active", !isEasy);
+          proBtn?.classList.toggle("btn-outline-secondary", isEasy);
+        };
+        easyBtn?.addEventListener("click", () => setMode(true));
+        proBtn?.addEventListener("click", () => setMode(false));
+        document.getElementById("easyPanelClose")?.addEventListener("click", () => setMode(false));
+        document.getElementById("easyBgColor")?.addEventListener("input", (e) => {
+          const bg = document.getElementById("bgColor");
+          if (bg) { bg.value = e.target.value; bg.dispatchEvent(new Event("change", { bubbles: true })); }
+        });
+        document.getElementById("easyFontFamily")?.addEventListener("change", (e) => {
+          if (window.StudioEasyBridge) window.StudioEasyBridge.setFontFamily(e.target.value);
+        });
+        document.getElementById("easyShowHeader")?.addEventListener("change", (e) => {
+          if (window.StudioEasyBridge) window.StudioEasyBridge.setRegionVisibility("header", e.target.checked);
+        });
+        document.getElementById("easyShowFooter")?.addEventListener("change", (e) => {
+          if (window.StudioEasyBridge) window.StudioEasyBridge.setRegionVisibility("footer", e.target.checked);
+        });
+      })();
+      </script>
+      <div class="btn-group btn-group-sm" id="channelAssignGroup">
+        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Assign Channel</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><button type="button" class="dropdown-item channel-assign-btn" data-channel="pos" data-action="assign">Assign to POS</button></li>
+          <li><button type="button" class="dropdown-item channel-assign-btn" data-channel="selfcheckout" data-action="assign">Assign to Self-Checkout</button></li>
+          <li><button type="button" class="dropdown-item channel-assign-btn" data-channel="storefront" data-action="assign">Assign to Storefront</button></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><button type="button" class="dropdown-item text-danger channel-assign-btn" data-channel="{{ project.metadata.channel_assignment|default:'pos' }}" data-action="unassign">Remove Assignment</button></li>
+        </ul>
+      </div>
+      <script>
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest(".channel-assign-btn");
+        if (!b) return;
+        const fd = new FormData();
+        fd.append("channel", b.dataset.channel || "");
+        fd.append("action", b.dataset.action || "assign");
+        fd.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+        try {
+          const r = await fetch("{% url 'content_studio:assign_channel_screen' project.id %}", { method: "POST", body: fd, credentials: "same-origin" });
+          const j = await r.json();
+          alert(j.ok ? ("Channel " + j.action + "ed: " + j.channel) : (j.error || "Failed"));
+        } catch (_) { alert("Channel assignment request failed"); }
+      });
+      </script>
       <button type="button" class="btn btn-sm btn-info text-white" id="aiSuggestBtn" title="AI Marketing Assistant"><i class="bi bi-stars me-1"></i>AI Copy</button>
       <button type="button" class="btn btn-sm btn-success" id="socialModalBtn" title="Publish or Schedule Social Post"><i class="bi bi-share me-1"></i>Social</button>
       <span id="saveStatus" class="badge bg-success">Saved</span>
+      <div id="draftRecoveryBanner" class="d-none align-items-center gap-2 ms-2 px-2 py-1 rounded bg-warning-subtle border border-warning text-dark small">
+        <span id="draftRecoveryText">Unsaved local draft found.</span>
+        <button type="button" id="restoreDraftBtn" class="btn btn-xs btn-warning py-0 px-2">Restore Draft</button>
+        <button type="button" id="discardDraftBtn" class="btn btn-xs btn-outline-secondary py-0 px-2">Discard</button>
+      </div>
       <div class="btn-group">
         <button type="button" class="btn btn-sm btn-outline-light dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-download me-1"></i>Export</button>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -192,6 +347,8 @@
 <script>
 window.STUDIO_CONFIG = {
   projectId: {{ project.id }},
+  userId: {{ request.user.id|default:"null" }},
+  serverUpdatedAt: {{ project.updated_at.timestamp|floatformat:3|default:"0" }} * 1000,
   title: "{{ project.title|escapejs }}",
   width: {{ project.width }},
   height: {{ project.height }},
@@ -207,5 +364,8 @@ window.STUDIO_CONFIG = {
   socialUrl: "{% url 'content_studio:social_publish' project.pk %}"
 };
 </script>
+<script src="{% static 'content_studio/js/studio_guides.js' %}"></script>
+<script src="{% static 'content_studio/js/studio_selection.js' %}"></script>
+<script src="{% static 'content_studio/js/studio_drafts.js' %}"></script>
 <script src="{% static 'content_studio/js/studio.js' %}"></script>
 {% endblock %}

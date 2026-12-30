@@ -5,9 +5,10 @@
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<link rel="stylesheet" href="{% static 'css/smart_form_modes.css' %}">
 <script defer src="{% static 'js/smart_page.js' %}"></script>
-<div class="ds-page smart-page-shell" data-smart-page data-smart-mode="beginner">
-  {% include "core/components/smart_page_header.html" with page_title="Record Payment" page_subtitle="Record customer payment safely against an invoice or as an on-account receipt." %}
+<div class="ds-page smart-page-shell smart-form-mode-page" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Record Payment" page_subtitle="Record customer payment safely against an invoice or as an on-account receipt." allow_super_advanced=True %}
   <div class="smart-helper-callout" data-smart-tier="beginner">
     <strong>Asaan Guide:</strong> Invoice select karne par bacha hua balance apne aap dikhega. Overpayment aur duplicate entry se system aapko bachata hai.
   </div>
@@ -192,14 +193,14 @@
               </select>
             </div>
 
-            <div class="col-12">
+            <div class="col-12" data-smart-tier="advanced">
               <label for="reference" class="form-label fw-semibold text-dark">
                 <i class="bi bi-hash me-1 text-secondary"></i>Transaction Reference / UTR (Optional)
               </label>
               <input type="text" id="reference" name="reference" class="form-control" placeholder="e.g. UTR / UPI Ref / Cheque No.">
             </div>
 
-            <div class="col-12">
+            <div class="col-12" data-smart-tier="advanced">
               <label for="note" class="form-label fw-semibold text-dark">
                 <i class="bi bi-chat-left-text me-1 text-secondary"></i>Payment Remarks / Notes (Optional)
               </label>

@@ -6,6 +6,8 @@
     <title>{% block title %}Enterprise Control Center{% endblock %}</title>
     <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap-5.3.3.min.css">
     <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/css/global_page_header.css?v=20261101a">
+    <script src="{% url 'javascript-catalog' %}"></script>
     <style>
         body { font-family: Inter, system-ui, sans-serif; background: #f8f9fa; margin: 0; }
         .page-header { padding: 20px; background: white; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
@@ -27,7 +29,11 @@
 <body>
     {% include "enterprise_control_center/admin/includes/ecc_sidebar.html" %}
     <main style="margin-left: 240px; padding: 20px;">
+        <div class="d-flex justify-content-end mb-3">
+            {% include "core/_language_selector.html" %}
+        </div>
         {% block content %}{% endblock %}
     </main>
+    <script src="/static/js/global_page_header.js?v=20261101a" defer></script>
 </body>
 </html>
