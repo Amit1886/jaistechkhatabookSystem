@@ -87,13 +87,18 @@ def get_assignment_status(target: str, user=None) -> dict[str, Any]:
     if target_type == "channel":
         resolved = resolve_channel_screen_design(effective, user=user)
         proj = resolved.get("project") if isinstance(resolved, dict) else None
+        proj_id = (
+            proj.get("id")
+            if isinstance(proj, dict)
+            else getattr(proj, "id", None)
+        )
         return {
             "success": True,
             "target": raw,
             "target_type": "channel",
             "effective_target": effective,
-            "assigned_project_id": getattr(proj, "id", None),
-            "status": "assigned" if proj else "unassigned",
+            "assigned_project_id": proj_id,
+            "status": "assigned" if proj_id else "unassigned",
             "error": None,
         }
 
