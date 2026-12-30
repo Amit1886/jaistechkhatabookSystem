@@ -267,6 +267,18 @@ def download_invoice(request, order_id):
         },
     }
 
+    is_quotation = "/quotations/" in (request.path or "")
+    doc_type = "quotation" if is_quotation else "sales_order"
+    central = _render_central_design(doc_type, "order", order.id, request.user, as_pdf=True)
+    if central is not None:
+        _, pdf_bytes = central
+        if pdf_bytes:
+            prefix = "quotation" if is_quotation else "order"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{prefix}_{order.id}.pdf"'
+            return resp
+
     pdf_bytes = render_to_pdf_bytes("commerce/order_pdf.html", context, request=request)
     if not pdf_bytes:
         return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
@@ -279,6 +291,41 @@ def download_invoice(request, order_id):
     return resp
 
 # ---------------- Utility ----------------
+def _render_central_design(document_type: str, source_model: str, source_id: int, user, as_pdf: bool = False):
+    from io import BytesIO
+    from xhtml2pdf import pisa
+    from printer_config.models import PrintTemplate
+    from printer_config.canvas_adapter import CanvasToPrintAdapter
+    from printer_config.services.context_builder import build_document_context
+
+    pt = (
+        PrintTemplate.objects.filter(
+            document_type=document_type,
+            is_active=True,
+            design_project__isnull=False,
+        )
+        .select_related("design_project")
+        .order_by("-is_default", "id")
+        .first()
+    )
+    if not pt or not pt.design_project:
+        return None
+    if not (
+        getattr(user, "is_superuser", False)
+        or getattr(user, "is_staff", False)
+        or pt.design_project.owner_id == getattr(user, "id", None)
+    ):
+        return None
+
+    ctx = build_document_context(document_type, source_model=source_model, source_id=source_id, user=user)
+    html_str, _ = CanvasToPrintAdapter(pt).render_html(ctx)
+    if not as_pdf:
+        return html_str, None
+    buf = BytesIO()
+    err = pisa.CreatePDF(html_str, dest=buf).err
+    return html_str, (None if err else buf.getvalue())
+
+
 def is_paid_user(user):
     """Check if the user's plan allows Commerce access"""
     try:
@@ -3234,7 +3281,21 @@ def _get_issuer_profile(user):
 @login_required
 def sales_voucher_print(request, invoice_no):
     context = _build_sales_voucher_context(request, invoice_no)
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         return _sales_voucher_pdf_response(request, invoice_no, context=context)
     return render(request, "commerce/sales_voucher_print.html", context)
 
@@ -3653,7 +3714,21 @@ def invoice_print(request, invoice_id):
         "invoice_pdf_url": reverse("commerce:invoice_print", args=[invoice_id]) + "?format=pdf",
     }
 
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         pdf_bytes = render_to_pdf_bytes("commerce/invoice_pdf.html", context, request=request)
         if not pdf_bytes:
             return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
@@ -4975,6 +5050,13 @@ def purchase_order_print(request, order_id):
         owner=request.user,
         order_type="purchase",
     )
+    central = _render_central_design("purchase_order", "order", po.id, request.user, as_pdf=True)
+    if central is not None:
+        _, pdf_bytes = central
+        if pdf_bytes:
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            resp["Content-Disposition"] = f'attachment; filename="purchase_order_{po.id}.pdf"'
+            return resp
     party_name = getattr(po.party, "name", "-") if po.party else "-"
     rows_html = ""
     for idx, it in enumerate(po.items.all(), start=1):
@@ -5017,6 +5099,13 @@ def quotation_print(request, pk):
         id=pk,
         created_by=request.user,
     )
+    central = _render_central_design("quotation", "quotation", qt.id, request.user, as_pdf=True)
+    if central is not None:
+        _, pdf_bytes = central
+        if pdf_bytes:
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            resp["Content-Disposition"] = f'attachment; filename="quotation_{qt.id}.pdf"'
+            return resp
     party_name = getattr(qt.party, "name", "-") if qt.party else "-"
     rows_html = ""
     for idx, it in enumerate(qt.items.all(), start=1):
@@ -5205,7 +5294,21 @@ def sales_return_print(request, return_id):
         paper = "a4"
     ctx = {"sales_return": sr, "paper": paper}
 
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         html = render_to_string("commerce/sales_return_print.html", ctx, request=request)
         buf = io.BytesIO()
         pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=buf)
@@ -5437,7 +5540,21 @@ def purchase_return_print(request, return_id):
         paper = "a4"
     ctx = {"purchase_return": pr, "paper": paper}
 
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         html = render_to_string("commerce/purchase_return_print.html", ctx, request=request)
         buf = io.BytesIO()
         pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=buf)
@@ -5658,7 +5775,21 @@ def credit_note_print(request, note_id):
     net_total = cn.amount + cn.tax_amount
     ctx = {"credit_note": cn, "net_total": net_total, "paper": paper}
 
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("credit_note", "credit_note", cn.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         html = render_to_string("commerce/credit_note_print.html", ctx, request=request)
         buf = io.BytesIO()
         pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=buf)
@@ -5876,7 +6007,21 @@ def debit_note_print(request, note_id):
     net_total = dn.amount + dn.tax_amount
     ctx = {"debit_note": dn, "net_total": net_total, "paper": paper}
 
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("debit_note", "debit_note", dn.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         html = render_to_string("commerce/debit_note_print.html", ctx, request=request)
         buf = io.BytesIO()
         pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=buf)
@@ -6039,7 +6184,21 @@ def delivery_challan_print(request, challan_id):
         owner=request.user,
     )
     rendered_html = render_to_string("commerce/delivery_challan_print.html", {"challan": challan}, request=request)
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("delivery_challan", "delivery_challan", challan.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         from accounts.utils import render_html_to_pdf_bytes
         pdf_bytes = render_html_to_pdf_bytes(rendered_html)
         if pdf_bytes:
@@ -6163,7 +6322,21 @@ def transport_receipt_print(request, receipt_id):
         owner=request.user,
     )
     rendered_html = render_to_string("commerce/transport_receipt_print.html", {"receipt": receipt}, request=request)
-    if (request.GET.get("format") or "").lower() == "pdf":
+    as_pdf = (request.GET.get("format") or "").lower() == "pdf"
+    central = _render_central_design("transport_receipt", "transport_receipt", receipt.id, request.user, as_pdf=as_pdf)
+    if central is not None:
+        html_str, pdf_bytes = central
+        if as_pdf:
+            if not pdf_bytes:
+                return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
+            filename = f"invoice_{invoice.number or invoice.id}.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            inline = (request.GET.get("inline") or "").strip() == "1"
+            resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{filename}"'
+            return resp
+        return HttpResponse(html_str)
+
+    if as_pdf:
         from accounts.utils import render_html_to_pdf_bytes
         pdf_bytes = render_html_to_pdf_bytes(rendered_html)
         if pdf_bytes:
@@ -6212,6 +6385,18 @@ def payment_receipt_print(request, payment_id):
     )
     inv = payment.invoice
     order = inv.order if inv else None
+    doc_type = (
+        "supplier_payment_receipt"
+        if (order and getattr(order, "order_type", "") == "purchase")
+        else "customer_payment_receipt"
+    )
+    central = _render_central_design(doc_type, "payment", payment.id, request.user, as_pdf=True)
+    if central is not None:
+        _, pdf_bytes = central
+        if pdf_bytes:
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            resp["Content-Disposition"] = f'attachment; filename="payment_receipt_{payment.id}.pdf"'
+            return resp
     party_name = getattr(order.party, "name", "-") if (order and order.party) else "-"
     inv_num = getattr(inv, "number", "-") if inv else "-"
     inv_amt = getattr(inv, "amount", Decimal("0.00")) if inv else Decimal("0.00")
