@@ -87,3 +87,312 @@
 @media (prefers-reduced-motion: reduce) {
   .billentra-dashboard *, .billentra-dashboard *::before, .billentra-dashboard *::after { transition-duration: .01ms !important; }
 }
+
+
+/* --------------------------------------------------------------------------
+   HORIZON-INSPIRED DASHBOARD POLISH
+   Dashboard-only visual layer. Existing markup, routes, data and JS untouched.
+   -------------------------------------------------------------------------- */
+:root {
+  --hz-primary: #4318ff;
+  --hz-primary-soft: #efebff;
+  --hz-ink: #1b2559;
+  --hz-muted: #a3aed0;
+  --hz-line: #e9edf7;
+  --hz-canvas: #f4f7fe;
+  --hz-surface: #ffffff;
+  --hz-radius: 18px;
+  --hz-shadow: 0 8px 24px rgba(31, 46, 89, .055);
+}
+body:has(.billentra-dashboard) {
+  background: var(--hz-canvas);
+  color: var(--hz-ink);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+body:has(.billentra-dashboard) .main-content {
+  background: var(--hz-canvas);
+  min-height: 100vh;
+}
+body:has(.billentra-dashboard) .page-content {
+  padding: 18px 22px 28px;
+  background: var(--hz-canvas);
+}
+body:has(.billentra-dashboard) .topbar {
+  min-height: 72px;
+  margin: 14px 18px 0;
+  padding: 10px 18px;
+  border: 1px solid rgba(233,237,247,.9);
+  border-radius: 18px;
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 4px 18px rgba(31,46,89,.035);
+  backdrop-filter: blur(12px);
+}
+body:has(.billentra-dashboard) .topbar-omni-search-btn {
+  min-height: 42px;
+  width: min(100%, 470px);
+  border: 1px solid var(--hz-line);
+  border-radius: 12px;
+  background: #f8f9fd;
+  color: #707eae;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+body:has(.billentra-dashboard) .topbar-omni-search-btn kbd {
+  margin-left: auto;
+  border: 1px solid #e1e6f0;
+  border-radius: 6px;
+  background: #fff;
+  color: #8994b5;
+  padding: 2px 6px;
+}
+body:has(.billentra-dashboard) .topbar-user-btn {
+  border: 1px solid var(--hz-line);
+  background: #fff;
+  color: var(--hz-ink);
+  padding: 8px 12px;
+  min-height: 42px;
+}
+body:has(.billentra-dashboard) .btn-logout {
+  color: #ee5d50;
+  background: #fff4f2;
+  padding: 9px 14px;
+}
+body:has(.billentra-dashboard) .sidebar.enterprise-sidebar {
+  background: linear-gradient(180deg, #111c44 0%, #172554 54%, #111b3e 100%);
+  border-right: 1px solid rgba(255,255,255,.06);
+  box-shadow: 8px 0 30px rgba(20,30,70,.08);
+}
+body:has(.billentra-dashboard) .sidebar .logo-header {
+  background: transparent;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  min-height: 68px;
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-search {
+  margin: 14px 12px 10px;
+  min-height: 42px;
+  border-radius: 12px;
+  background: rgba(255,255,255,.07);
+  border-color: rgba(255,255,255,.09);
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .menu-section {
+  color: #8290b8;
+  padding: 6px 8px 3px;
+  letter-spacing: .13em;
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .submenu-toggle,
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .nav-leaf > a {
+  min-height: 42px;
+  margin: 2px 8px;
+  width: calc(100% - 16px);
+  border-radius: 11px;
+  color: #b8c3e2;
+  transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .submenu-toggle:hover,
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .nav-leaf > a:hover {
+  color: #fff;
+  background: rgba(255,255,255,.085);
+  transform: translateX(2px);
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .active > .submenu-toggle,
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .nav-leaf.active > a {
+  color: #fff;
+  background: linear-gradient(100deg, rgba(67,24,255,.88), rgba(117,82,255,.72));
+  box-shadow: 0 7px 18px rgba(67,24,255,.22);
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-menu .icon {
+  color: #c9c0ff;
+  background: rgba(255,255,255,.09);
+  border-radius: 9px;
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-user {
+  padding: 14px 13px;
+  border-top-color: rgba(255,255,255,.09);
+}
+body:has(.billentra-dashboard) .sidebar .enterprise-avatar {
+  background: linear-gradient(135deg,#7554ff,#4318ff);
+  box-shadow: 0 4px 12px rgba(67,24,255,.3);
+}
+body:has(.billentra-dashboard) .billentra-dashboard {
+  max-width: 1720px;
+  padding: 2px 0 22px;
+  color: var(--hz-ink);
+}
+body:has(.billentra-dashboard) #experienceModeBar,
+body:has(.billentra-dashboard) #smartCommandCenter,
+body:has(.billentra-dashboard) #erpQuickWorkflowBar,
+body:has(.billentra-dashboard) #branchRbacBanner,
+body:has(.billentra-dashboard) #beginnerGuidedBanner,
+body:has(.billentra-dashboard) #advancedProBanner,
+body:has(.billentra-dashboard) #superAdvancedPowerBar {
+  border-radius: 14px !important;
+  border-color: var(--hz-line) !important;
+  box-shadow: var(--hz-shadow) !important;
+}
+body:has(.billentra-dashboard) #experienceModeBar {
+  background: #fff !important;
+  padding: 9px 13px !important;
+  margin: 0 0 14px !important;
+}
+body:has(.billentra-dashboard) #smartCommandCenter .card {
+  border: 1px solid var(--hz-line) !important;
+  border-radius: var(--hz-radius) !important;
+  box-shadow: var(--hz-shadow) !important;
+  padding: 18px !important;
+}
+body:has(.billentra-dashboard) #smartCommandCenter h6 {
+  color: var(--hz-ink);
+  font-size: 14px;
+  letter-spacing: -.01em;
+}
+body:has(.billentra-dashboard) #erpQuickWorkflowBar {
+  background: #fff;
+  border: 1px solid var(--hz-line);
+}
+body:has(.billentra-dashboard) #erpQuickWorkflowBar .card-body {
+  padding: 13px 16px !important;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .profile-card {
+  background: linear-gradient(115deg,#fff 0%,#fbfaff 65%,#f5f2ff 100%) !important;
+  border: 1px solid #e9e5ff !important;
+  border-radius: 22px !important;
+  box-shadow: 0 12px 30px rgba(40,35,90,.065) !important;
+  padding: 24px !important;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .profile-name {
+  color: #1b2559 !important;
+  font-size: clamp(22px,2vw,30px) !important;
+  letter-spacing: -.035em;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .profile-meta,
+body:has(.billentra-dashboard) .billentra-dashboard .profile-plan {
+  color: #707eae !important;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .plan-badge {
+  color: #4318ff !important;
+  background: #efebff !important;
+  border: 1px solid #e1d9ff;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .smart-mini-bar {
+  background: rgba(255,255,255,.8) !important;
+  border: 1px solid #e9edf7 !important;
+  border-radius: 13px !important;
+  padding: 7px 10px !important;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .summary-card,
+body:has(.billentra-dashboard) .billentra-dashboard .summary-modern-wrap,
+body:has(.billentra-dashboard) .billentra-dashboard .smart-card,
+body:has(.billentra-dashboard) .billentra-dashboard .section,
+body:has(.billentra-dashboard) .billentra-dashboard .action-card,
+body:has(.billentra-dashboard) .billentra-dashboard .card {
+  background: #fff;
+  border: 1px solid var(--hz-line);
+  border-radius: var(--hz-radius);
+  box-shadow: var(--hz-shadow);
+}
+body:has(.billentra-dashboard) .billentra-dashboard .summary-card {
+  padding: 20px;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .summary-card:hover,
+body:has(.billentra-dashboard) .billentra-dashboard .smart-card:hover,
+body:has(.billentra-dashboard) .billentra-dashboard .action-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(31,46,89,.09);
+}
+body:has(.billentra-dashboard) .billentra-dashboard .summary-card .title,
+body:has(.billentra-dashboard) .billentra-dashboard .summary-modern-card .label,
+body:has(.billentra-dashboard) .billentra-dashboard .smart-card .text-muted {
+  color: #8995b5;
+  font-size: 12px;
+  font-weight: 700;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .summary-card .value,
+body:has(.billentra-dashboard) .billentra-dashboard .summary-modern-card .value {
+  color: #1b2559;
+  font-size: clamp(22px,2vw,29px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .action-btn,
+body:has(.billentra-dashboard) .billentra-dashboard .summary-modern-btn {
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: none;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .action-btn.primary {
+  background: #4318ff;
+  box-shadow: 0 5px 12px rgba(67,24,255,.18);
+}
+body:has(.billentra-dashboard) .billentra-dashboard .smart-table-wrap {
+  border: 1px solid var(--hz-line);
+  border-radius: 14px;
+  overflow: auto;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .smart-table thead th {
+  background: #f8f9fd;
+  color: #8995b5;
+  border-bottom: 1px solid var(--hz-line);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .smart-table td {
+  color: #46537d;
+  border-bottom-color: #f0f2f8;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .smart-table tbody tr:hover {
+  background: #faf9ff;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .table-responsive,
+body:has(.billentra-dashboard) .billentra-dashboard .table-wrap {
+  border-radius: 12px;
+}
+body:has(.billentra-dashboard) .billentra-dashboard .table thead th,
+body:has(.billentra-dashboard) .billentra-dashboard table thead th {
+  background: #f8f9fd;
+  color: #8995b5;
+  border-bottom: 1px solid var(--hz-line);
+}
+body:has(.billentra-dashboard) .billentra-dashboard .badge {
+  border-radius: 7px;
+  font-weight: 700;
+}
+body:has(.billentra-dashboard) .billentra-dashboard a,
+body:has(.billentra-dashboard) .billentra-dashboard button {
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+body:has(.billentra-dashboard) .billentra-dashboard a:focus-visible,
+body:has(.billentra-dashboard) .billentra-dashboard button:focus-visible,
+body:has(.billentra-dashboard) .billentra-dashboard input:focus-visible,
+body:has(.billentra-dashboard) .billentra-dashboard select:focus-visible {
+  outline: 3px solid rgba(67,24,255,.25);
+  outline-offset: 2px;
+}
+@media (max-width: 991.98px) {
+  body:has(.billentra-dashboard) .page-content { padding: 12px 14px 22px; }
+  body:has(.billentra-dashboard) .topbar { margin: 8px 10px 0; }
+}
+@media (max-width: 767.98px) {
+  body:has(.billentra-dashboard) .page-content { padding: 10px 10px 18px; }
+  body:has(.billentra-dashboard) .topbar {
+    min-height: 60px;
+    margin: 6px 7px 0;
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+  body:has(.billentra-dashboard) .topbar-center { order: 3; flex: 1 0 100%; }
+  body:has(.billentra-dashboard) .topbar-omni-search-btn { width: 100%; }
+  body:has(.billentra-dashboard) .billentra-dashboard .profile-card { padding: 17px !important; }
+  body:has(.billentra-dashboard) #smartCommandCenter .card { padding: 15px !important; }
+  body:has(.billentra-dashboard) #erpQuickWorkflowBar .card-body { align-items: stretch !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(.billentra-dashboard) *, body:has(.billentra-dashboard) *::before, body:has(.billentra-dashboard) *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
