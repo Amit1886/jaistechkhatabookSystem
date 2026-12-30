@@ -1,0 +1,17 @@
+{% load i18n %}
+<form action="{% url 'set_language' %}" method="post" class="d-inline-flex align-items-center me-2 lang-selector-form">
+    {% csrf_token %}
+    <input name="next" type="hidden" value="{{ request.get_full_path|default:'/' }}">
+    <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white border-end-0 py-0 px-2" style="font-size:12px; color:#4f46e5;">
+            <i class="bi bi-translate"></i>
+        </span>
+        <select name="language" onchange="this.form.submit()" class="form-select form-select-sm border-start-0 py-1 ps-1 pe-4 fw-semibold text-dark shadow-none" style="font-size:12px; border-radius: 0 6px 6px 0; cursor:pointer;" aria-label="Select Language">
+            <option value="en" {% if LANGUAGE_CODE == 'en' or LANGUAGE_CODE == 'en-us' or not LANGUAGE_CODE %}selected{% endif %}>English</option>
+            <option value="hi" {% if LANGUAGE_CODE == 'hi' %}selected{% endif %}>हिन्दी</option>
+            <option value="mr" {% if LANGUAGE_CODE == 'mr' %}selected{% endif %}>मराठी</option>
+            <option value="gu" {% if LANGUAGE_CODE == 'gu' %}selected{% endif %}>ગુજરાતી</option>
+        </select>
+    </div>
+</form>
+

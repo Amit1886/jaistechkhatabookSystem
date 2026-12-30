@@ -1,112 +1,226 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Add Payment{% endblock %}
-
-{% block pc_badges %}
-  <span class="badge bg-warning text-dark fw-bold">Receipts</span>
-{% endblock %}
-
-{% block pc_actions %}
-  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'commerce:payment_list' %}" accesskey="l" title="Alt+L">Payments</a>
-  <button type="button" class="btn btn-outline-light btn-lg fw-bold" data-bs-toggle="modal" data-bs-target="#voiceAccountingModal" title="Voice Accounting">🎤 Voice</button>
-  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
-{% endblock %}
+{% block title %}Record Payment | Billentra CRM{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<link rel="stylesheet" href="{% static 'css/smart_form_modes.css' %}">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+<div class="ds-page smart-page-shell smart-form-mode-page" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Record Payment" page_subtitle="Record customer payment safely against an invoice or as an on-account receipt." allow_super_advanced=True %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> Invoice select karne par bacha hua balance apne aap dikhega. Overpayment aur duplicate entry se system aapko bachata hai.
+  </div>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'commerce:payment_list' %}" class="text-decoration-none"><i class="bi bi-cash-stack me-1"></i>Payments</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-plus-circle me-1"></i>Record Payment</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Standard CRM Header & Toolbar -->
+  <div class="ds-toolbar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <h2 class="h4 fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-currency-rupee text-success"></i>
+        <span>Record Received Payment</span>
+      </h2>
+      <p class="text-muted small mb-0">Record incoming payment receipts against customer invoices and reconcile balances.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'commerce:payment_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Payments
+      </a>
+      <a href="{% url 'commerce:invoice_list' %}" class="btn btn-outline-primary">
+        <i class="bi bi-receipt me-1"></i>View Invoices
+      </a>
+      <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#voiceAccountingModal">
+        <i class="bi bi-mic me-1"></i>Voice Entry
+      </button>
+    </div>
+  </div>
+
   {% include "core/includes/messages.html" %}
-  {% include "core/includes/keyboard_help_common.html" %}
 
   <!-- VOICE ACCOUNTING MODAL -->
   <div class="modal fade" id="voiceAccountingModal" tabindex="-1" aria-labelledby="voiceAccountingLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title" id="voiceAccountingLabel">Voice Accounting</h5>
+          <h5 class="modal-title d-flex align-items-center gap-2" id="voiceAccountingLabel">
+            <i class="bi bi-mic text-primary"></i>Voice Accounting
+          </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <div class="small text-muted mb-2">Try: <code>receive payment 5000 from Ram Traders</code></div>
-          <textarea id="voiceText" class="form-control" rows="3" placeholder="Voice command will appear here..."></textarea>
+          <div class="small text-muted mb-2">Speak your payment command: e.g. <code>receive payment 5000 from Ram Traders</code></div>
+          <textarea id="voiceText" class="form-control" rows="3" placeholder="Voice transcription will appear here..."></textarea>
           <div id="voiceResult" class="mt-2 small"></div>
         </div>
         <div class="modal-footer d-flex justify-content-between">
-          <button id="voiceStartBtn" type="button" class="btn btn-outline-secondary">Start Mic</button>
-          <button id="voiceRunBtn" type="button" class="btn btn-primary">Create Entry</button>
+          <button id="voiceStartBtn" type="button" class="btn btn-outline-secondary">
+            <i class="bi bi-record-circle me-1"></i>Start Mic
+          </button>
+          <button id="voiceRunBtn" type="button" class="btn btn-primary">
+            <i class="bi bi-check-circle me-1"></i>Create Entry
+          </button>
         </div>
       </div>
     </div>
   </div>
 
-  <form method="post" enctype="multipart/form-data" class="row g-3" action="{% url 'commerce:add_payment' %}">
-    {% csrf_token %}
-
-    <div class="col-12">
-      <div class="card border-primary">
+  <div class="row g-4">
+    <!-- Selected Invoice Financial Overview (if invoice selected) -->
+    {% if selected_invoice %}
+    <div class="col-lg-5 col-12 order-lg-2">
+      <div class="card ds-card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+          <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-receipt text-primary"></i>
+            <span>Invoice Financial Snapshot</span>
+          </h6>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">{{ selected_invoice.number }}</span>
+        </div>
         <div class="card-body">
-          <label for="invoice_id" class="form-label fw-bold">Invoice</label>
-          <select id="invoice_id" name="invoice_id" class="form-select form-select-lg fw-bold" required data-kb-primary="1" autofocus>
-            <option value="">-- Select Invoice --</option>
-            {% for invoice in invoices %}
-              <option value="{{ invoice.id }}" {% if initial_invoice_id|stringformat:'s' == invoice.id|stringformat:'s' %}selected{% endif %}>
-                {{ invoice.number }} - {{ invoice.order.party.name }} - &#8377;{{ invoice.amount }}
-              </option>
-            {% endfor %}
-          </select>
-          <small class="text-muted">Tip: press F2 to jump back to the first field.</small>
+          <div class="mb-3">
+            <span class="text-muted small d-block">Party / Customer:</span>
+            {% if selected_invoice.order and selected_invoice.order.party %}
+              <a href="{% url 'khataapp:party_view' selected_invoice.order.party.id %}" class="fw-bold text-decoration-none text-primary fs-6">
+                <i class="bi bi-person me-1"></i>{{ selected_invoice.order.party.name }}
+              </a>
+            {% else %}
+              <span class="fw-bold text-dark fs-6">Direct Customer</span>
+            {% endif %}
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="p-2 border rounded bg-light">
+                <span class="text-muted small d-block">Invoice Date</span>
+                <span class="fw-semibold text-dark">{{ selected_invoice.created_at|date:"d M Y" }}</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 border rounded bg-light">
+                <span class="text-muted small d-block">Status</span>
+                <span class="badge {% if selected_invoice.status == 'paid' %}bg-success{% elif selected_invoice.status == 'partial' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                  {{ selected_invoice.status|upper }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="border rounded p-3 bg-light mb-3">
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">Total Invoice Amount:</span>
+              <span class="fw-bold text-dark">&#8377;{{ selected_invoice.amount }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2 text-success">
+              <span>Total Paid So Far:</span>
+              <span class="fw-bold">&#8377;{{ invoice_paid }}</span>
+            </div>
+            <hr class="my-2">
+            <div class="d-flex justify-content-between text-danger fw-bold fs-6">
+              <span>Outstanding Balance Due:</span>
+              <span>&#8377;{{ invoice_balance }}</span>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <a href="{% url 'commerce:invoice_view' selected_invoice.id %}" class="btn btn-sm btn-outline-primary w-100">
+              <i class="bi bi-eye me-1"></i>View Full Invoice
+            </a>
+          </div>
         </div>
       </div>
     </div>
+    {% endif %}
 
-    <div class="col-md-4">
-      <div class="card border-success">
-        <div class="card-body">
-          <label for="amount" class="form-label fw-bold">Amount (&#8377;)</label>
-          <input type="number" step="0.01" min="0" id="amount" name="amount" class="form-control form-control-lg fw-bold" required placeholder="0.00">
+    <!-- Payment Entry Form -->
+    <div class="{% if selected_invoice %}col-lg-7 col-12 order-lg-1{% else %}col-12{% endif %}">
+      <div class="card ds-card shadow-sm border-0">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-wallet2 text-success"></i>
+            <span>Payment Receipt Information</span>
+          </h6>
+        </div>
+        <div class="card-body p-4">
+          <form method="post" enctype="multipart/form-data" action="{% url 'commerce:add_payment' %}" class="row g-3">
+            {% csrf_token %}
+
+            <div class="col-12">
+              <label for="invoice_id" class="form-label fw-semibold text-dark">
+                <i class="bi bi-receipt me-1 text-primary"></i>Target Invoice <span class="text-danger">*</span>
+              </label>
+              <select id="invoice_id" name="invoice_id" class="form-select form-select-lg" required onchange="if(this.value){window.location.href='{% url 'commerce:add_payment' %}?invoice_id=' + this.value;}">
+                <option value="">-- Choose Invoice to Settle --</option>
+                {% for inv in invoices %}
+                  <option value="{{ inv.id }}" {% if initial_invoice_id|stringformat:'s' == inv.id|stringformat:'s' %}selected{% endif %}>
+                    {{ inv.number }} - {% if inv.order and inv.order.party %}{{ inv.order.party.name }}{% else %}Customer{% endif %} - &#8377;{{ inv.amount }} ({{ inv.status|upper }})
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text mt-1 text-muted">
+                <i class="bi bi-info-circle me-1"></i>Select an invoice to automatically view amounts and settle receivables.
+              </div>
+            </div>
+
+            <div class="col-md-6 col-12">
+              <label for="amount" class="form-label fw-semibold text-dark">
+                <i class="bi bi-currency-rupee me-1 text-success"></i>Amount Received (&#8377;) <span class="text-danger">*</span>
+              </label>
+              <input type="number" step="0.01" min="0.01" id="amount" name="amount" class="form-control form-control-lg fw-bold" required placeholder="0.00" value="{% if invoice_balance %}{{ invoice_balance }}{% endif %}">
+            </div>
+
+            <div class="col-md-6 col-12">
+              <label for="method" class="form-label fw-semibold text-dark">
+                <i class="bi bi-credit-card me-1 text-secondary"></i>Payment Method <span class="text-danger">*</span>
+              </label>
+              <select id="method" name="method" class="form-select form-select-lg" required>
+                <option value="">-- Select Method --</option>
+                <option value="cash" selected>Cash</option>
+                <option value="upi">UPI / QR</option>
+                <option value="bank">Bank Transfer (NEFT/RTGS/IMPS)</option>
+                <option value="card">Credit / Debit Card</option>
+                <option value="cheque">Cheque</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+            <div class="col-12" data-smart-tier="advanced">
+              <label for="reference" class="form-label fw-semibold text-dark">
+                <i class="bi bi-hash me-1 text-secondary"></i>Transaction Reference / UTR (Optional)
+              </label>
+              <input type="text" id="reference" name="reference" class="form-control" placeholder="e.g. UTR / UPI Ref / Cheque No.">
+            </div>
+
+            <div class="col-12" data-smart-tier="advanced">
+              <label for="note" class="form-label fw-semibold text-dark">
+                <i class="bi bi-chat-left-text me-1 text-secondary"></i>Payment Remarks / Notes (Optional)
+              </label>
+              <textarea id="note" name="note" rows="3" class="form-control" placeholder="Optional settlement or reconciliation remarks..."></textarea>
+            </div>
+
+            <div class="col-12 mt-4 pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <a href="{% url 'commerce:payment_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Cancel & Back
+              </a>
+              <button type="submit" class="btn btn-success px-4">
+                <i class="bi bi-check-circle me-1"></i>Save Payment
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
+  </div>
+</div>
 
-    <div class="col-md-4">
-      <div class="card">
-        <div class="card-body">
-          <label for="method" class="form-label fw-bold">Method</label>
-          <select id="method" name="method" class="form-select form-select-lg fw-bold">
-            <option value="">-- Select --</option>
-            <option value="cash">Cash</option>
-            <option value="upi">UPI</option>
-            <option value="bank">Bank Transfer</option>
-            <option value="card">Card</option>
-            <option value="cheque">Cheque</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-md-4">
-      <div class="card">
-        <div class="card-body">
-          <label for="reference" class="form-label fw-bold">Reference (Optional)</label>
-          <input type="text" id="reference" name="reference" class="form-control form-control-lg fw-bold" placeholder="UTR / Txn ID / Cheque no.">
-        </div>
-      </div>
-    </div>
-
-    <div class="col-12">
-      <div class="card border-secondary">
-        <div class="card-body">
-          <label for="note" class="form-label fw-bold">Notes (Optional)</label>
-          <textarea id="note" name="note" rows="3" class="form-control fw-bold" placeholder="Any remarks..."></textarea>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-12 d-flex justify-content-end gap-2">
-      <a id="kbCancel" data-kb-cancel href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
-      <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>Save</button>
-    </div>
-  </form>
-
-  <script src="{% static 'js/voice_accounting.js' %}?v=20260310a" defer></script>
+<script src="{% static 'js/voice_accounting.js' %}?v=20260310a" defer></script>
 {% endblock %}

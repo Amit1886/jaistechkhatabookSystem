@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load static %}
+{% load crud_tags %}
+{% block pc_title %}{{ pipeline.name }} — CRM Pipeline{% endblock %}
+{% block content %}
+<style>
+  :root { --crm-purple: #7c3aed; }
+  .crm-page { min-height: calc(100vh - 140px); }
+  .crm-header-gradient { background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); border-radius: 12px; color: #fff; padding: 18px 24px; margin-bottom: 24px; }
+  .crm-stat-pill { background: rgba(255,255,255,.18); border-radius: 20px; padding: 4px 14px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .stage-section { border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; margin-bottom: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .stage-header { padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f3f4f6; }
+  .stage-title { font-size: 14px; font-weight: 700; color: #111827; display: flex; align-items: center; gap: 8px; }
+  .stage-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .stage-count { background: #f3f4f6; color: #374151; border-radius: 10px; padding: 2px 10px; font-size: 11px; font-weight: 700; }
+  .stage-prob { font-size: 12px; color: #6b7280; font-weight: 600; }
+  .crm-table thead th { background: #f9fafb; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #9ca3af; padding: 10px 16px; border-bottom: 1px solid #f3f4f6; }
+  .crm-table tbody tr:hover { background: #f5f3ff; }
+  .crm-table tbody td { padding: 10px 16px; vertical-align: middle; border-bottom: 1px solid #f9fafb; font-size: 13px; }
+  .deal-value { font-weight: 800; color: #059669; font-size: 14px; }
+  .badge-won { background: rgba(16,185,129,.1); color: #059669; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+  .badge-lost { background: rgba(239,68,68,.1); color: #dc2626; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+  .badge-active { background: rgba(99,102,241,.1); color: #4338ca; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+  .btn-icon { background: rgba(124,58,237,.08); color: var(--crm-purple); border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; text-decoration: none; transition: background .15s; }
+  .btn-icon:hover { background: rgba(124,58,237,.18); color: var(--crm-purple); }
+  .empty-stage { padding: 20px; text-align: center; color: #d1d5db; font-size: 12px; }
+</style>
+
+<div class="crm-page py-4">
+  <!-- Header -->
+  <div class="crm-header-gradient d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <nav aria-label="breadcrumb" class="mb-1">
+        <ol class="breadcrumb mb-0" style="font-size:12px; opacity:.8;">
+          <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-white text-decoration-none">CRM</a></li>
+          <li class="breadcrumb-item"><a href="{% url 'crm:pipeline_list' %}" class="text-white text-decoration-none">Pipelines</a></li>
+          <li class="breadcrumb-item active text-white">{{ pipeline.name }}</li>
+        </ol>
+      </nav>
+      <h1 class="h4 fw-bold mb-1"><i class="bi bi-funnel-fill me-2"></i>{{ pipeline.name }}</h1>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="crm-stat-pill"><i class="bi bi-layout-three-columns"></i> {{ stages|length }} Stage{{ stages|length|pluralize }}</span>
+        <span class="crm-stat-pill"><i class="bi bi-briefcase"></i> {{ deals|length }} Deal{{ deals|length|pluralize }}</span>
+        {% if pipeline.description %}
+        <span class="crm-stat-pill" style="font-weight:400;opacity:.85;">{{ pipeline.description|truncatechars:50 }}</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'crm:deals_kanban' %}?pipeline={{ pipeline.pk }}" class="btn btn-sm" style="background:rgba(255,255,255,.2);color:#fff;border-radius:8px;border:1px solid rgba(255,255,255,.3);">
+        <i class="bi bi-columns-gap me-1"></i>Kanban
+      </a>
+      <a href="{% url 'crm:deals_list' %}" class="btn btn-sm" style="background:rgba(255,255,255,.2);color:#fff;border-radius:8px;border:1px solid rgba(255,255,255,.3);">
+        <i class="bi bi-list-ul me-1"></i>All Deals
+      </a>
+    </div>
+  </div>
+
+  <!-- Stages + Deals -->
+  {% for stage in stages %}
+  <div class="stage-section">
+    <div class="stage-header" style="border-left: 4px solid {{ stage.color }};">
+      <div class="stage-title">
+        <span class="stage-dot" style="background: {{ stage.color }};"></span>
+        {{ stage.name }}
+        <span class="stage-count">{{ deals_by_stage|get_item:stage.pk|length }}</span>
+      </div>
+      <span class="stage-prob">{{ stage.probability }}% win probability</span>
+    </div>
+
+    {% with stage_deals=deals_by_stage|get_item:stage.pk %}
+    {% if stage_deals %}
+    <div class="table-responsive">
+      <table class="table crm-table mb-0">
+        <thead>
+          <tr>
+            <th>Deal</th>
+            <th>Customer</th>
+            <th class="text-end">Value</th>
+            <th>Close Date</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for deal in stage_deals %}
+          <tr>
+            <td class="fw-semibold" style="color:#111827;">{{ deal.title }}</td>
+            <td>
+              <a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="text-decoration-none" style="color:#4f46e5;">
+                <i class="bi bi-person me-1"></i>{{ deal.customer.user.get_full_name|default:deal.customer.user.username }}
+              </a>
+            </td>
+            <td class="text-end">
+              <span class="deal-value">₹{{ deal.value|floatformat:0 }}</span>
+            </td>
+            <td class="text-muted">{{ deal.expected_close_date|date:"M d, Y"|default:"—" }}</td>
+            <td>
+              {% if deal.is_won %}
+                <span class="badge-won"><i class="bi bi-trophy-fill me-1"></i>Won</span>
+              {% elif deal.is_lost %}
+                <span class="badge-lost"><i class="bi bi-x-circle-fill me-1"></i>Lost</span>
+              {% else %}
+                <span class="badge-active"><i class="bi bi-play-circle me-1"></i>Active</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{% url 'crm:customer_360' deal.customer.pk %}" class="btn-icon me-1" title="360° Workspace">
+                <i class="bi bi-person-circle"></i>
+              </a>
+              <a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="btn-icon" title="Customer Detail">
+                <i class="bi bi-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-stage">
+      <i class="bi bi-inbox" style="font-size:20px;"></i><br>No deals in this stage
+    </div>
+    {% endif %}
+    {% endwith %}
+  </div>
+  {% empty %}
+  <div class="text-center py-5 text-muted">
+    <i class="bi bi-layout-three-columns" style="font-size:40px;opacity:.3;"></i>
+    <div class="fw-semibold mt-3 mb-1">No stages configured</div>
+    <p class="small">Add stages to this pipeline via the admin panel or API.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

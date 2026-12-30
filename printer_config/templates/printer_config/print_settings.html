@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Print & Paper Settings" %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 960px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0">{% trans "Print & Paper Settings" %}</h2>
+    <a href="{% url 'document_templates_settings' %}" class="btn btn-outline-primary btn-sm">{% trans "Document Templates" %}</a>
+  </div>
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <h5 class="fw-bold mb-3">{% trans "Save Default Print Profile" %}</h5>
+      <form id="printer-settings-form" data-testid="print-settings-form" method="post" class="row g-2 align-items-center">
+        {% csrf_token %}
+        <div class="col-md-4">
+          <input type="text" name="model_name" class="form-control form-control-sm" value="Default Office Printer" required>
+        </div>
+        <div class="col-md-3">
+          <select name="printer_type" class="form-select form-select-sm">
+            {% for code, label in printer_types %}
+              <option value="{{ code }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3 d-flex gap-3 small">
+          <label><input type="checkbox" name="include_logo" {% if not default_config or default_config.include_logo %}checked{% endif %}> {% trans "Logo" %}</label>
+          <label><input type="checkbox" name="include_qr" {% if not default_config or default_config.include_qr %}checked{% endif %}> {% trans "QR" %}</label>
+        </div>
+        <div class="col-md-2">
+          <button id="save-print-settings-btn" data-testid="save-print-settings-btn" type="submit" class="btn btn-primary btn-sm w-100">{% trans "Save" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <p class="text-muted small">{% trans "Browser-native printing uses your OS print dialog. Configure default paper profiles (A4, 80mm Thermal, 58mm Thermal, A5) per document." %}</p>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>{% trans "Printer" %}</th><th>{% trans "Type" %}</th><th>{% trans "Connection" %}</th><th>{% trans "Default" %}</th></tr></thead>
+        <tbody>
+          {% for cfg in configs %}
+          <tr><td>{{ cfg.model_name }}</td><td>{{ cfg.printer_type }}</td><td>{{ cfg.connection_type }}</td><td>{{ cfg.is_default }}</td></tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-muted text-center py-3">{% trans "No printer profiles configured yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

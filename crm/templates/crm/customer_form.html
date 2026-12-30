@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block pc_title %}{{ page_title }}{% endblock %}
+
+{% block extra_css %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/party_form.css' %}?v=20261101a">
+{% endblock %}
+
+{% block content %}
+{% include "core/components/smart_form_mode_start.html" with page_title=page_title page_subtitle=page_subtitle %}
+<main class="party-editor py-3" data-party-editor>
+  <header class="party-editor__header">
+    <div>
+      <h1>{{ page_title }}</h1>
+      <p class="party-editor__subtitle">{{ page_subtitle }}</p>
+    </div>
+    <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Customers
+    </a>
+  </header>
+
+  {% include "core/includes/messages.html" %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% if party_form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ party_form.non_field_errors }}</div>{% endif %}
+
+  <form method="post" id="customerForm" novalidate>
+    {% csrf_token %}
+    <section class="party-editor__section" aria-labelledby="crm-account-section">
+      <h2 id="crm-account-section"><i class="bi bi-person-lock" aria-hidden="true"></i>CRM Account</h2>
+      <div class="row g-3">
+        {% for field in form %}
+          {% if field.name == "first_name" or field.name == "last_name" or field.name == "username" or field.name == "company" or field.name == "lifecycle_stage" or field.name == "is_staff" %}
+            <div class="{% if field.name == 'is_staff' %}col-12 col-md-6{% else %}col-12 col-md-6{% endif %}">
+              {% if field.field.widget.input_type == "checkbox" %}
+                <div class="party-check">
+                  {{ field }}
+                  <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                </div>
+              {% else %}
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+                {{ field }}
+              {% endif %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors }}</div>{% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% if is_edit %}
+        <div class="form-text mt-2">Username: {{ customer.user.username }}. Customer account access is not changed by this form.</div>
+      {% endif %}
+    </section>
+
+    {% include "khataapp/partials/party_form_sections.html" with party_form=party_form section_id_prefix="crm-party-section" %}
+
+    <div class="party-editor__actions">
+      <a href="{% if is_edit %}{% url 'crm:customer_detail' customer.pk %}{% else %}{% url 'crm:customers_list' %}{% endif %}" class="btn btn-outline-secondary" data-quit>Quit</a>
+      <button type="submit" class="btn btn-brand"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>{{ submit_label }}</button>
+    </div>
+  </form>
+</main>
+<script src="{% static 'js/party_form.js' %}?v=20261101a" defer></script>
+{% include "core/components/smart_form_mode_end.html" %}
+{% endblock %}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Credit Note {{ credit_note.number }}</title>
+  <style>
+    @page { size: {% if paper == '80mm' %}80mm auto{% elif paper == 'a5' %}A5{% else %}A4{% endif %}; margin: 12mm; }
+    body { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #111827; margin: 0; padding: 16px; }
+    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #111827; padding-bottom: 8px; margin-bottom: 12px; }
+    .title { font-size: 18px; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; }
+    .text-right { text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">CREDIT NOTE</div>
+      <div><strong>No:</strong> {{ credit_note.number }}</div>
+      <div><strong>Status:</strong> {{ credit_note.status|upper }}</div>
+    </div>
+    <div class="text-right">
+      <div><strong>Date:</strong> {{ credit_note.created_at|date:"Y-m-d" }}</div>
+      <div><strong>Invoice Ref:</strong> {% if credit_note.invoice %}{{ credit_note.invoice.number }}{% else %}N/A{% endif %}</div>
+    </div>
+  </div>
+  <p><strong>Customer / Party:</strong> {{ credit_note.party.name }}</p>
+  <p><strong>Reason:</strong> {{ credit_note.reason|default:"Financial Credit Adjustment" }}</p>
+  <table>
+    <thead>
+      <tr><th>Description</th><th class="text-right">Base Amount</th><th class="text-right">Tax</th><th class="text-right">Net Credit</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Credit Note Adjustment ({{ credit_note.number }})</td>
+        <td class="text-right">{{ credit_note.amount }}</td>
+        <td class="text-right">{{ credit_note.tax_amount }}</td>
+        <td class="text-right"><strong>{{ net_total }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>

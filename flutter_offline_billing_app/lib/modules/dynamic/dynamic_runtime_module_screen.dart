@@ -107,10 +107,10 @@ class _ScreenCatalog extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         if (screens.isEmpty)
-          EnterpriseGlass(
+          const EnterpriseGlass(
             radius: 10,
             opacity: 0.74,
-            child: const Text('No dynamic models are available for this module yet. Add a Django model or set module.settings.model_key in Admin.'),
+            child: Text('No dynamic models are available for this module yet. Add a Django model or set module.settings.model_key in Admin.'),
           )
         else
           LayoutBuilder(

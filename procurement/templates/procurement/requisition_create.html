@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Create Purchase Requisition | JaisTech ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 1100px;">
+  <div class="mb-4">
+    <a href="{% url 'procurement:requisition_list' %}" class="btn btn-sm btn-outline-secondary mb-2">
+      <i class="bi bi-arrow-left me-1"></i> Back to Requisitions
+    </a>
+    <h1 class="h3 fw-bold text-dark mb-1">Create Purchase Requisition</h1>
+    <p class="text-muted small mb-0">
+      Draft an internal authorization request to purchase products, materials, or services.
+    </p>
+  </div>
+
+  {% if prefill_proposal %}
+  <div class="alert alert-info py-2 px-3 d-flex align-items-center justify-content-between mb-4 shadow-sm">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-magic fs-4 text-primary"></i>
+      <div>
+        <strong>Replenishment Proposal Ingested:</strong> Pre-filling requirement for 
+        <code>{{ prefill_proposal.product.name }}</code> ({{ prefill_proposal.suggested_quantity }} units).
+      </div>
+    </div>
+    <span class="badge bg-primary">{{ prefill_proposal.proposal_code }}</span>
+  </div>
+  {% endif %}
+
+  {% if prefill_snapshot %}
+  <div class="alert alert-success py-2 px-3 d-flex align-items-center justify-content-between mb-4 shadow-sm">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-file-earmark-check fs-4 text-success"></i>
+      <div>
+        <strong>Supplier Comparison Snapshot Attached:</strong> Pre-filling benchmark landed rates from 
+        <code>{{ prefill_snapshot.snapshot_code }}</code>.
+      </div>
+    </div>
+    <span class="badge bg-success">Step 7 Rate Evidence</span>
+  </div>
+  {% endif %}
+
+  <form method="POST" id="prCreateForm">
+    {% csrf_token %}
+    <input type="hidden" name="items_json" id="itemsJsonInput" value="">
+
+    <!-- Requisition Header Details -->
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white py-3 border-bottom">
+        <h5 class="card-title mb-0 fw-bold text-dark">1. Requisition Header</h5>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Requisition Title <span class="text-danger">*</span></label>
+            <input type="text" name="title" class="form-control" required 
+                   value="{% if prefill_proposal %}Replenishment: {{ prefill_proposal.product.name }}{% else %}Procurement Requirement - {{ user.username }}{% endif %}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Department</label>
+            <input type="text" name="department" class="form-control" value="Operations" placeholder="e.g. Operations, IT, Maintenance">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Priority</label>
+            <select name="priority" class="form-select">
+              {% for code, label in priorities %}
+              <option value="{{ code }}" {% if code == 'medium' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Destination Warehouse</label>
+            <select name="warehouse_id" class="form-select">
+              <option value="">-- General / Multiple Warehouses --</option>
+              {% for w in warehouses %}
+              <option value="{{ w.id }}" {% if prefill_proposal and prefill_proposal.warehouse_id == w.id %}selected{% endif %}>{{ w.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Required By Date</label>
+            <input type="date" name="required_by_date" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Business Justification &amp; Purpose <span class="text-danger">*</span></label>
+            <textarea name="business_justification" class="form-control" rows="2" required placeholder="Explain why these items are required and intended utilization...">{% if prefill_proposal %}Automatic stock replenishment triggered by threshold breach (Safety Stock: {{ prefill_proposal.reorder_rule.safety_stock }}).{% endif %}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product Line Items -->
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0 fw-bold text-dark">2. Requested Product Line Items</h5>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="addItemRowBtn">
+          <i class="bi bi-plus-lg me-1"></i> Add Product Line
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-bordered mb-0 align-middle" id="itemsTable">
+            <thead class="table-light text-muted small text-uppercase">
+              <tr>
+                <th style="width: 40%;">Product</th>
+                <th style="width: 15%;">Quantity</th>
+                <th style="width: 15%;">Unit of Measure</th>
+                <th style="width: 20%;">Est. Unit Rate (₹)</th>
+                <th class="text-center" style="width: 10%;">Remove</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody">
+              <!-- Default or Prefilled Item Row -->
+              <tr class="item-row">
+                <td>
+                  <select class="form-select product-select" required>
+                    <option value="">-- Select Catalog Product --</option>
+                    {% for p in products %}
+                    <option value="{{ p.id }}" data-price="{{ p.price|default:0 }}" 
+                            {% if prefill_proposal and prefill_proposal.product_id == p.id %}selected{% elif prefill_snapshot and prefill_snapshot.product_id == p.id %}selected{% endif %}>
+                      {{ p.name }} (SKU: {{ p.sku|default:p.id }})
+                    </option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <input type="number" step="0.001" min="0.001" class="form-control qty-input" 
+                         value="{% if prefill_proposal %}{{ prefill_proposal.suggested_quantity }}{% elif prefill_snapshot %}{{ prefill_snapshot.requested_quantity }}{% else %}10.000{% endif %}" required>
+                </td>
+                <td>
+                  <input type="text" class="form-control uom-input" value="Units" placeholder="Units, Boxes">
+                </td>
+                <td>
+                  <input type="number" step="0.01" min="0.00" class="form-control rate-input" 
+                         value="{% if prefill_snapshot and prefill_snapshot.benchmark_unit_price %}{{ prefill_snapshot.benchmark_unit_price }}{% else %}0.00{% endif %}">
+                </td>
+                <td class="text-center">
+                  <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" disabled>
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submit Toolbar -->
+    <div class="d-flex justify-content-end gap-2 mb-5">
+      <a href="{% url 'procurement:requisition_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary shadow-sm px-4">
+        <i class="bi bi-check2-circle me-1"></i> Save Requisition as Draft
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const tableBody = document.getElementById("itemsTableBody");
+  const addBtn = document.getElementById("addItemRowBtn");
+  const form = document.getElementById("prCreateForm");
+  const itemsJsonInput = document.getElementById("itemsJsonInput");
+
+  function updateRemoveButtons() {
+    const rows = tableBody.querySelectorAll(".item-row");
+    rows.forEach(r => {
+      const btn = r.querySelector(".remove-row-btn");
+      if (btn) btn.disabled = (rows.length <= 1);
+    });
+  }
+
+  addBtn.addEventListener("click", function() {
+    const firstRow = tableBody.querySelector(".item-row");
+    const newRow = firstRow.cloneNode(true);
+    newRow.querySelector(".product-select").value = "";
+    newRow.querySelector(".qty-input").value = "1.000";
+    newRow.querySelector(".rate-input").value = "0.00";
+    tableBody.appendChild(newRow);
+    updateRemoveButtons();
+  });
+
+  tableBody.addEventListener("click", function(e) {
+    if (e.target.closest(".remove-row-btn")) {
+      const row = e.target.closest(".item-row");
+      if (tableBody.querySelectorAll(".item-row").length > 1) {
+        row.remove();
+        updateRemoveButtons();
+      }
+    }
+  });
+
+  form.addEventListener("submit", function(e) {
+    const rows = tableBody.querySelectorAll(".item-row");
+    const items = [];
+    rows.forEach(r => {
+      const prodId = r.querySelector(".product-select").value;
+      const qty = r.querySelector(".qty-input").value;
+      const uom = r.querySelector(".uom-input").value;
+      const rate = r.querySelector(".rate-input").value;
+      if (prodId) {
+        items.push({
+          product_id: parseInt(prodId),
+          requested_quantity: qty,
+          unit_of_measure: uom,
+          estimated_unit_cost: rate
+        });
+      }
+    });
+
+    if (items.length === 0) {
+      alert("Please select at least one product.");
+      e.preventDefault();
+      return;
+    }
+    itemsJsonInput.value = JSON.stringify(items);
+  });
+
+  updateRemoveButtons();
+});
+</script>
+{% endblock %}

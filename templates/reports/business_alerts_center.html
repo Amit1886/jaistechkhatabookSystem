@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Business Automation & Alerts Center — Billentra{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-3" data-master-list-wrap>
+  <!-- Header Toolbar -->
+  <div class="ds-card mb-3">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2 p-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-danger px-2 py-1"><i class="bi bi-bell-fill me-1"></i> STEP 37</span>
+          <h3 class="mb-0 fw-bold">Business Automation &amp; Decision Support Center</h3>
+        </div>
+        <div class="ds-toolbar-subtitle text-muted small mt-1">
+          Automated rule-based notifications, inventory reorder alerts, cash variance tracking, and actionable executive insights.
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-primary btn-sm" id="btnEvaluateNow">
+          <i class="bi bi-arrow-repeat me-1"></i> Run Automated Evaluators
+        </button>
+        <a href="{% url 'reports:retail_intelligence_dashboard' %}" class="btn btn-brand-outline btn-sm">
+          <i class="bi bi-graph-up me-1"></i> Retail BI Dashboard
+        </a>
+      </div>
+    </div>
+
+    <!-- Alert Filter Bar -->
+    <div class="p-3 border-top bg-light">
+      <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{% url 'reports:business_alerts_center' %}" class="btn btn-sm {% if not active_priority and not active_status %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+            All Alerts ({{ alerts|length }})
+          </a>
+          <a href="{% url 'reports:business_alerts_center' %}?priority=critical" class="btn btn-sm {% if active_priority == 'critical' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+            <i class="bi bi-exclamation-octagon me-1"></i> Critical ({{ critical_count }})
+          </a>
+          <a href="{% url 'reports:business_alerts_center' %}?priority=high" class="btn btn-sm {% if active_priority == 'high' %}btn-warning text-dark{% else %}btn-outline-warning text-dark{% endif %}">
+            <i class="bi bi-exclamation-triangle me-1"></i> Warnings ({{ warning_count }})
+          </a>
+          <a href="{% url 'reports:business_alerts_center' %}?status=unread" class="btn btn-sm {% if active_status == 'unread' %}btn-dark{% else %}btn-outline-dark{% endif %}">
+            <i class="bi bi-envelope me-1"></i> Unread Only ({{ unread_count }})
+          </a>
+        </div>
+        <div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> Print Alert Log
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <!-- Left Column: Actionable Recommendations -->
+    <div class="col-lg-4">
+      <div class="card shadow-sm border-0 mb-3 border-top border-primary border-3">
+        <div class="card-header bg-white py-3">
+          <h6 class="mb-0 fw-bold text-primary"><i class="bi bi-lightbulb me-2"></i>Executive Decision Support</h6>
+          <small class="text-muted">Rule-based actionable recommendations</small>
+        </div>
+        <div class="card-body p-2">
+          <div class="list-group list-group-flush">
+            {% for rec in recommendations %}
+            <div class="list-group-item px-2 py-3 border-bottom">
+              <div class="d-flex justify-content-between align-items-start mb-1">
+                <span class="badge {% if rec.priority == 'HIGH' %}bg-danger{% else %}bg-primary{% endif %}">{{ rec.type }}</span>
+                <small class="text-muted">{{ rec.priority }}</small>
+              </div>
+              <h6 class="fw-bold mb-1 mt-2 text-dark">{{ rec.title }}</h6>
+              <p class="small text-muted mb-2">{{ rec.reason }}</p>
+              <a href="{{ rec.action_url }}" class="btn btn-sm btn-outline-primary py-0 px-2 small">
+                Take Action <i class="bi bi-arrow-right ms-1"></i>
+              </a>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-4">
+              <i class="bi bi-check2-circle fs-3 text-success d-block mb-1"></i>
+              All operational metrics are optimal!
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Live Alert Feed -->
+    <div class="col-lg-8">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-bell me-2"></i>Automated System Notifications &amp; Alerts</h6>
+          <span class="badge bg-secondary">{{ alerts|length }} Logged</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="list-group list-group-flush" id="alertsList">
+            {% for alert in alerts %}
+            <div class="list-group-item p-3 border-bottom alert-item-row {% if not alert.read_at %}bg-light bg-opacity-50{% endif %}" id="alert-row-{{ alert.id }}">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                  {% if alert.priority == 'critical' %}
+                    <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>CRITICAL</span>
+                  {% elif alert.priority == 'high' %}
+                    <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>WARNING</span>
+                  {% elif alert.type == 'success' %}
+                    <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>SUCCESS</span>
+                  {% else %}
+                    <span class="badge bg-info text-dark"><i class="bi bi-info-circle me-1"></i>INFO</span>
+                  {% endif %}
+                  <h6 class="mb-0 fw-bold">{{ alert.title }}</h6>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <small class="text-muted"><i class="bi bi-clock me-1"></i>{{ alert.created_at|date:"d M H:i" }}</small>
+                  {% if not alert.read_at %}
+                    <button class="btn btn-sm btn-outline-secondary py-0 px-2 btn-ack" data-alert-id="{{ alert.id }}">
+                      <i class="bi bi-check2 me-1"></i>Acknowledge
+                    </button>
+                  {% else %}
+                    <span class="badge bg-light text-muted border"><i class="bi bi-check2-all text-success me-1"></i>Acknowledged</span>
+                  {% endif %}
+                </div>
+              </div>
+              <p class="text-muted small mt-2 mb-2">{{ alert.message }}</p>
+              {% if alert.action_url %}
+              <div>
+                <a href="{{ alert.action_url }}" class="btn btn-sm btn-outline-dark py-0 px-2" style="font-size: 0.78rem;">
+                  <i class="bi bi-box-arrow-up-right me-1"></i> View Related Records
+                </a>
+              </div>
+              {% endif %}
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5">
+              <i class="bi bi-bell-slash fs-1 text-secondary d-block mb-2"></i>
+              <h5>No alerts matching filter criteria.</h5>
+              <p class="small text-muted">Click "Run Automated Evaluators" to check inventory, sales, and shift discrepancy rules.</p>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  // Acknowledge alert button
+  document.querySelectorAll(".btn-ack").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      const alertId = this.getAttribute("data-alert-id");
+      const currentBtn = this;
+      fetch("{% url 'reports:business_alerts_center' %}acknowledge/" + alertId + "/", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": "{{ csrf_token }}",
+          "Content-Type": "application/json"
+        }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.ok) {
+          const badge = document.createElement("span");
+          badge.className = "badge bg-light text-muted border";
+          badge.innerHTML = '<i class="bi bi-check2-all text-success me-1"></i>Acknowledged';
+          currentBtn.parentNode.replaceChild(badge, currentBtn);
+        }
+      })
+      .catch(err => console.error("Error acknowledging alert:", err));
+    });
+  });
+
+  // Run evaluators button
+  const btnEval = document.getElementById("btnEvaluateNow");
+  if (btnEval) {
+    btnEval.addEventListener("click", function() {
+      btnEval.disabled = true;
+      btnEval.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Evaluating...';
+      fetch("{% url 'reports:trigger_alert_evaluation_api' %}", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": "{{ csrf_token }}",
+          "Content-Type": "application/json"
+        }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.ok) {
+          window.location.reload();
+        } else {
+          alert("Evaluation failed: " + (data.error || "Unknown error"));
+          btnEval.disabled = false;
+          btnEval.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Run Automated Evaluators';
+        }
+      })
+      .catch(err => {
+        alert("Request error: " + err);
+        btnEval.disabled = false;
+        btnEval.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Run Automated Evaluators';
+      });
+    });
+  }
+});
+</script>
+{% endblock %}
+

@@ -55,6 +55,18 @@ class Product(models.Model):
     unit = models.CharField(max_length=50, default="pcs")
     hsn_code = models.CharField(max_length=20, blank=True, null=True)
     gst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0.0)
+    base_unit_conversion = models.DecimalField(decimal_places=4, default=Decimal("1.0000"), max_digits=10)
+    distributor_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    freight_per_unit = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=10)
+    gst_inclusive_purchase = models.BooleanField(default=False)
+    gst_inclusive_sale = models.BooleanField(default=False)
+    min_selling_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    other_charges_per_unit = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=10)
+    purchase_discount_percent = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=5)
+    purchase_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    sale_discount_percent = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=5)
+    target_margin_percent = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=6)
+    wholesale_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
     created_at = models.DateTimeField(auto_now_add=True)
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -88,6 +100,7 @@ class Stock(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="stocks")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name="stocks")
     quantity = models.IntegerField(default=0)
+    in_transit_quantity = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=14)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -290,6 +303,15 @@ class Order(models.Model):
         if save:
             self.save(update_fields=["total_qty", "invoiced_qty", "conversion_status"])
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                condition=models.Q(("quotation__isnull", False)),
+                fields=("quotation",),
+                name="uniq_commerce_order_source_quotation",
+            ),
+        ]
+
     def total_amount(self):
         """Sum all order item totals with discount and tax applied."""
         agg = self.items.aggregate(
@@ -375,8 +397,16 @@ class Order(models.Model):
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True)
-    qty = models.PositiveIntegerField(default=1)
+    qty = models.DecimalField(decimal_places=2, default=Decimal("1.00"), max_digits=14)
     price = models.DecimalField(max_digits=10, decimal_places=2)
+    discount_amount = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=14)
+    source_description = models.TextField(blank=True, default="")
+    source_discount_amount = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=14)
+    source_line_total = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=14)
+    source_product_name = models.CharField(blank=True, default="", max_length=200)
+    source_quotation_item = models.ForeignKey("commerce.QuotationItem", blank=True, null=True, on_delete=models.SET_NULL, related_name="source_order_items")
+    source_tax_percent = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=6)
+    source_unit = models.CharField(blank=True, default="", max_length=50)
     tax_percent = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal("0.00"))
     warehouse = models.ForeignKey(
         Warehouse,
@@ -410,6 +440,8 @@ class Quotation(models.Model):
         CONVERTED = "converted", "Converted"
 
     quotation_number = models.CharField(max_length=30, unique=True, null=True, blank=True, db_index=True)
+    converted_at = models.DateTimeField(blank=True, db_index=True, null=True)
+    converted_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="converted_quotations")
     party = models.ForeignKey(Party, on_delete=models.CASCADE, related_name="quotations", db_index=True)
     date = models.DateField(default=timezone.localdate, db_index=True)
     valid_till = models.DateField(null=True, blank=True, db_index=True)
@@ -715,6 +747,20 @@ class SalesVoucher(models.Model):
 
     party = models.ForeignKey('khataapp.Party', on_delete=models.CASCADE)
     date = models.DateField(default=timezone.localdate)
+    approval_status = models.CharField(
+        choices=[("pending", "Pending"), ("approved", "Approved")],
+        db_index=True,
+        default="pending",
+        max_length=12,
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="approved_sales_vouchers",
+    )
+    approved_at = models.DateTimeField(blank=True, null=True)
 
     is_gst = models.BooleanField(default=True)
 
@@ -1052,6 +1098,11 @@ class StockEntry(models.Model):
     quantity = models.DecimalField(max_digits=10, decimal_places=2)
     entry_type = models.CharField(max_length=3, choices=ENTRY_TYPE_CHOICES)
     date = models.DateField()
+    challan = models.ForeignKey("commerce.DeliveryChallan", blank=True, null=True, on_delete=models.PROTECT, related_name="stock_entries")
+    challan_item = models.ForeignKey("commerce.DeliveryChallanItem", blank=True, null=True, on_delete=models.PROTECT, related_name="stock_entries")
+    idempotency_key = models.CharField(blank=True, max_length=128, null=True, unique=True)
+    movement_type = models.CharField(default="STANDARD", max_length=24)
+    warehouse = models.ForeignKey("commerce.Warehouse", blank=True, null=True, on_delete=models.PROTECT, related_name="stock_entries")
 
     def __str__(self):
         return f"{self.product.name} - {self.entry_type} {self.quantity}"
@@ -1078,3 +1129,265 @@ class CommerceAISettings(models.Model):
         verbose_name = "AI Reorder Setting"
         verbose_name_plural = "AI Reorder Settings"
 
+
+
+class CreditNote(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="credit_notes")
+    party = models.ForeignKey("khataapp.Party", on_delete=models.PROTECT, related_name="credit_notes")
+    invoice = models.ForeignKey("commerce.Invoice", on_delete=models.SET_NULL, null=True, blank=True, related_name="credit_notes")
+    number = models.CharField(max_length=64, db_index=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    reason = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, default="draft", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class DebitNote(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="debit_notes")
+    party = models.ForeignKey("khataapp.Party", on_delete=models.PROTECT, related_name="debit_notes")
+    order = models.ForeignKey("commerce.Order", on_delete=models.SET_NULL, null=True, blank=True, related_name="debit_notes")
+    number = models.CharField(max_length=64, db_index=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    reason = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, default="draft", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class SalesReturn(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sales_returns")
+    party = models.ForeignKey("khataapp.Party", on_delete=models.PROTECT, related_name="sales_returns")
+    invoice = models.ForeignKey("commerce.Invoice", on_delete=models.SET_NULL, null=True, blank=True, related_name="sales_returns")
+    product = models.ForeignKey("commerce.Product", on_delete=models.PROTECT, related_name="sales_returns")
+    qty = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, default="draft", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class PurchaseReturn(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="purchase_returns")
+    party = models.ForeignKey("khataapp.Party", on_delete=models.PROTECT, related_name="purchase_returns")
+    order = models.ForeignKey("commerce.Order", on_delete=models.SET_NULL, null=True, blank=True, related_name="purchase_returns")
+    product = models.ForeignKey("commerce.Product", on_delete=models.PROTECT, related_name="purchase_returns")
+    qty = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, default="draft", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+import uuid as _uuid
+
+
+class DocumentShareLink(models.Model):
+    """Persistent, tenant-scoped share link for commerce orders/documents."""
+
+    id = models.UUIDField(primary_key=True, default=_uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="document_share_links",
+    )
+    order = models.ForeignKey(
+        "commerce.Order",
+        on_delete=models.CASCADE,
+        related_name="share_links",
+    )
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="revoked_document_share_links",
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+    access_count = models.PositiveIntegerField(default=0)
+    last_accessed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["owner", "order", "is_active"]),
+        ]
+
+    def is_valid_now(self):
+        if not self.is_active or self.revoked_at is not None:
+            return False
+        if self.expires_at <= timezone.now():
+            return False
+        return True
+
+    def revoke(self, user=None):
+        now = timezone.now()
+        self.is_active = False
+        self.revoked_at = now
+        if user is not None:
+            self.revoked_by = user
+        self.save(update_fields=["is_active", "revoked_at", "revoked_by"])
+
+    def __str__(self):
+        return f"ShareLink({self.id}, order={self.order_id}, active={self.is_active})"
+
+
+class DocumentShareAudit(models.Model):
+    """Audit trail for share-link creation, access, denial, and revocation."""
+
+    class EventType(models.TextChoices):
+        CREATED = "created", "Created"
+        ACCESSED = "accessed", "Accessed"
+        REVOKED = "revoked", "Revoked"
+        EXPIRED = "expired", "Expired"
+        DENIED = "denied", "Denied"
+
+    share_link = models.ForeignKey(
+        DocumentShareLink,
+        on_delete=models.CASCADE,
+        related_name="audit_events",
+        null=True,
+        blank=True,
+    )
+    event_type = models.CharField(max_length=20, choices=EventType.choices, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="document_share_audits",
+    )
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    detail = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class ProductPriceHistory(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="product_price_histories")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="price_history")
+    old_purchase_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    new_purchase_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    old_selling_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    new_selling_price = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    reason = models.CharField(blank=True, default="", max_length=255)
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="changed_product_prices")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+class CustomerProductPrice(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="customer_product_prices")
+    customer = models.ForeignKey("khataapp.Party", on_delete=models.CASCADE, related_name="custom_product_prices")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="customer_prices")
+    custom_price = models.DecimalField(decimal_places=2, max_digits=12)
+    min_qty = models.DecimalField(decimal_places=2, default=Decimal("1.00"), max_digits=10)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = (("owner", "customer", "product", "min_qty"),)
+
+
+class DeliveryChallan(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="delivery_challans")
+    party = models.ForeignKey("khataapp.Party", blank=True, null=True, on_delete=models.SET_NULL, related_name="delivery_challans")
+    sales_order = models.ForeignKey(Order, blank=True, null=True, on_delete=models.SET_NULL, related_name="delivery_challans")
+    invoice = models.ForeignKey(Invoice, blank=True, null=True, on_delete=models.SET_NULL, related_name="delivery_challans")
+    challan_number = models.CharField(db_index=True, max_length=50)
+    challan_date = models.DateField(default=timezone.localdate)
+    dispatch_date = models.DateField(blank=True, null=True)
+    delivery_address = models.TextField(blank=True)
+    status = models.CharField(choices=[("draft", "Draft"), ("issued", "Issued"), ("cancelled", "Cancelled")], db_index=True, default="draft", max_length=20)
+    vehicle_number = models.CharField(blank=True, max_length=40)
+    transporter_name = models.CharField(blank=True, max_length=120)
+    notes = models.TextField(blank=True)
+    cancellation_reason = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="created_delivery_challans")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="updated_delivery_challans")
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="issued_delivery_challans")
+    issued_at = models.DateTimeField(blank=True, null=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="cancelled_delivery_challans")
+    cancelled_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-challan_date", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=("owner", "challan_number"), name="uniq_delivery_challan_owner_number"),
+        ]
+
+
+class DeliveryChallanItem(models.Model):
+    challan = models.ForeignKey(DeliveryChallan, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, blank=True, null=True, on_delete=models.SET_NULL, related_name="delivery_challan_items")
+    source_order_item = models.ForeignKey(OrderItem, blank=True, null=True, on_delete=models.SET_NULL, related_name="delivery_challan_items")
+    description = models.CharField(max_length=255)
+    sku = models.CharField(blank=True, max_length=80)
+    hsn_code = models.CharField(blank=True, max_length=40)
+    unit = models.CharField(default="PCS", max_length=32)
+    dispatched_qty = models.DecimalField(decimal_places=2, max_digits=14)
+    line_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["line_order", "id"]
+
+
+class TransportReceipt(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transport_receipts")
+    challan = models.ForeignKey(DeliveryChallan, blank=True, null=True, on_delete=models.SET_NULL, related_name="transport_receipts")
+    sales_order = models.ForeignKey(Order, blank=True, null=True, on_delete=models.SET_NULL, related_name="transport_receipts")
+    invoice = models.ForeignKey(Invoice, blank=True, null=True, on_delete=models.SET_NULL, related_name="transport_receipts")
+    party = models.ForeignKey("khataapp.Party", blank=True, null=True, on_delete=models.SET_NULL, related_name="transport_receipts")
+    receipt_number = models.CharField(db_index=True, max_length=50)
+    transporter_name = models.CharField(blank=True, max_length=120)
+    lr_number = models.CharField(blank=True, max_length=80)
+    vehicle_number = models.CharField(blank=True, max_length=40)
+    driver_name = models.CharField(blank=True, max_length=120)
+    driver_contact = models.CharField(blank=True, max_length=40)
+    dispatch_address = models.TextField(blank=True)
+    destination_address = models.TextField(blank=True)
+    dispatch_date = models.DateField(default=timezone.localdate)
+    expected_delivery_date = models.DateField(blank=True, null=True)
+    package_count = models.PositiveIntegerField(default=1)
+    weight_kg = models.DecimalField(decimal_places=3, default=Decimal("0.000"), max_digits=12)
+    goods_description = models.TextField(blank=True)
+    freight_amount = models.DecimalField(decimal_places=2, default=Decimal("0.00"), max_digits=12)
+    freight_paid_by = models.CharField(choices=[("consignor", "Consignor"), ("consignee", "Consignee"), ("to_pay", "To Pay")], default="consignor", max_length=20)
+    status = models.CharField(choices=[("draft", "Draft"), ("issued", "Issued"), ("cancelled", "Cancelled")], db_index=True, default="draft", max_length=20)
+    cancellation_reason = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="created_transport_receipts")
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="issued_transport_receipts")
+    issued_at = models.DateTimeField(blank=True, null=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name="cancelled_transport_receipts")
+    cancelled_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-dispatch_date", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=("owner", "receipt_number"), name="uniq_transport_receipt_owner_number"),
+        ]

@@ -5,15 +5,17 @@
 
 {% block content %}
   {% include "core/includes/messages.html" %}
+  <link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+  <script defer src="{% static 'js/smart_page.js' %}"></script>
 
-  <div class="container-fluid py-2 unified-screen">
+  <div class="smart-page-shell" data-smart-page data-smart-mode="beginner">
+    {% include "core/components/smart_page_header.html" with page_title="OCR Studio — Smart Invoice Reader" page_subtitle="Upload a purchase bill photo or PDF, review extracted fields, and confirm before saving." %}
+
+    <div class="smart-helper-callout" data-smart-tier="beginner">
+      <strong>Step-by-step:</strong> 1) Upload bill photo/PDF &rarr; 2) Review extracted supplier, invoice no. &amp; total &rarr; 3) Confirm to save as draft purchase. Nothing is posted automatically.
+    </div>
+
     <div class="unified-card">
-      <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          <h3 class="mb-0">OCR Invoice Entry</h3>
-          <div class="unified-subtitle">Upload a purchase invoice photo and auto-create a purchase entry.</div>
-        </div>
-      </div>
 
       <div class="unified-body">
         <div class="row g-3">
@@ -29,17 +31,14 @@
                     {% if upload_form.image.errors %}<div class="text-danger small mt-1">{{ upload_form.image.errors }}</div>{% endif %}
                   </div>
                   <div class="col-12 d-flex justify-content-end">
-                    <button class="btn unified-btn-primary" type="submit">Extract</button>
+                    <button class="btn btn-brand" type="submit">Extract</button>
                   </div>
                 </form>
 
                 <div class="small text-muted mt-2">
-                  Tip: For best results, ensure the invoice is clear and well-lit.
-                  <div class="mt-1">
-                    OCR uses OpenAI Vision. Model: <code>{{ ocr_model }}</code>.
-                    {% if not openai_key_set %}
-                      <div class="text-danger mt-1"><strong>OPENAI_API_KEY</strong> is not set, so OCR will fail. Add it in <code>.env</code> and restart.</div>
-                    {% endif %}
+                  Tip: For best results, upload a clear PNG/JPG photo or text PDF (max 15 MB).
+                  <div class="mt-1" data-smart-tier="advanced">
+                    Engine: {% if openai_key_set %}OpenAI Vision (<code>{{ ocr_model }}</code>){% else %}Offline Engine (PyMuPDF PDF + Windows Media OCR){% endif %}.
                   </div>
                 </div>
               </div>
@@ -59,7 +58,7 @@
                   </div>
 
                   <div class="unified-table-wrap">
-                    <table class="table unified-table">
+                    <table class="table ds-table">
                       <thead>
                         <tr>
                           <th>Item</th>
@@ -87,7 +86,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="action" value="create_purchase">
                     <input type="hidden" name="log_id" value="{{ log_id }}">
-                    <button class="btn unified-btn-primary" type="submit">Create Purchase Entry</button>
+                    <button class="btn btn-brand" type="submit">Create Purchase Entry</button>
                   </form>
                 {% else %}
                   <div class="text-muted">Upload an image to see the extracted invoice preview.</div>
@@ -101,7 +100,7 @@
           <div class="card-body">
             <h6 class="mb-2">Recent OCR Logs</h6>
             <div class="unified-table-wrap">
-              <table class="table unified-table">
+              <table class="table ds-table">
                 <thead>
                   <tr>
                     <th>#</th>

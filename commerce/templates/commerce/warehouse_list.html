@@ -1,53 +1,92 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-ajax-list-wrap data-ajax-url="{% url 'commerce:warehouse_list' %}" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page unified-list-screen" data-ajax-list-wrap data-ajax-url="{% url 'commerce:warehouse_list' %}" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Warehouse List</h3>
-        <div class="unified-subtitle">Locations and capacity</div>
+        <h3>{% trans "Material Centre (Warehouse) List" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Manage storage locations, warehouses & material centres" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:warehouse_create' %}" class="btn unified-btn-primary">Add Warehouse</a>
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#warehouseTable" data-export-name="warehouses">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#warehouseTable" data-export-name="warehouses">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#warehouseTable">PDF</button>
+        {% if erp_can_edit %}
+          <a href="{% url 'commerce:warehouse_create' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>{% trans "Add Material Centre" %}</a>
+        {% endif %}
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#warehouseTable" data-export-name="warehouses"><i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#warehouseTable" data-export-name="warehouses"><i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#warehouseTable"><i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
+    <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Facilities" %}</span>
+            <i class="bi bi-building ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">{% trans "Material Centres & Warehouses" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Active Depots" %}</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">{{ kpis.active_count }}</div>
+          <div class="ds-kpi-description">{% trans "Operational Storage Nodes" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Locations" %}</span>
+            <i class="bi bi-geo-alt ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.locations_count }}</div>
+          <div class="ds-kpi-description">{% trans "Geographic Regions Covered" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Status Posture" %}</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">{% trans "Ready" %}</div>
+          <div class="ds-kpi-description">{% trans "Inventory Logistics Active" %}</div>
+        </div>
+      </div>
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="whQ">Search</label>
-          <input id="whQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search name/location">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="whQ">{% trans "Search" %}</label>
+          <input id="whQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Search name/location' %}">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">{% trans "From" %}</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">{% trans "To" %}</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <button type="button" class="btn unified-btn-outline" data-ajax-reset>Reset</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <button type="button" class="btn btn-brand-outline" data-ajax-reset><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</button>
         </div>
       </form>
 
-      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">Loading…</div>
+      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">{% trans "Loading…" %}</div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="warehouseTable">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table" id="warehouseTable">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Location</th>
-              <th class="text-end">Capacity</th>
-              <th>Date</th>
-              <th class="text-end">Actions</th>
+              <th>{% trans "Name" %}</th>
+              <th>{% trans "Location" %}</th>
+              <th class="text-end">{% trans "Capacity" %}</th>
+              <th>{% trans "Date" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
             </tr>
           </thead>
           <tbody data-ajax-tbody>
@@ -63,4 +102,3 @@
   </div>
 </div>
 {% endblock %}
-

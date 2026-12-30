@@ -1,0 +1,19 @@
+{% load static %}
+{% if channel_screen_design %}
+<div id="channelScreenDesignHost" class="mb-3">
+  <div id="channelScreenDesignStage" class="w-100 overflow-auto"></div>
+</div>
+{{ channel_screen_design|json_script:"channel-screen-design-data" }}
+<script src="{% static 'content_studio/js/studio_scene_preview.js' %}"></script>
+<script>
+(() => {
+  const cfgEl = document.getElementById("channel-screen-design-data");
+  const stage = document.getElementById("channelScreenDesignStage");
+  if (!cfgEl || !stage || !window.StudioScenePreview) return;
+  try {
+    const cfg = JSON.parse(cfgEl.textContent);
+    window.StudioScenePreview.render(stage, cfg, 0.75);
+  } catch (_) {}
+})();
+</script>
+{% endif %}

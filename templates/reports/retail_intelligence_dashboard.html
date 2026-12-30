@@ -1,0 +1,494 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Retail Intelligence & Business Analytics — Billentra{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-3" data-export-scope data-master-list-wrap>
+  <!-- Executive Header -->
+  <div class="ds-card mb-3">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2 p-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary px-2 py-1"><i class="bi bi-graph-up-arrow me-1"></i> STEP 36</span>
+          <h3 class="mb-0 fw-bold">Retail Intelligence &amp; Business Analytics</h3>
+        </div>
+        <div class="ds-toolbar-subtitle text-muted small mt-1">
+          Deep retail intelligence across sales trends, product profitability, inventory velocities, customer LTV, and staff performance.
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <div class="dropdown">
+          <button class="btn btn-outline-success dropdown-toggle btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-download me-1"></i> Export Data (CSV)
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow">
+            <li><a class="dropdown-item" href="{% url 'reports:retail_intelligence_export_csv' dimension='sales' %}?from={{ active_date_from }}&to={{ active_date_to }}"><i class="bi bi-receipt me-2"></i>Sales Daily Trend</a></li>
+            <li><a class="dropdown-item" href="{% url 'reports:retail_intelligence_export_csv' dimension='profit' %}?from={{ active_date_from }}&to={{ active_date_to }}"><i class="bi bi-cash-stack me-2"></i>Product Profit &amp; Margin</a></li>
+            <li><a class="dropdown-item" href="{% url 'reports:retail_intelligence_export_csv' dimension='inventory' %}"><i class="bi bi-boxes me-2"></i>Inventory Velocity</a></li>
+            <li><a class="dropdown-item" href="{% url 'reports:retail_intelligence_export_csv' dimension='customers' %}"><i class="bi bi-people me-2"></i>Top Customers LTV</a></li>
+          </ul>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+          <i class="bi bi-printer me-1"></i> Print Report
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="p-3 border-top bg-light">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-3 col-sm-6">
+          <label class="form-label small fw-semibold text-muted mb-1">From Date</label>
+          <input type="date" name="from" class="form-control form-control-sm" value="{{ active_date_from }}">
+        </div>
+        <div class="col-md-3 col-sm-6">
+          <label class="form-label small fw-semibold text-muted mb-1">To Date</label>
+          <input type="date" name="to" class="form-control form-control-sm" value="{{ active_date_to }}">
+        </div>
+        <div class="col-md-4 col-sm-8 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-filter me-1"></i> Apply Filter
+          </button>
+          <a href="{% url 'reports:retail_intelligence_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-counterclockwise"></i><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Key Metrics Row -->
+  <div class="row g-3 mb-3">
+    <div class="col-xl-3 col-md-6">
+      <div class="card shadow-sm border-0 border-start border-primary border-4 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="text-uppercase text-muted small fw-bold">Total Sales Revenue</div>
+              <h4 class="mb-0 fw-bold text-primary mt-1">&#8377;{{ bi.sales.total_sales|floatformat:2 }}</h4>
+              <small class="text-muted">{{ bi.sales.total_invoices }} paid/credit orders</small>
+            </div>
+            <div class="bg-primary bg-opacity-10 p-3 rounded-circle text-primary">
+              <i class="bi bi-currency-rupee fs-4"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card shadow-sm border-0 border-start border-success border-4 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="text-uppercase text-muted small fw-bold">Estimated Gross Profit</div>
+              <h4 class="mb-0 fw-bold text-success mt-1">&#8377;{{ bi.profit.gross_profit|floatformat:2 }}</h4>
+              <small class="text-success fw-semibold"><i class="bi bi-percent"></i> Margin: {{ bi.profit.gross_margin_percent|floatformat:1 }}%</small>
+            </div>
+            <div class="bg-success bg-opacity-10 p-3 rounded-circle text-success">
+              <i class="bi bi-graph-up fs-4"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card shadow-sm border-0 border-start border-info border-4 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="text-uppercase text-muted small fw-bold">Average Bill Value (AOV)</div>
+              <h4 class="mb-0 fw-bold text-info mt-1">&#8377;{{ bi.sales.average_bill_value|floatformat:2 }}</h4>
+              <small class="text-muted">Per customer transaction</small>
+            </div>
+            <div class="bg-info bg-opacity-10 p-3 rounded-circle text-info">
+              <i class="bi bi-cart-check fs-4"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card shadow-sm border-0 border-start border-warning border-4 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="text-uppercase text-muted small fw-bold">Stock Valuation (Cost)</div>
+              <h4 class="mb-0 fw-bold text-dark mt-1">&#8377;{{ bi.inventory.total_inventory_valuation|floatformat:2 }}</h4>
+              <small class="text-warning fw-semibold"><i class="bi bi-exclamation-triangle"></i> {{ bi.inventory.low_stock_count }} Low Stock</small>
+            </div>
+            <div class="bg-warning bg-opacity-10 p-3 rounded-circle text-warning">
+              <i class="bi bi-box-seam fs-4"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analytics Navigation Tabs -->
+  <ul class="nav nav-pills mb-3 border bg-white p-2 rounded shadow-sm" id="intelligenceTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active fw-semibold" id="sales-tab" data-bs-toggle="pill" data-bs-target="#tab-sales" type="button" role="tab"><i class="bi bi-bar-chart-line me-1"></i> Sales Trends</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link fw-semibold" id="profit-tab" data-bs-toggle="pill" data-bs-target="#tab-profit" type="button" role="tab"><i class="bi bi-cash-coin me-1"></i> Profit &amp; Margin</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link fw-semibold" id="inventory-tab" data-bs-toggle="pill" data-bs-target="#tab-inventory" type="button" role="tab"><i class="bi bi-boxes me-1"></i> Inventory Intelligence</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link fw-semibold" id="customers-tab" data-bs-toggle="pill" data-bs-target="#tab-customers" type="button" role="tab"><i class="bi bi-people me-1"></i> Customer Cohorts</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link fw-semibold" id="staff-tab" data-bs-toggle="pill" data-bs-target="#tab-staff" type="button" role="tab"><i class="bi bi-person-badge me-1"></i> Cashiers &amp; Shifts</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link fw-semibold" id="branch-tab" data-bs-toggle="pill" data-bs-target="#tab-branch" type="button" role="tab"><i class="bi bi-shop me-1"></i> Counters &amp; Warehouses</button>
+    </li>
+  </ul>
+
+  <!-- Tab Contents -->
+  <div class="tab-content" id="intelligenceTabContent">
+    
+    <!-- 1. SALES TRENDS TAB -->
+    <div class="tab-pane fade show active" id="tab-sales" role="tabpanel">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-calendar3 me-2"></i>Daily Sales Progression</h6>
+          <span class="badge bg-secondary">{{ bi.sales.daily_trend|length }} Days Logged</span>
+        </div>
+        <div class="card-body p-0 table-responsive" style="max-height: 400px;">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Date</th>
+                <th class="text-center">Invoices</th>
+                <th class="text-end">Revenue Volume</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in bi.sales.daily_trend %}
+              <tr>
+                <td class="fw-semibold">{{ row.date }}</td>
+                <td class="text-center"><span class="badge bg-light text-dark border">{{ row.invoices }}</span></td>
+                <td class="text-end fw-bold text-success">&#8377;{{ row.sales|floatformat:2 }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="3" class="text-center text-muted py-4">No daily sales records found for this period.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. PROFIT & MARGIN TAB -->
+    <div class="tab-pane fade" id="tab-profit" role="tabpanel">
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-percent me-2"></i>Product-Wise Profitability Matrix</h6>
+          <small class="text-muted">Formula: Revenue - Estimated Cost (COGS)</small>
+        </div>
+        <div class="card-body p-0 table-responsive" style="max-height: 480px;">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Category</th>
+                <th class="text-center">Qty Sold</th>
+                <th class="text-end">Revenue</th>
+                <th class="text-end">Est. Cost</th>
+                <th class="text-end">Gross Profit</th>
+                <th class="text-center">Margin %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in bi.profit.products %}
+              <tr>
+                <td class="fw-semibold">{{ p.name }}</td>
+                <td><code>{{ p.sku }}</code></td>
+                <td>{{ p.category }}</td>
+                <td class="text-center"><span class="badge bg-light text-dark border">{{ p.qty_sold }}</span></td>
+                <td class="text-end">&#8377;{{ p.revenue|floatformat:2 }}</td>
+                <td class="text-end text-muted">&#8377;{{ p.cogs|floatformat:2 }}</td>
+                <td class="text-end fw-bold {% if p.profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                  &#8377;{{ p.profit|floatformat:2 }}
+                </td>
+                <td class="text-center">
+                  <span class="badge {% if p.margin_percent >= 20 %}bg-success{% elif p.margin_percent >= 0 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                    {{ p.margin_percent|floatformat:1 }}%
+                  </span>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="8" class="text-center text-muted py-4">No product sales found for profitability calculation.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. INVENTORY INTELLIGENCE TAB -->
+    <div class="tab-pane fade" id="tab-inventory" role="tabpanel">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="card shadow-sm border-0 h-100 border-top border-success border-3">
+            <div class="card-header bg-white py-2">
+              <h6 class="mb-0 fw-bold text-success"><i class="bi bi-lightning-charge me-1"></i> Fast Moving Items (30D)</h6>
+            </div>
+            <div class="card-body p-0">
+              <ul class="list-group list-group-flush">
+                {% for item in bi.inventory.fast_moving %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-semibold">{{ item.name }}</div>
+                    <small class="text-muted">Stock: {{ item.stock }}</small>
+                  </div>
+                  <span class="badge bg-success">{{ item.units_sold_30d }} Sold</span>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-muted text-center py-3">No fast moving items</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card shadow-sm border-0 h-100 border-top border-warning border-3">
+            <div class="card-header bg-white py-2">
+              <h6 class="mb-0 fw-bold text-warning"><i class="bi bi-hourglass-split me-1"></i> Slow Moving Items</h6>
+            </div>
+            <div class="card-body p-0">
+              <ul class="list-group list-group-flush">
+                {% for item in bi.inventory.slow_moving %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-semibold">{{ item.name }}</div>
+                    <small class="text-muted">Stock: {{ item.stock }}</small>
+                  </div>
+                  <span class="badge bg-warning text-dark">{{ item.units_sold_30d }} Sold</span>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-muted text-center py-3">No slow moving items</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="card shadow-sm border-0 h-100 border-top border-danger border-3">
+            <div class="card-header bg-white py-2">
+              <h6 class="mb-0 fw-bold text-danger"><i class="bi bi-bell me-1"></i> Low Stock &amp; Reorders</h6>
+            </div>
+            <div class="card-body p-0">
+              <ul class="list-group list-group-flush">
+                {% for item in bi.inventory.reorder_recommendations %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-semibold">{{ item.name }}</div>
+                    <small class="text-danger fw-bold">Stock: {{ item.stock }} (Min: {{ item.min_stock }})</small>
+                  </div>
+                  <span class="badge bg-danger">Reorder: {{ item.suggested_reorder_qty }}</span>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-muted text-center py-3">All stocks healthy!</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. CUSTOMER COHORTS TAB -->
+    <div class="tab-pane fade" id="tab-customers" role="tabpanel">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-pie-chart me-2"></i>Customer Retention Ratio</h6>
+            </div>
+            <div class="card-body d-flex flex-column justify-content-center text-center">
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">New Customers</div>
+                    <h3 class="fw-bold text-primary mb-0">{{ bi.customers.new_customers }}</h3>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Returning Buyers</div>
+                    <h3 class="fw-bold text-success mb-0">{{ bi.customers.returning_customers }}</h3>
+                  </div>
+                </div>
+              </div>
+              <small class="text-muted">Total Customer Accounts: {{ bi.customers.total_customers }}</small>
+              <div class="mt-2 text-danger fw-semibold">Receivables: &#8377;{{ bi.customers.total_outstanding_receivables|floatformat:2 }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-8">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-trophy me-2"></i>Top Customers by Lifetime Value (LTV)</h6>
+            </div>
+            <div class="card-body p-0 table-responsive" style="max-height: 400px;">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Customer Name</th>
+                    <th>Phone / Mobile</th>
+                    <th class="text-center">Orders</th>
+                    <th class="text-end">Lifetime Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for cust in bi.customers.top_customers %}
+                  <tr>
+                    <td class="fw-semibold">{{ cust.name }}</td>
+                    <td class="text-muted">{{ cust.mobile }}</td>
+                    <td class="text-center"><span class="badge bg-light text-dark border">{{ cust.orders_count }}</span></td>
+                    <td class="text-end fw-bold text-success">&#8377;{{ cust.lifetime_sales|floatformat:2 }}</td>
+                  </tr>
+                  {% empty %}
+                  <tr>
+                    <td colspan="4" class="text-center text-muted py-4">No customer sales recorded.</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. CASHIERS & SHIFTS TAB -->
+    <div class="tab-pane fade" id="tab-staff" role="tabpanel">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-person-check me-2"></i>Cashier Sales &amp; Shift Reconciliation Performance</h6>
+        </div>
+        <div class="card-body p-0 table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Cashier / User</th>
+                <th class="text-center">Invoices Billed</th>
+                <th class="text-end">Total Billed Revenue</th>
+                <th class="text-center">Total Shifts</th>
+                <th class="text-center">Open Shifts</th>
+                <th class="text-end">Net Cash Discrepancy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cashier in bi.staff.staff_members %}
+              <tr>
+                <td class="fw-semibold">{{ cashier.name }} ({{ cashier.username }})</td>
+                <td class="text-center"><span class="badge bg-light text-dark border">{{ cashier.invoices_count }}</span></td>
+                <td class="text-end fw-bold text-primary">&#8377;{{ cashier.sales_volume|floatformat:2 }}</td>
+                <td class="text-center"><span class="badge bg-info text-dark">{{ cashier.total_shifts }}</span></td>
+                <td class="text-center"><span class="badge bg-secondary">{{ cashier.open_shifts }}</span></td>
+                <td class="text-end fw-semibold {% if cashier.total_discrepancy < 0 %}text-danger{% elif cashier.total_discrepancy > 0 %}text-success{% else %}text-muted{% endif %}">
+                  &#8377;{{ cashier.total_discrepancy|floatformat:2 }}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" class="text-center text-muted py-4">No staff billing activity recorded for this period.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. COUNTERS & WAREHOUSES TAB -->
+    <div class="tab-pane fade" id="tab-branch" role="tabpanel">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-display me-2"></i>Billing Counters / Terminals</h6>
+            </div>
+            <div class="card-body p-0 table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Terminal</th>
+                    <th>Code</th>
+                    <th>Warehouse</th>
+                    <th class="text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for terminal in bi.branch.counters %}
+                  <tr>
+                    <td class="fw-semibold">{{ terminal.name }}</td>
+                    <td><code>{{ terminal.code }}</code></td>
+                    <td>{{ terminal.warehouse }}</td>
+                    <td class="text-center">
+                      <span class="badge {% if terminal.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                        {% if terminal.is_active %}Active{% else %}Inactive{% endif %}
+                      </span>
+                    </td>
+                  </tr>
+                  {% empty %}
+                  <tr>
+                    <td colspan="4" class="text-center text-muted py-4">No billing counters registered.</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-building me-2"></i>Warehouse Inventory Balances</h6>
+            </div>
+            <div class="card-body p-0 table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Warehouse</th>
+                    <th>Location</th>
+                    <th class="text-end">Total Units In Stock</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for wh in bi.branch.warehouses %}
+                  <tr>
+                    <td class="fw-semibold">{{ wh.name }}</td>
+                    <td class="text-muted">{{ wh.location }}</td>
+                    <td class="text-end fw-bold">{{ wh.stock_units|floatformat:0 }}</td>
+                  </tr>
+                  {% empty %}
+                  <tr>
+                    <td colspan="3" class="text-center text-muted py-4">No warehouse stock data found.</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

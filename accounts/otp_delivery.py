@@ -150,6 +150,17 @@ def send_otp_code(*, to_email: Optional[str], to_mobile: Optional[str], code: st
     def _ok(res: Dict[str, Any]) -> bool:
         return bool(res.get("ok"))
 
+    # Test/Mock Safety Guard (Step 73.53 Hardened):
+    # During automated testing or when external messaging is explicitly mocked/disabled,
+    # suppress paid SMS, WhatsApp, and live external email to protect customer wallet and avoid live provider debits.
+    # Note: Secret code values are NEVER logged.
+    if getattr(settings, "RUNNING_TESTS", False) or getattr(settings, "MOCK_EXTERNAL_SERVICES", False):
+        logger.info("[TEST SAFEGUARD] Mocking external OTP delivery (SMS/WhatsApp/Live Email suppressed).")
+        results["channels"]["email"] = {"ok": True, "status": "mocked", "channel": "email"}
+        results["channels"]["sms"] = {"ok": True, "status": "mocked", "channel": "sms"}
+        results["channels"]["whatsapp"] = {"ok": True, "status": "mocked", "channel": "whatsapp"}
+        return results
+
     if strategy == "fallback":
         if via_sms and to_mobile:
             r = _send_sms_otp(to_mobile=to_mobile, code=code)

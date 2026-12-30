@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}Transaction Mapping Center & Financial Exception Console — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Banking" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Transaction Mapping Center</li>
+      </ol>
+    </nav>
+  </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <div class="ds-card p-0 bg-white border rounded shadow-sm mb-4">
+    <!-- Toolbar Header -->
+    <div class="ds-toolbar card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-3 py-3 border-bottom">
+      <div>
+        <h4 class="fw-bold mb-1">
+          <i class="bi bi-diagram-3-fill text-primary me-2"></i>Transaction Mapping Center
+        </h4>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Universal reconciliation audit console, module-wide mapping completeness inspector, and anomaly resolution hub.
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>Reconciliation Center
+        </a>
+        <a href="{% url 'bank_import:bank_accounts_list' %}" class="btn btn-brand-outline btn-sm">
+          <i class="bi bi-diagram-2 me-1"></i>Bank-to-GL Mappings
+        </a>
+        <a href="{% url 'bank_import:bank_opening_balances' %}" class="btn btn-outline-warning btn-sm text-dark">
+          <i class="bi bi-shield-check me-1"></i>Opening Evidence
+        </a>
+      </div>
+    </div>
+
+    <!-- 4 Horizontal KPI Cards -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">INSPECTED TRANSACTIONS</span>
+          <i class="bi bi-files ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_inspected }}</div>
+        <div class="ds-kpi-description">Banking, GL, Sales, Stock, Khata & Wallets</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">FULLY MAPPED</span>
+          <i class="bi bi-check2-circle ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.fully_mapped }}</div>
+        <div class="ds-kpi-description">Linked to journal entries or source docs</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--warning">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">PARTIALLY MAPPED / REVIEW</span>
+          <i class="bi bi-exclamation-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-warning">{{ kpis.partially_mapped }}</div>
+        <div class="ds-kpi-description">Quarantined under review / partial source</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--danger">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">UNMAPPED / PENDING</span>
+          <i class="bi bi-question-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-danger">{{ kpis.unmapped }}</div>
+        <div class="ds-kpi-description">Awaiting ledger match, GL, or source link</div>
+      </div>
+    </div>
+
+    <div class="card-body p-4">
+      <!-- Section: Module-Wise Mapping Breakdown -->
+      <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-grid-3x3-gap-fill text-primary me-2"></i>Module-Wise Mapping Coverage & Status
+          </h5>
+          <span class="badge bg-light text-dark border">Universal ERP Subsystems Audited</span>
+        </div>
+
+        <div class="table-responsive ds-table-wrap mb-4">
+          <table class="table table-bordered table-hover align-middle ds-table mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th style="width: 25%;">ERP Module</th>
+                <th class="text-end" style="width: 15%;">Inspected Records</th>
+                <th class="text-end" style="width: 15%;">Fully Mapped</th>
+                <th class="text-end" style="width: 15%;">Partially Mapped</th>
+                <th class="text-end" style="width: 15%;">Unmapped / Pending</th>
+                <th style="width: 15%;" class="text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for mod in kpis.module_breakdown %}
+                <tr>
+                  <td class="fw-bold text-dark">
+                    {{ mod.module_name }}
+                  </td>
+                  <td class="text-end font-monospace">{{ mod.total_records }}</td>
+                  <td class="text-end font-monospace text-success fw-semibold">{{ mod.fully_mapped }}</td>
+                  <td class="text-end font-monospace text-warning fw-semibold">{{ mod.partially_mapped }}</td>
+                  <td class="text-end font-monospace {% if mod.unmapped > 0 %}text-danger fw-semibold{% else %}text-muted{% endif %}">
+                    {{ mod.unmapped }}
+                  </td>
+                  <td class="text-center">
+                    {% if not mod.test_data_present %}
+                      <span class="badge bg-secondary-subtle text-muted border">NO TEST DATA</span>
+                    {% elif mod.unmapped == 0 and mod.partially_mapped == 0 %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">100% Mapped</span>
+                    {% elif mod.partially_mapped > 0 and mod.unmapped == 0 %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Review Needed</span>
+                    {% else %}
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Active (In Flow)</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Exception Analysis Header -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0 text-dark">
+          <i class="bi bi-shield-exclamation text-danger me-2"></i>Exceptions Requiring Attention ({{ exceptions|length }})
+        </h5>
+        <span class="badge bg-light text-dark border">Click any transaction to open full Transaction 360 Kundali</span>
+      </div>
+
+      <!-- Exception Table -->
+      <div class="table-responsive ds-table-wrap mb-4">
+        <table class="table table-hover table-striped align-middle ds-table mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 12%;">Date</th>
+              <th style="width: 20%;">Reference / Number</th>
+              <th style="width: 15%;">Bank / Account</th>
+              <th class="text-end" style="width: 12%;">Amount (₹)</th>
+              <th style="width: 12%;" class="text-center">Status</th>
+              <th style="width: 18%;">Exception / Issue</th>
+              <th style="width: 11%;" class="text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ex in exceptions %}
+              <tr>
+                <td>{{ ex.date|date:"d M Y" }}</td>
+                <td>
+                  <a href="{{ ex.url }}" class="fw-bold text-primary text-decoration-none">
+                    {{ ex.reference }}
+                  </a>
+                </td>
+                <td>{{ ex.account }}</td>
+                <td class="text-end font-monospace {% if ex.direction == 'credit' %}text-success{% else %}text-danger{% endif %} fw-semibold">
+                  {% if ex.direction == 'credit' %}+{% else %}-{% endif %}₹{{ ex.amount|floatformat:2 }}
+                </td>
+                <td class="text-center">
+                  {% if ex.status == 'under_review' %}
+                    <span class="badge bg-warning text-dark">Under Review</span>
+                  {% elif ex.status == 'matched' %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle">Partial Source</span>
+                  {% elif ex.status == 'unreconciled' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Unreconciled</span>
+                  {% else %}
+                    <span class="badge bg-secondary">{{ ex.status }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="small text-muted">{{ ex.issue }}</span>
+                </td>
+                <td class="text-center">
+                  <a href="{{ ex.url }}" class="btn btn-outline-primary btn-sm py-0 px-2" title="Open Transaction 360">
+                    <i class="bi bi-search me-1"></i>360
+                  </a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="text-center py-4 text-muted">
+                  <i class="bi bi-check-circle fs-3 d-block text-success mb-2"></i>
+                  All inspected transactions have been successfully mapped with zero pending exceptions!
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mapping Guidance Notice -->
+      <div class="card bg-light border p-3">
+        <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-info-circle text-primary me-2"></i>Mapping & Audit Standards:</h6>
+        <div class="small text-muted">
+          All mapping adjustments must adhere to strict Maker-Checker validation. Transactions marked <code>under_review</code> are quarantined from the General Ledger until authorized approval is granted. If an ERP module has no active data in the database, it explicitly displays <code>NO TEST DATA</code> to prevent false completion claims.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Add Transaction{% endblock %}
+
+{% block pc_badges %}
+  <span class="badge bg-warning text-dark fw-bold">Ledger</span>
+{% endblock %}
+
+{% block pc_actions %}
+  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'khataapp:transaction_list' %}" accesskey="l" title="Alt+L">Transactions</a>
+  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'khataapp:add_party' %}" accesskey="p" title="Alt+P">Add Party</a>
+  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
+{% endblock %}
+
+{% block content %}
+  {% include "core/includes/messages.html" %}
+  {% include "core/includes/keyboard_help_common.html" %}
+
+  <form method="post" enctype="multipart/form-data" class="row g-3" action="{% url 'khataapp:add_transaction' %}">
+    {% csrf_token %}
+
+    <div class="col-lg-6">
+      <div class="card border-primary">
+        <div class="card-body">
+          <label for="party" class="form-label fw-bold">Party</label>
+          <select id="party" name="party" class="form-select form-select-lg fw-bold" required data-kb-primary="1" autofocus>
+            <option value="">-- Select Party --</option>
+            {% for p in parties %}
+              <option value="{{ p.id }}">{{ p.name }} ({{ p.party_type|title }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-3">
+      <div class="card border-success">
+        <div class="card-body">
+          <label for="txn_type" class="form-label fw-bold">Type</label>
+          <select id="txn_type" name="txn_type" class="form-select form-select-lg fw-bold" required>
+            <option value="">-- Select --</option>
+            <option value="credit">Credit (+)</option>
+            <option value="debit">Debit (-)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <label for="txn_mode" class="form-label fw-bold">Mode</label>
+          <select id="txn_mode" name="txn_mode" class="form-select form-select-lg fw-bold">
+            <option value="cash">Cash</option>
+            <option value="online">Online</option>
+            <option value="upi">UPI</option>
+            <option value="bank">Bank Transfer</option>
+            <option value="cheque">Cheque</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card border-warning">
+        <div class="card-body">
+          <label for="amount" class="form-label fw-bold">Amount (&#8377;)</label>
+          <input type="number" id="amount" name="amount" step="0.01" min="0" class="form-control form-control-lg fw-bold" placeholder="0.00" required>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body">
+          <label for="date" class="form-label fw-bold">Date</label>
+          <input type="date" id="date" name="date" class="form-control form-control-lg fw-bold">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body">
+          <label for="gst_type" class="form-label fw-bold">GST Type (Optional)</label>
+          <select id="gst_type" name="gst_type" class="form-select form-select-lg fw-bold">
+            <option value="">-- Select --</option>
+            <option value="gst">GST</option>
+            <option value="nongst">Non GST</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-secondary">
+        <div class="card-body">
+          <label for="notes" class="form-label fw-bold">Notes (Optional)</label>
+          <textarea id="notes" name="notes" rows="3" class="form-control fw-bold" placeholder="Narration / remark"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card">
+        <div class="card-body">
+          <label for="receipt" class="form-label fw-bold">Receipt (Optional)</label>
+          <input type="file" id="receipt" name="receipt" class="form-control form-control-lg fw-bold" accept="image/*">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 d-flex justify-content-end gap-2">
+      <a id="kbCancel" data-kb-cancel href="{% url 'khataapp:transaction_list' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
+      <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>Save</button>
+    </div>
+  </form>
+{% endblock %}

@@ -1,66 +1,113 @@
-<div class="container-fluid py-2 unified-list-screen" data-ajax-list-wrap data-ajax-url="{{ request.path }}" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+{% load i18n %}
+<div class="ds-page container-fluid py-2" data-ajax-list-wrap data-ajax-url="{{ request.path }}" data-export-scope>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-file-earmark-text me-1"></i>{% trans "Quotations" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Quotation List</h3>
-        <div class="unified-subtitle">Draft → Sent → Verified → Approved → Converted</div>
+        <h3>{% trans "Quotation List" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Draft → Sent → Verified → Approved → Converted" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:quotation_create' %}" class="btn unified-btn-primary">Add Quotation</a>
-        <a href="{% url 'commerce:order_list' %}" class="btn unified-btn-outline">Orders</a>
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#quotationTable" data-export-name="quotations">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#quotationTable" data-export-name="quotations">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#quotationTable">PDF</button>
+        <a href="{% url 'commerce:quotation_create' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>{% trans "Add Quotation" %}</a>
+        <a href="{% url 'commerce:order_list' %}" class="btn btn-brand-outline"><i class="bi bi-bag-check me-1"></i>{% trans "Orders" %}</a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#quotationTable" data-export-name="quotations"><i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#quotationTable" data-export-name="quotations"><i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#quotationTable"><i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
+    <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Quotations" %}</span>
+            <i class="bi bi-file-earmark-diff ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">{% trans "Proposals & Estimates" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Accepted / Converted" %}</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">{{ kpis.accepted_count }}</div>
+          <div class="ds-kpi-description">{% trans "Won Deals & Converted Orders" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--warning">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Pending Proposals" %}</span>
+            <i class="bi bi-hourglass-split ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-warning">{{ kpis.pending_count }}</div>
+          <div class="ds-kpi-description">{% trans "Draft & Sent for Review" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Rejected / Expired" %}</span>
+            <i class="bi bi-x-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">{{ kpis.rejected_count }}</div>
+          <div class="ds-kpi-description">{% trans "Declined or Lapsed" %}</div>
+        </div>
+      </div>
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="quoteQ">Search</label>
-          <input id="quoteQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Quotation no / party / remarks">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="quoteQ">{% trans "Search" %}</label>
+          <input id="quoteQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Quotation no / party / remarks' %}">
         </div>
 
         <div style="min-width:190px;">
-          <label class="unified-label" for="quoteStatus">Status</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="quoteStatus">{% trans "Status" %}</label>
           <select id="quoteStatus" name="status" class="form-select">
-            <option value="">All</option>
-            <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
-            <option value="sent" {% if status == 'sent' %}selected{% endif %}>Sent</option>
-            <option value="verified" {% if status == 'verified' %}selected{% endif %}>Verified</option>
-            <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
-            <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>Rejected</option>
-            <option value="converted" {% if status == 'converted' %}selected{% endif %}>Converted</option>
+            <option value="">{% trans "All" %}</option>
+            <option value="draft" {% if status == 'draft' %}selected{% endif %}>{% trans "Draft" %}</option>
+            <option value="sent" {% if status == 'sent' %}selected{% endif %}>{% trans "Sent" %}</option>
+            <option value="verified" {% if status == 'verified' %}selected{% endif %}>{% trans "Verified" %}</option>
+            <option value="approved" {% if status == 'approved' %}selected{% endif %}>{% trans "Approved" %}</option>
+            <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>{% trans "Rejected" %}</option>
+            <option value="converted" {% if status == 'converted' %}selected{% endif %}>{% trans "Converted" %}</option>
           </select>
         </div>
 
         <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">{% trans "From" %}</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">{% trans "To" %}</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <button type="button" class="btn unified-btn-outline" data-ajax-reset>Reset</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <button type="button" class="btn btn-brand-outline" data-ajax-reset><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</button>
         </div>
       </form>
 
-      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">Loading…</div>
+      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">{% trans "Loading…" %}</div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="quotationTable">
+      <div class="ds-table-wrap">
+        <table class="table ds-table" id="quotationTable">
           <thead>
             <tr>
-              <th>Quotation No</th>
-              <th>Party</th>
-              <th>Date</th>
-              <th>Valid Till</th>
-              <th class="text-end">Total</th>
-              <th>Status</th>
-              <th class="text-end">Actions</th>
+              <th>{% trans "Quotation No" %}</th>
+              <th>{% trans "Party" %}</th>
+              <th>{% trans "Date" %}</th>
+              <th>{% trans "Valid Till" %}</th>
+              <th class="text-end">{% trans "Total" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
             </tr>
           </thead>
           <tbody data-ajax-tbody>
@@ -75,4 +122,3 @@
     </div>
   </div>
 </div>
-

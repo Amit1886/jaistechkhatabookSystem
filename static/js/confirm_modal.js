@@ -15,11 +15,18 @@
 
     let pendingForm = null;
 
+    function _tr(text) {
+      if (window.django && typeof window.django.gettext === "function") {
+        return window.django.gettext(text);
+      }
+      return text;
+    }
+
     function openForForm(form) {
       pendingForm = form;
-      const title = form.getAttribute("data-confirm-title") || "Confirm";
-      const message = form.getAttribute("data-confirm-message") || "Are you sure you want to continue?";
-      const okText = form.getAttribute("data-confirm-ok-text") || "Yes, Continue";
+      const title = form.getAttribute("data-confirm-title") || _tr("Confirm");
+      const message = form.getAttribute("data-confirm-message") || _tr("Are you sure you want to continue?");
+      const okText = form.getAttribute("data-confirm-ok-text") || _tr("Yes, Continue");
 
       if (titleEl) titleEl.textContent = title;
       if (bodyEl) bodyEl.textContent = message;

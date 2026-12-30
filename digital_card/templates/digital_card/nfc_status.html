@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title|default:"NFC Card Notice" }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: #090d16;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+        }
+        .status-box {
+            max-width: 420px;
+            width: 100%;
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .icon {
+            width: 68px;
+            height: 68px;
+            margin: 0 auto 1.5rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+        }
+        .icon.lost { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .icon.inactive { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .icon.replaced { background: rgba(99, 102, 241, 0.15); color: #6366f1; border: 1px solid rgba(99, 102, 241, 0.3); }
+        h1 { font-size: 1.35rem; font-weight: 700; margin-bottom: 0.75rem; }
+        p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.75rem; }
+        .card-tag {
+            display: inline-block;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            padding: 0.35rem 0.85rem;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            margin-bottom: 1.5rem;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background: #2563eb;
+            color: white;
+            text-decoration: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #1d4ed8; }
+        .footer-note {
+            margin-top: 1.5rem;
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body>
+    <div class="status-box">
+        {% if status == 'lost' %}
+            <div class="icon lost">⚠️</div>
+            <h1>Card Reported Lost</h1>
+            <div class="card-tag">{{ card_uid }}</div>
+            <p>This physical NFC card has been disabled by its owner and cannot be accessed. No personal or financial details are stored on this card.</p>
+        {% elif status == 'replaced' %}
+            <div class="icon replaced">🔄</div>
+            <h1>Card Replaced</h1>
+            <div class="card-tag">{{ card_uid }}</div>
+            <p>This card has been superseded by a newly issued card and deactivated for security.</p>
+        {% else %}
+            <div class="icon inactive">🔒</div>
+            <h1>Card Inactive</h1>
+            <div class="card-tag">{{ card_uid }}</div>
+            <p>This NFC card is currently inactive or pending activation by its owner.</p>
+        {% endif %}
+
+        <a href="/" class="btn">Return to Homepage</a>
+        <div class="footer-note">JaisTech Enterprise Contactless Card Security</div>
+    </div>
+</body>
+</html>

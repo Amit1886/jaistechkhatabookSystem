@@ -12,6 +12,8 @@
   const stockCache = new Map();
   let billSundryLines = [];
   let smartKhataCreditSeq = 0;
+  let barcodeScannerEnabled = false;
+  let barcodeScanTimer = null;
 
   function isPcBusyMode() {
     return (
@@ -102,6 +104,37 @@
     if (element) element.focus();
   }
 
+  function focusBarcodeScanner() {
+    const scannerInput = document.getElementById("barcodeScannerInput");
+    if (scannerInput && !scannerInput.disabled) scannerInput.focus({ preventScroll: true });
+  }
+
+  function syncBarcodeScannerMode(mode, focusScanner = false) {
+    const root = document.querySelector(".add-order-smart-shell[data-smart-page]");
+    const scannerInput = document.getElementById("barcodeScannerInput");
+    const selectedMode = mode || root?.dataset.smartMode || "beginner";
+    barcodeScannerEnabled =
+      root?.dataset.barcodeEnabled === "true" &&
+      (selectedMode === "advanced" || selectedMode === "super_advanced");
+
+    if (!scannerInput) return;
+    scannerInput.disabled = !barcodeScannerEnabled;
+
+    if (!barcodeScannerEnabled) {
+      window.clearTimeout(barcodeScanTimer);
+      if (focusScanner && scannerInput === document.activeElement) {
+        focusFirstVisible("#partySearch, #partySelect");
+      }
+      return;
+    }
+
+    if (focusScanner) {
+      window.setTimeout(() => {
+        if (barcodeScannerEnabled) focusBarcodeScanner();
+      }, 0);
+    }
+  }
+
   function keepSingleElementById(id) {
     const scope = getMainOrderCard() || document;
     const safe = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id;
@@ -127,6 +160,7 @@
         nameLower: (opt.textContent || "").toLowerCase(),
         price: parseMoney(opt.dataset.price),
         barcode: (opt.dataset.barcode || "").trim(),
+        sku: (opt.dataset.sku || "").trim(),
         unit: (opt.dataset.unit || "").trim(),
         stock: parseMoney(opt.dataset.stock),
       }));
@@ -181,7 +215,21 @@
 
     const removeButton = row.querySelector(".remove-btn");
     if (removeButton) removeButton.textContent = "×";
-    if (removeButton) removeButton.tabIndex = -1;
+    if (removeButton) removeButton.tabIndex = 0;
+
+    const sourceQuotationItem = row.querySelector('input[name="source_quotation_item_id[]"]');
+    const productSearch = row.querySelector(".product-search");
+    if (sourceQuotationItem?.value) {
+      if (productSearch) {
+        productSearch.readOnly = true;
+        productSearch.setAttribute("aria-readonly", "true");
+      }
+      if (removeButton) {
+        removeButton.disabled = true;
+        removeButton.setAttribute("aria-disabled", "true");
+        removeButton.title = "Required quotation source lines cannot be removed.";
+      }
+    }
 
     const dropdown = row.querySelector(".product-dropdown");
     if (!dropdown) {
@@ -234,6 +282,7 @@
     const amount = row.querySelector(".amount");
     const dp = row.querySelector("input.discount_percent");
     const da = row.querySelector("input.discount_amount");
+    const sourceQuotationItem = row.querySelector('input[name="source_quotation_item_id[]"]');
 
     if (productSearch) productSearch.value = "";
     if (select) select.value = "";
@@ -243,6 +292,20 @@
     if (amount) amount.value = "";
     if (dp) dp.value = "0";
     if (da) da.value = "0";
+    if (sourceQuotationItem) sourceQuotationItem.value = "";
+    row.dataset.sourceQuotationLine = "false";
+    delete row.dataset.sourceTax;
+    if (productSearch) {
+      productSearch.readOnly = false;
+      productSearch.removeAttribute("aria-readonly");
+    }
+    const removeButton = row.querySelector(".remove-btn");
+    if (removeButton) {
+      removeButton.disabled = false;
+      removeButton.removeAttribute("aria-disabled");
+      removeButton.removeAttribute("title");
+    }
+    row.querySelector(".source-line-details")?.remove();
 
     const dropdown = row.querySelector(".product-dropdown");
     if (dropdown) dropdown.style.display = "none";
@@ -558,14 +621,23 @@
     if (!tbody) return;
 
     let subtotal = 0;
-    tbody.querySelectorAll("tr.item-row").forEach((row) => {
-      subtotal += calculateRowAmount(row);
-    });
-
+    let tax = 0;
+    const form = document.getElementById("orderForm");
+    const isQuotationConversion = form?.dataset?.quotationConversion === "true";
     const gstEnabled = document.getElementById("pcGstEnabled")?.checked ?? true;
     const gstRate = clampNumber(parseMoney(document.getElementById("pcGstRate")?.value), 0, 28);
+    tbody.querySelectorAll("tr.item-row").forEach((row) => {
+      const lineNet = calculateRowAmount(row);
+      subtotal += lineNet;
+      const lineTaxRate =
+        isQuotationConversion && row.dataset.sourceQuotationLine === "true"
+          ? Math.max(0, parseMoney(row.dataset.sourceTax))
+          : gstEnabled
+            ? gstRate
+            : 0;
+      tax += Math.round(lineNet * lineTaxRate) / 100;
+    });
 
-    const tax = gstEnabled ? (subtotal * gstRate) / 100 : 0;
     const sundry = getBillSundryTotal();
     const grand = subtotal + tax + sundry;
 
@@ -577,7 +649,13 @@
     document.querySelectorAll("#grandTotal").forEach((el) => (el.textContent = grand.toFixed(2)));
 
     const gstLabel = document.getElementById("pcGstLabel");
-    if (gstLabel) gstLabel.textContent = gstEnabled ? `GST (${gstRate}%):` : "GST (Off):";
+    if (gstLabel) {
+      gstLabel.textContent = isQuotationConversion
+        ? "Tax (quotation + extra lines):"
+        : gstEnabled
+          ? `GST (${gstRate}%):`
+          : "GST (Off):";
+    }
 
     updateSaleTypePanel();
     updateVoucherPanel();
@@ -651,6 +729,64 @@
       if (results.length >= 25) break;
     }
     return results;
+  }
+
+  function isExactProductCode(product, normalizedCode) {
+    const code = normalizedCode.trim().toLowerCase();
+    return [product.barcode, product.sku].some((value) => value && value.toLowerCase() === code);
+  }
+
+  function wireBarcodeScanner(productsIndex) {
+    const scannerInput = document.getElementById("barcodeScannerInput");
+    const status = document.getElementById("orderBarcodeStatus");
+    const tbody = document.getElementById("orderBody");
+    if (!scannerInput || !status || !tbody) return;
+
+    const processScan = () => {
+      if (!barcodeScannerEnabled) return;
+      const barcode = scannerInput.value.trim();
+      if (!barcode) return;
+
+      const product = productsIndex.find((item) => isExactProductCode(item, barcode));
+      if (!product) {
+        status.textContent = "Barcode/SKU not found. Rescan it or use product search.";
+        scannerInput.setAttribute("aria-invalid", "true");
+        scannerInput.select();
+        return;
+      }
+
+      let rows = Array.from(tbody.querySelectorAll("tr.item-row"));
+      let row = rows.find((itemRow) => !itemRow.querySelector(".product")?.value);
+      if (!row) {
+        ensureRows(rows.length + 1);
+        rows = Array.from(tbody.querySelectorAll("tr.item-row"));
+        row = rows.find((itemRow) => !itemRow.querySelector(".product")?.value);
+      }
+      if (!row) {
+        status.textContent = "Could not create an order row. Please add a row and scan again.";
+        return;
+      }
+
+      scannerInput.value = "";
+      scannerInput.removeAttribute("aria-invalid");
+      status.textContent = `Added ${product.name}. Ready for the next scan.`;
+      applyProductToRow(row, product.id, { nextFocus: "scanner" });
+    };
+
+    scannerInput.addEventListener("input", () => {
+      if (!barcodeScannerEnabled) return;
+      window.clearTimeout(barcodeScanTimer);
+      status.textContent = "Reading barcode...";
+      barcodeScanTimer = window.setTimeout(processScan, 250);
+    });
+
+    scannerInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      event.stopPropagation();
+      window.clearTimeout(barcodeScanTimer);
+      processScan();
+    });
   }
 
   function renderPartyDropdown(matches) {
@@ -728,6 +864,14 @@
     const productSearch = row.querySelector(".product-search");
     if (!select || !productSearch) return;
 
+    const sourceQuotationItem = row.querySelector('input[name="source_quotation_item_id[]"]');
+    if (sourceQuotationItem?.value && select.value !== String(productId)) {
+      const currentProduct = select.selectedOptions?.[0];
+      productSearch.value = currentProduct?.textContent?.trim() || "";
+      const status = document.getElementById("orderSubmissionStatus");
+      if (status) status.textContent = "Quotation source products cannot be replaced. Add a separate order line instead.";
+      return;
+    }
     select.value = productId;
     const selected = select.selectedOptions?.[0];
     if (selected) productSearch.value = selected.textContent?.trim() || "";
@@ -747,6 +891,10 @@
 
     setTimeout(() => {
       const nextFocus = options.nextFocus || "qty";
+      if (nextFocus === "scanner") {
+        if (barcodeScannerEnabled) focusBarcodeScanner();
+        return;
+      }
       if (nextFocus === "nextRow") {
         focusNextRowProduct(row);
         return;
@@ -767,9 +915,8 @@
     const q = query.trim().toLowerCase();
     if (!q) return [];
 
-    // Barcode exact match (fast path)
-    const barcodeMatch = productsIndex.find((p) => p.barcode && p.barcode === query.trim());
-    if (barcodeMatch) return [barcodeMatch];
+    const codeMatch = productsIndex.find((product) => isExactProductCode(product, q));
+    if (codeMatch) return [codeMatch];
 
     if (q.length < MIN_SEARCH_CHARS) return [];
 
@@ -1243,15 +1390,15 @@
     const bar = document.createElement("div");
     bar.className = "busy-bottom-bar";
     bar.innerHTML = `
-      <button type="button" class="bb-btn" data-action="help"><span class="k">F1</span> Help</button>
-      <button type="button" class="bb-btn" data-action="party"><span class="k">F2</span> Party</button>
-      <button type="button" class="bb-btn" data-action="item"><span class="k">F3</span> Item</button>
-      <button type="button" class="bb-btn" data-action="addRow"><span class="k">F4</span> Add Row</button>
-      <button type="button" class="bb-btn" data-action="discount"><span class="k">F9</span> Discount</button>
-      <button type="button" class="bb-btn" data-action="sundry"><span class="k">F8</span> Sundry</button>
-      <button type="button" class="bb-btn" data-action="print"><span class="k">F7</span> Print</button>
-      <button type="button" class="bb-btn primary" data-action="save"><span class="k">F5</span> Save</button>
-      <button type="button" class="bb-btn" data-action="quit"><span class="k">Esc</span> Quit</button>
+      <button type="button" class="bb-btn" data-action="help" aria-label="Help, F1"><i class="bi bi-question-circle" aria-hidden="true"></i><span class="k">F1</span><span>Help</span></button>
+      <button type="button" class="bb-btn" data-action="party" aria-label="Select party, F2"><i class="bi bi-person" aria-hidden="true"></i><span class="k">F2</span><span>Party</span></button>
+      <button type="button" class="bb-btn" data-action="item" aria-label="Search product, F3"><i class="bi bi-search" aria-hidden="true"></i><span class="k">F3</span><span>Item</span></button>
+      <button type="button" class="bb-btn" data-action="addRow" aria-label="Add order row, F4"><i class="bi bi-plus-square" aria-hidden="true"></i><span class="k">F4</span><span>Add row</span></button>
+      <button type="button" class="bb-btn primary" data-action="save" aria-label="Save order, F5"><i class="bi bi-check2-circle" aria-hidden="true"></i><span class="k">F5</span><span>Save order</span></button>
+      <button type="button" class="bb-btn" data-action="print" aria-label="Print order, F7"><i class="bi bi-printer" aria-hidden="true"></i><span class="k">F7</span><span>Print</span></button>
+      <button type="button" class="bb-btn" data-action="sundry" aria-label="Extra charges, F8"><i class="bi bi-receipt" aria-hidden="true"></i><span class="k">F8</span><span>Charges</span></button>
+      <button type="button" class="bb-btn" data-action="discount" aria-label="Discount, F9"><i class="bi bi-tag" aria-hidden="true"></i><span class="k">F9</span><span>Discount</span></button>
+      <button type="button" class="bb-btn" data-action="quit" aria-label="Go back, Escape"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="k">Esc</span><span>Back</span></button>
     `;
     card.appendChild(bar);
 
@@ -2175,7 +2322,8 @@
   function runPrintFlow({ autoPrint }) {
     const snapshot = getOrderSnapshot();
     if (!snapshot.items.length) {
-      alert("No items in the order to print.");
+      const msg = (typeof gettext === "function") ? gettext("No items in the order to print.") : "No items in the order to print.";
+      alert(msg);
       return;
     }
     const options = getPrintOptionsFromModal();
@@ -2202,7 +2350,8 @@
     }
 
     if (!openHtmlWindow(html, { autoPrint })) {
-      alert("Popup blocked. Please allow popups for preview/print.");
+      const msg = (typeof gettext === "function") ? gettext("Popup blocked. Please allow popups for preview/print.") : "Popup blocked. Please allow popups for preview/print.";
+      alert(msg);
     }
   }
 
@@ -2221,7 +2370,8 @@
   function downloadOrderHtml() {
     const snapshot = getOrderSnapshot();
     if (!snapshot.items.length) {
-      alert("No items in the order to download.");
+      const msg = (typeof gettext === "function") ? gettext("No items in the order to download.") : "No items in the order to download.";
+      alert(msg);
       return;
     }
     const options = getPrintOptionsFromModal();
@@ -2682,6 +2832,12 @@
       const btn = e.target.closest(".remove-btn");
       if (btn) {
         const row = btn.closest("tr.item-row");
+        const sourceQuotationItem = row?.querySelector('input[name="source_quotation_item_id[]"]');
+        if (sourceQuotationItem?.value) {
+          const status = document.getElementById("orderSubmissionStatus");
+          if (status) status.textContent = "This quotation line is required and cannot be removed.";
+          return;
+        }
         if (row) {
           clearRow(row);
           calculateTotals();
@@ -2705,7 +2861,11 @@
         calculateTotals();
         return;
       }
-      if (e.target.classList.contains("qty") || e.target.classList.contains("price")) {
+      if (
+        e.target.classList.contains("qty") ||
+        e.target.classList.contains("price") ||
+        e.target.classList.contains("discount_amount")
+      ) {
         calculateTotals();
       }
     });
@@ -2880,8 +3040,8 @@
       if (query.trim().length < MIN_SEARCH_CHARS) {
         // Still allow barcode exact match via matchProducts.
         const matches = matchProducts(productsIndex, query);
-        if (matches.length === 1 && matches[0].barcode && matches[0].barcode === query.trim()) {
-          applyProductToRow(row, matches[0].id);
+        if (barcodeScannerEnabled && matches.length === 1 && isExactProductCode(matches[0], query)) {
+          applyProductToRow(row, matches[0].id, { nextFocus: "scanner" });
           return;
         }
         hideDropdown(row);
@@ -2890,8 +3050,8 @@
       const matches = matchProducts(productsIndex, query);
 
       // Auto-pick exact barcode match
-      if (matches.length === 1 && matches[0].barcode && matches[0].barcode === query.trim()) {
-        applyProductToRow(row, matches[0].id);
+      if (barcodeScannerEnabled && matches.length === 1 && isExactProductCode(matches[0], query)) {
+        applyProductToRow(row, matches[0].id, { nextFocus: "scanner" });
         return;
       }
 
@@ -2900,7 +3060,45 @@
   }
 
   function init() {
-    if (!isPcBusyMode()) return;
+    const orderForm = document.getElementById("orderForm");
+    if (orderForm) {
+      orderForm.addEventListener("submit", (event) => {
+        if (orderForm.dataset.submitting === "true") {
+          event.preventDefault();
+          return;
+        }
+        orderForm.dataset.submitting = "true";
+        orderForm.setAttribute("aria-busy", "true");
+        const status = document.getElementById("orderSubmissionStatus");
+        if (status) {
+          status.classList.remove("d-none");
+          const statusText = status.querySelector(".submission-status-text");
+          if (statusText) statusText.textContent = "Saving order. Please wait.";
+        }
+        document.querySelectorAll(
+          '#orderForm button[type="submit"], .busy-bottom-bar [data-action="save"]'
+        ).forEach((button) => {
+          button.disabled = true;
+          button.setAttribute("aria-disabled", "true");
+        });
+      });
+    }
+
+    const smartPageRoot = document.querySelector(".add-order-smart-shell[data-smart-page]");
+    if (smartPageRoot) {
+      smartPageRoot.addEventListener("billentra:smart-mode-change", (event) => {
+        syncBarcodeScannerMode(event.detail?.mode || smartPageRoot.dataset.smartMode, true);
+      });
+      syncBarcodeScannerMode(smartPageRoot.dataset.smartMode || "beginner");
+    }
+
+    if (!isPcBusyMode()) {
+      wireBarcodeScanner(collectProductsFromDom());
+      if (barcodeScannerEnabled) {
+        window.setTimeout(focusBarcodeScanner, 0);
+      }
+      return;
+    }
 
     window.__ADD_ORDER_PC_BUSY__ = true;
 
@@ -2947,6 +3145,7 @@
     document.getElementById("partySelect")?.addEventListener("change", () => {
       updateVoucherPanel();
       updateSmartKhataCreditInfo();
+      if (barcodeScannerEnabled) focusBarcodeScanner();
     });
     // Initial render (template may preselect party/order type)
     updateSmartKhataCreditInfo();
@@ -3030,7 +3229,8 @@
           sundryNameInput.focus();
           sundryNameInput.scrollIntoView?.({ block: "nearest" });
         } else {
-          alert("Please enter a valid sundry description and amount.");
+          const msg = (typeof gettext === "function") ? gettext("Please enter a valid sundry description and amount.") : "Please enter a valid sundry description and amount.";
+          alert(msg);
         }
       });
     }
@@ -3089,6 +3289,7 @@
 
     const productsIndex = collectProductsFromDom();
     const partiesIndex = collectPartiesFromDom();
+    wireBarcodeScanner(productsIndex);
     normalizePcTableColumns();
     removePcAddRowButton();
 
@@ -3130,7 +3331,14 @@
     syncOrderDayLabel();
 
     // Focus Party first like Busy.
-    setTimeout(() => focusFirstVisible("#partySearch, #partySelect"), 50);
+    setTimeout(() => {
+      const partySelect = document.getElementById("partySelect");
+      if (barcodeScannerEnabled && partySelect?.value) {
+        focusBarcodeScanner();
+      } else {
+        focusFirstVisible("#partySearch, #partySelect");
+      }
+    }, 50);
   }
 
   if (document.readyState === "loading") {

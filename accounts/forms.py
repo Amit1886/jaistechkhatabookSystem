@@ -1,6 +1,7 @@
 # accounts/forms.py
 from django import forms
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext_lazy as _
 from khataapp.models import UserProfile
 
 User = get_user_model()
@@ -8,8 +9,8 @@ User = get_user_model()
 
 # ----------------- SIGNUP FORM -----------------
 class SignupForm(forms.ModelForm):
-    password = forms.CharField(widget=forms.PasswordInput, label="Password")
-    mobile = forms.CharField(max_length=15, required=True, label="Mobile Number")
+    password = forms.CharField(widget=forms.PasswordInput, label=_("Password"))
+    mobile = forms.CharField(max_length=15, required=True, label=_("Mobile Number"))
 
     class Meta:
         model = User
@@ -26,19 +27,19 @@ class SignupForm(forms.ModelForm):
     def clean_email(self):
         email = self.cleaned_data.get('email')
         if User.objects.filter(email=email).exists():
-            raise forms.ValidationError("This email is already registered.")
+            raise forms.ValidationError(_("This email is already registered."))
         return email
 
     def clean_username(self):
         username = self.cleaned_data.get('username')
         if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("This username is already taken.")
+            raise forms.ValidationError(_("This username is already taken."))
         return username
 
     def clean_mobile(self):
         mobile = (self.cleaned_data.get("mobile") or "").strip()
         if mobile and User.objects.filter(mobile=mobile).exists():
-            raise forms.ValidationError("This mobile number is already registered.")
+            raise forms.ValidationError(_("This mobile number is already registered."))
         return mobile
 
 
@@ -46,8 +47,8 @@ class AgentSignupForm(SignupForm):
     referrer_code = forms.CharField(
         max_length=24,
         required=False,
-        label="Referral Code (Optional)",
-        help_text="If you have an agent/distributor code, enter it here.",
+        label=_("Referral Code (Optional)"),
+        help_text=_("If you have an agent/distributor code, enter it here."),
     )
 
     def clean_referrer_code(self):
@@ -55,57 +56,57 @@ class AgentSignupForm(SignupForm):
         if not code:
             return ""
         if not User.objects.filter(referral_code__iexact=code).exists():
-            raise forms.ValidationError("Invalid referral code.")
+            raise forms.ValidationError(_("Invalid referral code."))
         return code
 
 
 # ----------------- LOGIN FORM -----------------
 class LoginForm(forms.Form):
     ROLE_CHOICES = (
-        ("user", "User"),
-        ("admin", "Admin"),
-        ("customer", "Customer"),
-        ("supplier", "Supplier"),
+        ("user", _("User")),
+        ("admin", _("Admin")),
+        ("customer", _("Customer")),
+        ("supplier", _("Supplier")),
     )
     role = forms.ChoiceField(
         choices=ROLE_CHOICES,
         required=False,
         initial="user",
-        label="Login as",
+        label=_("Login as"),
     )
     identifier = forms.CharField(
         max_length=150,
-        help_text="Email ya mobile",
-        label="Email or Mobile"
+        help_text=_("Email or mobile"),
+        label=_("Email or Mobile")
     )
     password = forms.CharField(
         widget=forms.PasswordInput,
         required=False,
-        label="Password"
+        label=_("Password")
     )
     use_otp = forms.BooleanField(
         required=False,
         initial=True,
-        label="Login via OTP"
+        label=_("Login via OTP")
     )
 
     def clean(self):
         cleaned = super().clean()
         identifier = cleaned.get("identifier")
         if not identifier:
-            raise forms.ValidationError("Please enter Email or Mobile.")
+            raise forms.ValidationError(_("Please enter Email or Mobile."))
         return cleaned
 
 
 # ----------------- OTP FORM -----------------
 class OTPForm(forms.Form):
-    code = forms.CharField(max_length=6, label="OTP")
+    code = forms.CharField(max_length=6, label=_("OTP"))
 
 
 # ----------------- EXTRA INFO FORM -----------------
 class ExtraInfoForm(forms.Form):
-    name = forms.CharField(max_length=150, label="Full Name")
-    mobile = forms.CharField(max_length=15, label="Mobile Number")
+    name = forms.CharField(max_length=150, label=_("Full Name"))
+    mobile = forms.CharField(max_length=15, label=_("Mobile Number"))
 
 
 # ----------------- CSV UPLOAD (Bulk Import) -----------------
@@ -113,7 +114,7 @@ class CSVUploadForm(forms.Form):
     file = forms.FileField(
         required=True,
         widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
-        help_text="Upload a CSV file.",
+        help_text=_("Upload a CSV file."),
     )
 
 # ----------------- USER PROFILE FORM -----------------
@@ -121,26 +122,26 @@ class UserProfileForm(forms.ModelForm):
     # Stored on accounts.User (not on khataapp.UserProfile)
     billing_access_level = forms.ChoiceField(
         required=False,
-        choices=[("", "—"), ("admin", "Admin"), ("user", "User")],
-        label="Billing Access Level",
+        choices=[("", "—"), ("admin", _("Admin")), ("user", _("User"))],
+        label=_("Billing Access Level"),
     )
     billing_role_type = forms.ChoiceField(
         required=False,
         choices=[
             ("", "—"),
-            ("sub_user", "Sub User"),
-            ("supplier", "Supplier"),
-            ("vendor", "Vendor"),
-            ("customer", "Customer"),
-            ("field_agent", "Field Agent"),
-            ("ai_agent", "AI Agent"),
+            ("sub_user", _("Sub User")),
+            ("supplier", _("Supplier")),
+            ("vendor", _("Vendor")),
+            ("customer", _("Customer")),
+            ("field_agent", _("Field Agent")),
+            ("ai_agent", _("AI Agent")),
         ],
-        label="Billing Role Type",
+        label=_("Billing Role Type"),
     )
     billing_child_role = forms.ChoiceField(
         required=False,
         choices=[("", "—")],
-        label="Billing Child Role",
+        label=_("Billing Child Role"),
     )
 
     class Meta:

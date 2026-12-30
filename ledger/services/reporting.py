@@ -198,8 +198,17 @@ def balance_sheet(*, owner, as_of: date, pnl_from: Optional[date] = None):
             assets.append(item)
             total_assets += dr - cr
         elif acc_type == LedgerAccount.AccountType.LIABILITY:
-            liabilities.append(item)
-            total_liabilities += cr - dr
+            # If a liability account (such as a supplier party account) has a debit balance (dr > 0),
+            # reclassify/group it as a current asset ("Supplier Advances / Trade Advances")
+            # so liabilities never display negative and the balance sheet reflects economic reality.
+            if dr > 0:
+                item_advance = dict(item)
+                item_advance["name"] = f"{item['name']} (Advance)"
+                assets.append(item_advance)
+                total_assets += dr
+            else:
+                liabilities.append(item)
+                total_liabilities += cr - dr
         else:
             equity.append(item)
             total_equity += cr - dr

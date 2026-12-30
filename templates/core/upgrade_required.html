@@ -1,21 +1,55 @@
 {% extends "core/pc_universal.html" %}
+{% load static %}
 
 {% block title %}Upgrade Plan Required{% endblock %}
 
 {% block pc_content %}
-  <div class="unified-section">
-    <h4 style="margin:0 0 6px 0; font-weight:900;">Upgrade Plan Required</h4>
-    <div class="unified-muted">
-      {% if feature_label %}
-        This module (<strong>{{ feature_label }}</strong>) is not available in your current plan.
-      {% else %}
-        This module is not available in your current plan.
-      {% endif %}
+<div class="text-center py-4">
+  <div class="d-flex flex-column align-items-center justify-content-center mb-4">
+    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center mb-3" style="width: 96px; height: 96px;">
+      <i class="bi bi-lock-fill fs-1 text-primary"></i>
     </div>
-    <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
-      <a href="{% url 'billing:upgrade_plan' %}" class="btn unified-btn-primary">Upgrade Plan</a>
-      <a href="{% url 'accounts:dashboard' %}" class="btn unified-btn-outline">Back to Dashboard</a>
+    <h2 class="fw-bold mb-1">
+      {% if feature_label %}
+        Unlock “{{ feature_label }}”
+      {% else %}
+        Upgrade Your Plan
+      {% endif %}
+    </h2>
+    {% if feature_description %}
+      <p class="text-muted text-center mx-auto" style="max-width: 520px; font-size: 0.95rem;">
+        {{ feature_description }}
+      </p>
+    {% else %}
+      <p class="text-muted text-center mx-auto" style="max-width: 520px; font-size: 0.95rem;">
+        This feature is not included in your current subscription plan.
+      </p>
+    {% endif %}
+  </div>
+
+  {% if upgrade_plans %}
+  <div class="alert alert-light border mb-4 mx-auto" style="max-width: 560px;">
+    <div class="d-flex align-items-start gap-2">
+      <i class="bi bi-info-circle-fill text-info mt-1"></i>
+      <div class="text-start">
+        <div class="fw-semibold mb-1">Available in:</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for plan_name in upgrade_plans %}
+            <span class="badge bg-primary bg-opacity-25 text-primary px-3 py-2">{{ plan_name }}</span>
+          {% endfor %}
+        </div>
+      </div>
     </div>
   </div>
-{% endblock %}
+  {% endif %}
 
+  <div class="d-flex flex-column flex-sm-row gap-3 justify-content-center">
+    <a href="{% url 'billing:upgrade_plan' %}" class="btn btn-primary px-4 py-2 fw-semibold">
+      <i class="bi bi-arrow-up-right-square me-2"></i>Upgrade Plan
+    </a>
+    <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary px-4 py-2 fw-semibold">
+      <i class="bi bi-house-door me-2"></i>Back to Dashboard
+    </a>
+  </div>
+</div>
+{% endblock %}

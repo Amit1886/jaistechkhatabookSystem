@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Smart Stock Reorder Dashboard — Billentra ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+<style>
+  .metric-card { border-radius: 10px; transition: transform 0.15s ease-in-out; }
+  .metric-card:hover { transform: translateY(-2px); }
+  .badge-status-OUT_OF_STOCK { background-color: #dc3545; color: #fff; }
+  .badge-status-CRITICAL { background-color: #fd7e14; color: #fff; }
+  .badge-status-REORDER_DUE { background-color: #ffc107; color: #000; }
+  .badge-status-WATCH { background-color: #0dcaf0; color: #000; }
+  .badge-status-NORMAL { background-color: #198754; color: #fff; }
+  .badge-status-OVERSTOCK { background-color: #6f42c1; color: #fff; }
+  .badge-status-SUPPLIER_UNAVAILABLE { background-color: #d63384; color: #fff; }
+  .badge-status-INSUFFICIENT_HISTORY { background-color: #6c757d; color: #fff; }
+  .badge-status-RULE_NOT_CONFIGURED { background-color: #adb5bd; color: #212529; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-cpu text-primary me-2"></i>Smart Stock Reorder Dashboard</h3>
+      <p class="text-muted small mb-0">Roadmap Step 5: Intelligent inventory replenishment recommendations, lead-time forecasting & demand velocity.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'procurement:reorder_rules_list' %}" class="btn btn-outline-primary px-3 shadow-sm">
+        <i class="bi bi-sliders me-1"></i> Configure Reorder Rules
+      </a>
+      <a href="{% url 'procurement:reorder_rule_create' %}" class="btn btn-primary px-3 shadow-sm">
+        <i class="bi bi-plus-circle me-1"></i> New Reorder Rule
+      </a>
+      <a href="{% url 'procurement:reorder_exception_dashboard' %}" class="btn btn-outline-danger px-3">
+        <i class="bi bi-exclamation-triangle me-1"></i> Exception Queue
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 metric-card bg-white border-start border-4 border-warning">
+        <div class="text-muted small fw-semibold text-uppercase">Replenishment Needed</div>
+        <div class="fs-4 fw-bold text-dark mt-1">{{ summary.total_reorder_due }} Items</div>
+        <div class="text-muted small">Est. Qty: {{ summary.total_suggested_reorder_qty }} units</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 metric-card bg-white border-start border-4 border-danger">
+        <div class="text-muted small fw-semibold text-uppercase">Critical & Stockouts</div>
+        <div class="fs-4 fw-bold text-danger mt-1">{{ summary.total_critical }} / {{ summary.total_out_of_stock }}</div>
+        <div class="text-muted small">Below safety stock / 0 stock</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 metric-card bg-white border-start border-4 border-info">
+        <div class="text-muted small fw-semibold text-uppercase">Pending Incoming Stock</div>
+        <div class="fs-4 fw-bold text-info mt-1">{{ summary.total_pending_incoming_stock }} units</div>
+        <div class="text-muted small">Open POs + Dock GRNs</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 metric-card bg-white border-start border-4 border-success">
+        <div class="text-muted small fw-semibold text-uppercase">Est. Replenishment Capital</div>
+        <div class="fs-4 fw-bold text-success mt-1">₹{{ summary.total_estimated_reorder_cost }}</div>
+        <div class="text-muted small">{{ summary.total_active_rules }} Active Rules Configured</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters & Search -->
+  <div class="card border-0 shadow-sm p-3 mb-4 bg-white rounded-3">
+    <form method="get" class="row g-2 align-items-center">
+      <div class="col-md-4">
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+          <input type="text" name="q" class="form-control bg-light border-start-0" placeholder="Search product name or SKU..." value="{{ search_query }}">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <select name="warehouse" class="form-select">
+          <option value="">All Warehouses (Global View)</option>
+          {% for wh in warehouses %}
+          <option value="{{ wh.id }}" {% if selected_warehouse and selected_warehouse.id == wh.id %}selected{% endif %}>{{ wh.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select name="status" class="form-select">
+          <option value="">All Reorder Statuses</option>
+          <option value="CRITICAL" {% if selected_status == 'CRITICAL' %}selected{% endif %}>Critical (Below Safety Stock)</option>
+          <option value="OUT_OF_STOCK" {% if selected_status == 'OUT_OF_STOCK' %}selected{% endif %}>Out of Stock</option>
+          <option value="REORDER_DUE" {% if selected_status == 'REORDER_DUE' %}selected{% endif %}>Reorder Due (ROP Breached)</option>
+          <option value="WATCH" {% if selected_status == 'WATCH' %}selected{% endif %}>Watch Buffer</option>
+          <option value="NORMAL" {% if selected_status == 'NORMAL' %}selected{% endif %}>Normal</option>
+          <option value="OVERSTOCK" {% if selected_status == 'OVERSTOCK' %}selected{% endif %}>Overstock</option>
+          <option value="SUPPLIER_UNAVAILABLE" {% if selected_status == 'SUPPLIER_UNAVAILABLE' %}selected{% endif %}>Supplier Unavailable</option>
+          <option value="INSUFFICIENT_HISTORY" {% if selected_status == 'INSUFFICIENT_HISTORY' %}selected{% endif %}>Insufficient History</option>
+          <option value="RULE_NOT_CONFIGURED" {% if selected_status == 'RULE_NOT_CONFIGURED' %}selected{% endif %}>Rule Not Configured</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel me-1"></i> Filter</button>
+        <a href="{% url 'procurement:reorder_dashboard' %}" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Recommendations Table -->
+  <div class="card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-list-check me-2 text-primary"></i>Stock Replenishment & Reorder Recommendations ({{ items|length }})</h6>
+      <span class="badge bg-light text-dark border px-2 py-1 small">Informational Only — Purchasing Execution in Step 6</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light small text-uppercase text-muted">
+          <tr>
+            <th>Product & SKU</th>
+            <th>Warehouse</th>
+            <th>Physical Stock</th>
+            <th>Incoming Stock</th>
+            <th>Effective Stock</th>
+            <th>ADD (Velocity)</th>
+            <th>Reorder Point</th>
+            <th>Suggested Reorder</th>
+            <th>Preferred Supplier</th>
+            <th>Status</th>
+            <th class="text-end">Trace</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in items %}
+          <tr>
+            <td>
+              <div class="fw-bold text-dark">{{ row.product_name }}</div>
+              <small class="text-muted">SKU: {{ row.product_sku|default:"-" }} | Cat: {{ row.category_name }}</small>
+            </td>
+            <td>
+              <span class="badge bg-light text-dark border">{{ row.warehouse_name }}</span>
+            </td>
+            <td class="fw-semibold">{{ row.physical_stock }}</td>
+            <td>
+              {% if row.incoming_stock > 0 %}
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" title="PO: {{ row.pending_po_stock }} + Dock GRN: {{ row.pending_grn_stock }}">
+                  +{{ row.incoming_stock }}
+                </span>
+              {% else %}
+                <span class="text-muted">0</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="fw-bold {% if row.effective_stock <= 0 %}text-danger{% elif row.effective_stock <= row.reorder_point %}text-warning{% else %}text-success{% endif %}">
+                {{ row.effective_stock }}
+              </span>
+            </td>
+            <td>
+              <div class="small fw-semibold">{{ row.average_daily_demand }}/day</div>
+              <small class="text-muted">{{ row.demand_window_days }}d window</small>
+            </td>
+            <td>
+              <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ row.reorder_point }}</span>
+            </td>
+            <td>
+              {% if row.suggested_reorder_qty > 0 %}
+                <div class="fw-bold text-primary fs-6">{{ row.suggested_reorder_qty }} units</div>
+                <small class="text-muted">Est: ₹{{ row.estimated_reorder_cost }}</small>
+              {% else %}
+                <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="small fw-semibold">{{ row.preferred_supplier_name }}</div>
+              <small class="text-muted">Lead time: {{ row.supplier_lead_time_days }}d | MOQ: {{ row.moq }}</small>
+            </td>
+            <td>
+              <span class="badge badge-status-{{ row.status }} px-2 py-1 rounded-pill small">
+                {{ row.status }}
+              </span>
+            </td>
+            <td class="text-end">
+              <a href="{% url 'procurement:reorder_calculation_detail' row.product_id %}{% if row.warehouse_id %}?warehouse={{ row.warehouse_id }}{% endif %}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-calculator me-1"></i> Explain
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="11" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+              No products found matching the specified filters.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{{ party_form.aliases }}
+{{ party_form.optional_fields }}
+{% for section_title, section_icon, section_fields in party_form.sections %}
+  <section class="party-editor__section" aria-labelledby="{{ section_id_prefix }}-{{ forloop.counter }}">
+    <h2 id="{{ section_id_prefix }}-{{ forloop.counter }}"><i class="bi {{ section_icon }}" aria-hidden="true"></i>{{ section_title }}</h2>
+    <div class="row g-3">
+      {% for field in section_fields %}
+        {% with field_name=field.name %}
+          {% if field.is_hidden %}
+            {{ field }}
+          {% else %}
+            <div class="{% if field.field.widget.input_type == 'checkbox' %}col-12 col-md-6{% elif field_name == 'notes' or field_name == 'multiple_aliases' or field_name == 'optional_fields_data' %}col-12{% else %}col-12 col-md-6{% endif %}"{% if not field.field.required %} data-smart-tier="advanced"{% endif %}>
+              {% if field.field.widget.input_type == "checkbox" %}
+                <div class="party-check">
+                  {{ field }}
+                  <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                </div>
+              {% else %}
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+                {% if field_name == "gst" %}
+                  <div class="input-group">
+                    {{ field }}
+                    <button type="button" class="btn btn-outline-secondary" data-gstin-check aria-describedby="gstin-help">Validate GSTIN</button>
+                  </div>
+                  <div id="gstin-help" class="form-text">Online GSTIN verification is available only when a validation provider is configured.</div>
+                {% elif field_name == "distance_km" %}
+                  <div class="input-group">
+                    {{ field }}
+                    <button type="button" class="btn btn-outline-secondary" data-distance-check aria-describedby="distance-help">Check Distance</button>
+                  </div>
+                  <div id="distance-help" class="form-text">Distance lookup is unavailable until a routing provider is configured.</div>
+                {% else %}
+                  {{ field }}
+                {% endif %}
+              {% endif %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% if field.errors %}<div class="invalid-feedback d-block" id="{{ field.id_for_label }}-errors">{{ field.errors }}</div>{% endif %}
+            </div>
+          {% endif %}
+        {% endwith %}
+      {% endfor %}
+      {% if section_title == "Additional" %}
+        <div class="col-12">
+          <div class="form-text">Optional fields use one <code>name: value</code> pair per line. Multiple aliases use one alias per line.</div>
+          <div class="small text-muted mt-2" role="status" aria-live="polite" data-action-message></div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endfor %}

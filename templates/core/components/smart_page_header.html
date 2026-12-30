@@ -1,0 +1,53 @@
+{% load i18n %}
+<div class="smart-page-header no-print">
+  <div>
+    {% if breadcrumb_items %}
+    <nav class="smart-page-breadcrumb" aria-label="breadcrumb">
+      {% for item in breadcrumb_items %}
+        {% if item.url %}
+          <a href="{{ item.url }}">{{ item.label }}</a>
+        {% else %}
+          <span>{{ item.label }}</span>
+        {% endif %}
+        {% if not forloop.last %} / {% endif %}
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <h1 class="smart-page-title">
+      <span>{{ page_title }}</span>
+      {% if record_badge %}
+        <span class="smart-record-badge">{{ record_badge }}</span>
+      {% endif %}
+    </h1>
+    {% if page_subtitle %}
+      <p class="smart-page-subtitle">{{ page_subtitle }}</p>
+    {% endif %}
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="smart-mode-switcher" role="group" aria-label="{% trans 'Experience Mode' %}">
+      <button type="button" class="smart-mode-btn active" data-mode="beginner" aria-pressed="true">
+        {% trans "Beginner" %}
+      </button>
+      <button type="button" class="smart-mode-btn" data-mode="advanced" aria-pressed="false">
+        {% trans "Advanced" %}
+      </button>
+      {% if request.user.is_staff or request.user.is_superuser or allow_super_advanced %}
+      <button type="button" class="smart-mode-btn" data-mode="super_advanced" aria-pressed="false">
+        {% trans "Super Advanced" %}
+      </button>
+      {% endif %}
+    </div>
+
+    {% if back_url %}
+      <a href="{{ back_url }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i> {% trans "Back" %}
+      </a>
+    {% endif %}
+    {% if primary_action_url and primary_action_label %}
+      <a href="{{ primary_action_url }}" class="btn btn-primary btn-sm">
+        {{ primary_action_label }}
+      </a>
+    {% endif %}
+  </div>
+</div>

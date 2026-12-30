@@ -408,6 +408,38 @@ def _payment_tx_context(payment_tx) -> dict:
     }
 
 
+def _note_context(obj: Any, doc_label: str) -> dict:
+    from decimal import Decimal
+
+    amount = Decimal(str(getattr(obj, "amount", 0) or 0))
+    tax = Decimal(str(getattr(obj, "tax_amount", 0) or 0))
+    subtotal = max(Decimal("0.00"), amount - tax)
+    party = getattr(obj, "party", None)
+    created = getattr(obj, "created_at", None)
+    return {
+        "document": {
+            "number": getattr(obj, "number", "") or f"{doc_label}-{obj.pk}",
+            "date": created.strftime("%Y-%m-%d") if created else "",
+            "status": getattr(obj, "status", "") or "",
+            "notes": getattr(obj, "reason", "") or "",
+        },
+        "customer": {
+            "name": getattr(party, "name", "") or "",
+            "phone": getattr(party, "mobile", "") or getattr(party, "phone", "") or "",
+            "address": getattr(party, "address", "") or "",
+        },
+        "totals": {
+            "subtotal": f"{subtotal:.2f}",
+            "discount": "0.00",
+            "tax": f"{tax:.2f}",
+            "shipping": "0.00",
+            "grand_total": f"{amount:.2f}",
+            "paid": "0.00",
+            "balance": f"{amount:.2f}",
+        },
+    }
+
+
 def _source_context(source_model: str, source_id: Any) -> dict:
     source = (source_model or "").strip().lower()
     if not source or source_id in (None, ""):
@@ -451,6 +483,18 @@ def _source_context(source_model: str, source_id: Any) -> dict:
 
             obj = PaymentTransaction.objects.select_related("user", "order").get(pk=source_id)
             return _payment_tx_context(obj)
+
+        if source in {"commerce.creditnote", "creditnote", "credit_note"}:
+            from commerce.models import CreditNote
+
+            obj = CreditNote.objects.select_related("party").get(pk=source_id)
+            return _note_context(obj, "CN")
+
+        if source in {"commerce.debitnote", "debitnote", "debit_note"}:
+            from commerce.models import DebitNote
+
+            obj = DebitNote.objects.select_related("party").get(pk=source_id)
+            return _note_context(obj, "DN")
     except Exception:
         return {}
     return {}

@@ -4,12 +4,21 @@
 
 <link rel="stylesheet" href="{% static 'css/add_order.css' %}?v=20260225">
 <link rel="stylesheet" href="{% static 'css/add_order_busy.css' %}?v=20260302a">
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<link rel="stylesheet" href="{% static 'css/smart_form_modes.css' %}">
 <script src="{% static 'libs/html5-qrcode.min.js' %}"></script>
 <script src="{% static 'js/add_order_pc_busy.js' %}?v=20260302a" defer></script>
 <script src="{% static 'js/add_order_enhanced.js' %}?v=20260223" defer></script>
 <script src="{% static 'js/add_order_search.js' %}?v=20260223" defer></script>
 <script src="{% static 'js/voice_accounting.js' %}?v=20260310a" defer></script>
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+<script defer src="{% static 'js/keyboard_sales_manager.js' %}"></script>
 
+<div class="smart-page-shell smart-form-mode-page p-0 mb-0" data-smart-page data-smart-mode="beginner" data-billentra-sales-page>
+  {% include "core/components/smart_page_header.html" with page_title="Add Order" page_subtitle="Create a sales order with keyboard, barcode scanner, or manual entry (F1 for shortcuts)." allow_super_advanced=True %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> F2 = Customer | F3 = Product / Barcode | F4 = Naya Item Row | F5 = Order Save | F6 = Quantity focus | F7 = Print. Mouse zaruri nahi hai.
+  </div>
 {% if not parties or not products %}
 <div class="container-fluid py-3">
   <div class="alert alert-warning shadow-sm" style="border-left: 6px solid #f59e0b;">
@@ -56,7 +65,6 @@
     </div>
   </div>
 </div>
-
 <!-- VOICE ACCOUNTING MODAL -->
 <div class="modal fade" id="voiceAccountingModal" tabindex="-1" aria-labelledby="voiceAccountingLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -171,10 +179,7 @@
 
                 <label for="orderType" class="form-label fw-bold">📋 Order Type (F2)</label>
                 <select id="orderType" name="order_type" class="form-select form-select-lg fw-bold" required title="Order Type" aria-label="Order Type">
-                  <option value="">Select Order Type</option>
-                  <option value="sale">💰 Sale Order</option>
-                  <option value="purchase">🛒 Purchase Order</option>
-
+                  <option value="sale" selected>💰 Sale Order</option>
                 </select>
               </div>
             </div>
@@ -305,7 +310,7 @@
         </div>
 
         <!-- Sundry/Miscellaneous Section in blank area - shown inline -->
-        <div class="sundry-section-inline position-relative" style="margin: 0.5rem 0;">
+        <div class="sundry-section-inline position-relative" data-smart-tier="advanced" style="margin: 0.5rem 0;">
           <div id="sundryPopup" class="card border-secondary sundry-popup" style="position:relative; margin-top:0.5rem;">
             <div class="card-header bg-secondary text-white fw-bold">🧾 Bill Sundry / Miscellaneous Charges</div>
             <div class="card-body">
@@ -534,7 +539,12 @@
     </div>
   </div>
 </div>
-
+  </div>
+{% if request.GET.saved == "1" and request.GET.saved_id %}
+  {% url 'commerce:order_detail' request.GET.saved_id as ps_view %}
+  {% url 'commerce:order_list' as ps_list %}
+  {% include 'commerce/includes/post_save_action_modal.html' with post_save_view_url=ps_view post_save_list_url=ps_list %}
+{% endif %}
 {% endblock %}
 
   <script>

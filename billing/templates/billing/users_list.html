@@ -1,83 +1,216 @@
-{% extends "billing/base.html" %}
-{% block billing_content %}
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div>
-      <h3 class="mb-0">Linked Users</h3>
-      <div class="text-muted small">All users linked under your billing profile.</div>
-    </div>
-    <div class="d-flex gap-2">
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'billing:dashboard' %}">Back</a>
-      <a class="btn btn-success btn-sm" href="{% url 'billing:users_create' %}">+ Add User</a>
-    </div>
-  </div>
+{% extends "base.html" %}
+{% load static %}
 
-  <hr>
+{% block title %}User Management — Billentra{% endblock %}
 
-  <form method="get" class="row g-2 align-items-end">
-    <div class="col-12 col-md-4">
-      <label class="form-label small">Search</label>
-      <input class="form-control" name="q" value="{{ q }}" placeholder="email / username / mobile">
-    </div>
-    <div class="col-12 col-md-3">
-      <label class="form-label small">Role Type</label>
-      <select class="form-select" name="role_type">
-        <option value="">All</option>
-        {% for c in counts %}
-          <option value="{{ c.billing_role_type }}" {% if role_type == c.billing_role_type %}selected{% endif %}>
-            {{ c.billing_role_type }} ({{ c.total }})
-          </option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-12 col-md-2">
-      <button class="btn btn-primary w-100" type="submit">Filter</button>
-    </div>
-  </form>
+{% block content %}
+<div class="container-fluid py-2 ds-page">
+  {% include "core/includes/messages.html" %}
 
-  <div class="table-responsive mt-3">
-    <table class="table table-sm align-middle">
-      <thead>
-        <tr>
-          <th>User</th>
-          <th>Role</th>
-          <th>Status</th>
-          <th style="width:120px;"></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for u in linked_users %}
+  <div class="ds-card">
+    <!-- CRM Toolbar & Breadcrumbs -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+          <a href="{% url 'accounts:dashboard' %}"><i class="bi bi-house-door me-1"></i>Dashboard</a>
+          <span class="sep"> / </span>
+          <a href="{% url 'accounts:edit_profile' %}">Profile</a>
+          <span class="sep"> / </span>
+          <span class="current">User Management</span>
+        </nav>
+        <h3 class="mb-0"><i class="bi bi-people text-purple me-2"></i>Billing Users Management</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Manage linked organization members, RBAC roles, security privileges and activity.</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'billing:users_create' %}" class="btn btn-brand">
+          <i class="bi bi-person-plus me-1"></i>Add Linked User
+        </a>
+        <a href="{% url 'accounts:edit_profile' %}" class="btn btn-brand-outline">
+          <i class="bi bi-person-badge me-1"></i>Profile Center
+        </a>
+        <a href="{% url 'billing:dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Billing Dashboard
+        </a>
+      </div>
+    </div>
+
+    <!-- Metric Grid -->
+    <div class="ds-metric-grid p-4 border-bottom">
+      <div class="ds-metric-card">
+        <div class="label">Total Linked Users</div>
+        <div class="value text-purple">{{ total_users_count }}</div>
+        <div class="text-muted small">Total managed organization accounts</div>
+      </div>
+      <div class="ds-metric-card">
+        <div class="label">Active Users</div>
+        <div class="value text-success">{{ active_users_count }}</div>
+        <div class="text-muted small">Authorized active logins</div>
+      </div>
+      <div class="ds-metric-card">
+        <div class="label">Inactive Users</div>
+        <div class="value text-secondary">{{ inactive_users_count }}</div>
+        <div class="text-muted small">Suspended or pending access</div>
+      </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="p-3 border-bottom bg-light">
+      <form method="get" class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-0">
+        <div class="flex-grow-1" style="min-width: 220px;">
+          <label class="form-label fw-semibold small text-muted mb-1">Search User</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+            <input class="form-control" name="q" value="{{ q }}" placeholder="Name, email, username or mobile">
+          </div>
+        </div>
+
+        <div style="min-width: 180px;">
+          <label class="form-label fw-semibold small text-muted mb-1">Role Type</label>
+          <select class="form-select" name="role_type">
+            <option value="">All Roles</option>
+            {% for c in counts %}
+              <option value="{{ c.billing_role_type }}" {% if role_type == c.billing_role_type %}selected{% endif %}>
+                {{ c.billing_role_type|title }} ({{ c.total }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div style="min-width: 150px;">
+          <label class="form-label fw-semibold small text-muted mb-1">Login Status</label>
+          <select class="form-select" name="status">
+            <option value="">All Statuses</option>
+            <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+            <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
+          </select>
+        </div>
+
+        <div class="d-flex gap-2">
+          <button class="btn btn-brand" type="submit">
+            <i class="bi bi-funnel me-1"></i>Filter
+          </button>
+          <a class="btn btn-brand-outline" href="{% url 'billing:users_manage' %}">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+          </a>
+        </div>
+      </form>
+    </div>
+
+    <!-- Users Table -->
+    <div class="ds-table-wrap">
+      <table class="table ds-table align-middle mb-0" id="usersTable">
+        <thead>
           <tr>
-            <td>
-              <div><b>{{ u.email }}</b></div>
-              <div class="text-muted small">
-                {% if u.username %}{{ u.username }}{% endif %}
-                {% if u.mobile %}{% if u.username %} • {% endif %}{{ u.mobile }}{% endif %}
-              </div>
-            </td>
-            <td>
-              <span class="badge bg-light text-dark">{{ u.billing_role_type|default:"-" }}</span>
-              {% if u.billing_child_role %}
-                <span class="text-muted small">/ {{ u.billing_child_role }}</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if u.is_active %}
-                <span class="badge bg-success">Active</span>
-              {% else %}
-                <span class="badge bg-secondary">Inactive</span>
-              {% endif %}
-            </td>
-            <td class="text-end">
-              <a class="btn btn-outline-secondary btn-sm" href="{% url 'billing:users_edit' u.id %}">Edit</a>
-            </td>
+            <th style="min-width: 200px;">User / Identity</th>
+            <th style="min-width: 160px;">Contact Info</th>
+            <th style="min-width: 140px;">Role & Access</th>
+            <th style="min-width: 100px;">Status</th>
+            <th style="min-width: 120px;">Joined</th>
+            <th class="text-end" style="min-width: 120px;">Actions</th>
           </tr>
-        {% empty %}
-          <tr>
-            <td colspan="4" class="text-muted">No linked users found.</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for u in linked_users %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="rounded-circle bg-light border text-purple d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px;">
+                    {{ u.first_name|default:u.username|slice:":1"|upper }}
+                  </div>
+                  <div>
+                    <a href="{% url 'billing:users_edit' u.id %}" class="fw-semibold text-decoration-none text-brand">
+                      {{ u.get_full_name|default:u.username|default:u.email }}
+                    </a>
+                    <div class="small text-muted font-monospace">@{{ u.username|default:"no-username" }}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="small"><i class="bi bi-envelope me-1 text-muted"></i>{{ u.email }}</div>
+                {% if u.mobile %}
+                  <div class="small text-muted"><i class="bi bi-phone me-1"></i>{{ u.mobile }}</div>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge bg-light text-dark border">
+                  {{ u.billing_role_type|default:"Standard"|title }}
+                </span>
+                {% if u.billing_child_role %}
+                  <div class="small text-muted">{{ u.billing_child_role }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {% if u.is_active %}
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">
+                    <i class="bi bi-check-circle me-1"></i>Active
+                  </span>
+                {% else %}
+                  <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                    <i class="bi bi-dash-circle me-1"></i>Inactive
+                  </span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="small text-muted">{{ u.date_joined|date:"d M Y" }}</div>
+              </td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-brand-outline" href="{% url 'billing:users_edit' u.id %}" title="Manage User & Permissions">
+                  <i class="bi bi-sliders me-1"></i>Manage
+                </a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-5">
+                <i class="bi bi-people fs-2 d-block mb-2 text-muted"></i>
+                No linked organization users found matching current filters.
+                <div class="mt-2">
+                  <a href="{% url 'billing:users_create' %}" class="btn btn-sm btn-brand">
+                    <i class="bi bi-person-plus me-1"></i>Add New User
+                  </a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj and page_obj.paginator.num_pages > 1 %}
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3 border-top">
+        <div class="small text-muted">
+          Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} users
+        </div>
+        <nav aria-label="Users pagination">
+          <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+              <li class="page-item">
+                <a class="page-link" href="?q={{ q|urlencode }}&role_type={{ role_type }}&status={{ status }}&page={{ page_obj.previous_page_number }}">
+                  <i class="bi bi-chevron-left me-1"></i>Prev
+                </a>
+              </li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left me-1"></i>Prev</span></li>
+            {% endif %}
+
+            <li class="page-item active">
+              <span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+            </li>
+
+            {% if page_obj.has_next %}
+              <li class="page-item">
+                <a class="page-link" href="?q={{ q|urlencode }}&role_type={{ role_type }}&status={{ status }}&page={{ page_obj.next_page_number }}">
+                  Next<i class="bi bi-chevron-right ms-1"></i>
+                </a>
+              </li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link">Next<i class="bi bi-chevron-right ms-1"></i></span></li>
+            {% endif %}
+          </ul>
+        </nav>
+      </div>
+    {% endif %}
   </div>
+</div>
 {% endblock %}
-

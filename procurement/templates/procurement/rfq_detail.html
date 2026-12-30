@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}{{ rfq.rfq_number }} — RFQ Details{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <h3 class="fw-bold mb-0 text-dark">{{ rfq.rfq_number }}</h3>
+        <span class="badge bg-{% if rfq.status == 'closed' %}success{% elif rfq.status == 'cancelled' %}danger{% elif rfq.status == 'draft' %}secondary{% else %}info text-dark{% endif %}">
+          {{ rfq.get_status_display }}
+        </span>
+      </div>
+      <div class="text-muted small">{{ rfq.title }}</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'procurement:rfq_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back
+      </a>
+      <a href="{% url 'procurement:quotation_entry' rfq_id=rfq.id %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-pencil-square me-1"></i>Record Quotation
+      </a>
+      <a href="{% url 'procurement:rfq_comparison' rfq_id=rfq.id %}" class="btn btn-success btn-sm">
+        <i class="bi bi-bar-chart me-1"></i>View Comparative Statement
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <!-- Items Requested -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="fw-bold mb-0 text-dark">Requested Products ({{ rfq.items.count }})</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Product</th>
+                  <th>Target Quantity</th>
+                  <th>Target Rate</th>
+                  <th>Specifications</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for it in rfq.items.all %}
+                <tr>
+                  <td>
+                    <a href="/commerce/products/{{ it.product.id }}/" class="fw-bold text-dark text-decoration-none">
+                      {{ it.product.name }}
+                    </a>
+                    <div class="small text-muted font-monospace">SKU: {{ it.product.sku|default:"N/A" }}</div>
+                  </td>
+                  <td>{{ it.target_quantity|floatformat:2 }} {{ it.unit }}</td>
+                  <td>{% if it.target_rate %}₹{{ it.target_rate|floatformat:2 }}{% else %}—{% endif %}</td>
+                  <td>{{ it.specifications|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Received Quotations -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0 text-dark">Supplier Quotations Received ({{ rfq.quotations.count }})</h6>
+          <a href="{% url 'procurement:quotation_entry' rfq_id=rfq.id %}" class="btn btn-xs btn-outline-primary">Add Quote</a>
+        </div>
+        <div class="card-body p-0">
+          {% if rfq.quotations.exists %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Supplier</th>
+                  <th>Quote Ref</th>
+                  <th>Subtotal</th>
+                  <th>Tax</th>
+                  <th>Total Landed</th>
+                  <th>Lead Time</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for q in rfq.quotations.all %}
+                <tr>
+                  <td>
+                    <a href="/suppliers/{{ q.supplier.id }}/" class="fw-bold text-dark text-decoration-none">
+                      {{ q.supplier.name }}
+                    </a>
+                  </td>
+                  <td><code>{{ q.quotation_reference|default:"N/A" }}</code></td>
+                  <td>₹{{ q.subtotal_amount|floatformat:2 }}</td>
+                  <td>₹{{ q.tax_amount|floatformat:2 }}</td>
+                  <td class="fw-bold text-primary font-monospace">₹{{ q.total_amount|floatformat:2 }}</td>
+                  <td>{{ q.delivery_lead_days }} days</td>
+                  <td>
+                    <span class="badge bg-{% if q.status == 'selected' %}success{% elif q.status == 'rejected' %}danger{% else %}info text-dark{% endif %}">
+                      {{ q.get_status_display }}
+                    </span>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center py-4 text-muted small">
+            No supplier quotes recorded yet. Click "Record Quotation" to enter bids.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <!-- Meta Card -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="fw-bold mb-0 text-dark">RFQ Information</h6>
+        </div>
+        <div class="card-body">
+          <table class="table table-sm table-borderless small mb-0">
+            <tr><td class="text-muted">Issue Date:</td><td><strong>{{ rfq.issue_date }}</strong></td></tr>
+            <tr><td class="text-muted">Deadline:</td><td><strong>{{ rfq.deadline_date|default:"Open" }}</strong></td></tr>
+            <tr><td class="text-muted">Delivery Warehouse:</td><td>{{ rfq.warehouse.name|default:"General Store" }}</td></tr>
+            <tr><td class="text-muted">Terms:</td><td>{{ rfq.terms_and_conditions|default:"Standard" }}</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- Invited Suppliers -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="fw-bold mb-0 text-dark">Invited Suppliers ({{ rfq.invited_suppliers.count }})</h6>
+        </div>
+        <div class="card-body p-3">
+          {% for sup in rfq.invited_suppliers.all %}
+          <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+            <div>
+              <a href="/suppliers/{{ sup.id }}/" class="fw-bold text-dark text-decoration-none small">
+                {{ sup.name }}
+              </a>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ sup.mobile|default:"No phone" }}</div>
+            </div>
+            <a href="{% url 'procurement:quotation_entry' rfq_id=rfq.id %}?supplier={{ sup.id }}" class="btn btn-xs btn-outline-secondary">
+              Record
+            </a>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

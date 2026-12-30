@@ -1,0 +1,602 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Campaign Builder{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary:#0a0e1a;--bg-card:#111827;--bg-card2:#1a2235;
+    --border:rgba(255,255,255,0.08);--text-primary:#f0f4ff;--text-muted:#8892a4;
+    --accent-blue:#3b82f6;--accent-purple:#8b5cf6;--accent-green:#10b981;
+    --accent-orange:#f59e0b;--accent-red:#ef4444;--accent-cyan:#06b6d4;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Inter',sans-serif;background:var(--bg-primary);color:var(--text-primary);min-height:100vh;}
+
+  /* ── Stepper Header ── */
+  .builder-wrap{display:grid;grid-template-columns:260px 1fr;min-height:100vh;}
+  .stepper-sidebar{background:linear-gradient(180deg,#0d1b3e 0%,#1a0a2e 100%);
+    border-right:1px solid var(--border);padding:32px 24px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+  .stepper-logo{font-size:18px;font-weight:800;letter-spacing:-0.5px;
+    background:linear-gradient(135deg,#fff 30%,#a78bfa);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px;}
+  .stepper-sub{font-size:12px;color:var(--text-muted);margin-bottom:32px;}
+
+  .step-list{display:flex;flex-direction:column;gap:4px;}
+  .step-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;
+    cursor:pointer;transition:all 0.2s;border:1px solid transparent;}
+  .step-item.active{background:rgba(59,130,246,0.12);border-color:rgba(59,130,246,0.3);}
+  .step-item.done{background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.2);}
+  .step-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;flex-shrink:0;border:2px solid var(--border);}
+  .step-item.active .step-num{background:var(--accent-blue);border-color:var(--accent-blue);color:#fff;}
+  .step-item.done  .step-num{background:var(--accent-green);border-color:var(--accent-green);color:#fff;}
+  .step-item:not(.active):not(.done) .step-num{color:var(--text-muted);}
+  .step-label{font-size:13px;font-weight:600;color:var(--text-muted);}
+  .step-item.active .step-label{color:var(--text-primary);}
+  .step-item.done  .step-label{color:var(--accent-green);}
+  .step-desc{font-size:11px;color:var(--text-muted);margin-top:1px;}
+
+  /* Status tabs at the bottom of sidebar */
+  .sidebar-status{margin-top:32px;padding-top:24px;border-top:1px solid var(--border);}
+  .sidebar-status-title{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:14px;}
+  .status-filter{display:flex;flex-direction:column;gap:6px;}
+  .status-filter-btn{padding:7px 14px;border-radius:9px;font-size:12px;font-weight:600;
+    cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-muted);
+    text-align:left;transition:all 0.2s;display:flex;align-items:center;justify-content:space-between;}
+  .status-filter-btn:hover{background:rgba(255,255,255,0.05);}
+  .status-filter-btn.active{color:#fff;}
+  .sf-all.active    {background:rgba(59,130,246,0.15);border-color:rgba(59,130,246,0.4);}
+  .sf-draft.active   {background:rgba(107,114,128,0.2);border-color:#6b7280;}
+  .sf-scheduled.active{background:rgba(59,130,246,0.2);border-color:var(--accent-blue);}
+  .sf-running.active  {background:rgba(16,185,129,0.2);border-color:var(--accent-green);}
+  .sf-paused.active   {background:rgba(245,158,11,0.2);border-color:var(--accent-orange);}
+  .sf-completed.active{background:rgba(6,182,212,0.2);border-color:var(--accent-cyan);}
+  .sf-failed.active   {background:rgba(239,68,68,0.2);border-color:var(--accent-red);}
+  .status-badge-count{background:rgba(255,255,255,0.1);border-radius:50px;padding:1px 7px;font-size:10px;}
+
+  /* ── Main Content ── */
+  .builder-main{padding:40px 48px;overflow-y:auto;}
+  .builder-header{margin-bottom:36px;}
+  .builder-title{font-size:28px;font-weight:800;letter-spacing:-0.5px;}
+  .builder-subtitle{color:var(--text-muted);font-size:14px;margin-top:6px;}
+  .progress-bar{height:4px;background:var(--border);border-radius:2px;margin-top:20px;overflow:hidden;}
+  .progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent-blue),var(--accent-purple));
+    transition:width 0.5s cubic-bezier(0.4,0,0.2,1);}
+
+  /* ── Step Panels ── */
+  .step-panel{display:none;}
+  .step-panel.active{display:block;animation:fadeSlide 0.3s ease;}
+  @keyframes fadeSlide{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .step-heading{font-size:20px;font-weight:700;margin-bottom:6px;}
+  .step-hint{color:var(--text-muted);font-size:13px;margin-bottom:28px;}
+
+  /* ── Form Elements ── */
+  .form-grid{display:grid;gap:20px;}
+  .form-grid-2{grid-template-columns:1fr 1fr;}
+  .form-grid-3{grid-template-columns:1fr 1fr 1fr;}
+  .form-group{display:flex;flex-direction:column;gap:7px;}
+  .form-label{font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;}
+  .form-control{background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);
+    padding:11px 14px;border-radius:10px;font-size:14px;outline:none;transition:border-color 0.2s;width:100%;font-family:inherit;}
+  .form-control:focus{border-color:var(--accent-blue);box-shadow:0 0 0 3px rgba(59,130,246,0.1);}
+  .form-control::placeholder{color:var(--text-muted);}
+  textarea.form-control{resize:vertical;min-height:100px;}
+  .form-hint{font-size:11px;color:var(--text-muted);}
+
+  /* ── Objective Cards ── */
+  .obj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-bottom:24px;}
+  .obj-card{background:var(--bg-card);border:2px solid var(--border);border-radius:14px;
+    padding:20px 16px;cursor:pointer;transition:all 0.2s;text-align:center;position:relative;}
+  .obj-card:hover{border-color:rgba(255,255,255,0.2);background:var(--bg-card2);}
+  .obj-card input[type=radio]{position:absolute;opacity:0;width:0;}
+  .obj-card input:checked + .obj-inner{opacity:1;}
+  .obj-card:has(input:checked){border-color:var(--accent-blue);background:rgba(59,130,246,0.08);}
+  .obj-icon{font-size:32px;margin-bottom:10px;}
+  .obj-name{font-size:13px;font-weight:700;}
+  .obj-desc{font-size:11px;color:var(--text-muted);margin-top:4px;}
+
+  /* ── Platform Cards ── */
+  .platform-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;}
+  .platform-card{background:var(--bg-card);border:2px solid var(--border);border-radius:14px;
+    padding:18px 14px;cursor:pointer;transition:all 0.2s;text-align:center;position:relative;}
+  .platform-card:hover{border-color:rgba(255,255,255,0.2);}
+  .platform-card input[type=radio]{position:absolute;opacity:0;width:0;}
+  .platform-card:has(input:checked){border-color:var(--accent-purple);background:rgba(139,92,246,0.08);}
+  .pc-icon{font-size:28px;margin-bottom:8px;}
+  .pc-name{font-size:12px;font-weight:700;}
+
+  /* ── Budget Presets ── */
+  .budget-presets{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+  .budget-preset{padding:7px 16px;border-radius:50px;border:1px solid var(--border);
+    background:var(--bg-card);color:var(--text-muted);font-size:13px;font-weight:600;
+    cursor:pointer;transition:all 0.2s;}
+  .budget-preset:hover{border-color:var(--accent-blue);color:var(--text-primary);}
+
+  /* ── Creative Upload ── */
+  .upload-zone{border:2px dashed var(--border);border-radius:14px;padding:40px;text-align:center;
+    cursor:pointer;transition:all 0.2s;background:var(--bg-card);}
+  .upload-zone:hover{border-color:var(--accent-blue);background:rgba(59,130,246,0.05);}
+  .upload-icon{font-size:40px;margin-bottom:12px;}
+  .upload-text{font-size:14px;font-weight:600;margin-bottom:6px;}
+  .upload-sub{font-size:12px;color:var(--text-muted);}
+  .upload-zone input[type=file]{display:none;}
+
+  /* ── CTA Buttons ── */
+  .cta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;}
+  .cta-option{background:var(--bg-card);border:2px solid var(--border);border-radius:10px;
+    padding:10px 14px;cursor:pointer;font-size:12px;font-weight:600;text-align:center;
+    position:relative;transition:all 0.2s;}
+  .cta-option:hover{border-color:rgba(255,255,255,0.2);}
+  .cta-option input[type=radio]{position:absolute;opacity:0;width:0;}
+  .cta-option:has(input:checked){border-color:var(--accent-green);background:rgba(16,185,129,0.1);color:var(--accent-green);}
+
+  /* ── Review ── */
+  .review-card{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:16px;}
+  .review-section-title{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:14px;}
+  .review-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+  .review-row:last-child{border-bottom:none;}
+  .review-key{color:var(--text-muted);font-size:13px;}
+  .review-val{font-size:13px;font-weight:600;}
+
+  /* ── Navigation ── */
+  .builder-nav{display:flex;justify-content:space-between;align-items:center;margin-top:40px;
+    padding-top:24px;border-top:1px solid var(--border);}
+  .btn{display:inline-flex;align-items:center;gap:7px;padding:11px 22px;border-radius:10px;
+    font-size:14px;font-weight:600;cursor:pointer;border:none;text-decoration:none;transition:all 0.2s;}
+  .btn-primary{background:linear-gradient(135deg,var(--accent-blue),var(--accent-purple));color:#fff;}
+  .btn-primary:hover{opacity:0.85;transform:translateY(-1px);box-shadow:0 6px 20px rgba(59,130,246,0.35);}
+  .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text-primary);}
+  .btn-outline:hover{background:rgba(255,255,255,0.06);}
+  .btn-success{background:linear-gradient(135deg,var(--accent-green),var(--accent-cyan));color:#fff;}
+  .btn-success:hover{opacity:0.85;transform:translateY(-1px);}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;transform:none !important;}
+  .step-counter{font-size:13px;color:var(--text-muted);}
+
+  /* ── Existing Campaigns List ── */
+  .campaigns-section{margin-top:56px;padding-top:36px;border-top:1px solid var(--border);}
+  .campaigns-title{font-size:18px;font-weight:700;margin-bottom:6px;}
+  .campaigns-sub{font-size:13px;color:var(--text-muted);margin-bottom:24px;}
+  .campaign-list{display:grid;gap:12px;}
+  .campaign-card{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;
+    padding:18px 20px;display:flex;align-items:center;justify-content:space-between;transition:all 0.2s;}
+  .campaign-card:hover{border-color:rgba(255,255,255,0.15);background:var(--bg-card2);}
+  .campaign-card-left{display:flex;align-items:center;gap:14px;}
+  .campaign-card-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;
+    justify-content:center;font-size:18px;flex-shrink:0;}
+  .ci-facebook {background:rgba(24,119,242,0.15);}
+  .ci-instagram{background:rgba(225,48,108,0.15);}
+  .ci-google   {background:rgba(66,133,244,0.15);}
+  .ci-youtube  {background:rgba(255,0,0,0.15);}
+  .ci-linkedin {background:rgba(0,119,181,0.15);}
+  .ci-whatsapp {background:rgba(37,211,102,0.15);}
+  .ci-other    {background:rgba(139,92,246,0.15);}
+  .campaign-card-name{font-size:14px;font-weight:700;}
+  .campaign-card-meta{font-size:12px;color:var(--text-muted);margin-top:2px;}
+  .status-pill{padding:3px 10px;border-radius:50px;font-size:11px;font-weight:600;}
+  .sp-draft     {background:rgba(107,114,128,0.2);color:#9ca3af;}
+  .sp-running   {background:rgba(16,185,129,0.2);color:#6ee7b7;}
+  .sp-paused    {background:rgba(245,158,11,0.2);color:#fcd34d;}
+  .sp-scheduled {background:rgba(59,130,246,0.2);color:#93c5fd;}
+  .sp-completed {background:rgba(6,182,212,0.2);color:#67e8f9;}
+  .sp-failed    {background:rgba(239,68,68,0.2);color:#fca5a5;}
+
+  @media(max-width:900px){.builder-wrap{grid-template-columns:1fr;}.stepper-sidebar{position:static;height:auto;}.builder-main{padding:24px 20px;}}
+  @media(max-width:600px){.form-grid-2,.form-grid-3{grid-template-columns:1fr;}}
+</style>
+{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" id="builderForm">
+{% csrf_token %}
+<div class="builder-wrap">
+
+  <!-- ── Stepper Sidebar ── -->
+  <div class="stepper-sidebar">
+    <a href="{% url 'marketing:command_center' %}" style="display:inline-flex;align-items:center;gap:6px;color:var(--text-muted);text-decoration:none;font-size:13px;margin-bottom:20px;transition:0.2s;">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Back to Dashboard
+    </a>
+    <div class="stepper-logo">Campaign Builder</div>
+    <div class="stepper-sub">Multi-platform ad creation</div>
+    <div class="step-list">
+      <div class="step-item active" data-step="1" onclick="goStep(1)">
+        <div class="step-num">1</div>
+        <div><div class="step-label">Objective</div><div class="step-desc">What's your goal?</div></div>
+      </div>
+      <div class="step-item" data-step="2" onclick="goStep(2)">
+        <div class="step-num">2</div>
+        <div><div class="step-label">Platform</div><div class="step-desc">Where to run it?</div></div>
+      </div>
+      <div class="step-item" data-step="3" onclick="goStep(3)">
+        <div class="step-num">3</div>
+        <div><div class="step-label">Audience</div><div class="step-desc">Who to target?</div></div>
+      </div>
+      <div class="step-item" data-step="4" onclick="goStep(4)">
+        <div class="step-num">4</div>
+        <div><div class="step-label">Budget & Schedule</div><div class="step-desc">How much to spend?</div></div>
+      </div>
+      <div class="step-item" data-step="5" onclick="goStep(5)">
+        <div class="step-num">5</div>
+        <div><div class="step-label">Creative</div><div class="step-desc">Your ad content</div></div>
+      </div>
+      <div class="step-item" data-step="6" onclick="goStep(6)">
+        <div class="step-num">6</div>
+        <div><div class="step-label">Tracking & Lead Form</div><div class="step-desc">Capture & track leads</div></div>
+      </div>
+      <div class="step-item" data-step="7" onclick="goStep(7)">
+        <div class="step-num">7</div>
+        <div><div class="step-label">Review & Publish</div><div class="step-desc">Final check</div></div>
+      </div>
+    </div>
+
+    <!-- Status filter -->
+    <div class="sidebar-status">
+      <div class="sidebar-status-title">Filter Campaigns</div>
+      <div class="status-filter">
+        <button type="button" class="status-filter-btn sf-all active" onclick="filterCampaigns('all',this)">All <span class="status-badge-count">{{ campaigns|length }}</span></button>
+        <button type="button" class="status-filter-btn sf-draft"    onclick="filterCampaigns('draft',this)">📝 Draft</button>
+        <button type="button" class="status-filter-btn sf-scheduled" onclick="filterCampaigns('scheduled',this)">📅 Scheduled</button>
+        <button type="button" class="status-filter-btn sf-running"  onclick="filterCampaigns('running',this)">🟢 Running</button>
+        <button type="button" class="status-filter-btn sf-paused"   onclick="filterCampaigns('paused',this)">⏸ Paused</button>
+        <button type="button" class="status-filter-btn sf-completed" onclick="filterCampaigns('completed',this)">✅ Completed</button>
+        <button type="button" class="status-filter-btn sf-failed"   onclick="filterCampaigns('failed',this)">❌ Failed</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Main Builder ── -->
+  <div class="builder-main">
+    <div class="builder-header">
+      <div class="builder-title">Create New Campaign</div>
+      <div class="builder-subtitle">Fill in the details step by step to build your perfect ad campaign</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressBar" style="width:14%"></div></div>
+    </div>
+
+    <!-- Step 1: Objective -->
+    <div class="step-panel active" id="step1">
+      <div class="step-heading">🎯 What's your campaign objective?</div>
+      <div class="step-hint">Choose the goal that best matches what you want to achieve.</div>
+      <div class="obj-grid">
+        {% for val, label in objectives %}
+        <label class="obj-card">
+          <input type="radio" name="objective" value="{{ val }}" {% if forloop.first %}checked{% endif %}>
+          <div class="obj-icon">
+            {% if val == "lead_generation" %}🎯
+            {% elif val == "traffic" %}🚦
+            {% elif val == "awareness" %}📢
+            {% elif val == "conversions" %}💰
+            {% elif val == "app_installs" %}📱
+            {% elif val == "engagement" %}❤️
+            {% elif val == "video_views" %}▶️
+            {% else %}🔄{% endif %}
+          </div>
+          <div class="obj-name">{{ label }}</div>
+          <div class="obj-desc">
+            {% if val == "lead_generation" %}Capture contact info
+            {% elif val == "traffic" %}Drive website visits
+            {% elif val == "awareness" %}Maximize reach
+            {% elif val == "conversions" %}Drive purchases
+            {% elif val == "app_installs" %}Get app downloads
+            {% elif val == "engagement" %}Boost interactions
+            {% elif val == "video_views" %}Maximize video plays
+            {% else %}Re-engage visitors{% endif %}
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Campaign Name *</label>
+          <input type="text" name="name" class="form-control" placeholder="e.g. Diwali Sale 2025 — Lead Gen" required>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: Platform -->
+    <div class="step-panel" id="step2">
+      <div class="step-heading">📡 Choose your platform</div>
+      <div class="step-hint">Select where you want to run this campaign.</div>
+      <div class="platform-grid">
+        {% for val, label in channels %}
+        <label class="platform-card">
+          <input type="radio" name="channel" value="{{ val }}" {% if forloop.first %}checked{% endif %}>
+          <div class="pc-icon">
+            {% if val == "facebook" %}📘{% elif val == "instagram" %}📸{% elif val == "google" %}🔍{% elif val == "youtube" %}▶️{% elif val == "linkedin" %}💼{% elif val == "whatsapp" %}💬{% elif val == "sms" %}📱{% elif val == "email" %}📧{% else %}📣{% endif %}
+          </div>
+          <div class="pc-name">{{ label }}</div>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Step 3: Audience -->
+    <div class="step-panel" id="step3">
+      <div class="step-heading">👥 Define your target audience</div>
+      <div class="step-hint">Set demographics, location, and interests for precise targeting.</div>
+      <div class="form-grid form-grid-2" style="margin-bottom:20px;">
+        <div class="form-group">
+          <label class="form-label">Location / City / State *</label>
+          <input type="text" name="location" class="form-control" placeholder="e.g. Mumbai, Delhi, Maharashtra">
+          <span class="form-hint">Comma-separated cities, states, or countries</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select name="gender" class="form-control">
+            <option value="all">All Genders</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Age Min</label>
+          <input type="number" name="age_min" class="form-control" value="18" min="13" max="65">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Age Max</label>
+          <input type="number" name="age_max" class="form-control" value="55" min="13" max="65">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Interests / Keywords</label>
+        <input type="text" name="interests" class="form-control" placeholder="e.g. Real Estate, Home Loan, Investment, Finance">
+        <span class="form-hint">Comma-separated interests or keywords</span>
+      </div>
+    </div>
+
+    <!-- Step 4: Budget & Schedule -->
+    <div class="step-panel" id="step4">
+      <div class="step-heading">💰 Set your budget & schedule</div>
+      <div class="step-hint">Define how much to spend and when to run the campaign.</div>
+      <div style="margin-bottom:20px;">
+        <div class="form-label" style="margin-bottom:12px;">Daily Budget Quick Presets</div>
+        <div class="budget-presets">
+          <button type="button" class="budget-preset" onclick="setBudget(500)">₹500/day</button>
+          <button type="button" class="budget-preset" onclick="setBudget(1000)">₹1,000/day</button>
+          <button type="button" class="budget-preset" onclick="setBudget(2000)">₹2,000/day</button>
+          <button type="button" class="budget-preset" onclick="setBudget(5000)">₹5,000/day</button>
+          <button type="button" class="budget-preset" onclick="setBudget(10000)">₹10,000/day</button>
+          <button type="button" class="budget-preset" onclick="setBudget(25000)">₹25,000/day</button>
+        </div>
+      </div>
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Daily Budget (₹) *</label>
+          <input type="number" name="budget_daily" id="budgetDaily" class="form-control" placeholder="0" min="0" step="100">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total / Lifetime Budget (₹)</label>
+          <input type="number" name="budget_total" class="form-control" placeholder="Leave empty for ongoing" min="0" step="1000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Start Date / Schedule</label>
+          <input type="datetime-local" name="scheduled_at" class="form-control">
+          <span class="form-hint">Leave empty to save as Draft</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Optimization Goal</label>
+          <select name="optimize_goal" class="form-control">
+            <option value="lead_generation">Lead Generation</option>
+            <option value="conversions">Conversions</option>
+            <option value="ctr">Click-Through Rate (CTR)</option>
+            <option value="cpa">Cost Per Acquisition</option>
+            <option value="reach">Maximum Reach</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 5: Creative -->
+    <div class="step-panel" id="step5">
+      <div class="step-heading">🎨 Upload creative & write your ad copy</div>
+      <div class="step-hint">Add your visual and write compelling copy that converts.</div>
+      <div class="upload-zone" onclick="document.getElementById('creativeFile').click()">
+        <input type="file" id="creativeFile" name="creative_file" accept="image/*,video/*">
+        <div class="upload-icon">📁</div>
+        <div class="upload-text">Drop your image or video here</div>
+        <div class="upload-sub">JPG, PNG, MP4, MOV · Max 50MB</div>
+      </div>
+      <div class="form-grid" style="margin-top:20px;">
+        <div class="form-group">
+          <label class="form-label">Headline *</label>
+          <input type="text" name="headline" class="form-control" placeholder="e.g. Get Your Dream Home — Zero Down Payment!" maxlength="125">
+          <span class="form-hint">125 characters max · Most important text</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Primary Text</label>
+          <textarea name="primary_text" class="form-control" placeholder="Write the main body of your ad. Focus on benefits, not features. Use emojis to stand out. ✨" rows="5"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description (optional)</label>
+          <input type="text" name="description" class="form-control" placeholder="Supporting headline text" maxlength="255">
+        </div>
+      </div>
+      <div style="margin-top:20px;">
+        <div class="form-label" style="margin-bottom:12px;">Call-to-Action (CTA) Button</div>
+        <div class="cta-grid">
+          {% with ctas="Learn More,Sign Up,Get Quote,Contact Us,Book Now,Shop Now,Download,Apply Now,Call Now,WhatsApp Message" %}
+          {% for cta in ctas.split %}
+          <label class="cta-option">
+            <input type="radio" name="cta" value="{{ cta|lower|slugify }}" {% if forloop.first %}checked{% endif %}>
+            {{ cta|title }}
+          </label>
+          {% endfor %}
+          {% endwith %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 6: Tracking & Lead Form -->
+    <div class="step-panel" id="step6">
+      <div class="step-heading">🔗 Landing page, lead form & tracking</div>
+      <div class="step-hint">Set where traffic goes and how to track campaign performance.</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Landing Page URL</label>
+          <input type="url" name="landing_page" class="form-control" placeholder="https://yoursite.com/landing-page">
+        </div>
+        {% if lead_forms %}
+        <div class="form-group">
+          <label class="form-label">Lead Form (for Facebook/Instagram Lead Ads)</label>
+          <select name="lead_form" class="form-control">
+            <option value="">— No lead form (use landing page) —</option>
+            {% for lf in lead_forms %}<option value="{{ lf.id }}">{{ lf.name }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+      </div>
+      <div style="margin-top:24px;"><div class="form-label" style="margin-bottom:14px;">UTM Tracking Parameters</div></div>
+      <div class="form-grid form-grid-3">
+        <div class="form-group">
+          <label class="form-label">UTM Source</label>
+          <input type="text" name="utm_source" class="form-control" placeholder="facebook">
+        </div>
+        <div class="form-group">
+          <label class="form-label">UTM Medium</label>
+          <input type="text" name="utm_medium" class="form-control" placeholder="cpc">
+        </div>
+        <div class="form-group">
+          <label class="form-label">UTM Campaign</label>
+          <input type="text" name="utm_campaign" class="form-control" placeholder="diwali_sale_2025">
+        </div>
+        <div class="form-group">
+          <label class="form-label">UTM Term</label>
+          <input type="text" name="utm_term" class="form-control" placeholder="home+loan">
+        </div>
+        <div class="form-group">
+          <label class="form-label">UTM Content</label>
+          <input type="text" name="utm_content" class="form-control" placeholder="banner_v1">
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 7: Review & Publish -->
+    <div class="step-panel" id="step7">
+      <div class="step-heading">✅ Review your campaign</div>
+      <div class="step-hint">Confirm all details before publishing. You can always edit later.</div>
+      <div class="review-card">
+        <div class="review-section-title">Campaign Details</div>
+        <div class="review-row"><span class="review-key">Name</span><span class="review-val" id="rv-name">—</span></div>
+        <div class="review-row"><span class="review-key">Objective</span><span class="review-val" id="rv-obj">—</span></div>
+        <div class="review-row"><span class="review-key">Platform</span><span class="review-val" id="rv-channel">—</span></div>
+        <div class="review-row"><span class="review-key">Status</span><span class="review-val" id="rv-status">Draft (will be published on schedule)</span></div>
+      </div>
+      <div class="review-card">
+        <div class="review-section-title">Audience & Budget</div>
+        <div class="review-row"><span class="review-key">Location</span><span class="review-val" id="rv-location">—</span></div>
+        <div class="review-row"><span class="review-key">Age Range</span><span class="review-val" id="rv-age">—</span></div>
+        <div class="review-row"><span class="review-key">Daily Budget</span><span class="review-val" id="rv-budget">—</span></div>
+        <div class="review-row"><span class="review-key">Schedule</span><span class="review-val" id="rv-schedule">—</span></div>
+      </div>
+      <div class="review-card">
+        <div class="review-section-title">Creative & Copy</div>
+        <div class="review-row"><span class="review-key">Headline</span><span class="review-val" id="rv-headline">—</span></div>
+        <div class="review-row"><span class="review-key">CTA</span><span class="review-val" id="rv-cta">—</span></div>
+        <div class="review-row"><span class="review-key">Landing Page</span><span class="review-val" id="rv-landing">—</span></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:20px;">
+        <button type="submit" name="publish" value="draft" class="btn btn-outline" style="flex:1;justify-content:center">💾 Save as Draft</button>
+        <button type="submit" name="publish" value="schedule" class="btn btn-success" style="flex:1;justify-content:center">📅 Schedule</button>
+        <button type="submit" name="publish" value="launch" class="btn btn-primary" style="flex:1;justify-content:center">🚀 Launch Now</button>
+      </div>
+    </div>
+
+    <!-- Navigation -->
+    <div class="builder-nav">
+      <button type="button" class="btn btn-outline" id="prevBtn" onclick="prevStep()" style="display:none">← Back</button>
+      <div class="step-counter" id="stepCounter">Step 1 of 7</div>
+      <button type="button" class="btn btn-primary" id="nextBtn" onclick="nextStep()">Next →</button>
+    </div>
+  </div><!-- /builder-main -->
+</div>
+</form>
+
+<!-- ── Existing Campaigns (below the builder) ── -->
+<div style="max-width:900px;margin:0 auto;padding:40px 48px 60px;" id="campaignListSection">
+  <div class="campaigns-title">Your Campaigns</div>
+  <div class="campaigns-sub">All campaigns across platforms</div>
+  <div class="campaign-list" id="campaignList">
+    {% for c in campaigns %}
+    <div class="campaign-card" data-status="{{ c.status }}">
+      <div class="campaign-card-left">
+        <div class="campaign-card-icon ci-{{ c.channel }}">
+          {% if c.channel == "facebook" %}📘{% elif c.channel == "instagram" %}📸{% elif c.channel == "google" %}🔍{% elif c.channel == "youtube" %}▶️{% elif c.channel == "linkedin" %}💼{% elif c.channel == "whatsapp" %}💬{% else %}📣{% endif %}
+        </div>
+        <div>
+          <div class="campaign-card-name">{{ c.name }}</div>
+          <div class="campaign-card-meta">{{ c.get_channel_display }} · {{ c.get_objective_display }} · ₹{{ c.budget_daily }}/day</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="status-pill sp-{{ c.status }}">{{ c.get_status_display }}</span>
+        <span style="font-size:12px;color:var(--text-muted);">{{ c.created_at|date:"d M Y" }}</span>
+      </div>
+    </div>
+    {% empty %}
+    <div style="text-align:center;padding:32px;color:var(--text-muted);">No campaigns yet. Create your first one above ↑</div>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+  let currentStep = 1;
+  const totalSteps = 7;
+  const progressPerStep = 100 / totalSteps;
+
+  function goStep(n) {
+    if (n < 1 || n > totalSteps) return;
+    document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('step' + n).classList.add('active');
+    document.querySelectorAll('.step-item').forEach((item, i) => {
+      item.classList.remove('active','done');
+      if (i + 1 === n) item.classList.add('active');
+      if (i + 1 < n)  item.classList.add('done');
+    });
+    document.getElementById('progressBar').style.width = (n / totalSteps * 100) + '%';
+    document.getElementById('stepCounter').textContent = `Step ${n} of ${totalSteps}`;
+    document.getElementById('prevBtn').style.display = n > 1 ? '' : 'none';
+    document.getElementById('nextBtn').style.display = n < totalSteps ? '' : 'none';
+    if (n === totalSteps) updateReview();
+    currentStep = n;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  function nextStep() { if (currentStep < totalSteps) goStep(currentStep + 1); }
+  function prevStep() { if (currentStep > 1) goStep(currentStep - 1); }
+
+  function setBudget(v) { document.getElementById('budgetDaily').value = v; }
+
+  function updateReview() {
+    const v = n => (document.querySelector(`[name="${n}"]`)?.value || '—');
+    document.getElementById('rv-name').textContent     = v('name');
+    document.getElementById('rv-obj').textContent      = v('objective');
+    document.getElementById('rv-channel').textContent  = v('channel');
+    document.getElementById('rv-location').textContent = v('location') || 'Not specified';
+    document.getElementById('rv-age').textContent      = v('age_min') + ' – ' + v('age_max');
+    document.getElementById('rv-budget').textContent   = '₹' + (v('budget_daily') || '0') + '/day';
+    document.getElementById('rv-schedule').textContent = v('scheduled_at') || 'Launch immediately';
+    document.getElementById('rv-headline').textContent = v('headline') || 'Not set';
+    document.getElementById('rv-cta').textContent      = v('cta');
+    document.getElementById('rv-landing').textContent  = v('landing_page') || 'Not set';
+  }
+
+  function filterCampaigns(status, btn) {
+    document.querySelectorAll('.status-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('#campaignList .campaign-card').forEach(card => {
+      card.style.display = (status === 'all' || card.dataset.status === status) ? '' : 'none';
+    });
+  }
+
+  // File upload preview
+  document.getElementById('creativeFile').addEventListener('change', function() {
+    const zone = this.closest('.upload-zone');
+    if (this.files.length) {
+      zone.querySelector('.upload-text').textContent = '✅ ' + this.files[0].name;
+      zone.querySelector('.upload-sub').textContent  = 'File ready to upload';
+    }
+  });
+</script>
+{% endblock %}

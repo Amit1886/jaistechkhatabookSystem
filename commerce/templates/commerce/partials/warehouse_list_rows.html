@@ -1,26 +1,25 @@
+{% load i18n %}
 {% for w in warehouses %}
 <tr>
-  <td class="fw-semibold">{{ w.name }}</td>
+  <td class="fw-semibold"><a href="{% url 'commerce:warehouse_view' w.id %}" class="text-decoration-none text-dark">{{ w.name }}</a></td>
   <td>{{ w.location|default:"-" }}</td>
   <td class="text-end">{{ w.capacity|default:0 }}</td>
   <td>{{ w.created_at|date:"d M Y" }}</td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:warehouse_view' w.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:warehouse_edit' w.id %}">Edit</a></li>
-        <li><hr class="dropdown-divider"></li>
-        <li>
-          <form method="post" action="{% url 'commerce:warehouse_delete' w.id %}" onsubmit="return confirm('Delete this warehouse?')" style="margin:0;">
-            {% csrf_token %}
-            <button type="submit" class="dropdown-item text-danger">Delete</button>
-          </form>
-        </li>
-      </ul>
+    <div class="action-icon-group">
+      <a class="btn btn-outline-primary btn-sm action-icon-btn" href="{% url 'commerce:warehouse_view' w.id %}" title="{% trans 'View Warehouse' %}" aria-label="{% trans 'View warehouse' %} {{ w.name }}"><i class="bi bi-eye"></i></a>
+      {% if erp_can_edit %}
+        <a class="btn btn-outline-secondary btn-sm action-icon-btn" href="{% url 'commerce:warehouse_edit' w.id %}" title="{% trans 'Edit Warehouse' %}" aria-label="{% trans 'Edit warehouse' %} {{ w.name }}"><i class="bi bi-pencil"></i></a>
+      {% endif %}
+      {% if erp_can_delete %}
+        <form method="post" action="{% url 'commerce:warehouse_delete' w.id %}" class="d-inline m-0" data-confirm data-confirm-title="{% trans 'Delete Warehouse' %}" data-confirm-message="{% trans 'Are you sure you want to delete warehouse' %} '{{ w.name }}'? {% trans 'This action cannot be undone.' %}" data-confirm-ok-text="{% trans 'Delete' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="{% trans 'Delete Warehouse' %}" aria-label="{% trans 'Delete warehouse' %} {{ w.name }}"><i class="bi bi-trash"></i></button>
+        </form>
+      {% endif %}
     </div>
   </td>
 </tr>
 {% empty %}
-<tr><td colspan="5" class="text-center text-muted py-4">No warehouses found.</td></tr>
+<tr><td colspan="5" class="text-center text-muted py-4">{% trans "No warehouses found." %}</td></tr>
 {% endfor %}

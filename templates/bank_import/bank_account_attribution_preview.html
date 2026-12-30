@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}Historical Attribution Preview — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>Connected Finance</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:bank_accounts_list' %}" class="text-decoration-none"><i class="bi bi-wallet2 me-1"></i>Bank Accounts</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:bank_account_map_gl' account.id %}" class="text-decoration-none"><i class="bi bi-diagram-3 me-1"></i>GL Mapping</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-eye me-1"></i>Attribution Preview</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+      <div>
+        <h4 class="mb-0"><i class="bi bi-eye text-primary me-2"></i>Historical Attribution Preview</h4>
+        <small class="text-muted">Target Account: <strong>{{ target_gl.code }} — {{ target_gl.name }}</strong> | Bank: <strong>{{ account.connection.bank.name }} ({{ account.account_number_masked }})</strong></small>
+      </div>
+      <a href="{% url 'bank_import:bank_account_map_gl' account.id %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Mapping Form
+      </a>
+    </div>
+
+    <!-- Top KPI Cards -->
+    <div class="card-body p-4 bg-light border-bottom">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <div class="card p-3 border-0 shadow-sm bg-white">
+            <span class="text-muted small">Total Bank Txns</span>
+            <h4 class="fw-bold mb-0">{{ preview.total_historical_transactions }}</h4>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card p-3 border-0 shadow-sm bg-white">
+            <span class="text-success small fw-semibold">Safely Attributable</span>
+            <h4 class="fw-bold text-success mb-0">{{ preview.safe_attributable_count }}</h4>
+            <small class="text-muted">Net: ₹{{ preview.net_safe_impact|floatformat:2 }}</small>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card p-3 border-0 shadow-sm bg-white">
+            <span class="text-warning small fw-semibold">Ambiguous / Direct</span>
+            <h4 class="fw-bold text-warning mb-0">{{ preview.ambiguous_count }}</h4>
+            <small class="text-muted">Net: ₹{{ preview.net_ambiguous_impact|floatformat:2 }}</small>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card p-3 border-0 shadow-sm bg-white">
+            <span class="text-danger small fw-semibold">Conflicting / Other</span>
+            <h4 class="fw-bold text-secondary mb-0">{{ preview.conflicting_count }}</h4>
+            <small class="text-muted">Requires Manual Review</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-body p-4">
+      <h5 class="fw-bold text-dark mb-3"><i class="bi bi-check2-circle text-success me-2"></i>Safely Attributable Transactions (Matched with Vouchers)</h5>
+      {% if preview.safe_attributable_records %}
+      <div class="table-responsive mb-4">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small">
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <th>Reference / Narration</th>
+              <th>Matched Voucher</th>
+              <th>Current GL</th>
+              <th>Proposed GL</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in preview.safe_attributable_records %}
+            <tr>
+              <td>{{ r.date }}</td>
+              <td><span class="badge {% if r.type == 'credit' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} border">{{ r.type|upper }}</span></td>
+              <td class="fw-bold">₹{{ r.amount|floatformat:2 }}</td>
+              <td>
+                <div class="fw-semibold">{{ r.reference }}</div>
+                <small class="text-muted">{{ r.description }}</small>
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ r.voucher_no }}</span></td>
+              <td><span class="text-muted small">{{ r.current_gl_account }}</span></td>
+              <td><span class="badge bg-primary-subtle text-primary border border-primary">{{ r.proposed_gl_account }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div class="alert alert-light border small text-muted mb-4">No matched historical transactions ready for reattribution under this account.</div>
+      {% endif %}
+
+      <h5 class="fw-bold text-dark mb-3"><i class="bi bi-exclamation-circle text-warning me-2"></i>Ambiguous / Unmatched Direct Bank Transactions</h5>
+      {% if preview.ambiguous_records %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small">
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <th>Reference / Narration</th>
+              <th>Reason for Ambiguity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in preview.ambiguous_records %}
+            <tr>
+              <td>{{ r.date }}</td>
+              <td><span class="badge {% if r.type == 'credit' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} border">{{ r.type|upper }}</span></td>
+              <td class="fw-bold">₹{{ r.amount|floatformat:2 }}</td>
+              <td>
+                <div class="fw-semibold">{{ r.reference }}</div>
+                <small class="text-muted">{{ r.description }}</small>
+              </td>
+              <td><span class="text-muted small">{{ r.reason }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div class="alert alert-light border small text-muted">No ambiguous transactions detected.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

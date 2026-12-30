@@ -1,48 +1,124 @@
 {% extends "base.html" %}
+{% block title %}Day Book{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+{% include "reports/includes/experience_mode_report_bar.html" with report_name="Day Book" beginner_text="Chronological list of all daily debit and credit transactions." %}
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Day Book</h3>
-        <div class="unified-subtitle">Transactions for selected date</div>
+        <div class="ds-toolbar-subtitle text-muted small">Daily financial transactions &amp; cash flows for {{ date|date:"d M Y" }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#dayBookTable" data-export-name="day_book">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#dayBookTable" data-export-name="day_book">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#dayBookTable">PDF</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#dayBookTable" data-export-name="day_book_{{ date|date:'Ymd' }}">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#dayBookTable" data-export-name="day_book_{{ date|date:'Ymd' }}">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#dayBookTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>Print</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
-        <div style="min-width:200px;">
-          <label class="unified-label" for="dayBookDate">Date</label>
+    <div class="ds-card-body p-0">
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Transactions</span>
+            <i class="bi bi-list-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ transactions|length }}</div>
+          <div class="ds-kpi-description">Daily Activity Count</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Day Credit (Receipts)</span>
+            <i class="bi bi-arrow-down-left-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ credit_total|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Daily Cash/Bank Inflow</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Day Debit (Payments)</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ debit_total|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Daily Outflow & Dispatches</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Net Daily Flow</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ credit_total|default:0|add:debit_total|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Gross Daily Volume</div>
+        </div>
+      </div>
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="dayBookDate">Date</label>
           <input id="dayBookDate" name="date" type="date" class="form-control" value="{{ date|date:'Y-m-d' }}">
         </div>
+        <div class="flex-grow-1" style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="daySearch">Search</label>
+          <input id="daySearch" name="q" type="text" class="form-control" placeholder="Search party, notes, amount" value="{{ search_query|default:'' }}">
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="dayParty">Party</label>
+          <select id="dayParty" name="party" class="form-select">
+            <option value="">All Parties</option>
+            {% for p in parties %}
+              <option value="{{ p.id }}" {% if selected_party == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:130px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="dayType">Type</label>
+          <select id="dayType" name="type" class="form-select">
+            <option value="">All Types</option>
+            <option value="credit" {% if selected_type == 'credit' %}selected{% endif %}>Credit</option>
+            <option value="debit" {% if selected_type == 'debit' %}selected{% endif %}>Debit</option>
+          </select>
+        </div>
+        <div style="min-width:130px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="dayMode">Mode</label>
+          <select id="dayMode" name="mode" class="form-select">
+            <option value="">All Modes</option>
+            <option value="cash" {% if selected_mode == 'cash' %}selected{% endif %}>Cash</option>
+            <option value="upi" {% if selected_mode == 'upi' %}selected{% endif %}>UPI</option>
+            <option value="online" {% if selected_mode == 'online' %}selected{% endif %}>Online</option>
+            <option value="bank" {% if selected_mode == 'bank' %}selected{% endif %}>Bank</option>
+            <option value="cheque" {% if selected_mode == 'cheque' %}selected{% endif %}>Cheque</option>
+          </select>
+        </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <a href="{% url 'reports:day_book' %}" class="btn unified-btn-outline">Today</a>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a href="{% url 'reports:day_book' %}" class="btn btn-brand-outline">Today</a>
         </div>
       </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="dayBookTable">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="dayBookTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Party</th>
-              <th class="text-end">Amount</th>
-              <th>Type</th>
-              <th>Mode</th>
-              <th class="text-end">Actions</th>
+              <th style="min-width:180px;">Party</th>
+              <th style="min-width:100px;">Type</th>
+              <th style="min-width:100px;">Mode</th>
+              <th class="text-end" style="min-width:120px;">Amount</th>
+              <th>Notes</th>
+              <th class="text-end" style="min-width:100px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for t in transactions %}
             <tr>
-              <td>{{ t.party.name|default:t.party }}</td>
-              <td class="text-end fw-bold">{{ t.amount }}</td>
+              <td>
+                <a href="{% url 'khataapp:party_view' t.party.id %}" class="fw-semibold text-decoration-none">
+                  {{ t.party.name|default:t.party }}
+                </a>
+              </td>
               <td>
                 {% if t.txn_type == 'credit' %}
                   <span class="badge bg-success">Credit</span>
@@ -50,30 +126,42 @@
                   <span class="badge bg-danger">Debit</span>
                 {% endif %}
               </td>
-              <td><span class="badge bg-light text-dark">{{ t.txn_mode|default:"-" }}</span></td>
+              <td><span class="badge bg-light text-dark">{{ t.txn_mode|default:"-"|upper }}</span></td>
+              <td class="text-end fw-bold {% if t.txn_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                &#8377;{{ t.amount|floatformat:2 }}
+              </td>
+              <td>{{ t.notes|default:"-" }}</td>
               <td class="text-end">
-                <div class="dropdown">
-                  <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-                  <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' t.id %}">View</a></li>
-                    <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' t.id %}">Edit</a></li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li>
-                      <form method="post" action="{% url 'khataapp:transaction_delete' t.id %}" onsubmit="return confirm('Delete this transaction?')" style="margin:0;">
-                        {% csrf_token %}
-                        <button type="submit" class="dropdown-item text-danger">Delete</button>
-                      </form>
-                    </li>
-                  </ul>
+                <div class="action-icon-group">
+                  <a href="{% url 'khataapp:transaction_view' t.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Transaction" aria-label="View Transaction">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{% url 'khataapp:transaction_edit' t.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="Edit Transaction" aria-label="Edit Transaction">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <form method="post" action="{% url 'khataapp:transaction_delete' t.id %}" onsubmit="return confirm('Delete this transaction?')" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="Delete Transaction" aria-label="Delete Transaction">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
                 </div>
               </td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="text-center text-muted py-4">No transactions found.</td></tr>
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <i class="bi bi-calendar2-day display-6 d-block mb-2 text-secondary"></i>
+                No transactions recorded for {{ date|date:"d M Y" }}.
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
+
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>
 </div>

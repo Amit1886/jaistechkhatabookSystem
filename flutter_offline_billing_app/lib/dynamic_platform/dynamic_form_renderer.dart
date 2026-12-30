@@ -80,7 +80,7 @@ class _DynamicFormRendererState extends State<DynamicFormRenderer> {
     }
     if (field.widget == 'select' && field.choices.isNotEmpty) {
       return DropdownButtonFormField<String>(
-        value: _value[field.name]?.toString(),
+        initialValue: _value[field.name]?.toString(),
         decoration: InputDecoration(labelText: field.label, border: const OutlineInputBorder()),
         items: field.choices.map((choice) {
           final map = choice as Map;

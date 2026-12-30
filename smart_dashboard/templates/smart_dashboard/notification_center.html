@@ -1,0 +1,116 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}Notification Center{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrap">
+  <h1 class="text-2xl font-bold mb-4">Notification Center</h1>
+
+  <div class="smart-card smart-card-wide">
+    <div class="smart-card-header">
+      <div>
+        <h3>Notifications</h3>
+        <p class="muted-text mb-0">All your notifications in one place.</p>
+      </div>
+      <form method="post" action="{% url 'smart_dashboard:mark_all_notifications_read' %}">
+        {% csrf_token %}
+        <button type="submit" class="summary-modern-btn summary-modern-btn-ghost">
+          <i class="bi bi-check-all"></i> Mark All Read
+        </button>
+      </form>
+    </div>
+
+    {% if recent_notifications %}
+      <div class="smart-table-wrap recent-smart-table-wrap">
+        <table class="smart-table recent-smart-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Title</th>
+              <th>Body</th>
+              <th>Level</th>
+              <th>Date</th>
+              <th class="text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for notif in recent_notifications %}
+              <tr class="{% if notif.read_at is None %}table-row-unread{% endif %}">
+                <td><span class="party-ledger-index">{{ forloop.counter }}</span></td>
+                <td><strong>{{ notif.title|default:"-" }}</strong></td>
+                <td><span class="recent-smart-notes">{{ notif.message|truncatechars:80|default:"-" }}</span></td>
+                <td>
+                  <span class="smart-badge {% if notif.priority == 'critical' %}smart-badge-negative{% elif notif.priority == 'high' %}high-due-score watch{% elif notif.priority == 'error' %}smart-badge-negative{% else %}high-due-score good{% endif %}">
+                    {{ notif.priority|title }}
+                  </span>
+                </td>
+                <td><span class="recent-smart-date">{{ notif.created_at|date:"Y-m-d g:i A" }}</span></td>
+                <td class="text-center">
+                  {% if notif.read_at is None %}
+                    <form method="post" action="{% url 'smart_dashboard:mark_notification_read' notif.id %}" style="display:inline;">
+                      {% csrf_token %}
+                      <button type="submit" class="summary-modern-btn summary-modern-btn-ghost" title="Mark as read">
+                        <i class="bi bi-check"></i>
+                      </button>
+                    </form>
+                  {% else %}
+                    <span class="smart-badge" style="background:#dcfce7;color:#15803d;">Read</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="text-center text-muted p-4">
+        <i class="bi bi-bell-slash" style="font-size: 2rem;"></i>
+        <p class="mt-2 mb-0">No notifications found.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if unread_count > 0 %}
+    <div class="smart-card smart-card-wide" style="margin-top: 16px;">
+      <div class="smart-card-header">
+        <h3>Unread ({{ unread_count }})</h3>
+      </div>
+      <div class="smart-table-wrap recent-smart-table-wrap">
+        <table class="smart-table recent-smart-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Title</th>
+              <th>Body</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for notif in unread_notifications %}
+              <tr>
+                <td><span class="party-ledger-index">{{ forloop.counter }}</span></td>
+                <td><strong>{{ notif.title|default:"-" }}</strong></td>
+                <td><span class="recent-smart-notes">{{ notif.message|truncatechars:80|default:"-" }}</span></td>
+                <td><span class="recent-smart-date">{{ notif.created_at|date:"Y-m-d g:i A" }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="mt-4">
+    <a href="{% url 'accounts:dashboard' %}" class="summary-modern-btn">
+      <i class="bi bi-arrow-left"></i> Back to Dashboard
+    </a>
+  </div>
+</div>
+
+<style>
+.table-row-unread {
+  background: rgba(15, 118, 110, 0.04);
+}
+</style>
+{% endblock %}

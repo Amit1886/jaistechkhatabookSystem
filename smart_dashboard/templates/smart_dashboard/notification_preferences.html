@@ -1,0 +1,103 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}Notification Preferences{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrap">
+  <h1 class="text-2xl font-bold mb-4">Notification Preferences</h1>
+
+  <div class="smart-card smart-card-wide">
+    <div class="smart-card-header">
+      <div>
+        <h3>Channel Preferences</h3>
+        <p class="muted-text mb-0">Choose how you want to be notified.</p>
+      </div>
+    </div>
+
+    <form method="post" class="p-4">
+      {% csrf_token %}
+      <div class="summary-modern-grid">
+        <div class="summary-modern-card">
+          <div class="d-flex align-items-center gap-3">
+            <input type="checkbox" name="email_notifications" id="email_notifications"
+                   {% if pref.email_notifications %}checked{% endif %} class="form-check-input">
+            <label for="email_notifications" class="mb-0 fw-semibold">Email Notifications</label>
+          </div>
+        </div>
+        <div class="summary-modern-card">
+          <div class="d-flex align-items-center gap-3">
+            <input type="checkbox" name="sms_notifications" id="sms_notifications"
+                   {% if pref.sms_notifications %}checked{% endif %} class="form-check-input">
+            <label for="sms_notifications" class="mb-0 fw-semibold">SMS Notifications</label>
+          </div>
+        </div>
+        <div class="summary-modern-card">
+          <div class="d-flex align-items-center gap-3">
+            <input type="checkbox" name="whatsapp_notifications" id="whatsapp_notifications"
+                   {% if pref.whatsapp_notifications %}checked{% endif %} class="form-check-input">
+            <label for="whatsapp_notifications" class="mb-0 fw-semibold">WhatsApp Notifications</label>
+          </div>
+        </div>
+        <div class="summary-modern-card">
+          <div class="d-flex align-items-center gap-3">
+            <input type="checkbox" name="browser_notifications" id="browser_notifications"
+                   {% if pref.browser_notifications %}checked{% endif %} class="form-check-input">
+            <label for="browser_notifications" class="mb-0 fw-semibold">Browser Push</label>
+          </div>
+        </div>
+        <div class="summary-modern-card">
+          <div class="d-flex align-items-center gap-3">
+            <input type="checkbox" name="in_app_notifications" id="in_app_notifications"
+                   {% if pref.in_app_notifications %}checked{% endif %} class="form-check-input">
+            <label for="in_app_notifications" class="mb-0 fw-semibold">In-App Notifications</label>
+          </div>
+        </div>
+        <div class="summary-modern-card">
+          <div class="d-flex align-items-center gap-3">
+            <input type="checkbox" name="rcs_notifications" id="rcs_notifications"
+                   {% if pref.rcs_notifications %}checked{% endif %} class="form-check-input">
+            <label for="rcs_notifications" class="mb-0 fw-semibold">RCS Notifications</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <h4 class="text-sm font-semibold mb-2">Quiet Hours</h4>
+        <p class="text-xs text-muted mb-2">Do not disturb during these hours (non-critical only).</p>
+        <div class="d-flex align-items-center gap-3">
+          <div>
+            <label for="quiet_hours_start" class="form-label text-xs">Start</label>
+            <input type="time" name="quiet_hours_start" id="quiet_hours_start" class="form-control"
+                   value="{{ pref.quiet_hours_start|default_if_none:'' }}">
+          </div>
+          <div>
+            <label for="quiet_hours_end" class="form-label text-xs">End</label>
+            <input type="time" name="quiet_hours_end" id="quiet_hours_end" class="form-control"
+                   value="{{ pref.quiet_hours_end|default_if_none:'' }}">
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <button type="submit" class="summary-modern-btn">
+          <i class="bi bi-save"></i> Save Preferences
+        </button>
+        <a href="{% url 'accounts:dashboard' %}" class="summary-modern-btn summary-modern-btn-ghost">
+          <i class="bi bi-arrow-left"></i> Back to Dashboard
+        </a>
+      </div>
+    </form>
+  </div>
+
+  <div class="smart-card smart-card-wide" style="margin-top: 16px;">
+    <div class="smart-card-header">
+      <h3>Delivery History</h3>
+      <p class="muted-text mb-0">Recent notification deliveries across all channels.</p>
+    </div>
+    <div class="p-4">
+      <p class="text-muted">Delivery history will be available once notifications are sent.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,4 +1,5 @@
 from rest_framework import permissions, status, viewsets
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
@@ -163,6 +164,7 @@ from apps.platform.workforce.models import (
     WorkToolDefinition,
     WorkforceProfitabilitySnapshot,
 )
+from apps.platform.identity.models import TenantMembership
 
 
 class WorkforcePermission(permissions.IsAuthenticated):
@@ -172,12 +174,88 @@ class WorkforcePermission(permissions.IsAuthenticated):
 class TenantScopedViewSet(viewsets.ModelViewSet):
     permission_classes = [WorkforcePermission]
 
+    def _active_tenant(self):
+        """Resolve one tenant from a verified membership, never from raw input alone."""
+        if hasattr(self, "_resolved_tenant"):
+            return self._resolved_tenant
+
+        request = self.request
+        user = request.user
+        # Body data is untrusted and must never choose a tenant.  Selection is
+        # limited to the authenticated request context or an explicit query
+        # parameter that is subsequently checked against membership.
+        requested_id = request.query_params.get("tenant")
+        middleware_tenant = getattr(request, "identity_tenant", None)
+
+        # Superusers retain their existing cross-tenant administration ability,
+        # but still have to select a tenant before writing tenant-scoped data.
+        if getattr(user, "is_superuser", False):
+            if requested_id:
+                from apps.platform.identity.models import Tenant
+                self._resolved_tenant = Tenant.objects.filter(pk=requested_id).first()
+            else:
+                self._resolved_tenant = middleware_tenant
+            return self._resolved_tenant
+
+        memberships = TenantMembership.objects.select_related("tenant").filter(
+            user=user,
+            is_active=True,
+            tenant__status="active",
+        )
+        candidate_id = requested_id or getattr(middleware_tenant, "pk", None)
+        if candidate_id:
+            membership = memberships.filter(tenant_id=candidate_id).first()
+        else:
+            # There is no implicit "first tenant" selection: it is unsafe for
+            # a user who belongs to more than one company.
+            membership = memberships.first() if memberships.count() == 1 else None
+        self._resolved_tenant = membership.tenant if membership else None
+        return self._resolved_tenant
+
+    def _is_tenant_owner(self, tenant):
+        if getattr(self.request.user, "is_superuser", False):
+            return True
+        return TenantMembership.objects.filter(
+            tenant=tenant,
+            user=self.request.user,
+            is_active=True,
+            is_owner=True,
+        ).exists()
+
     def get_queryset(self):
         qs = super().get_queryset()
-        tenant_id = self.request.query_params.get("tenant")
-        if tenant_id and hasattr(qs.model, "tenant"):
-            qs = qs.filter(tenant_id=tenant_id)
-        return qs
+        if not hasattr(qs.model, "tenant"):
+            return qs.none()
+        tenant = self._active_tenant()
+        # An absent or unauthorized tenant is never allowed to widen the
+        # result set.  This closes the historic all-tenant list leak.
+        return qs.filter(tenant=tenant) if tenant is not None else qs.none()
+
+    def get_serializer(self, *args, **kwargs):
+        """Bind writes to the membership-selected tenant before validation."""
+        if self.request.method in {"POST", "PUT", "PATCH"} and kwargs.get("data") is not None:
+            model = getattr(getattr(self, "serializer_class", None), "Meta", None)
+            model = getattr(model, "model", None)
+            if model is not None and any(field.name == "tenant" for field in model._meta.fields):
+                tenant = self._active_tenant()
+                if tenant is None:
+                    raise PermissionDenied("An active tenant membership is required.")
+                data = kwargs["data"].copy()
+                data["tenant"] = str(tenant.pk)
+                kwargs["data"] = data
+        return super().get_serializer(*args, **kwargs)
+
+    def perform_create(self, serializer):
+        tenant = self._active_tenant()
+        if tenant is None:
+            raise PermissionDenied("An active tenant membership is required.")
+        serializer.save(tenant=tenant)
+
+    def perform_update(self, serializer):
+        tenant = self._active_tenant()
+        if tenant is None or getattr(serializer.instance, "tenant_id", None) != tenant.pk:
+            raise PermissionDenied("You cannot modify a record outside your tenant.")
+        serializer.save(tenant=tenant)
 
 
 class DepartmentViewSet(TenantScopedViewSet):
@@ -699,10 +777,64 @@ class TeamChannelViewSet(TenantScopedViewSet):
     queryset = TeamChannel.objects.select_related("tenant", "project").prefetch_related("members").all()
     serializer_class = TeamChannelSerializer
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        tenant = self._active_tenant()
+        if tenant is None or self._is_tenant_owner(tenant):
+            return qs
+        return qs.filter(members__user=self.request.user, members__is_active=True).distinct()
+
+    def _validate_channel_members(self, serializer):
+        tenant = self._active_tenant()
+        members = serializer.validated_data.get("members")
+        project = serializer.validated_data.get("project")
+        if project is not None and project.tenant_id != tenant.pk:
+            raise ValidationError({"project": "Project must belong to the active tenant."})
+        if members is not None and any(member.tenant_id != tenant.pk for member in members):
+            raise ValidationError({"members": "Every member must belong to the active tenant."})
+
+    def perform_create(self, serializer):
+        tenant = self._active_tenant()
+        if not self._is_tenant_owner(tenant):
+            raise PermissionDenied("Only a tenant owner can create team channels.")
+        self._validate_channel_members(serializer)
+        serializer.save(tenant=tenant)
+
+    def perform_update(self, serializer):
+        tenant = self._active_tenant()
+        if not self._is_tenant_owner(tenant):
+            raise PermissionDenied("Only a tenant owner can change team channels.")
+        self._validate_channel_members(serializer)
+        super().perform_update(serializer)
+
 
 class TeamMessageViewSet(TenantScopedViewSet):
     queryset = TeamMessage.objects.select_related("tenant", "channel", "sender").all()
     serializer_class = TeamMessageSerializer
+    http_method_names = ["get", "head", "options", "post"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        tenant = self._active_tenant()
+        if tenant is None or self._is_tenant_owner(tenant):
+            return qs
+        return qs.filter(channel__members__user=self.request.user, channel__members__is_active=True).distinct()
+
+    def perform_create(self, serializer):
+        tenant = self._active_tenant()
+        channel = serializer.validated_data.get("channel")
+        sender = EmployeeProfile.objects.filter(
+            tenant=tenant,
+            user=self.request.user,
+            is_active=True,
+        ).first()
+        if sender is None:
+            raise PermissionDenied("An active employee profile is required to send a team message.")
+        if channel is None or channel.tenant_id != tenant.pk:
+            raise ValidationError({"channel": "Channel must belong to the active tenant."})
+        if not self._is_tenant_owner(tenant) and not channel.members.filter(pk=sender.pk).exists():
+            raise PermissionDenied("You are not a member of this team channel.")
+        serializer.save(tenant=tenant, sender=sender)
 
 
 class WorkActivityRecordViewSet(TenantScopedViewSet):

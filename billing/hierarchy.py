@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
@@ -384,4 +385,138 @@ def apply_billing_defaults_to_user(user, *, overwrite: bool = False) -> Tuple[in
 
     user.permissions_json = blob
     return (created, updated)
+
+
+# --- RBAC Compatibility Bridge (Billing -> APGS) ---
+
+_BILLING_TO_APGS_ROLE_MAP: Dict[str, str] = {
+    BILLING_ROLE_SUPPLIER: "supplier",
+    BILLING_ROLE_VENDOR: "ecommerce_vendor",
+    BILLING_ROLE_CUSTOMER: "customer",
+    BILLING_ROLE_FIELD_AGENT: "agent",
+}
+
+
+@dataclass(frozen=True)
+class SyncResult:
+    """
+    Result of sync_billing_role_to_apgs.
+
+    Attributes:
+        mapped: True if a billing role was mapped to an APGS RoleTemplate.
+        role_template_key: The APGS RoleTemplate key that was assigned (if mapped).
+        user_permission_graph_id: The UserPermissionGraph PK (if created/updated).
+        message: Human-readable status message.
+    """
+    mapped: bool
+    role_template_key: Optional[str]
+    user_permission_graph_id: Optional[int]
+    message: str
+
+
+def sync_billing_role_to_apgs(user, *, overwrite: bool = False) -> SyncResult:
+    """
+    Sync a user's billing_role_type to an APGS RoleTemplate.
+
+    This is a one-way compatibility bridge that connects the legacy Billing
+    hierarchy (billing_role_type) to the APGS permission system (RoleTemplate
+    + UserPermissionGraph) without replacing or removing the legacy system.
+
+    Mapping (safe, explicit):
+        supplier       -> supplier
+        vendor         -> ecommerce_vendor
+        customer       -> customer
+        field_agent    -> agent
+        sub_user       -> unmapped (no reliable child-role mapping)
+        ai_agent       -> unmapped (no dedicated AI Agent APGS role yet)
+
+    Behavior:
+        - Only creates/updates UserPermissionGraph when a valid mapping exists.
+        - Never creates a fake/nonexistent RoleTemplate.
+        - Preserves existing UserPermissionOverride rows.
+        - Invalidates APGS permission cache for the user.
+        - Transaction-safe (caller should wrap in transaction.atomic if needed).
+        - Does not modify is_superuser, is_staff, or primary_role.
+        - Does not create override rows for every PermissionNode.
+
+    Args:
+        user: The User instance (must have billing_role_type populated).
+        overwrite: If True, re-assign even if UserPermissionGraph already has a role.
+
+    Returns:
+        SyncResult with status details for logging/tests.
+    """
+    if not user:
+        return SyncResult(
+            mapped=False,
+            role_template_key=None,
+            user_permission_graph_id=None,
+            message="user is None",
+        )
+
+    role_type = str(getattr(user, "billing_role_type", "") or "").strip()
+    if not role_type:
+        return SyncResult(
+            mapped=False,
+            role_template_key=None,
+            user_permission_graph_id=None,
+            message="billing_role_type is empty",
+        )
+
+    apgs_role_key = _BILLING_TO_APGS_ROLE_MAP.get(role_type)
+    if not apgs_role_key:
+        return SyncResult(
+            mapped=False,
+            role_template_key=None,
+            user_permission_graph_id=None,
+            message=f"unmapped billing_role_type: {role_type}",
+        )
+
+    from saas.models import RoleTemplate, UserPermissionGraph
+
+    role_template = RoleTemplate.objects.filter(key=apgs_role_key, is_active=True).first()
+    if not role_template:
+        return SyncResult(
+            mapped=False,
+            role_template_key=apgs_role_key,
+            user_permission_graph_id=None,
+            message=f"RoleTemplate not found or inactive: {apgs_role_key}",
+        )
+
+    seller = getattr(user, "seller", None)
+    seller_id = getattr(seller, "id", None) if seller else None
+
+    graph, created = UserPermissionGraph.objects.get_or_create(
+        user=user,
+        seller_id=seller_id,
+        defaults={
+            "role": role_template,
+            "inherit_from_owner": True,
+            "is_active": True,
+            "overrides_json": {},
+        },
+    )
+
+    if not created and overwrite:
+        graph.role = role_template
+        graph.inherit_from_owner = True
+        graph.is_active = True
+        graph.save(update_fields=["role", "inherit_from_owner", "is_active", "updated_at"])
+
+    # Invalidate the APGS version-token cache. The legacy literal key
+    # "apgs:permset:u<id>:s<sid>" is no longer stored (cache keys now embed the
+    # version tokens from _get_version), so cache.delete() above was a silent
+    # no-op that left stale permsets live. Route through the canonical helper,
+    # which bumps the user / seller / global version tokens -- plus any
+    # owner-linked inheriting children -- so the next permset read rebuilds
+    # from the DB instead of returning a stale entry.
+    from enterprise_control.rbac_service import _invalidate_user_cache
+    _invalidate_user_cache(user.id, seller_id=seller_id)
+
+    return SyncResult(
+        mapped=True,
+        role_template_key=apgs_role_key,
+        user_permission_graph_id=graph.id,
+        message=f"synced {role_type} -> {apgs_role_key} (graph_id={graph.id}, created={created})",
+    )
 

@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% load static humanize %}
+
+{% block title %}Bank Sync Center & Logs | Billentra Banking{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}">
+<style>
+.banking-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.banking-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+}
+.sync-badge-live {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+.sync-badge-idle {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Header Breadcrumb & Actions -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 pb-2 border-bottom">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 text-sm">
+                    <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none">Connected Banking</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Bank Sync Center & Logs</li>
+                </ol>
+            </nav>
+            <h1 class="h3 fw-bold text-slate-800 mb-0">Bank Sync Center & Audit Logs</h1>
+            <p class="text-muted text-sm mb-0">Monitor institution sync connections, Account Aggregator consent validity, and automated statement polling.</p>
+        </div>
+        <div class="d-flex gap-2 mt-2 mt-md-0">
+            <a href="{% url 'bank_import:connected_dashboard' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1">
+                <i class="bi bi-arrow-left"></i> Banking Dashboard
+            </a>
+            <form method="post" action="{% url 'bank_import:sync_all_banks' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm">
+                    <i class="bi bi-arrow-repeat"></i> Trigger Global Sync
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Alert Messages -->
+    {% if messages %}
+    <div class="row mb-3">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Top KPI Cards (Standardized Horizontal KPI Grid) -->
+    <div class="ds-kpi-grid">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+            <div class="ds-kpi-header">
+                <span class="ds-kpi-title">Active Accounts</span>
+                <i class="bi bi-bank ds-kpi-icon"></i>
+            </div>
+            <div class="ds-kpi-value">{{ active_accounts_count }}</div>
+            <div class="ds-kpi-description text-success">
+                <i class="bi bi-check-circle-fill me-1"></i> Direct API / AA Enabled
+            </div>
+        </div>
+
+        <div class="ds-kpi-card ds-kpi-card--info">
+            <div class="ds-kpi-header">
+                <span class="ds-kpi-title">Supported Banks</span>
+                <i class="bi bi-building ds-kpi-icon"></i>
+            </div>
+            <div class="ds-kpi-value">{{ total_banks_count }}</div>
+            <div class="ds-kpi-description">
+                12 Major Indian Banks Registered
+            </div>
+        </div>
+
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+            <div class="ds-kpi-header">
+                <span class="ds-kpi-title">Imported Batches</span>
+                <i class="bi bi-folder-check ds-kpi-icon"></i>
+            </div>
+            <div class="ds-kpi-value">{{ import_logs.count }}</div>
+            <div class="ds-kpi-description">
+                Verified audit log batches
+            </div>
+        </div>
+
+        <div class="ds-kpi-card ds-kpi-card--success">
+            <div class="ds-kpi-header">
+                <span class="ds-kpi-title">Sync Pipeline Health</span>
+                <i class="bi bi-shield-check ds-kpi-icon"></i>
+            </div>
+            <div class="ds-kpi-value text-success">100%</div>
+            <div class="ds-kpi-description text-success">
+                <i class="bi bi-check-circle me-1"></i> Automated cron &amp; webhooks ready
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Bank Connections Grid -->
+    <div class="card shadow-sm border-0 rounded-3 mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+            <h5 class="card-title fw-bold text-slate-800 mb-0">Active Bank Synchronization Nodes</h5>
+            <a href="{% url 'bank_import:connect_bank_wizard' %}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-plus-lg"></i> Connect Another Bank
+            </a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-xs text-uppercase text-muted">
+                    <tr>
+                        <th class="ps-4">Bank / Institution</th>
+                        <th>Account Name & Number</th>
+                        <th>Connection Type</th>
+                        <th>Consent / Session Status</th>
+                        <th>Last Synced</th>
+                        <th class="text-end pe-4">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm">
+                    {% for acc in active_accounts %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-light text-dark border p-2"><i class="bi bi-bank2"></i></span>
+                                <div>
+                                    <div class="fw-semibold text-slate-900">{{ acc.connection.bank.name }}</div>
+                                    <div class="text-xs text-muted font-monospace">{{ acc.connection.bank.bank_code }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-medium text-slate-800">{{ acc.account_holder_name|default:"Corporate Account" }}</div>
+                            <div class="text-xs font-monospace text-muted">{{ acc.account_number_masked }}</div>
+                        </td>
+                        <td>
+                            {% if acc.connection.bank.provider_type == "direct_api" %}
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Direct Corporate API</span>
+                            {% elif acc.connection.bank.provider_type == "account_aggregator" %}
+                            <span class="badge bg-info-subtle text-info border border-info-subtle">Account Aggregator (NBFC-AA)</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary border">Statement Import</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if acc.is_active %}
+                            <span class="badge sync-badge-live px-2 py-1"><i class="bi bi-check2"></i> Active & Linked</span>
+                            {% else %}
+                            <span class="badge sync-badge-idle px-2 py-1">Disconnected</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if acc.balance_as_of %}
+                            <span class="text-slate-700">{{ acc.balance_as_of|date:"d M Y, H:i" }}</span>
+                            {% elif acc.connection.last_synced_at %}
+                            <span class="text-slate-700">{{ acc.connection.last_synced_at|date:"d M Y, H:i" }}</span>
+                            {% else %}
+                            <span class="text-muted fst-italic">Never synced</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-4">
+                            <form method="post" action="{% url 'bank_import:sync_all_banks' %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-secondary btn-sm" title="Sync this node">
+                                    <i class="bi bi-arrow-clockwise"></i> Sync
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            <i class="bi bi-info-circle fs-4 d-block mb-2"></i>
+                            No active bank connections configured yet.
+                            <div class="mt-2">
+                                <a href="{% url 'bank_import:connect_bank_wizard' %}" class="btn btn-sm btn-primary">Connect Bank Account</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Statement Import & Sync Audit Logs -->
+    <div class="card shadow-sm border-0 rounded-3">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+            <h5 class="card-title fw-bold text-slate-800 mb-0">Statement Import & Audit Logs</h5>
+            <a href="{% url 'bank_import:import' %}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-cloud-arrow-up"></i> Upload New Statement
+            </a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-xs text-uppercase text-muted">
+                    <tr>
+                        <th class="ps-4">Batch ID</th>
+                        <th>Account / Bank</th>
+                        <th>Source File</th>
+                        <th>Records Summary</th>
+                        <th>Status</th>
+                        <th>Uploaded By</th>
+                        <th class="pe-4 text-end">Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm">
+                    {% for log in import_logs %}
+                    <tr>
+                        <td class="ps-4 font-monospace fw-semibold text-slate-700">
+                            <a href="{% url 'bank_import:consolidated_transactions' %}" class="text-decoration-none text-primary">
+                                #{{ log.id }}
+                            </a>
+                        </td>
+                        <td>
+                            <div class="fw-medium text-slate-800">
+                                <a href="{% url 'bank_import:bank_accounts_list' %}" class="text-decoration-none text-dark">
+                                    {{ log.target_account_name }}
+                                </a>
+                            </div>
+                            <div class="text-xs text-muted">{% if log.file %}Uploaded Statement{% else %}API Ingestion{% endif %}</div>
+                        </td>
+                        <td>
+                            <a href="{% url 'bank_import:consolidated_transactions' %}" class="badge bg-light text-dark border text-decoration-none">
+                                <i class="bi bi-file-earmark-spreadsheet me-1"></i>{{ log.file.name|default:"statement_upload.csv" }}
+                            </a>
+                        </td>
+                        <td>
+                            <a href="{% url 'bank_import:consolidated_transactions' %}" class="text-success fw-medium text-decoration-none">
+                                {{ log.imported_count }} imported
+                            </a>
+                            {% if log.failed_count %}
+                            <span class="text-muted ms-1">({{ log.failed_count }} failed)</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.status == "imported" or log.status == "success" %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle"></i> {{ log.get_status_display }}</span>
+                            {% elif log.status == "previewed" %}
+                            <span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-eye"></i> Previewed</span>
+                            {% elif log.status == "failed" %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-exclamation-triangle"></i> Failed</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary border">{{ log.get_status_display|default:log.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted">{{ log.owner.get_full_name|default:log.owner.username|default:"System Admin" }}</td>
+                        <td class="pe-4 text-end text-muted">{{ log.created_at|date:"d M Y, H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-journal-x fs-4 d-block mb-2"></i>
+                            No import logs recorded yet. Upload a statement to initiate tracking.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "portal/base_portal.html" %}
+{% load static %}
+
+{% block title %}My Business Profile — Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2 unified-screen">
+  <!-- Breadcrumb & Header Bar -->
+  <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h3 class="mb-0 d-flex align-items-center gap-2">
+        <i class="bi bi-person-bounding-box text-primary"></i> My Business Profile
+      </h3>
+      <div class="ds-toolbar-subtitle text-muted small">
+        Manage and verify your registered business contact details and credentials
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'portal:customer_dashboard' %}" class="btn btn-sm btn-brand-outline">
+        <i class="bi bi-house-door me-1"></i> Dashboard
+      </a>
+      <a href="{% url 'portal:change_password' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-key me-1"></i> Change Password
+      </a>
+    </div>
+  </div>
+
+  <!-- Messages Alert -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="row g-3">
+    <!-- Left Column: Business Summary Card -->
+    <div class="col-lg-4">
+      <div class="card border rounded-3 shadow-sm bg-white p-3 h-100">
+        <div class="text-center py-3 border-bottom">
+          <div class="rounded-circle bg-primary-subtle text-primary mx-auto mb-2 d-flex align-items-center justify-content-center" style="width: 72px; height: 72px;">
+            <i class="bi bi-building fs-1"></i>
+          </div>
+          <h5 class="fw-bold mb-0 text-dark">{{ party.name }}</h5>
+          <span class="badge bg-success-subtle text-success border border-success-subtle mt-1">
+            <i class="bi bi-check-circle me-1"></i> Active Customer Account
+          </span>
+        </div>
+
+        <div class="py-3 space-y-2 small">
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted">Username</span>
+            <span class="fw-semibold font-monospace">{{ portal_user.username }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted">Party ID</span>
+            <span class="fw-semibold">#{{ party.id }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted">Registered Phone</span>
+            <span class="fw-semibold">{{ party.mobile|default:"Not specified" }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted">GST Number</span>
+            <span class="fw-semibold">{{ party.gstin|default:"Unregistered" }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Member Since</span>
+            <span class="fw-semibold">{{ portal_user.created_at|date:"d M Y" }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Edit Profile Form -->
+    <div class="col-lg-8">
+      <div class="card border rounded-3 shadow-sm bg-white p-4 h-100">
+        <h5 class="fw-bold mb-3 text-dark d-flex align-items-center gap-2">
+          <i class="bi bi-pencil-square text-primary"></i> Update Contact Information
+        </h5>
+
+        <form method="POST" action="{% url 'portal:profile' %}">
+          {% csrf_token %}
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold text-muted">Customer Name (Read-only)</label>
+              <input type="text" class="form-control" value="{{ party.name }}" disabled>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold text-muted">Registered Phone (Read-only)</label>
+              <input type="text" class="form-control" value="{{ party.mobile|default:'-' }}" disabled>
+            </div>
+
+            <div class="col-md-12">
+              <label for="id_email" class="form-label small fw-semibold text-dark">Email Address</label>
+              <div class="input-group">
+                <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+                <input type="email" id="id_email" name="email" class="form-control" value="{{ party.email|default:'' }}" placeholder="customer@example.com">
+              </div>
+            </div>
+
+            <div class="col-md-12">
+              <label for="id_address" class="form-label small fw-semibold text-dark">Billing / Delivery Address</label>
+              <div class="input-group">
+                <span class="input-group-text bg-light"><i class="bi bi-geo-alt"></i></span>
+                <textarea id="id_address" name="address" class="form-control" rows="3" placeholder="Enter complete office or billing address">{{ party.address|default:'' }}</textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+            <a href="{% url 'portal:customer_dashboard' %}" class="btn btn-outline-secondary">
+              <i class="bi bi-x-circle me-1"></i> Cancel
+            </a>
+            <button type="submit" class="btn btn-brand">
+              <i class="bi bi-check-circle me-1"></i> Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

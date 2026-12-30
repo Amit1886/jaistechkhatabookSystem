@@ -1,0 +1,23 @@
+{% extends "commerce/base.html" %}
+{% block title %}Portal Products{% endblock %}
+
+{% block content %}
+<h3>Products for {{ portal.party.name }}</h3>
+<div class="row">
+    {% for product in products %}
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">{{ product.name }}</h5>
+                <p>{{ product.description|truncatewords:15 }}</p>
+                <p>Price: {{ product.price }}</p>
+                <p>Stock: {{ product.stock }}</p>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p>No products available.</p>
+    {% endfor %}
+</div>
+<a href="{% url 'commerce:portal_home' portal.token %}" class="btn btn-secondary">Back to Portal Home</a>
+{% endblock %}

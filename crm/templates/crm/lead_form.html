@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}{% if lead %}Edit Lead{% else %}Add New Lead{% endif %} — CRM{% endblock %}
+{% block content %}
+<style>
+  :root { --crm-purple: #7c3aed; }
+  .lead-form-page { max-width: 900px; margin: 0 auto; padding: 32px 0; }
+  .form-header { background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); border-radius: 12px; color: #fff; padding: 20px 24px; margin-bottom: 28px; }
+  .form-header h1 { font-size: 22px; font-weight: 700; margin: 0; }
+  .form-header p { opacity: .85; font-size: 13px; margin: 4px 0 0; }
+  .form-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); overflow: hidden; }
+  .form-section { padding: 20px 24px; border-bottom: 1px solid #f3f4f6; }
+  .form-section:last-child { border-bottom: none; }
+  .form-section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--crm-purple); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .form-section-title::after { content: ''; flex: 1; height: 1px; background: #ede9fe; }
+  .form-label { font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 4px; }
+  .form-control, .form-select { border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: 13px; padding: 8px 12px; transition: border-color .15s, box-shadow .15s; }
+  .form-control:focus, .form-select:focus { border-color: var(--crm-purple); box-shadow: 0 0 0 3px rgba(124,58,237,.1); }
+  .form-control::placeholder { color: #c4c9d4; }
+  .form-actions { padding: 16px 24px; background: #f9fafb; display: flex; justify-content: flex-end; gap: 10px; }
+  .btn-save { background: var(--crm-purple); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; padding: 10px 28px; cursor: pointer; transition: background .15s, box-shadow .15s; }
+  .btn-save:hover { background: #5b21b6; box-shadow: 0 3px 10px rgba(124,58,237,.3); }
+  .btn-cancel { background: #f3f4f6; color: #374151; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; padding: 10px 24px; cursor: pointer; text-decoration: none; transition: background .15s; }
+  .btn-cancel:hover { background: #e5e7eb; color: #111827; }
+  .breadcrumb { background: transparent; padding: 0; margin-bottom: 16px; }
+  .breadcrumb a { color: rgba(255,255,255,.8); text-decoration: none; font-size: 12px; }
+  .breadcrumb a:hover { color: #fff; }
+  .breadcrumb-item.active { color: rgba(255,255,255,.6); font-size: 12px; }
+  .breadcrumb-item + .breadcrumb-item::before { color: rgba(255,255,255,.4); }
+  .required-star { color: #f87171; }
+</style>
+
+<div class="lead-form-page">
+  <!-- Header -->
+  <div class="form-header">
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}">CRM</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'crm:leads_unified' %}">Leads</a></li>
+        <li class="breadcrumb-item active">{% if lead %}Edit Lead{% else %}Add Lead{% endif %}</li>
+      </ol>
+    </nav>
+    <h1><i class="bi bi-person-plus-fill me-2"></i>{% if lead %}Edit Lead: {{ lead.name }}{% else %}Add New Lead{% endif %}</h1>
+    <p>{% if lead %}Update lead details and reassign as needed.{% else %}Capture a new lead through the CRM ingestion pipeline.{% endif %}</p>
+  <!-- Mode Selection Tabs -->
+  <div class="d-flex gap-2 mb-3">
+    <button type="button" class="btn btn-sm btn-purple fw-bold lead-mode-btn" id="btnModeSingle" onclick="switchLeadMode('single')">
+      <i class="bi bi-person me-1"></i> Single Lead
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-purple fw-bold lead-mode-btn" id="btnModePaste" onclick="switchLeadMode('paste')">
+      <i class="bi bi-clipboard-plus me-1"></i> Paste Bulk Leads
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-purple fw-bold lead-mode-btn" id="btnModeGrid" onclick="switchLeadMode('grid')">
+      <i class="bi bi-table me-1"></i> Add Bulk (Multi-Row Grid)
+    </button>
+  </div>
+
+  <!-- 1. SINGLE LEAD FORM -->
+  <form method="post" class="form-card" id="formSingleLead">
+    {% csrf_token %}
+    <input type="hidden" name="lead_id" value="{{ lead.pk|default:'' }}">
+
+    <!-- Contact Information -->
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-person-vcard"></i> Contact Information</div>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Full Name <span class="required-star">*</span></label>
+          <input name="name" class="form-control" value="{{ lead.name|default:'' }}" placeholder="e.g. Ramesh Kumar" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Business / Company</label>
+          <input name="company_name" class="form-control" value="{{ lead.company_name|default:'' }}" placeholder="e.g. Sharma Traders">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Mobile <span class="required-star">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text" style="border-radius:8px 0 0 8px;border:1.5px solid #e5e7eb;background:#f9fafb;">
+              <i class="bi bi-phone"></i>
+            </span>
+            <input name="mobile" class="form-control" style="border-radius:0 8px 8px 0;" value="{{ lead.mobile|default:'' }}" placeholder="10-digit mobile number" required>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">WhatsApp Number</label>
+          <div class="input-group">
+            <span class="input-group-text" style="border-radius:8px 0 0 8px;border:1.5px solid #e5e7eb;background:#f9fafb;color:#25D366;">
+              <i class="bi bi-whatsapp"></i>
+            </span>
+            <input name="whatsapp_number" class="form-control" style="border-radius:0 8px 8px 0;" value="{{ lead.whatsapp_number|default:'' }}" placeholder="Same as mobile if same">
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Email Address</label>
+          <input type="email" name="email" class="form-control" value="{{ lead.email|default:'' }}" placeholder="example@email.com">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">City</label>
+          <input name="city" class="form-control" value="{{ lead.city|default:'' }}" placeholder="City">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">State</label>
+          <input name="state" class="form-control" value="{{ lead.state|default:'' }}" placeholder="State">
+        </div>
+      </div>
+    </div>
+
+    <!-- Lead Classification -->
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-tag"></i> Lead Classification</div>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label">Lead Source <span class="required-star">*</span></label>
+          <select name="source" class="form-select" required>
+            {% for value,label in lead_sources %}
+            <option value="{{ value }}" {% if lead.source == value or not lead and value == 'manual' %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Status</label>
+          <select name="status" class="form-select">
+            {% for value,label in lead_statuses %}
+            <option value="{{ value }}" {% if lead.status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Priority</label>
+          <select name="priority" class="form-select">
+            <option value="low" {% if lead.priority == 'low' %}selected{% endif %}>🟢 Low</option>
+            <option value="normal" {% if lead.priority == 'normal' or not lead.priority %}selected{% endif %}>🔵 Normal</option>
+            <option value="high" {% if lead.priority == 'high' %}selected{% endif %}>🟠 High</option>
+            <option value="urgent" {% if lead.priority == 'urgent' %}selected{% endif %}>🔴 Urgent</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Campaign</label>
+          <select name="campaign_id" class="form-select">
+            <option value="">— No Campaign —</option>
+            {% for campaign in campaigns %}
+            <option value="{{ campaign.pk }}" {% if lead.campaign_id == campaign.pk %}selected{% endif %}>{{ campaign.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Assigned To</label>
+          <select name="assigned_to" class="form-select">
+            <option value="">— Unassigned —</option>
+            {% for agent in agents %}
+            <option value="{{ agent.pk }}" {% if lead.assigned_to_id == agent.pk %}selected{% endif %}>{{ agent.get_full_name|default:agent.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Deal Information -->
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-currency-rupee"></i> Deal & Follow-up</div>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Expected Deal Value (₹)</label>
+          <div class="input-group">
+            <span class="input-group-text" style="border-radius:8px 0 0 8px;border:1.5px solid #e5e7eb;background:#f9fafb;">₹</span>
+            <input name="expected_value" class="form-control" style="border-radius:0 8px 8px 0;" value="{{ lead.metadata.expected_value|default:'' }}" placeholder="e.g. 50000">
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Next Follow-up</label>
+          <input type="datetime-local" name="next_followup_at" class="form-control">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Requirement / Notes</label>
+          <textarea name="requirement" class="form-control" rows="3" placeholder="What does the customer need? Any special requirements?">{{ lead.metadata.requirement|default:'' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Tags</label>
+          <input name="tags" class="form-control" value="{{ lead.metadata.tags|default:'' }}" placeholder="e.g. wholesale, retail, urgent — comma separated">
+        </div>
+        <div class="col-12">
+          <div class="form-check">
+            <input type="checkbox" name="consent" class="form-check-input" id="consentCheck" {% if lead.consent %}checked{% endif %}>
+            <label class="form-check-label" for="consentCheck" style="font-size:13px;color:#374151;">
+              <strong>Consent obtained</strong> — Customer has agreed to be contacted via phone/WhatsApp/email
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a href="{% url 'crm:leads_unified' %}" class="btn-cancel">Cancel</a>
+      <button type="submit" class="btn-save">
+        <i class="bi bi-check2-circle me-1"></i>
+        {% if lead %}Update Lead{% else %}Create Lead{% endif %}
+      </button>
+    </div>
+  </form>
+
+  <!-- 2. PASTE BULK LEADS FORM -->
+  <form method="post" class="form-card" id="formPasteBulk" style="display:none;">
+    {% csrf_token %}
+    <input type="hidden" name="bulk_mode" value="paste">
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-clipboard-data"></i> Quick Paste Leads</div>
+      <p style="font-size:12px;color:#64748b;margin-bottom:12px;">
+        Paste your lead list from Excel, Google Sheets, or Notepad. Each row will be automatically parsed.<br>
+        <strong>Accepted format per line:</strong> <code>Name, Mobile, Company, Email, City</code> (separated by comma, tab, or pipe).
+      </p>
+      <div class="mb-3">
+        <label class="form-label">Paste Raw Data Here <span class="required-star">*</span></label>
+        <textarea name="paste_data" class="form-control" rows="10" placeholder="Ramesh Kumar, 9876543210, Sharma Enterprises, ramesh@example.com, Mumbai&#10;Suresh Verma, 9811223344, Verma Stores, suresh@example.com, Delhi&#10;Pooja Singh, 9988776655, Pooja Textiles, pooja@example.com, Jaipur" required style="font-family:monospace;font-size:12px;line-height:1.6;"></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <a href="{% url 'crm:leads_unified' %}" class="btn-cancel">Cancel</a>
+      <button type="submit" class="btn-save">
+        <i class="bi bi-cloud-arrow-up-fill me-1"></i> Import Pasted Leads
+      </button>
+    </div>
+  </form>
+
+  <!-- 3. ADD BULK (MULTI-ROW GRID) FORM -->
+  <form method="post" class="form-card" id="formGridBulk" style="display:none;">
+    {% csrf_token %}
+    <input type="hidden" name="bulk_mode" value="grid">
+    <div class="form-section">
+      <div class="form-section-title d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-table"></i> Multi-Row Direct Lead Entry</span>
+        <button type="button" class="btn btn-sm btn-outline-purple" onclick="addBulkGridRow()">
+          <i class="bi bi-plus-circle me-1"></i> Add More Rows
+        </button>
+      </div>
+      <p style="font-size:12px;color:#64748b;margin-bottom:12px;">
+        Type leads directly into the fast entry grid below:
+      </p>
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle" id="bulkGridTable" style="font-size:13px;">
+          <thead style="background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;">
+            <tr>
+              <th style="width:24%;">Full Name *</th>
+              <th style="width:20%;">Mobile *</th>
+              <th style="width:20%;">Business Name</th>
+              <th style="width:20%;">Email</th>
+              <th style="width:12%;">City</th>
+              <th style="width:4%;"></th>
+            </tr>
+          </thead>
+          <tbody id="bulkGridTbody">
+            <tr>
+              <td><input name="bulk_name[]" class="form-control form-control-sm" placeholder="Name" required></td>
+              <td><input name="bulk_mobile[]" class="form-control form-control-sm" placeholder="Mobile" required></td>
+              <td><input name="bulk_company[]" class="form-control form-control-sm" placeholder="Company"></td>
+              <td><input type="email" name="bulk_email[]" class="form-control form-control-sm" placeholder="Email"></td>
+              <td><input name="bulk_city[]" class="form-control form-control-sm" placeholder="City"></td>
+              <td class="text-center"><button type="button" class="btn btn-sm text-danger" onclick="removeBulkRow(this)"><i class="bi bi-trash"></i></button></td>
+            </tr>
+            <tr>
+              <td><input name="bulk_name[]" class="form-control form-control-sm" placeholder="Name"></td>
+              <td><input name="bulk_mobile[]" class="form-control form-control-sm" placeholder="Mobile"></td>
+              <td><input name="bulk_company[]" class="form-control form-control-sm" placeholder="Company"></td>
+              <td><input type="email" name="bulk_email[]" class="form-control form-control-sm" placeholder="Email"></td>
+              <td><input name="bulk_city[]" class="form-control form-control-sm" placeholder="City"></td>
+              <td class="text-center"><button type="button" class="btn btn-sm text-danger" onclick="removeBulkRow(this)"><i class="bi bi-trash"></i></button></td>
+            </tr>
+            <tr>
+              <td><input name="bulk_name[]" class="form-control form-control-sm" placeholder="Name"></td>
+              <td><input name="bulk_mobile[]" class="form-control form-control-sm" placeholder="Mobile"></td>
+              <td><input name="bulk_company[]" class="form-control form-control-sm" placeholder="Company"></td>
+              <td><input type="email" name="bulk_email[]" class="form-control form-control-sm" placeholder="Email"></td>
+              <td><input name="bulk_city[]" class="form-control form-control-sm" placeholder="City"></td>
+              <td class="text-center"><button type="button" class="btn btn-sm text-danger" onclick="removeBulkRow(this)"><i class="bi bi-trash"></i></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-2">
+        <button type="button" class="btn btn-sm btn-outline-purple" onclick="addBulkGridRow()">
+          <i class="bi bi-plus-lg me-1"></i> + Add Another Row
+        </button>
+      </div>
+    </div>
+    <div class="form-actions">
+      <a href="{% url 'crm:leads_unified' %}" class="btn-cancel">Cancel</a>
+      <button type="submit" class="btn-save">
+        <i class="bi bi-check2-all me-1"></i> Save All Grid Leads
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+function switchLeadMode(mode) {
+  var fSingle = document.getElementById('formSingleLead');
+  var fPaste = document.getElementById('formPasteBulk');
+  var fGrid = document.getElementById('formGridBulk');
+
+  var btnSingle = document.getElementById('btnModeSingle');
+  var btnPaste = document.getElementById('btnModePaste');
+  var btnGrid = document.getElementById('btnModeGrid');
+
+  if (mode === 'single') {
+    fSingle.style.display = 'block';
+    fPaste.style.display = 'none';
+    fGrid.style.display = 'none';
+    btnSingle.className = 'btn btn-sm btn-purple fw-bold lead-mode-btn';
+    btnPaste.className = 'btn btn-sm btn-outline-purple fw-bold lead-mode-btn';
+    btnGrid.className = 'btn btn-sm btn-outline-purple fw-bold lead-mode-btn';
+  } else if (mode === 'paste') {
+    fSingle.style.display = 'none';
+    fPaste.style.display = 'block';
+    fGrid.style.display = 'none';
+    btnSingle.className = 'btn btn-sm btn-outline-purple fw-bold lead-mode-btn';
+    btnPaste.className = 'btn btn-sm btn-purple fw-bold lead-mode-btn';
+    btnGrid.className = 'btn btn-sm btn-outline-purple fw-bold lead-mode-btn';
+  } else if (mode === 'grid') {
+    fSingle.style.display = 'none';
+    fPaste.style.display = 'none';
+    fGrid.style.display = 'block';
+    btnSingle.className = 'btn btn-sm btn-outline-purple fw-bold lead-mode-btn';
+    btnPaste.className = 'btn btn-sm btn-outline-purple fw-bold lead-mode-btn';
+    btnGrid.className = 'btn btn-sm btn-purple fw-bold lead-mode-btn';
+  }
+}
+
+function addBulkGridRow() {
+  var tbody = document.getElementById('bulkGridTbody');
+  var tr = document.createElement('tr');
+  tr.innerHTML = '<td><input name="bulk_name[]" class="form-control form-control-sm" placeholder="Name"></td>'
+    + '<td><input name="bulk_mobile[]" class="form-control form-control-sm" placeholder="Mobile"></td>'
+    + '<td><input name="bulk_company[]" class="form-control form-control-sm" placeholder="Company"></td>'
+    + '<td><input type="email" name="bulk_email[]" class="form-control form-control-sm" placeholder="Email"></td>'
+    + '<td><input name="bulk_city[]" class="form-control form-control-sm" placeholder="City"></td>'
+    + '<td class="text-center"><button type="button" class="btn btn-sm text-danger" onclick="removeBulkRow(this)"><i class="bi bi-trash"></i></button></td>';
+  tbody.appendChild(tr);
+}
+
+function removeBulkRow(btn) {
+  var tbody = document.getElementById('bulkGridTbody');
+  if (tbody.querySelectorAll('tr').length > 1) {
+    btn.closest('tr').remove();
+  }
+}
+</script>
+{% endblock %}

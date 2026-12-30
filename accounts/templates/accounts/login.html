@@ -1,13 +1,14 @@
 {% extends "accounts/auth_base.html" %}
 {% load widget_tweaks %}
 {% load static %}
-{% block title %}Login{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Login" %}{% endblock %}
 
 {% block content %}
 <div class="space-y-5">
   <div class="text-center">
-    <h1 class="text-3xl font-bold text-slate-900">Login to Billentra</h1>
-    <p class="text-sm text-slate-500 mt-2">Access your dashboard and continue where you left off.</p>
+    <h1 class="text-3xl font-bold text-slate-900">{% trans "Login to Billentra" %}</h1>
+    <p class="text-sm text-slate-500 mt-2">{% trans "Access your dashboard and continue where you left off." %}</p>
   </div>
 
   <!-- Normal Login Form -->
@@ -16,7 +17,7 @@
 
     <!-- Role Selection -->
     <div>
-      <label class="block text-slate-700 mb-1" for="id_role">Login as</label>
+      <label class="block text-slate-700 mb-1" for="id_role">{% trans "Login as" %}</label>
       <select name="role" id="id_role"
               class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
         {% for val,label in form.ROLE_CHOICES %}
@@ -27,7 +28,7 @@
 
     <!-- Identifier (Email or Mobile) -->
     <div>
-      <label class="block text-slate-700 mb-1" for="id_identifier" id="loginIdentifierLabel">Email or Mobile</label>
+      <label class="block text-slate-700 mb-1" for="id_identifier" id="loginIdentifierLabel">{% trans "Email or Mobile" %}</label>
       <input type="text" name="identifier" id="id_identifier" required
              class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
              value="{{ form.identifier.value|default_if_none:'' }}">
@@ -38,7 +39,7 @@
 
     <!-- Password (optional if OTP) -->
     <div>
-      <label class="block text-slate-700 mb-1" for="id_password">Password</label>
+      <label class="block text-slate-700 mb-1" for="id_password">{% trans "Password" %}</label>
       <input type="password" name="password" id="id_password"
              class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
       {% if form.password.errors %}
@@ -49,12 +50,12 @@
     <!-- OTP Option -->
     <div class="flex items-center space-x-2">
       <input type="checkbox" name="use_otp" id="id_use_otp" {% if form.use_otp.value %}checked{% endif %}>
-      <label class="text-slate-600 text-sm" for="id_use_otp">Login via OTP instead of password</label>
+      <label class="text-slate-600 text-sm" for="id_use_otp">{% trans "Login via OTP instead of password" %}</label>
     </div>
 
     <button type="submit"
             class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold transition shadow-sm">
-      Continue
+      {% trans "Continue" %}
     </button>
   </form>
 

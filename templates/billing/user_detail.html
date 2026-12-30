@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-3" id="billingUserDetailPage">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">👤 {{ member.get_full_name|default:member.username }}</h4>
+    <div class="d-flex gap-2">
+      <a href="{% url 'billing:users_edit' member.id %}" class="btn btn-primary btn-sm">✏️ Edit User</a>
+      <a href="/billing/users/" class="btn btn-outline-secondary btn-sm">📋 Back to Users</a>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-bold">Account Information</div>
+        <div class="card-body small">
+          <div><strong>Username:</strong> {{ member.username }}</div>
+          <div><strong>Email:</strong> {{ member.email|default:"—" }}</div>
+          <div><strong>Status:</strong> {% if member.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</div>
+          <div><strong>Joined:</strong> {{ member.date_joined|date:"Y-m-d H:i" }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-bold">🏢 Company &amp; Branch Assignments</div>
+        <div class="card-body small">
+          {% for m in memberships %}
+          <div class="mb-1"><strong>{{ m.company.name }}</strong> — Role: {{ m.role.name|default:"—" }} {% if m.branch %}(Branch: {{ m.branch.name }}){% endif %}</div>
+          {% empty %}
+          <div class="text-muted">No company memberships.</div>
+          {% endfor %}
+          <hr class="my-2">
+          {% for ba in branch_assignments %}
+          <div>Branch #{{ ba.branch_id }} — <span class="badge bg-info text-dark">{{ ba.role|title }}</span></div>
+          {% empty %}
+          <div class="text-muted">No branch role assignments.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

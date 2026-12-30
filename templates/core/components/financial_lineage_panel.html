@@ -1,0 +1,330 @@
+{% comment %}
+Step 73.16: Universal Connected Financial History & Document Lineage Component
+Usage:
+  {% include "core/components/financial_lineage_panel.html" with lineage=lineage title="Connected Financial History & Document Lineage" %}
+Parameters:
+  - lineage: dictionary returned by TransactionLineageService methods
+  - title: optional custom panel title
+{% endcomment %}
+{% load i18n %}
+
+<div class="card shadow-sm border-0 mb-4 bg-light">
+  <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h5 class="mb-0 fw-bold text-dark">
+        <i class="bi bi-diagram-3-fill text-primary me-2"></i>{{ title|default:"Connected Financial History & Document Lineage" }}
+      </h5>
+      <span class="text-muted small">{% trans "End-to-end verified traceability from commercial origin to banking and general ledger." %}</span>
+    </div>
+    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1">
+      <i class="bi bi-shield-check me-1"></i>{% trans "Verified Audit Trail" %}
+    </span>
+  </div>
+
+  <div class="card-body p-4">
+    <div class="row g-4">
+      <!-- 1. Commercial Source & Connected Documents -->
+      <div class="col-lg-6 col-md-12">
+        <div class="border rounded p-3 bg-white h-100 shadow-xs">
+          <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+            <h6 class="fw-bold text-dark mb-0">
+              <i class="bi bi-file-earmark-text text-primary me-2"></i>{% trans "Commercial & Source Documents" %}
+            </h6>
+            <span class="badge bg-light text-dark border">{% trans "Origin" %}</span>
+          </div>
+
+          <div class="list-group list-group-flush small">
+            <!-- Quotations -->
+            {% if lineage.quotations %}
+              {% for q in lineage.quotations %}
+                <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                  <div>
+                    <span class="badge bg-secondary-subtle text-secondary me-1">{% trans "QUOTATION" %}</span>
+                    <a href="{% url 'commerce:quotation_detail' q.id %}" class="fw-bold text-primary text-decoration-none">
+                      {{ q.quotation_number|default:q.id }}
+                    </a>
+                    <div class="text-muted small mt-1">
+                      {{ q.date|date:"d M Y" }} &bull; {{ q.party.name|default:"Party" }}
+                    </div>
+                  </div>
+                  <div class="text-end">
+                    <span class="fw-bold text-dark">₹{{ q.total_amount|floatformat:2 }}</span>
+                    <span class="badge bg-light text-muted border d-block mt-1">{{ q.status|title }}</span>
+                  </div>
+                </div>
+              {% endfor %}
+            {% elif lineage.quotation %}
+              <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="badge bg-secondary-subtle text-secondary me-1">{% trans "QUOTATION" %}</span>
+                  <a href="{% url 'commerce:quotation_detail' lineage.quotation.id %}" class="fw-bold text-primary text-decoration-none">
+                    {{ lineage.quotation.quotation_number|default:lineage.quotation.id }}
+                  </a>
+                  <div class="text-muted small mt-1">
+                    {{ lineage.quotation.date|date:"d M Y" }} &bull; {{ lineage.quotation.party.name|default:"Party" }}
+                  </div>
+                </div>
+                <div class="text-end">
+                  <span class="fw-bold text-dark">₹{{ lineage.quotation.total_amount|floatformat:2 }}</span>
+                  <span class="badge bg-light text-muted border d-block mt-1">{{ lineage.quotation.status|title }}</span>
+                </div>
+              </div>
+            {% endif %}
+
+            <!-- Order -->
+            {% if lineage.order %}
+              <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="badge bg-primary-subtle text-primary me-1">{% trans "ORDER" %}</span>
+                  <a href="{% url 'commerce:order_detail' lineage.order.id %}" class="fw-bold text-primary text-decoration-none">
+                    Order #{{ lineage.order.id }}
+                  </a>
+                  <div class="text-muted small mt-1">
+                    {{ lineage.order.created_at|date:"d M Y H:i" }} &bull; {{ lineage.order.party.name|default:"Party" }}
+                  </div>
+                </div>
+                <div class="text-end">
+                  <span class="badge bg-info-subtle text-info border border-info-subtle d-block mb-1">{{ lineage.order.order_type|upper }}</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">{{ lineage.order.status|title }}</span>
+                </div>
+              </div>
+            {% endif %}
+
+            <!-- Invoices -->
+            {% if lineage.invoices %}
+              {% for inv in lineage.invoices %}
+                <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                  <div>
+                    <span class="badge bg-info-subtle text-info me-1">{% trans "INVOICE" %}</span>
+                    <a href="{% url 'commerce:invoice_view' inv.id %}" class="fw-bold text-primary text-decoration-none">
+                      {{ inv.number }}
+                    </a>
+                    <div class="text-muted small mt-1">
+                      {{ inv.created_at|date:"d M Y H:i" }}
+                    </div>
+                  </div>
+                  <div class="text-end">
+                    <span class="fw-bold text-dark">₹{{ inv.amount|floatformat:2 }}</span>
+                    <span class="badge {% if inv.status == 'paid' %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %} border d-block mt-1">
+                      {{ inv.status|upper }}
+                    </span>
+                  </div>
+                </div>
+              {% endfor %}
+            {% elif lineage.invoice %}
+              <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="badge bg-info-subtle text-info me-1">{% trans "INVOICE" %}</span>
+                  <a href="{% url 'commerce:invoice_view' lineage.invoice.id %}" class="fw-bold text-primary text-decoration-none">
+                    {{ lineage.invoice.number }}
+                  </a>
+                  <div class="text-muted small mt-1">
+                    {{ lineage.invoice.created_at|date:"d M Y H:i" }}
+                  </div>
+                </div>
+                <div class="text-end">
+                  <span class="fw-bold text-dark">₹{{ lineage.invoice.amount|floatformat:2 }}</span>
+                  <span class="badge {% if lineage.invoice.status == 'paid' %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %} border d-block mt-1">
+                    {{ lineage.invoice.status|upper }}
+                  </span>
+                </div>
+              </div>
+            {% endif %}
+
+            <!-- Sales Vouchers -->
+            {% if lineage.sales_vouchers %}
+              {% for sv in lineage.sales_vouchers %}
+                <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                  <div>
+                    <span class="badge bg-light text-dark border me-1">{% trans "SALES VOUCHER" %}</span>
+                    <a href="{% url 'commerce:sales_voucher_detail' sv.invoice_no %}" class="fw-bold text-primary text-decoration-none">
+                      #{{ sv.invoice_no }}
+                    </a>
+                    <div class="text-muted small mt-1">{{ sv.date|date:"d M Y" }}</div>
+                  </div>
+                  <div class="text-end">
+                    <span class="fw-bold text-dark">₹{{ sv.total_amount|floatformat:2 }}</span>
+                  </div>
+                </div>
+              {% endfor %}
+            {% elif lineage.sales_voucher %}
+              <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="badge bg-light text-dark border me-1">{% trans "SALES VOUCHER" %}</span>
+                  <a href="{% url 'commerce:sales_voucher_detail' lineage.sales_voucher.invoice_no %}" class="fw-bold text-primary text-decoration-none">
+                    #{{ lineage.sales_voucher.invoice_no }}
+                  </a>
+                  <div class="text-muted small mt-1">{{ lineage.sales_voucher.date|date:"d M Y" }}</div>
+                </div>
+                <div class="text-end">
+                  <span class="fw-bold text-dark">₹{{ lineage.sales_voucher.total_amount|floatformat:2 }}</span>
+                </div>
+              </div>
+            {% endif %}
+
+            <!-- Payments -->
+            {% if lineage.payments %}
+              <div class="mt-2 pt-2 border-top">
+                <span class="fw-bold text-muted small d-block mb-1">{% trans "Recorded Payments & Receipts" %}:</span>
+                {% for pay in lineage.payments %}
+                  <div class="d-flex justify-content-between align-items-center py-1">
+                    <div>
+                      <a href="{% url 'commerce:payment_view' pay.id %}" class="fw-bold text-success text-decoration-none">
+                        Payment #{{ pay.id }}
+                      </a>
+                      <span class="text-muted font-monospace ms-1">({{ pay.method|default:"Online" }})</span>
+                    </div>
+                    <span class="fw-bold text-success">+₹{{ pay.amount|floatformat:2 }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            {% if not lineage.quotations and not lineage.quotation and not lineage.order and not lineage.invoices and not lineage.invoice and not lineage.sales_vouchers and not lineage.sales_voucher and not lineage.payments %}
+              <div class="alert alert-light border small text-muted mb-0">
+                <i class="bi bi-info-circle me-1"></i>{% trans "No direct commercial source documents linked." %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Banking Settlement & Import Statement -->
+      <div class="col-lg-6 col-md-12">
+        <div class="border rounded p-3 bg-white h-100 shadow-xs">
+          <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+            <h6 class="fw-bold text-dark mb-0">
+              <i class="bi bi-bank text-info me-2"></i>{% trans "Connected Banking & Reconciliation" %}
+            </h6>
+            <span class="badge bg-light text-dark border">{% trans "Settlement" %}</span>
+          </div>
+
+          <div class="list-group list-group-flush small">
+            {% if lineage.bank_transactions %}
+              {% for bt in lineage.bank_transactions %}
+                <div class="list-group-item px-0 py-2">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <a href="{% url 'bank_import:transaction_lineage' bt.id %}" class="fw-bold text-primary text-decoration-none">
+                        Bank Txn #{{ bt.id }}
+                      </a>
+                      <a href="/transactions/{{ bt.id }}/360/?type=bank_transaction" class="badge bg-primary text-white text-decoration-none ms-1" title="Open Transaction 360 Kundali">
+                        <i class="bi bi-search me-1"></i>360
+                      </a>
+                      <div class="small text-muted">{{ bt.account.connection.bank.name|default:"Bank" }} &bull; {{ bt.transaction_date }}</div>
+                      <div class="small font-monospace text-muted">{{ bt.reference_number|default:bt.description|truncatechars:35 }}</div>
+                    </div>
+                    <div class="text-end">
+                      <span class="fw-bold {% if bt.transaction_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                        {% if bt.transaction_type == 'credit' %}+{% else %}-{% endif %}₹{{ bt.amount|floatformat:2 }}
+                      </span>
+                      <span class="badge {% if bt.reconciliation_status == 'matched' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %} d-block mt-1">
+                        {{ bt.reconciliation_status|upper }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="alert alert-light border small text-muted mb-0">
+                <i class="bi bi-info-circle me-1"></i>{% trans "No bank statement transaction reconciled to this record yet." %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. General Ledger Postings -->
+      <div class="col-12">
+        <div class="border rounded p-3 bg-white shadow-xs">
+          <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+            <h6 class="fw-bold text-dark mb-0">
+              <i class="bi bi-journal-check text-success me-2"></i>{% trans "General Ledger Double-Entry Postings" %}
+            </h6>
+            <span class="badge bg-success-subtle text-success border border-success-subtle">{% trans "Accounting Close" %}</span>
+          </div>
+
+          {% if lineage.ledger_transactions %}
+            <div class="row g-3">
+              {% for lt in lineage.ledger_transactions %}
+                <div class="col-md-6 col-12">
+                  <div class="border rounded p-2 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <a href="{% url 'ledger:receipt' %}?reference_type=ledger.LedgerTransaction&reference_id={{ lt.id }}" class="fw-bold text-success text-decoration-none">
+                        Voucher #{{ lt.id }} ({{ lt.voucher_type|upper }})
+                      </a>
+                      <a href="/transactions/{{ lt.id }}/360/?type=ledger_transaction" class="badge bg-success text-white text-decoration-none ms-1" title="Open Transaction 360 Kundali">
+                        <i class="bi bi-search me-1"></i>360
+                      </a>
+                      <span class="fw-bold text-dark">₹{{ lt.total_debit|floatformat:2 }}</span>
+                    </div>
+                    <div class="text-muted small mb-2">{{ lt.date }} &bull; {{ lt.narration|default:"General ledger posting" }}</div>
+                    <div class="table-responsive">
+                      <table class="table table-sm table-bordered bg-white text-xs mb-0" style="font-size:0.75rem;">
+                        <thead class="table-light">
+                          <tr>
+                            <th>{% trans "Account" %}</th>
+                            <th class="text-end text-danger" style="width:25%;">Dr (₹)</th>
+                            <th class="text-end text-success" style="width:25%;">Cr (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {% for e in lt.entries.all %}
+                            <tr>
+                              <td>
+                                {% if e.account %}
+                                  <a href="{% url 'reports:erp_ledger_statement' %}?account={{ e.account.id }}" class="text-dark text-decoration-none">
+                                    {{ e.account.name }}
+                                  </a>
+                                {% else %}
+                                  <span>-</span>
+                                {% endif %}
+                              </td>
+                              <td class="text-end text-danger">{% if e.debit > 0 %}₹{{ e.debit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                              <td class="text-end text-success">{% if e.credit > 0 %}₹{{ e.credit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                            </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="alert alert-light border small text-muted mb-0">
+              <i class="bi bi-info-circle me-1"></i>{% trans "No direct ledger transaction posted for this document." %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- 4. Chronological Financial Activity Timeline -->
+      {% if lineage.timeline %}
+        <div class="col-12">
+          <div class="border rounded p-3 bg-white shadow-xs">
+            <h6 class="fw-bold text-dark mb-3 border-bottom pb-2">
+              <i class="bi bi-clock-history text-secondary me-2"></i>{% trans "Chronological Financial Activity Timeline" %}
+            </h6>
+            <div class="timeline ps-2">
+              {% for event in lineage.timeline %}
+                <div class="d-flex align-items-start mb-3">
+                  <div class="me-3 mt-1">
+                    <span class="badge {{ event.badge_class|default:'bg-primary' }} rounded-pill px-2 py-1 font-monospace" style="font-size:0.75rem;">
+                      {{ event.badge }}
+                    </span>
+                  </div>
+                  <div>
+                    <div class="fw-bold text-dark">{{ event.title }}</div>
+                    <div class="text-muted small">{{ event.description }}</div>
+                    <div class="text-muted small font-monospace" style="font-size:0.75rem;">{{ event.timestamp|date:"d M Y, H:i"|default:event.timestamp }}</div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>

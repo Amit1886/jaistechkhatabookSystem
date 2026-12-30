@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if is_create %}New Schedule{% else %}Edit Schedule{% endif %} — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>Reports</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_delivery_list' %}" class="text-decoration-none">Scheduled Delivery</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{% if is_create %}Create{% else %}Edit{% endif %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3 class="mb-0">{% if is_create %}Configure Automated Report Delivery{% else %}Edit Schedule: {{ schedule.name }}{% endif %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Full accounting reconciliation will run automatically before dispatching reports.
+        </div>
+      </div>
+      <a href="{% url 'reports:scheduled_delivery_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Schedules
+      </a>
+    </div>
+
+    <div class="ds-card-body p-4">
+      <form method="post" class="needs-validation" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" for="schedName">Schedule Name</label>
+            <input type="text" class="form-control" id="schedName" name="name" value="{{ schedule.name|default:'Executive Financial Reconciliation' }}" required>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold" for="schedFrequency">Frequency</label>
+            <select class="form-select" id="schedFrequency" name="frequency">
+              {% for val, label in frequencies %}
+                <option value="{{ val }}" {% if schedule and schedule.frequency == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold" for="schedTime">Execution Time</label>
+            <input type="time" class="form-control" id="schedTime" name="execution_time" value="{{ schedule.execution_time|time:'H:i'|default:'08:00' }}" required>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="schedTz">Company Timezone</label>
+            <input type="text" class="form-control" id="schedTz" name="timezone_name" value="{{ schedule.timezone_name|default:'Asia/Kolkata' }}">
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="schedChannel">Delivery Channel</label>
+            <select class="form-select" id="schedChannel" name="channel">
+              {% for val, label in channels %}
+                <option value="{{ val }}" {% if schedule and schedule.channel == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Status (Opt-in)</label>
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" id="schedIsActive" name="is_active" {% if schedule and schedule.is_active %}checked{% endif %}>
+              <label class="form-check-label" for="schedIsActive">Enable Automatic Schedule</label>
+            </div>
+            <div class="form-text small text-muted">Default is OFF. Requires explicit toggle.</div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" for="schedEmails">Recipient Emails (Comma-separated)</label>
+            <input type="text" class="form-control" id="schedEmails" name="recipient_emails" value="{{ schedule.recipient_emails|default:'' }}" placeholder="finance@company.com, ceo@company.com">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" for="schedWhatsApp">Recipient WhatsApp Numbers (E.164 Comma-separated)</label>
+            <input type="text" class="form-control" id="schedWhatsApp" name="recipient_whatsapps" value="{{ schedule.recipient_whatsapps|default:'' }}" placeholder="+919876543210, +919811223344">
+          </div>
+
+          <div class="col-12"><hr class="my-3"></div>
+
+          <h5 class="fw-bold mb-3"><i class="bi bi-shield-check me-2"></i>Reconciliation Safety &amp; Attachments</h5>
+
+          <div class="col-md-4">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="schedPdf" name="attach_pdf" {% if not schedule or schedule.attach_pdf %}checked{% endif %}>
+              <label class="form-check-label fw-semibold" for="schedPdf">Attach PDF Statement</label>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="schedExcel" name="attach_excel" {% if not schedule or schedule.attach_excel %}checked{% endif %}>
+              <label class="form-check-label fw-semibold" for="schedExcel">Attach Excel Workbook (.xlsx)</label>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="schedZeroVar" name="require_zero_variance" {% if not schedule or schedule.require_zero_variance %}checked{% endif %}>
+              <label class="form-check-label fw-semibold" for="schedZeroVar">Strict Zero Variance Check</label>
+            </div>
+            <div class="form-text small text-muted">Abort delivery if trial balance or reconciliation shows imbalance.</div>
+          </div>
+
+          <div class="col-12 mt-4 d-flex justify-content-end gap-2">
+            <a href="{% url 'reports:scheduled_delivery_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-brand">Save Delivery Configuration</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

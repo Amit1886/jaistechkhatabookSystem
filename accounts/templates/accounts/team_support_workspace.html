@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Company Team Workspace - Billentra{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 ds-page">
+  <!-- Top Toolbar -->
+  <div class="ds-card mb-3">
+    <div class="ds-card-body">
+      <div class="ds-toolbar">
+        <div class="ds-toolbar-title">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1" style="font-size: 0.8rem;">
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Team &amp; Support Workspace</li>
+            </ol>
+          </nav>
+          <h2 class="mb-0 fw-bold">Company Team &amp; Support Workspace</h2>
+          <p class="text-muted mb-0">Tenant-scoped staff directory, internal collaboration channels, and support infrastructure.</p>
+        </div>
+        <div class="ds-toolbar-actions">
+          {% if mapping %}
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold">
+              <i class="bi bi-building me-1"></i> {{ mapping.platform_company.name }} &middot; {{ mapping.tenant.name }}
+            </span>
+          {% endif %}
+          {% if request.user.is_superuser %}
+            <a href="{% url 'core_settings:team_support_mapping' %}" class="btn btn-outline-primary btn-sm">
+              <i class="bi bi-shield-lock me-1"></i> Review Identity Mapping
+            </a>
+          {% endif %}
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if not workspace_ready %}
+    <div class="ds-card">
+      <div class="ds-card-body py-5 text-center">
+        <div class="badge bg-secondary-subtle text-secondary p-3 rounded-circle mb-3">
+          <i class="bi bi-shield-lock display-5"></i>
+        </div>
+        <h3 class="h5 fw-bold text-dark">Team Workspace is Gated</h3>
+        <p class="text-muted mb-3" style="max-width: 540px; margin: 0 auto;">{{ access_message }}</p>
+        {% if request.user.is_superuser %}
+          <a class="btn btn-primary btn-sm px-3" href="{% url 'core_settings:team_support_mapping' %}">
+            <i class="bi bi-shield-check me-1"></i> Review &amp; Approve Identity Mapping
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <!-- Active Mapping Summary Strip -->
+    <div class="ds-card mb-3 border-start border-4 border-primary">
+      <div class="ds-card-body py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>
+          <strong>{{ mapping.platform_company.name }}</strong> &middot; {{ mapping.tenant.name }}
+          {% if mapping.branch %} &middot; <span class="badge bg-light text-dark border">{{ mapping.branch.name }}</span>{% endif %}
+        </span>
+        <span class="badge {% if can_manage %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary border{% endif %}">
+          {% if can_manage %}<i class="bi bi-shield-check me-1"></i> Tenant Owner Access{% else %}Member Access{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- Metric Grid -->
+    <div class="ds-metric-grid mb-3">
+      <div class="ds-card ds-metric-card">
+        <div class="ds-card-body">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted small text-uppercase fw-bold">Total Staff</span>
+            <div class="badge bg-primary-subtle text-primary p-2 rounded-circle"><i class="bi bi-people"></i></div>
+          </div>
+          <div class="fs-3 fw-bold text-dark">{{ employee_total }}</div>
+          <div class="small text-muted mt-1">Tenant employee records</div>
+        </div>
+      </div>
+
+      <div class="ds-card ds-metric-card">
+        <div class="ds-card-body">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted small text-uppercase fw-bold">Active Members</span>
+            <div class="badge bg-success-subtle text-success p-2 rounded-circle"><i class="bi bi-person-check"></i></div>
+          </div>
+          <div class="fs-3 fw-bold text-success">{{ active_employee_total }}</div>
+          <div class="small text-muted mt-1">Operational workforce</div>
+        </div>
+      </div>
+
+      <div class="ds-card ds-metric-card">
+        <div class="ds-card-body">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted small text-uppercase fw-bold">Field Agents</span>
+            <div class="badge bg-info-subtle text-info p-2 rounded-circle"><i class="bi bi-geo-alt"></i></div>
+          </div>
+          <div class="fs-3 fw-bold text-primary">{{ field_agent_total }}</div>
+          <div class="small text-muted mt-1">Mobile field workers</div>
+        </div>
+      </div>
+
+      <div class="ds-card ds-metric-card">
+        <div class="ds-card-body">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted small text-uppercase fw-bold">Active Channels</span>
+            <div class="badge bg-warning-subtle text-warning p-2 rounded-circle"><i class="bi bi-chat-dots"></i></div>
+          </div>
+          <div class="fs-3 fw-bold text-dark">{{ channel_total }}</div>
+          <div class="small text-muted mt-1">Accessible conversations</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Workspace Tabs -->
+    <div class="ds-card mb-3">
+      <div class="ds-card-body py-2 border-bottom bg-light">
+        <ul class="nav nav-pills gap-2">
+          <li class="nav-item">
+            <a class="nav-link py-2 px-3 fw-semibold {% if tab != 'chat' %}active bg-primary{% else %}text-muted{% endif %}" href="{% url 'accounts:team_support_workspace' %}">
+              <i class="bi bi-people me-1"></i> Company &amp; Team Directory
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link py-2 px-3 fw-semibold {% if tab == 'chat' %}active bg-primary{% else %}text-muted{% endif %}" href="{% url 'accounts:team_support_workspace' %}?tab=chat">
+              <i class="bi bi-chat-text me-1"></i> Internal Collaboration &amp; Chat
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      {% if tab == 'chat' %}
+        <div class="ds-card-body p-3">
+          <div class="row g-3">
+            <!-- Channel List -->
+            <div class="col-12 col-lg-4">
+              <div class="ds-card h-100">
+                <div class="ds-card-header d-flex justify-content-between align-items-center">
+                  <h6 class="mb-0 fw-bold"><i class="bi bi-chat-left-dots me-1 text-primary"></i> Channels</h6>
+                </div>
+                <div class="list-group list-group-flush">
+                  {% for channel in channels %}
+                    <a class="list-group-item list-group-item-action py-3 {% if selected_channel and selected_channel.pk == channel.pk %}active{% endif %}" href="{% url 'accounts:team_support_workspace' %}?tab=chat&channel={{ channel.pk }}">
+                      <strong class="d-block">{{ channel.name }}</strong>
+                      <small class="{% if selected_channel and selected_channel.pk == channel.pk %}text-white-50{% else %}text-muted{% endif %}">
+                        {{ channel.get_channel_type_display|default:channel.channel_type }}
+                      </small>
+                    </a>
+                  {% empty %}
+                    <div class="p-4 text-center text-muted">No accessible channels.</div>
+                  {% endfor %}
+                </div>
+                {% if can_manage %}
+                  <div class="p-3 border-top bg-light">
+                    <h6 class="fw-bold mb-2 small text-uppercase text-muted">Create New Channel</h6>
+                    <form method="post">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="create_channel">
+                      <input class="form-control form-control-sm mb-2" name="channel_name" maxlength="180" required placeholder="Channel name">
+                      <select class="form-select form-select-sm mb-2" name="channel_type">
+                        <option value="team">Team Group</option>
+                        <option value="direct">Direct Message</option>
+                      </select>
+                      <select class="form-select form-select-sm mb-2" multiple name="members" aria-label="Channel members">
+                        {% for employee in employees_for_channels %}
+                          <option value="{{ employee.pk }}">{{ employee.user.get_full_name|default:employee.user.username }} &middot; {{ employee.employee_code }}</option>
+                        {% endfor %}
+                      </select>
+                      <button class="btn btn-primary btn-sm w-100" type="submit">
+                        <i class="bi bi-plus-circle me-1"></i> Create Channel
+                      </button>
+                    </form>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Conversation View -->
+            <div class="col-12 col-lg-8">
+              <div class="ds-card h-100 d-flex flex-column">
+                <div class="ds-card-header bg-white border-bottom">
+                  <h6 class="mb-0 fw-bold">
+                    <i class="bi bi-hash text-primary me-1"></i>
+                    {% if selected_channel %}{{ selected_channel.name }}{% else %}Select a channel{% endif %}
+                  </h6>
+                </div>
+                <div class="ds-card-body flex-grow-1 p-3" style="min-height:360px; max-height:520px; overflow-y:auto;">
+                  {% for message in channel_messages %}
+                    <div class="border-bottom pb-2 mb-2">
+                      <div class="d-flex justify-content-between align-items-baseline">
+                        <strong class="text-dark">{{ message.sender.user.get_full_name|default:message.sender.user.username|default:"Unknown" }}</strong>
+                        <span class="small text-muted">{{ message.created_at|date:"d M H:i" }}</span>
+                      </div>
+                      <div class="text-secondary mt-1" style="font-size: 0.9rem;">{{ message.message|linebreaksbr }}</div>
+                    </div>
+                  {% empty %}
+                    <div class="text-center py-5 text-muted">
+                      <i class="bi bi-chat-square-text display-6 text-muted mb-2 d-block"></i>
+                      No messages in this channel yet.
+                    </div>
+                  {% endfor %}
+                </div>
+                {% if selected_channel %}
+                  <div class="ds-card-footer bg-white border-top p-2">
+                    <form method="post" class="d-flex gap-2">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="send_message">
+                      <input type="hidden" name="channel" value="{{ selected_channel.pk }}">
+                      <input class="form-control form-control-sm" name="message" maxlength="5000" required placeholder="Write a message...">
+                      <button class="btn btn-primary btn-sm px-3" type="submit">
+                        <i class="bi bi-send-fill"></i> Send
+                      </button>
+                    </form>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <!-- Employee Directory Tab -->
+        <div class="ds-card-body p-3">
+          <!-- Filter Bar -->
+          <form class="row g-2 mb-3" method="get">
+            <div class="col-12 col-md-5">
+              <input class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search employee code, username or email...">
+            </div>
+            <div class="col-6 col-md-3">
+              <select class="form-select form-select-sm" name="worker_type">
+                <option value="">All worker types</option>
+                {% for value,label in worker_type_choices %}
+                  <option value="{{ value }}" {% if worker_type == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-3">
+              <select class="form-select form-select-sm" name="status">
+                <option value="">All statuses</option>
+                {% for value,label in lifecycle_choices %}
+                  <option value="{{ value }}" {% if lifecycle == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-1">
+              <button class="btn btn-outline-primary btn-sm w-100" type="submit">Filter</button>
+            </div>
+          </form>
+
+          <!-- Staff Table -->
+          <div class="ds-table-wrap table-responsive mb-3">
+            <table class="ds-table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Staff Member</th>
+                  <th>Role / Designation</th>
+                  <th>Department</th>
+                  <th>Branch</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for employee in employee_page %}
+                <tr>
+                  <td>
+                    <span class="fw-bold text-dark d-block">{{ employee.user.get_full_name|default:employee.user.username }}</span>
+                    <small class="text-muted">{{ employee.employee_code }}</small>
+                  </td>
+                  <td>{{ employee.designation.title|default:"&mdash;" }}</td>
+                  <td>{{ employee.department.name|default:"&mdash;" }}</td>
+                  <td>{{ employee.branch.name|default:"&mdash;" }}</td>
+                  <td>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                      {{ employee.get_lifecycle_status_display }}
+                    </span>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 text-muted">No matching staff members found in this tenant.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          {% if employee_page.paginator.num_pages > 1 %}
+            <div class="d-flex justify-content-between align-items-center small text-muted">
+              <span>Showing page {{ employee_page.number }} of {{ employee_page.paginator.num_pages }}</span>
+            </div>
+          {% endif %}
+
+          <!-- Units: Departments & Teams -->
+          <div class="row g-3 mt-2">
+            <div class="col-12 col-lg-6">
+              <div class="ds-card h-100">
+                <div class="ds-card-header">
+                  <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 me-1 text-primary"></i> Departments</h6>
+                </div>
+                <div class="list-group list-group-flush">
+                  {% for department in departments %}
+                    <div class="list-group-item py-2">{{ department.name }}</div>
+                  {% empty %}
+                    <div class="list-group-item py-3 text-muted text-center">No departments configured.</div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-lg-6">
+              <div class="ds-card h-100">
+                <div class="ds-card-header">
+                  <h6 class="mb-0 fw-bold"><i class="bi bi-people me-1 text-success"></i> Operational Teams</h6>
+                </div>
+                <div class="list-group list-group-flush">
+                  {% for team in teams %}
+                    <div class="list-group-item py-2 d-flex justify-content-between align-items-center">
+                      <div>
+                        <strong>{{ team.name }}</strong>
+                        <small class="text-muted d-block">{{ team.department.name }}</small>
+                      </div>
+                      <span class="badge bg-secondary-subtle text-secondary border">{{ team.members.count }} members</span>
+                    </div>
+                  {% empty %}
+                    <div class="list-group-item py-3 text-muted text-center">No teams configured.</div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

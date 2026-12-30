@@ -1,0 +1,57 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}Upcoming Holidays{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrap">
+  <h1 class="text-2xl font-bold mb-4">Upcoming Holidays</h1>
+
+  <div class="smart-card smart-card-wide">
+    <div class="smart-card-header">
+      <div>
+        <h3>Holidays</h3>
+        <p class="muted-text mb-0">National and company holidays.</p>
+      </div>
+    </div>
+
+    {% if holidays %}
+      <div class="smart-table-wrap recent-smart-table-wrap">
+        <table class="smart-table recent-smart-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for holiday in holidays %}
+              <tr>
+                <td><span class="recent-smart-date">{{ holiday.date|date:"Y-m-d" }}</span></td>
+                <td><strong>{{ holiday.name }}</strong></td>
+                <td>
+                  <span class="{{ holiday.get_type_badge_class }}">{{ holiday.get_holiday_type_display }}</span>
+                </td>
+                <td><span class="recent-smart-notes">{{ holiday.description|truncatechars:80|default:"-" }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="text-center text-muted p-4">
+        <i class="bi bi-emoji-event" style="font-size: 2rem;"></i>
+        <p class="mt-2 mb-0">No upcoming holidays.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="mt-4">
+    <a href="{% url 'accounts:dashboard' %}" class="summary-modern-btn">
+      <i class="bi bi-arrow-left"></i> Back to Dashboard
+    </a>
+  </div>
+</div>
+{% endblock %}

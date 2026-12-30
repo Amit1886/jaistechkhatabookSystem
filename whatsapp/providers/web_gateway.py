@@ -140,3 +140,19 @@ class WebGatewayWhatsAppClient:
         except Exception as e:
             logger.exception("Gateway reconnect failed")
             return GatewayResult(ok=False, status_code=0, response_text=f"{type(e).__name__}: {e}")
+
+    def disconnect(self, *, destroy_auth: bool = True) -> GatewayResult:
+        """Explicitly disconnect/logout session from gateway."""
+        if not self.base_url:
+            return GatewayResult(ok=False, status_code=400, response_text="Gateway base_url not set")
+        url = f"{self.base_url}/session/logout"
+        payload = {"session_id": self.session_id, "destroy_auth": bool(destroy_auth)}
+        try:
+            resp = requests.post(url, json=payload, headers=self._headers(), timeout=15)
+            return GatewayResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text)
+        except req_exc.ConnectionError as e:
+            logger.warning("Gateway disconnect unreachable at %s: %s", url, e)
+            return GatewayResult(ok=False, status_code=503, response_text="gateway_unreachable")
+        except Exception as e:
+            logger.exception("Gateway disconnect failed")
+            return GatewayResult(ok=False, status_code=0, response_text=f"{type(e).__name__}: {e}")

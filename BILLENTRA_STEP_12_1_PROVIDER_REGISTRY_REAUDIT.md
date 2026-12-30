@@ -1,0 +1,2 @@
+# BILLENTRA STEP 12.1 — PROVIDER REGISTRY REAUDIT
+- `python manage.py audit_document_integrations`: **exit code 0**, `REGISTERED_PROVIDERS=9`, `INTEGRATED_WITH_RESOLVER=9`, `PENDING_INTEGRATION=0`.

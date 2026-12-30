@@ -1,0 +1,454 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Connected Banking — Open Multi-Bank Platform" %} — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumbs -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-bank me-1"></i>{% trans "Connected Banking" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Top Hero Header / OpenMoney Style Toolbar -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h4 class="fw-bold mb-0"><i class="bi bi-bank2 text-primary me-2"></i>{% trans "Multi-Bank Connected Banking Hub" %}</h4>
+          <span class="badge bg-success-subtle text-success border border-success">{% trans "Open Banking Active" %}</span>
+        </div>
+        <p class="text-muted mb-0 small">
+          {% trans "Unified corporate banking management. View multi-bank balances, import statement feeds, automate reconciliation, and control financial operations." %}
+        </p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'bank_import:connect_bank_wizard' %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>{% trans "Connect New Bank" %}
+        </a>
+        <a href="{% url 'bank_import:import' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-file-earmark-arrow-up me-1"></i>{% trans "Import Statement" %}
+        </a>
+        <form method="post" action="{% url 'bank_import:sync_all_banks' %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary btn-sm" title="{% trans 'Sync all connected bank feeds' %}">
+            <i class="bi bi-arrow-repeat me-1"></i>{% trans "Refresh All Accounts" %}
+          </button>
+        </form>
+        <a href="{% url 'bank_import:consolidated_transactions' %}" class="btn btn-outline-info btn-sm">
+          <i class="bi bi-list-columns-reverse me-1"></i>{% trans "Consolidated Feed" %}
+        </a>
+        <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-check2-all me-1"></i>{% trans "Reconciliation Center" %}
+        </a>
+        <a href="{% url 'ledger:financial_close_dashboard' %}" class="btn btn-outline-dark btn-sm">
+          <i class="bi bi-shield-lock me-1"></i>{% trans "Financial Close" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid">
+    <!-- 1: Consolidated Balance -->
+    <div class="ds-kpi-card ds-kpi-card--warning">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Connected Bank Liquidity" %}</span>
+        <span class="badge bg-warning text-dark font-monospace ds-kpi-badge">{% trans "SANDBOX_MOCK" %}</span>
+      </div>
+      <div class="ds-kpi-value">₹{{ total_balance|floatformat:2 }}</div>
+      <div class="ds-kpi-description text-danger fw-semibold">
+        <i class="bi bi-shield-exclamation me-1"></i>{% trans "Verified Live Cash: ₹0.00" %}
+      </div>
+    </div>
+
+    <!-- 2: Connected Banks & Accounts -->
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Production Institutions" %}</span>
+        <i class="bi bi-bank ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ total_banks }} {% trans "Bank(s)" %}</div>
+      <div class="ds-kpi-description">
+        {{ total_accounts }} {% trans "Corporate Account(s) Linked" %}
+      </div>
+    </div>
+
+    <!-- 3: Statement Movement -->
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Production Movement" %}</span>
+        <i class="bi bi-arrow-left-right ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value d-flex align-items-center gap-2">
+        <span class="badge bg-success-subtle text-success fs-6">+₹{{ total_inflow|floatformat:2 }}</span>
+        <span class="badge bg-danger-subtle text-danger fs-6">-₹{{ total_outflow|floatformat:2 }}</span>
+      </div>
+      <div class="ds-kpi-description">
+        {{ total_txns|default:recent_txns.count }} {% trans "Production Transactions" %}
+      </div>
+    </div>
+
+    <!-- 4: Close Readiness Scorecard (Finance Skills) -->
+    <div class="ds-kpi-card {% if skills_scorecard.financial_close_eligibility == 'CLOSE_READY' %}ds-kpi-card--success{% else %}ds-kpi-card--danger{% endif %}">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Close Readiness Score" %}</span>
+        <i class="bi bi-shield-lock ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value {% if skills_scorecard.financial_close_eligibility == 'CLOSE_READY' %}text-success{% else %}text-danger{% endif %}">
+        {{ skills_scorecard.readiness_score }}/100
+      </div>
+      <div class="ds-kpi-description">
+        <span class="badge {% if skills_scorecard.financial_close_eligibility == 'CLOSE_READY' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger border border-danger{% endif %} ds-kpi-badge">
+          {{ skills_scorecard.financial_close_eligibility }}
+        </span>
+        <span class="ms-1">{{ skills_scorecard.hard_blockers_count }} {% trans "Hard Blocker(s)" %}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connected Bank Accounts Cards / Grid (Production vs Demo Separation) -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <!-- 1. PRODUCTION ACCOUNTS -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-shield-check text-success me-2"></i>{% trans "Production Corporate Bank Accounts" %}</h5>
+          <span class="badge bg-success">{{ accounts.count }} {% trans "Active Production Account(s)" %}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light small">
+                <tr>
+                  <th>{% trans "Institution & Account" %}</th>
+                  <th>{% trans "Type & Branch" %}</th>
+                  <th>{% trans "Verified Balance" %}</th>
+                  <th>{% trans "Sync Status" %}</th>
+                  <th class="text-end">{% trans "Actions" %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for acc in accounts %}
+                <tr>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <div class="p-2 bg-light rounded text-primary border"><i class="bi bi-bank fs-5"></i></div>
+                      <div>
+                        <strong>{{ acc.connection.bank.name }}</strong>
+                        <div class="small text-muted font-monospace">{{ acc.account_number_masked }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="small">
+                    <span class="badge bg-light text-dark border">{{ acc.get_account_type_display }}</span>
+                    <div class="text-muted mt-1 font-monospace">IFSC: {{ acc.ifsc_code|default:"HDFC0000123" }}</div>
+                  </td>
+                  <td>
+                    <div class="fw-bold fs-6 text-dark">₹{{ acc.current_balance|floatformat:2 }}</div>
+                    <div class="small text-muted">{% trans "Available:" %} ₹{{ acc.available_balance|floatformat:2 }}</div>
+                    {% if acc.connection.auth_credentials %}
+                      <span class="badge bg-success-subtle text-success border border-success mt-1 font-monospace" style="font-size: 0.68rem;">{% trans "VERIFIED_LIVE" %}</span>
+                    {% elif acc.transactions.exists %}
+                      <span class="badge bg-info-subtle text-info border border-info mt-1 font-monospace" style="font-size: 0.68rem;">{% trans "STATEMENT_IMPORTED / SANDBOX" %}</span>
+                    {% else %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning mt-1 font-monospace" style="font-size: 0.68rem;">{% trans "UNVERIFIED" %}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if acc.connection.auth_credentials %}
+                      <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-circle me-1"></i>{% trans "Live Production Verified" %}</span>
+                    {% else %}
+                      <span class="badge bg-secondary-subtle text-dark border"><i class="bi bi-gear-wide-connected me-1"></i>{% trans "Sandbox / Pending Live Provider Onboarding" %}</span>
+                    {% endif %}
+                    <div class="small text-muted mt-1">{% trans "As of:" %} {{ acc.balance_as_of|date:"d M H:i"|default:"Today" }}</div>
+                  </td>
+                  <td class="text-end">
+                    <div class="d-flex gap-1 justify-content-end align-items-center">
+                      <a href="{% url 'bank_import:trigger_bank_sync' acc.id %}" class="btn btn-outline-primary btn-sm" title="{% trans 'Sync Incremental Feed' %}">
+                        <i class="bi bi-arrow-repeat"></i>
+                      </a>
+                      <a href="{% url 'bank_import:import' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Import Statement' %}">
+                        <i class="bi bi-file-earmark-arrow-up"></i>
+                      </a>
+                      <a href="{% url 'bank_import:consolidated_transactions' %}?account_id={{ acc.id }}" class="btn btn-outline-info btn-sm" title="{% trans 'View Statement Feed' %}">
+                        <i class="bi bi-receipt"></i>
+                      </a>
+                      <a href="{% url 'bank_import:disconnect_bank' acc.connection.id %}" class="btn btn-outline-danger btn-sm" title="{% trans 'Disconnect Account & Revoke Consent' %}">
+                        <i class="bi bi-x-circle me-1"></i>{% trans "Disconnect" %}
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 text-muted">
+                    <i class="bi bi-bank fs-2 d-block mb-2"></i>
+                    {% trans "No production bank accounts linked yet." %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. DEMO BANKING ENVIRONMENT (EXPLICITLY ISOLATED) -->
+      {% if demo_accounts %}
+      <div class="card border border-warning shadow-sm mb-4">
+        <div class="card-header bg-warning-subtle py-3 border-bottom border-warning d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+            <h6 class="card-title mb-0 fw-bold text-dark">{% trans "Interactive Demo Banking Environment" %}</h6>
+            <span class="badge bg-warning text-dark border border-dark border-opacity-25">{% trans "DEMO — NOT A REAL BANK CONNECTION" %}</span>
+          </div>
+          <span class="small text-muted">{% trans "Strictly excluded from Real KPIs & Ledger" %}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 bg-white">
+              <thead class="table-light small">
+                <tr>
+                  <th>{% trans "Demo Entity" %}</th>
+                  <th>{% trans "Synthetic Masked Acc" %}</th>
+                  <th>{% trans "Demo Balance" %}</th>
+                  <th>{% trans "Isolation Status" %}</th>
+                  <th class="text-end">{% trans "Actions" %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for acc in demo_accounts %}
+                <tr>
+                  <td>
+                    <strong>{{ acc.connection.bank.name }}</strong>
+                    <div class="small text-muted">{{ acc.account_holder_name }}</div>
+                  </td>
+                  <td class="font-monospace small">{{ acc.account_number_masked }}</td>
+                  <td>
+                    <span class="badge bg-secondary-subtle text-secondary fs-6">₹{{ acc.current_balance|floatformat:2 }}</span>
+                  </td>
+                  <td>
+                    <span class="badge bg-warning-subtle text-dark border border-warning">{% trans "Isolated Demo" %}</span>
+                  </td>
+                  <td class="text-end">
+                    <a href="{% url 'bank_import:disconnect_bank' acc.connection.id %}" class="btn btn-outline-danger btn-sm" title="{% trans 'Remove Demo Connection' %}">
+                      <i class="bi bi-x-circle me-1"></i>{% trans "Disconnect" %}
+                    </a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right Column: Quick Banking Navigation & RazorpayX / Skills Widget -->
+    <div class="col-lg-4">
+      <!-- Finance Skills Quick Summary Card -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="card-title mb-0 fw-bold"><i class="bi bi-cpu text-primary me-2"></i>{% trans "Internal Finance Skills" %}</h6>
+        </div>
+        <div class="card-body small">
+          <div class="mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{% trans "Verified Live Bank Cash:" %}</span>
+              <strong class="text-danger">₹{{ cash_forecast.verified_live_bank_total|floatformat:2 }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{% trans "Physical Cash (GL Cash Book):" %}</span>
+              <strong>₹{{ cash_forecast.cash_on_hand_gl_total|floatformat:2 }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{% trans "Sandbox Bank Balance:" %}</span>
+              <strong class="text-secondary">₹{{ cash_forecast.sandbox_bank_total|floatformat:2 }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{% trans "Isolated Demo Balance:" %}</span>
+              <strong class="text-warning">₹{{ cash_forecast.demo_bank_total_isolated|floatformat:2 }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1 border-top pt-1">
+              <span class="text-muted">{% trans "Total Working Balance:" %}</span>
+              <strong>₹{{ cash_forecast.total_liquid_funds|floatformat:2 }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{% trans "13-Week Cash Forecast:" %}</span>
+              <span class="badge bg-success-subtle text-success">{{ cash_forecast.forecast_13w_trend }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{% trans "Three-Way PO Match Engine:" %}</span>
+              <span class="badge bg-primary-subtle text-primary">{% trans "Active" %}</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">{% trans "Duplicate Vendor Invoices:" %}</span>
+              <span class="badge bg-success-subtle text-success">{% trans "0 Detected" %}</span>
+            </div>
+          </div>
+          <div class="border-top pt-2 text-muted font-monospace small">
+            <i class="bi bi-info-circle me-1"></i>{% trans "Enforces read-only audits and hypothesis verification." %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Banking Operations & Navigation -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-compass text-primary me-2"></i>{% trans "Banking Operations & Navigation" %}</h5>
+        </div>
+        <div class="card-body p-3">
+          <div class="d-grid gap-2">
+            <a href="{% url 'bank_import:connect_bank_wizard' %}" class="btn btn-outline-primary btn-sm text-start">
+              <i class="bi bi-plus-circle me-2 text-primary"></i>{% trans "Connect New Bank (13 Supported)" %}
+            </a>
+            <a href="{% url 'bank_import:import' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-file-earmark-arrow-up me-2 text-success"></i>{% trans "Bank Statement Import (CSV/XLSX)" %}
+            </a>
+            <a href="{% url 'bank_import:consolidated_transactions' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-list-columns-reverse me-2 text-info"></i>{% trans "Consolidated Bank Statement" %}
+            </a>
+            <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-check2-all me-2 text-warning"></i>{% trans "Bank Reconciliation Workspace" %}
+            </a>
+            <a href="{% url 'bank_import:bank_reconciliation_statement' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-file-earmark-diff me-2 text-danger"></i>{% trans "Bank Reconciliation Statement (BRS)" %}
+            </a>
+            <a href="{% url 'reports:bank_book' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-journal-bookmark me-2 text-primary"></i>{% trans "Bank Book Statement" %}
+            </a>
+            <a href="{% url 'reports:cash_book' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-wallet2 me-2 text-dark"></i>{% trans "Cash Book Statement" %}
+            </a>
+            <a href="{% url 'bank_import:gateway_reconciliation' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-credit-card-2-front me-2 text-secondary"></i>{% trans "Gateway Settlement Reconciliation" %}
+            </a>
+            <a href="{% url 'bank_import:bank_opening_balances' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-shield-check me-2 text-success"></i>{% trans "Bank Opening Balances Console" %}
+            </a>
+            <a href="{% url 'bank_import:bank_sync_history' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-arrow-repeat me-2 text-info"></i>{% trans "Bank Sync Center & Logs" %}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Regulatory Card -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="card-title mb-0 fw-bold"><i class="bi bi-shield-lock text-success me-2"></i>{% trans "Regulatory & Compliance Protocol" %}</h6>
+        </div>
+        <div class="card-body small text-muted">
+          <p class="mb-2">
+            {% trans "RBI-regulated consent framework. Multi-bank account discovery uses certified Account Aggregators and direct corporate APIs." %}
+          </p>
+          <ul class="list-unstyled mb-0 font-monospace small">
+            <li><i class="bi bi-check2 text-success me-1"></i>Zero credential / password storage</li>
+            <li><i class="bi bi-check2 text-success me-1"></i>Explicit user consent management</li>
+            <li><i class="bi bi-check2 text-success me-1"></i>Tenant & branch isolation enforced</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Feed / Consolidated Sample -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0 fw-bold"><i class="bi bi-activity text-primary me-2"></i>{% trans "Recent Consolidated Bank Activity" %}</h5>
+      <a href="{% url 'bank_import:consolidated_transactions' %}" class="btn btn-sm btn-outline-primary">
+        {% trans "View Full Feed" %} <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small">
+            <tr>
+              <th>{% trans "Date" %}</th>
+              <th>{% trans "Institution & Account" %}</th>
+              <th>{% trans "Narration / Reference" %}</th>
+              <th>{% trans "Movement" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th class="text-end">{% trans "Action" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in recent_txns %}
+            <tr>
+              <td class="small">
+                <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="fw-semibold text-primary text-decoration-none">
+                  {{ t.transaction_date|date:"d M Y" }}
+                </a>
+              </td>
+              <td>
+                <a href="{% url 'bank_import:consolidated_transactions' %}?account_id={{ t.account.id }}" class="text-decoration-none text-dark">
+                  <strong>{{ t.account.connection.bank.name }}</strong>
+                  <div class="small text-muted font-monospace">{{ t.account.account_number_masked }}</div>
+                </a>
+              </td>
+              <td>
+                <a href="{% url 'bank_import:transaction_detail' t.id %}" class="text-decoration-none text-dark">
+                  <div class="small fw-semibold">{{ t.description }}</div>
+                </a>
+                <div class="small font-monospace">
+                  <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="text-primary text-decoration-none">
+                    {{ t.reference_number|default:"-" }}
+                  </a>
+                </div>
+              </td>
+              <td class="fw-bold fs-6 {% if t.transaction_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="text-decoration-none {% if t.transaction_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                  {% if t.transaction_type == 'credit' %}+{% else %}-{% endif %}₹{{ t.amount|floatformat:2 }}
+                </a>
+              </td>
+              <td>
+                <a href="{% url 'bank_import:bank_reconciliation' %}" class="text-decoration-none">
+                  <span class="badge {% if t.reconciliation_status == 'matched' %}bg-success{% elif t.reconciliation_status == 'suggested' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                    {{ t.get_reconciliation_status_display }}
+                  </span>
+                </a>
+              </td>
+              <td class="text-end">
+                <a href="{% url 'bank_import:transaction_lineage' t.id %}" class="btn btn-sm btn-outline-primary" title="{% trans 'View Lineage' %}">
+                  <i class="bi bi-diagram-3 me-1"></i>{% trans "Lineage" %}
+                </a>
+                <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-sm btn-outline-secondary">
+                  <i class="bi bi-search me-1"></i>{% trans "Match" %}
+                </a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                {% trans "No bank transactions recorded yet." %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

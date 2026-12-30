@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Roles & Permissions — Billentra ERP{% if is_authorized %}
+<div class="modal fade" id="editRoleModal" tabindex="-1" aria-labelledby="editRoleModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="edit_role">
+      <input type="hidden" name="role_id" id="editRoleId">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="editRoleModalLabel">🛡️ Edit Enterprise Role &amp; Permissions</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Role Name</label>
+          <input type="text" name="name" id="editRoleName" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Description</label>
+          <input type="text" name="description" id="editRoleDesc" class="form-control">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">🔐 Module Permissions</label>
+          <div class="row g-2">
+            {% for perm in permissions %}
+            <div class="col-md-4">
+              <div class="form-check border rounded p-2">
+                <input class="form-check-input" type="checkbox" name="permission_ids" value="{{ perm.id }}" id="editPerm_{{ perm.id }}">
+                <label class="form-check-label small" for="editPerm_{{ perm.id }}">{{ perm.key }}</label>
+              </div>
+            </div>
+            {% empty %}
+            <div class="col-12 text-muted small">No EnterprisePermission records defined for this tenant yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btnSaveEditRole">💾 Save Role &amp; Permissions</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+window.openEditRoleModal = function(id, name, desc) {
+  document.getElementById('editRoleId').value = id;
+  document.getElementById('editRoleName').value = name || '';
+  document.getElementById('editRoleDesc').value = desc || '';
+  var m = new bootstrap.Modal(document.getElementById('editRoleModal'));
+  m.show();
+};
+</script>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% include "company/includes/company_nav.html" %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> Company</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Roles & Permissions</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Overview</a>
+      <a href="{% url 'core_settings:user_permissions' %}" class="btn btn-sm btn-brand-outline"><i class="bi bi-sliders"></i> Permissions Matrix</a>
+      {% if is_authorized %}
+      <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#newRoleModal">
+        <i class="bi bi-plus-circle"></i> Define Role
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Organization Scope Header -->
+  <div class="ds-card p-3 border rounded bg-white mb-4">
+    <div class="d-flex align-items-center gap-3">
+      <div class="rounded-circle p-2 bg-warning-subtle text-warning fs-4">
+        <i class="bi bi-shield-check"></i>
+      </div>
+      <div>
+        <h5 class="fw-bold mb-0">Role-Based Access Control (RBAC) & Tenant Security</h5>
+        <span class="text-muted small">Organization: <strong>{{ tenant.name|default:"Default Tenant" }}</strong> &bull; Scoped to active company: <strong>{{ company.name }}</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Enterprise Roles</span>
+        <i class="bi bi-person-badge-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_roles|default:roles|length }}</div>
+      <div class="ds-kpi-description">Configured Access Roles</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Active Roles</span>
+        <i class="bi bi-shield-check ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">{{ kpis.active_roles|default:0 }}</div>
+      <div class="ds-kpi-description">Assigned Functional Profiles</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Permissions Registry</span>
+        <i class="bi bi-key-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.total_permissions|default:permissions|length }}</div>
+      <div class="ds-kpi-description">Fine-Grained Module Privileges</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Active Grants</span>
+        <i class="bi bi-unlock-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.active_permissions|default:0 }}</div>
+      <div class="ds-kpi-description">Live Action Rights Configured</div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Defined Roles -->
+    <div class="col-lg-7">
+      <div class="ds-card p-4 border rounded bg-white shadow-sm h-100">
+        <h5 class="fw-bold mb-3"><i class="bi bi-person-badge text-primary"></i> Enterprise Roles</h5>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Role Name</th>
+                <th>Role Key</th>
+                <th>Scope / Description</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in roles %}
+              <tr>
+                <td class="fw-bold">{{ r.name }}</td>
+                <td><span class="badge bg-light text-dark border font-monospace">{{ r.key }}</span></td>
+                <td class="text-muted small">{{ r.description|default:"Standard organizational role" }}</td>
+                <td>
+                  {% if r.is_active %}
+                  <span class="badge bg-success-subtle text-success">Active</span>
+                  {% else %}
+                  <span class="badge bg-danger-subtle text-danger">Inactive</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-4 text-muted">
+                  No custom Enterprise Roles defined for this tenant yet. Built-in roles (Super Admin, Vendor, Staff) are inherited.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Security Information & Global Permissions Link -->
+    <div class="col-lg-5">
+      <div class="ds-card p-4 border rounded bg-white shadow-sm mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-lock text-primary"></i> Access Policy Architecture</h5>
+        <p class="text-muted small mb-3">
+          Billentra enforces multi-layered authorization:
+        </p>
+        <ul class="list-unstyled small mb-3">
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> <strong>Tenant Isolation:</strong> Cross-tenant data leakage is strictly prevented at the query level.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> <strong>Company Context:</strong> Financial ledgers, sales orders, and invoices are bound to the company ID.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> <strong>Branch Enforcement:</strong> Users assigned to specific branches can only access that branch's registers.</li>
+        </ul>
+        <a href="{% url 'core_settings:user_permissions' %}" class="btn btn-sm btn-outline-primary w-100">
+          <i class="bi bi-sliders"></i> Open Granular Permissions Matrix
+        </a>
+      </div>
+
+      <div class="ds-card p-4 border rounded bg-white shadow-sm">
+        <h5 class="fw-bold mb-3"><i class="bi bi-journal-text text-primary"></i> Audit Compliance</h5>
+        <p class="text-muted small mb-3">
+          Every permission modification, role creation, and ownership transfer generates an unalterable audit trail record.
+        </p>
+        <a href="{% url 'reports:audit_trail' %}" class="btn btn-sm btn-outline-secondary w-100">
+          <i class="bi bi-shield-check"></i> View Security Audit Logs
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Role -->
+{% if is_authorized %}
+<div class="modal fade" id="newRoleModal" tabindex="-1" aria-labelledby="newRoleModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{% url 'company:roles' %}?company_id={{ company.id }}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="newRoleModalLabel"><i class="bi bi-plus-circle text-primary"></i> Define Enterprise Role</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="modalRoleName" class="form-label fw-semibold">Role Display Name <span class="text-danger">*</span></label>
+            <input type="text" id="modalRoleName" name="name" class="form-control" placeholder="e.g. Regional Accountant" required>
+          </div>
+          <div class="mb-3">
+            <label for="modalRoleKey" class="form-label fw-semibold">Role Unique Key <span class="text-danger">*</span></label>
+            <input type="text" id="modalRoleKey" name="key" class="form-control font-monospace text-lowercase" placeholder="e.g. regional_accountant" required>
+            <div class="form-text">Alphanumeric identifier unique to your tenant organization.</div>
+          </div>
+          <div class="mb-3">
+            <label for="modalRoleDesc" class="form-label fw-semibold">Description / Access Scope</label>
+            <textarea id="modalRoleDesc" name="description" class="form-control" rows="3" placeholder="Describe role responsibilities..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-check2-circle"></i> Create Enterprise Role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% if is_authorized %}
+<div class="modal fade" id="editRoleModal" tabindex="-1" aria-labelledby="editRoleModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="edit_role">
+      <input type="hidden" name="role_id" id="editRoleId">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="editRoleModalLabel">🛡️ Edit Enterprise Role &amp; Permissions</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Role Name</label>
+          <input type="text" name="name" id="editRoleName" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Description</label>
+          <input type="text" name="description" id="editRoleDesc" class="form-control">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">🔐 Module Permissions</label>
+          <div class="row g-2">
+            {% for perm in permissions %}
+            <div class="col-md-4">
+              <div class="form-check border rounded p-2">
+                <input class="form-check-input" type="checkbox" name="permission_ids" value="{{ perm.id }}" id="editPerm_{{ perm.id }}">
+                <label class="form-check-label small" for="editPerm_{{ perm.id }}">{{ perm.key }}</label>
+              </div>
+            </div>
+            {% empty %}
+            <div class="col-12 text-muted small">No EnterprisePermission records defined for this tenant yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btnSaveEditRole">💾 Save Role &amp; Permissions</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+window.openEditRoleModal = function(id, name, desc) {
+  document.getElementById('editRoleId').value = id;
+  document.getElementById('editRoleName').value = name || '';
+  document.getElementById('editRoleDesc').value = desc || '';
+  var m = new bootstrap.Modal(document.getElementById('editRoleModal'));
+  m.show();
+};
+</script>
+{% endif %}
+{% endblock %}
+

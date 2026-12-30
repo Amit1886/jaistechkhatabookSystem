@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% block title %}Low Stock{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2 unified-report-screen" data-master-list-wrap>
+  <div class="unified-report-card">
+    <div class="unified-report-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Low Stock Report</h3>
+        <div class="unified-subtitle">Products requiring replenishment</div>
+      </div>
+    </div>
+
+    <div class="unified-report-body">
+      <div class="report-summary-grid">
+        <div class="report-summary-card">
+          <div class="label">Low Stock Items</div>
+          <div class="value">{{ products|length }}</div>
+        </div>
+      </div>
+
+      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="unified-label" for="lowStockSearch">Search</label>
+          <input id="lowStockSearch" data-master-search type="text" class="form-control" placeholder="Search product">
+        </div>
+      </div>
+
+      <div class="unified-table-wrap">
+        <table class="table unified-table" data-master-list data-page-size="15">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Stock</th>
+              <th>Min Stock</th>
+              <th>Recommended Supplier</th>
+              <th class="text-end">Best Price</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in products %}
+            <tr>
+              <td>{{ p.name }}</td>
+              <td>{{ p.stock|default:0 }}</td>
+              <td>{{ p.min_stock|default:0 }}</td>
+              <td>
+                {% if p.best_supplier %}
+                  <span class="fw-bold">{{ p.best_supplier.supplier_name }}</span>
+                  <span class="badge bg-success ms-1">Recommended</span>
+                  <div class="small text-muted">Delivery: {{ p.best_supplier.delivery_days }}d | MOQ: {{ p.best_supplier.moq }}</div>
+                {% else %}
+                  <span class="text-muted">No supplier mapping</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if p.best_supplier %}
+                  <span class="fw-bold">₹{{ p.best_supplier.price }}</span>
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if p.best_supplier %}
+                  <a class="btn btn-sm btn-success fw-bold"
+                     href="{% url 'commerce:add_order' %}?order_type=purchase&party_id={{ p.best_supplier.supplier_id }}&product_id={{ p.id }}&qty={{ p.best_supplier.moq }}&price={{ p.best_supplier.price }}">
+                    Create Purchase Order
+                  </a>
+                  <a class="btn btn-sm btn-outline-primary"
+                     href="{% url 'procurement:supplier_price_comparison' %}?product_id={{ p.id }}">
+                    Compare
+                  </a>
+                {% else %}
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'procurement:supplier_product_mapping' %}">Add Mapping</a>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center">No low stock item found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end mt-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
+  </div>
+</div>
+
+{% if popup_product and popup_best %}
+<!-- Smart Purchase Suggestion Popup -->
+<div class="modal fade" id="lowStockSuggestModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Smart Purchase Suggestion</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="fw-bold">Stock for {{ popup_product.name }} is low.</div>
+        <div class="mt-1"> {{ popup_best.supplier_name }} offers the best price <span class="fw-bold">₹{{ popup_best.price }}</span>.</div>
+        <div class="small text-muted mt-1">MOQ: {{ popup_best.moq }} | Delivery: {{ popup_best.delivery_days }} days</div>
+      </div>
+      <div class="modal-footer">
+        <a class="btn btn-outline-secondary fw-bold" href="{% url 'procurement:supplier_price_comparison' %}?product_id={{ popup_product.id }}">View Comparison</a>
+        <a class="btn btn-success fw-bold"
+           href="{% url 'commerce:add_order' %}?order_type=purchase&party_id={{ popup_best.supplier_id }}&product_id={{ popup_product.id }}&qty={{ popup_best.moq }}&price={{ popup_best.price }}">
+          Create Purchase Order
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if popup_product and popup_best %}
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    try {
+      if (sessionStorage.getItem('lowStockSuggestShown') === '1') return;
+      const el = document.getElementById('lowStockSuggestModal');
+      if (!el || typeof bootstrap === 'undefined') return;
+      const m = new bootstrap.Modal(el);
+      m.show();
+      sessionStorage.setItem('lowStockSuggestShown', '1');
+    } catch (e) {}
+  });
+</script>
+{% endif %}
+{% endblock %}

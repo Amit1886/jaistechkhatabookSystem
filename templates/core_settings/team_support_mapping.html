@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/team_support.css' %}">{% endblock %}
+{% block content %}
+<div class="container-fluid py-3 ds-page">
+  <!-- Top Toolbar -->
+  <div class="ds-card mb-3">
+    <div class="ds-card-body">
+      <div class="ds-toolbar">
+        <div class="ds-toolbar-title">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1" style="font-size: 0.8rem;">
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
+              <li class="breadcrumb-item"><a href="{% url 'core_settings:dashboard' %}" class="text-decoration-none">Settings</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Team &amp; Support Identity Mapping</li>
+            </ol>
+          </nav>
+          <h2 class="mb-0 fw-bold">Team &amp; Support Identity Mapping</h2>
+          <p class="text-muted mb-0">Explicitly connect an existing CRM company to existing Platform Identity records. Nothing is created automatically.</p>
+        </div>
+        <div class="ds-toolbar-actions">
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fw-semibold">
+            <i class="bi bi-shield-lock-fill me-1"></i> Superadmin Approval Only
+          </span>
+          <a href="{% url 'accounts:team_support_workspace' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-people me-1"></i> Team Workspace
+          </a>
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if migration_required %}
+    <div class="alert alert-warning"><strong>Migration required.</strong> Apply the reviewed Team &amp; Support mapping migration before using this workflow.</div>
+  {% else %}
+    <div class="ds-card mb-3 border-start border-4 border-primary">
+      <div class="ds-card-body py-2 d-flex align-items-center gap-2">
+        <i class="bi bi-shield-check text-primary fs-5"></i>
+        <div class="small">
+          <strong>Controlled Approval Protocol:</strong> Names are not used to choose a mapping. Review verified records and type <code>MAP</code> to approve. Existing mappings cannot be silently replaced.
+        </div>
+      </div>
+    </div>
+
+    <div class="ds-card mb-4">
+      <div class="ds-card-header">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-link-45deg me-2 text-primary"></i>Approve a New Mapping</h5>
+      </div>
+      <div class="ds-card-body">
+        <form method="post" class="row g-3 team-support-form" data-mapping-form>
+          {% csrf_token %}
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" for="crm_company">CRM Company</label>
+            <select class="form-select" required id="crm_company" name="crm_company">
+              <option value="">Select CRM company</option>
+              {% for company in crm_companies %}
+                <option value="{{ company.pk }}">{{ company.company_name }} &middot; #{{ company.pk }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" for="tenant">Platform Tenant</label>
+            <select class="form-select" required id="tenant" name="tenant" aria-describedby="mapping-selection-help">
+              <option value="">Select tenant</option>
+              {% for tenant in tenants %}
+                <option value="{{ tenant.pk }}">{{ tenant.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" for="platform_company">Platform Company</label>
+            <select class="form-select" required id="platform_company" name="platform_company" disabled aria-describedby="mapping-selection-help">
+              <option value="">Select a tenant first</option>
+              {% for company in platform_companies %}
+                <option value="{{ company.pk }}" data-tenant="{{ company.tenant_id }}" hidden>{{ company.tenant.name }} / {{ company.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" for="branch">Branch <span class="text-muted fw-normal">(optional)</span></label>
+            <select class="form-select" id="branch" name="branch" disabled aria-describedby="mapping-selection-help">
+              <option value="">Select a company first</option>
+              {% for branch in branches %}
+                <option value="{{ branch.pk }}" data-tenant="{{ branch.tenant_id }}" data-company="{{ branch.company_id }}" hidden>{{ branch.tenant.name }} / {{ branch.company.name }} / {{ branch.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <p class="small text-muted mb-0" id="mapping-selection-help" aria-live="polite">Choose the verified tenant, then its company and optional branch. The server validates every relationship again before approval.</p>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label fw-semibold" for="note">Approval Note</label>
+            <input class="form-control" id="note" name="note" maxlength="500" placeholder="Why this existing relationship is verified">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" for="confirmation">Confirmation</label>
+            <input class="form-control" required id="confirmation" name="confirmation" autocomplete="off" placeholder="Type MAP">
+          </div>
+          <div class="col-12 d-flex flex-wrap align-items-center gap-3 pt-2">
+            <button class="btn btn-primary btn-sm px-3" type="submit" data-submit-button>
+              <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Approve Mapping
+            </button>
+            <span class="small" data-submit-status aria-live="polite"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Approved Mappings Table -->
+  <div class="ds-card">
+    <div class="ds-card-header">
+      <h5 class="mb-0 fw-bold"><i class="bi bi-check2-all me-2 text-success"></i>Approved Mappings</h5>
+    </div>
+    <div class="ds-table-wrap table-responsive">
+      <table class="ds-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>CRM Company</th>
+            <th>Platform Tenant / Company</th>
+            <th>Branch</th>
+            <th>Approved By</th>
+            <th>Approval Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for mapping in mappings %}
+            <tr>
+              <td><strong>{{ mapping.crm_company.company_name }}</strong></td>
+              <td>{{ mapping.tenant.name }} / {{ mapping.platform_company.name }}</td>
+              <td>{{ mapping.branch.name|default:"&mdash;" }}</td>
+              <td><span class="badge bg-light text-dark border">{{ mapping.approved_by.username }}</span></td>
+              <td class="text-muted">{{ mapping.approved_at|date:"d M Y H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">No approved mappings. Team workspace remains gated.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const tenant = document.getElementById("tenant");
+    const company = document.getElementById("platform_company");
+    const branch = document.getElementById("branch");
+    const help = document.getElementById("mapping-selection-help");
+    const form = document.querySelector("[data-mapping-form]");
+    const submitButton = document.querySelector("[data-submit-button]");
+    const submitStatus = document.querySelector("[data-submit-status]");
+    if (!tenant || !company || !branch || !help) return;
+
+    function setVisibility(select, predicate) {
+      Array.from(select.options).forEach((opt, idx) => {
+        if (idx === 0) return;
+        const visible = predicate(opt);
+        opt.hidden = !visible;
+      });
+    }
+
+    tenant.addEventListener("change", function () {
+      const tenantId = tenant.value;
+      company.value = "";
+      branch.value = "";
+      branch.disabled = true;
+      if (!tenantId) {
+        company.disabled = true;
+        setVisibility(company, () => false);
+        return;
+      }
+      company.disabled = false;
+      setVisibility(company, opt => opt.getAttribute("data-tenant") === tenantId);
+    });
+
+    company.addEventListener("change", function () {
+      const tenantId = tenant.value;
+      const companyId = company.value;
+      branch.value = "";
+      if (!companyId) {
+        branch.disabled = true;
+        setVisibility(branch, () => false);
+        return;
+      }
+      branch.disabled = false;
+      setVisibility(branch, opt => opt.getAttribute("data-tenant") === tenantId && opt.getAttribute("data-company") === companyId);
+    });
+  })();
+</script>
+{% endblock %}

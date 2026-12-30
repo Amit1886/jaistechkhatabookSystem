@@ -13,7 +13,7 @@ from django.utils import timezone
 from channels.layers import get_channel_layer
 
 from saas.models import PermissionNode, RoleTemplate, RoleTemplatePermission, UserPermissionGraph, UserPermissionOverride
-from saas.utils.apgs import apgs_has_permission
+from saas.utils.apgs import apgs_decision
 
 from .models import (
     AuditLog,
@@ -37,23 +37,69 @@ PLATFORM_PERMISSION_KEYS = ("web_access", "app_access", "pos_access", "kiosk_acc
 ACTION_KEYS = ("view", "create", "edit", "delete", "export", "print", "approve")
 
 
-def user_can(user, key: str) -> bool:
+def user_can(user, key: str, *, seller=None, resource=None, seller_id=None) -> bool:
+    """
+    Evaluate whether *user* holds permission *key*.
+
+    Enforcement contract (Step 2C-A / Step 2E-FIX):
+      1. RBAC is evaluated first and is authoritative — ABAC can never grant
+         access that RBAC denies.
+      2. ABAC is layered on top of an RBAC *allow*: an applicable ABAC deny
+         rule, or an ABAC allow rule whose conditions are unsatisfied, narrows
+         the decision to deny.
+      3. When RBAC allows and no ABAC rules apply, the existing allow is
+         preserved (backward compatible).
+
+    Optional context:
+      * ``seller`` / ``seller_id`` — scopes ABAC rule selection so Seller A's
+        rules cannot affect Seller B.
+      * ``resource`` — enables resource-scoped conditions (``object_owner``,
+        ``user_field_equals_object_field``).  When omitted, resource-dependent
+        allow rules fail-closed (deny); this is intentional for sensitive
+        write paths that must re-check at the service layer.
+
+    The ABAC lookup is cached per-request scope (versioned by the same APGS
+    version tokens used for RBAC) so bulk matrix rendering does not produce
+    an N+1 query storm.
+    """
     if not user or not getattr(user, "is_authenticated", False):
         return False
     if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
         return True
+
+    # --- Step 1: RBAC evaluation (canonical: APGS three-outcome decision) ---
+    # Phase 1B / F9 + F10 precedence: an explicit APGS ALLOW or DENY is
+    # authoritative.  The legacy `User.has_permission()` fallback (overlay,
+    # role defaults, Django permissions) is consulted ONLY when APGS has no
+    # decision for the key, so a legacy blob can neither grant over an APGS
+    # DENY (F9) nor veto an APGS ALLOW (F10) -- even through this fallback.
+    rbac_allowed = False
     try:
-        if apgs_has_permission(user, key):
-            return True
+        decision = apgs_decision(user, key)
     except Exception:
-        pass
-    has_permission = getattr(user, "has_permission", None)
-    if callable(has_permission):
-        try:
-            return bool(has_permission(key))
-        except Exception:
-            return False
-    return False
+        # APGS unavailable: degrade to the pre-Phase-1B fallback path, which
+        # re-checks `has_permission` (itself guarded) before denying.
+        decision = "no_decision"
+    rbac_allowed = decision == "allow"
+    if decision == "no_decision":
+        has_permission = getattr(user, "has_permission", None)
+        if callable(has_permission):
+            try:
+                rbac_allowed = bool(has_permission(key))
+            except Exception:
+                rbac_allowed = False
+
+    # ABAC can only narrow an RBAC allow to deny — never grant.
+    if not rbac_allowed:
+        return False
+
+    # --- Step 2: ABAC narrowing (can only escalate deny, never allow) ---
+    from enterprise_control.abac_service import abac_narrow
+
+    return abac_narrow(
+        rbac_allowed, user, key,
+        seller=seller, resource=resource, seller_id=seller_id,
+    )
 
 
 def visible_modules_for_user(user, platform: str = "web"):

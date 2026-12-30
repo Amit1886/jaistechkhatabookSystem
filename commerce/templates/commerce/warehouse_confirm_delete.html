@@ -1,59 +1,41 @@
 {% extends "base.html" %}
+{% load static %}
+
+{% block title %}Confirm Delete Warehouse{% endblock %}
+{% block pc_title %}Confirm Delete Warehouse{% endblock %}
+
 {% block content %}
+<div class="container-fluid py-4 ds-page">
+  <div class="ds-card" style="max-width: 540px; margin: 40px auto; overflow: hidden;">
+    <div class="p-4 text-center border-bottom bg-danger bg-opacity-10">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-25 text-danger mb-3" style="width: 64px; height: 64px; font-size: 28px;">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+      </div>
+      <h3 class="fw-bold text-danger mb-1">Delete Warehouse</h3>
+      <p class="text-muted small mb-0">This destructive action cannot be undone.</p>
+    </div>
 
-<style>
-  .delete-card {
-    max-width: 480px;
-    margin: 60px auto;
-    padding: 30px;
-    background: #fff5f5;
-    border: 1px solid #fecaca;
-    border-radius: 16px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.1);
-    text-align: center;
-  }
-  .delete-card h2 {
-    color: #b91c1c;
-    font-weight: 700;
-  }
-  .delete-card p {
-    color: #7f1d1d;
-    margin: 15px 0 25px;
-  }
-  .delete-card button {
-    border: none;
-    border-radius: 10px;
-    padding: 10px 18px;
-    margin: 5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-  .btn-danger {
-    background: #dc2626;
-    color: white;
-  }
-  .btn-danger:hover {
-    background: #b91c1c;
-  }
-  .btn-cancel {
-    background: #f3f4f6;
-    color: #111827;
-  }
-  .btn-cancel:hover {
-    background: #e5e7eb;
-  }
-</style>
+    <div class="p-4 text-center">
+      <p class="mb-3 text-secondary" style="font-size: 15px;">
+        Are you sure you want to permanently delete warehouse:
+      </p>
+      <div class="p-3 bg-light rounded-3 mb-4 border">
+        <div class="fw-bold fs-5 text-dark"><i class="bi bi-building me-2 text-danger"></i>{{ warehouse.name }}</div>
+        {% if warehouse.location %}
+          <div class="text-muted small mt-1"><i class="bi bi-geo-alt me-1"></i>{{ warehouse.location }}</div>
+        {% endif %}
+        <div class="text-muted small mt-1"><i class="bi bi-boxes me-1"></i>Capacity: {{ warehouse.capacity|default:0 }} Units</div>
+      </div>
 
-<div class="delete-card">
-  <h2> Confirm Delete</h2>
-  <p>Are you sure you want to delete warehouse <strong>{{ warehouse.name }}</strong>?</p>
-  
-  <form method="POST">
-    {% csrf_token %}
-    <button type="submit" class="btn-danger">Yes, Delete</button>
-    <a href="{% url 'commerce:warehouse_list' %}" class="btn-cancel">Cancel</a>
-  </form>
+      <form method="POST" class="d-flex justify-content-center gap-2">
+        {% csrf_token %}
+        <a href="{% url 'commerce:warehouse_list' %}" class="btn btn-outline-secondary px-4">
+          <i class="bi bi-x-circle me-1"></i><i class="bi bi-x-circle me-1"></i>Cancel</a>
+        <button type="submit" class="btn btn-danger px-4 shadow-sm">
+          <i class="bi bi-trash me-1"></i>Confirm Delete
+        </button>
+      </form>
+    </div>
+  </div>
 </div>
-
 {% endblock %}

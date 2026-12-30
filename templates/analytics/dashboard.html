@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<% load static %>
+<% extends "core/unified_dashboard.html" %>
+
+<% block title %>Analytics Dashboard - Billentra<% endblock %>
+
+<% block extra_css %>
+<link href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  .chart-container { position: relative; height: 400px; width: 100%; margin-bottom: 2rem; }
+  .stat-card { transition: transform 0.2s; }
+  .stat-card:hover { transform: translateY(-5px); }
+  .filter-bar { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+</style>
+<% endblock %>
+
+<% block content %>
+<div class="container-fluid">
+  <h1 class="mb-4"><i class="bi bi-graph-up text-primary"></i> Analytics Dashboard</h1>
+  
+  <!-- Filter Bar -->
+  <div class="card filter-bar text-white mb-4">
+    <div class="card-body">
+      <form method="get">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label>Company</label>
+            <select name="company" class="form-select">
+              <option value="">All Companies</option>
+              <% for company in companies %>
+                <option value="{{ company.id }}" <% if selected_company == company.id|stringformat:"s" %>selected<% endif %>>
+                  {{ company.company_name }}
+                </option>
+              <% endfor %>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label>Days</label>
+            <select name="days" class="form-select">
+              <% for d in 7,14,30,90 %>
+                <option value="{{ d }}" <% if days_back == d %>selected<% endif %>>{{ d }} days</option>
+              <% endfor %>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label>&amp;nbsp;</label>
+            <button type="submit" class="btn btn-light w-100">
+              <i class="bi bi-funnel"></i> Filter
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- Stats Cards -->
+  <div class="row mb-5">
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card bg-primary text-white">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h6>Total Users</h6>
+              <h2>{{ stats.total_users|default:0 }}</h2>
+            </div>
+            <i class="bi bi-people-fill fs-1 opacity-75"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card bg-success text-white">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h6>Total Actions</h6>
+              <h2>{{ stats.total_actions|default:0 }}</h2>
+            </div>
+            <i class="bi bi-activity fs-1 opacity-75"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card bg-warning text-white">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h6>Daily Average</h6>
+              <h2>{{ stats.avg_daily_actions|default:0 }}</h2>
+            </div>
+            <i class="bi bi-graph-up-arrow fs-1 opacity-75"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card bg-info text-white">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h6>Peak Hour</h6>
+              <h2>{{ stats.peak_hour|default:0 }}</h2>
+            </div>
+            <i class="bi bi-clock-history fs-1 opacity-75"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Charts Grid -->
+  <div class="row">
+    
+    <!-- 1. User Activity Graph -->
+    <div class="col-lg-6 mb-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5><i class="bi bi-graph-up"></i> User Activity Trends</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="chart-container">
+            <canvas id="activityChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 2. Login Trends -->
+    <div class="col-lg-6 mb-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5><i class="bi bi-clock"></i> Login Trends (Hourly)</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="chart-container">
+            <canvas id="loginTrendsChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 3. Most Active Users -->
+    <div class="col-lg-6 mb-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5><i class="bi bi-person-check"></i> Most Active Users</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="chart-container">
+            <canvas id="topUsersChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 4. Role Usage -->
+    <div class="col-lg-6 mb-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5><i class="bi bi-shield-check"></i> Role Distribution</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="chart-container">
+            <canvas id="roleChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 5. Module Usage -->
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header">
+          <h5><i class="bi bi-grid-3x3-gap"></i> Module Usage (Top 5)</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="chart-container">
+            <canvas id="moduleChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+  </div>
+</div>
+
+<% block extra_js %>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // 1. Activity Chart
+  const activityCtx = document.getElementById('activityChart').getContext('2d');
+  new Chart(activityCtx, {
+    type: 'line',
+    data: {
+      labels: {{ activity_chart.labels|safe }},
+      datasets: [
+        {
+          label: 'Logins',
+          data: {{ activity_chart.logins|safe }},
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+          tension: 0.4,
+          fill: true
+        },
+        {
+          label: 'Total Actions',
+          data: {{ activity_chart.actions|safe }},
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16, 185, 129, 0.1)',
+          tension: 0.4,
+          fill: true
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } }
+    }
+  });
+
+  // 2. Login Trends (Bar)
+  const loginCtx = document.getElementById('loginTrendsChart').getContext('2d');
+  new Chart(loginCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ login_trends.labels|safe }},
+      datasets: [{
+        label: 'Logins per Hour',
+        data: {{ login_trends.data|safe }},
+        backgroundColor: 'rgba(99, 102, 241, 0.8)',
+        borderRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  // 3. Top Users (Horizontal Bar)
+  const topUsersCtx = document.getElementById('topUsersChart').getContext('2d');
+  new Chart(topUsersCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ top_users_chart.labels|safe }},
+      datasets: [{
+        label: 'Actions',
+        data: {{ top_users_chart.data|safe }},
+        backgroundColor: 'rgba(239, 68, 68, 0.8)',
+        borderRadius: 8
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } }
+    }
+  });
+
+  // 4. Role Usage (Doughnut)
+  const roleCtx = document.getElementById('roleChart').getContext('2d');
+  new Chart(roleCtx, {
+    type: 'doughnut',
+    data: {
+      labels: {{ role_chart.labels|safe }},
+      datasets: [{
+        data: {{ role_chart.data|safe }},
+        backgroundColor: [
+          '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6',
+          '#ec4899', '#14b8a6', '#f97316'
+        ],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  // 5. Module Usage (Bar)
+  const moduleCtx = document.getElementById('moduleChart').getContext('2d');
+  new Chart(moduleCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ module_chart.labels|safe }},
+      datasets: [{
+        label: 'Usage Count',
+        data: {{ module_chart.data|safe }},
+        backgroundColor: [
+          '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'
+        ],
+        borderRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+});
+</script>
+<% endblock %>
+

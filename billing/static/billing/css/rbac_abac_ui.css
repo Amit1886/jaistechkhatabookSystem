@@ -1,0 +1,528 @@
+/* ===========================================================================
+ * STEP 2C-B — Enterprise Access Control (RBAC + ABAC) visual UI.
+ *
+ * Everything here is built on the Bootstrap 5.3 tokens already used by
+ * templates/core/base_ui.html (--bs-*, .btn, .badge, .form-control, …).  No new
+ * framework, no Tailwind migration, no colour-only meaning: every state also
+ * carries an icon and a word.
+ * =========================================================================== */
+
+/* ---------------------------------------------------------------- tokens -- */
+#rbacCard {
+  --acc-line: var(--bs-border-color, #dee2e6);
+  --acc-soft: var(--bs-tertiary-bg, #f8f9fa);
+  --acc-muted: var(--bs-secondary-color, #6c757d);
+  --acc-radius: .625rem;
+}
+
+/* ------------------------------------------------------------ 1. summary -- */
+.acc-summary {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.acc-stat {
+  border: 1px solid var(--acc-line);
+  border-radius: var(--acc-radius);
+  padding: .45rem .6rem;
+  background: #fff;
+  min-width: 0;
+}
+.acc-stat__label {
+  font-size: .66rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--acc-muted);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+.acc-stat__value { font-size: 1.35rem; font-weight: 700; line-height: 1.15; }
+.acc-stat__hint { font-size: .68rem; color: var(--acc-muted); }
+.acc-stat--rbac   { border-left: 3px solid var(--bs-primary); }
+.acc-stat--abac   { border-left: 3px solid var(--bs-warning); }
+.acc-stat--result { border-left: 3px solid var(--bs-success); }
+
+/* --------------------------------------------------------------- 2. tabs -- */
+.acc-segment {
+  display: inline-flex;
+  border: 1px solid var(--acc-line);
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--acc-soft);
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.acc-segment input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+.acc-segment label {
+  font-size: .74rem;
+  font-weight: 600;
+  padding: .2rem .6rem;
+  border-radius: 999px;
+  color: var(--acc-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  margin: 0;
+}
+.acc-segment input:checked + label {
+  background: #fff;
+  color: var(--bs-body-color);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .12);
+}
+.acc-segment input:focus-visible + label {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+.acc-segment label .acc-count {
+  font-size: .66rem;
+  background: var(--bs-secondary-bg);
+  border-radius: 999px;
+  padding: 0 .35rem;
+  color: var(--bs-secondary-color);
+}
+.acc-segment input:checked + label .acc-count { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
+
+/* ------------------------------------------------------------- 3. matrix -- */
+#rbacTbody tr.rbac-module-row > td { background: var(--acc-soft); }
+#rbacTable thead th { font-size: .66rem; letter-spacing: .05em; white-space: nowrap; }
+
+.acc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .7rem;
+  font-weight: 600;
+  padding: .15rem .45rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acc-badge--none       { background: var(--bs-light, #f8f9fa); color: var(--bs-secondary-color); border-color: var(--acc-line); }
+.acc-badge--restricted { background: #fff3cd; color: #7a5200; border-color: #ffe08a; }
+.acc-badge--deny       { background: #f8d7da; color: #842029; border-color: #f5c2c7; }
+.acc-badge--disabled   { background: #e9ecef; color: #495057; border-color: #dee2e6; }
+.acc-badge--allow      { background: #d1e7dd; color: #0f5132; border-color: #a3cfbb; }
+.acc-badge--inherit    { background: #e2e3e5; color: #41464b; border-color: #d3d6d8; }
+
+.acc-rbac-cell { min-width: 8.5rem; }
+.acc-abac-cell { min-width: 9.5rem; }
+.acc-result-cell { min-width: 8rem; }
+
+.acc-result {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .72rem;
+  font-weight: 700;
+  padding: .15rem .45rem;
+  border-radius: .4rem;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.acc-result--allowed      { background: #d1e7dd; color: #0f5132; border-color: #a3cfbb; }
+.acc-result--denied       { background: #f8d7da; color: #842029; border-color: #f5c2c7; }
+.acc-result--restricted   { background: #fff3cd; color: #7a5200; border-color: #ffe08a; }
+.acc-result--conditional  { background: #cff4fc; color: #055160; border-color: #b6effb; }
+
+.acc-row-bulk-note {
+  font-size: .72rem;
+  color: var(--acc-muted);
+  background: var(--acc-soft);
+  border: 1px dashed var(--acc-line);
+  border-radius: var(--acc-radius);
+  padding: .35rem .6rem;
+}
+
+/* ------------------------------------------------------------ 4. drawer --- */
+.acc-drawer {
+  --bs-offcanvas-width: min(560px, 100vw);
+  border-left: 1px solid var(--acc-line) !important;
+}
+.acc-drawer .offcanvas-header {
+  padding: .6rem .85rem;
+  border-bottom: 1px solid var(--acc-line);
+  background: var(--acc-soft);
+}
+.acc-drawer .offcanvas-body { padding: .75rem .85rem 5.5rem; }
+
+.acc-section {
+  border: 1px solid var(--acc-line);
+  border-radius: var(--acc-radius);
+  padding: .55rem .65rem;
+  margin-bottom: .6rem;
+  background: #fff;
+}
+.acc-section__title {
+  font-size: .68rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--acc-muted);
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-bottom: .35rem;
+}
+.acc-section__title .bi { font-size: .8rem; }
+.acc-kv {
+  display: grid;
+  grid-template-columns: minmax(88px, 34%) 1fr;
+  gap: .15rem .5rem;
+  font-size: .8rem;
+}
+.acc-kv dt { color: var(--acc-muted); font-weight: 500; }
+.acc-kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.acc-hint { font-size: .72rem; color: var(--acc-muted); }
+.acc-empty {
+  border: 1px dashed var(--acc-line);
+  border-radius: var(--acc-radius);
+  padding: .8rem;
+  text-align: center;
+  color: var(--acc-muted);
+  font-size: .8rem;
+  background: var(--acc-soft);
+}
+
+/* --------------------------------------------------------- 5. rule list --- */
+.acc-rule {
+  border: 1px solid var(--acc-line);
+  border-left-width: 4px;
+  border-radius: var(--acc-radius);
+  padding: .45rem .55rem;
+  margin-bottom: .45rem;
+  background: #fff;
+}
+.acc-rule--allow { border-left-color: var(--bs-success); }
+.acc-rule--deny  { border-left-color: var(--bs-danger); }
+.acc-rule--off   { border-left-color: var(--bs-secondary); opacity: .78; }
+.acc-rule__head {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex-wrap: wrap;
+  margin-bottom: .25rem;
+}
+.acc-rule__effect {
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .05rem .4rem;
+  border-radius: .35rem;
+  border: 1px solid transparent;
+}
+.acc-rule__effect--allow { background: #d1e7dd; color: #0f5132; border-color: #a3cfbb; }
+.acc-rule__effect--deny  { background: #f8d7da; color: #842029; border-color: #f5c2c7; }
+.acc-rule__meta { font-size: .72rem; color: var(--acc-muted); }
+.acc-rule__list { list-style: none; margin: 0 0 .35rem; padding: 0; }
+.acc-rule__list li {
+  font-size: .78rem;
+  display: flex;
+  align-items: flex-start;
+  gap: .35rem;
+  padding: .12rem 0;
+  border-bottom: 1px dotted var(--acc-line);
+}
+.acc-rule__list li:last-child { border-bottom: 0; }
+.acc-rule__list li .bi { margin-top: .15rem; }
+.acc-rule__list .acc-chip-logic {
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .05em;
+  color: var(--acc-muted);
+  background: var(--acc-soft);
+  border: 1px solid var(--acc-line);
+  border-radius: .3rem;
+  padding: 0 .3rem;
+  flex: 0 0 auto;
+}
+.acc-rule__actions { display: flex; gap: .25rem; flex-wrap: wrap; }
+
+/* -------------------------------------------------------- 6. three stage -- */
+.acc-stage {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .35rem .45rem;
+  border-radius: .45rem;
+  border: 1px solid var(--acc-line);
+  background: #fff;
+  font-size: .8rem;
+}
+.acc-stage + .acc-stage { margin-top: .3rem; }
+.acc-stage__icon { font-size: 1rem; line-height: 1.2; }
+.acc-stage--success { background: #f1f8f4; border-color: #a3cfbb; }
+.acc-stage--danger  { background: #fdf2f3; border-color: #f5c2c7; }
+.acc-stage--muted   { background: var(--acc-soft); }
+.acc-stage--final   { font-weight: 700; border-width: 2px; }
+.acc-stage__label { font-weight: 700; text-transform: uppercase; font-size: .68rem; letter-spacing: .05em; }
+.acc-stage__detail { color: var(--acc-muted); font-size: .74rem; }
+.acc-stage__cond {
+  list-style: none;
+  margin: .25rem 0 0;
+  padding: 0;
+  font-size: .74rem;
+}
+.acc-stage__cond li { display: flex; gap: .3rem; align-items: flex-start; padding: .05rem 0; }
+.acc-stage__cond .bi-pass { color: var(--bs-success); }
+.acc-stage__cond .bi-fail { color: var(--bs-danger); }
+.acc-stage__cond .bi-pending { color: var(--bs-secondary); }
+
+/* --------------------------------------------------------- 7. the builder -- */
+.acc-builder-head {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.acc-presets { display: flex; flex-wrap: wrap; gap: .3rem; }
+
+.acc-logic {
+  display: inline-flex;
+  border: 1px solid var(--acc-line);
+  border-radius: .4rem;
+  overflow: hidden;
+}
+.acc-logic input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.acc-logic label {
+  padding: .2rem .55rem;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--acc-muted);
+  margin: 0;
+}
+.acc-logic input:checked + label { background: var(--bs-primary); color: #fff; }
+.acc-logic input:focus-visible + label { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+
+.acc-cond {
+  border: 1px solid var(--acc-line);
+  border-radius: var(--acc-radius);
+  padding: .45rem .55rem;
+  background: var(--acc-soft);
+}
+.acc-cond + .acc-cond { margin-top: .4rem; }
+.acc-cond__grid {
+  display: grid;
+  gap: .4rem;
+  grid-template-columns: repeat(12, 1fr);
+  align-items: end;
+}
+.acc-cond__grid > * { min-width: 0; }
+.acc-f-object   { grid-column: span 3; }
+.acc-f-attr     { grid-column: span 3; }
+.acc-f-operator { grid-column: span 2; }
+.acc-f-value    { grid-column: span 4; }
+.acc-f-full     { grid-column: 1 / -1; }
+.acc-f-label {
+  font-size: .64rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-weight: 700;
+  color: var(--acc-muted);
+  display: block;
+  margin-bottom: .1rem;
+}
+.acc-cond__join {
+  text-align: center;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  color: var(--acc-muted);
+  margin: .25rem 0;
+}
+.acc-cond__preview {
+  font-size: .74rem;
+  background: #fff;
+  border: 1px solid var(--acc-line);
+  border-radius: .4rem;
+  padding: .25rem .45rem;
+  margin-top: .35rem;
+}
+.acc-cond__preview b { font-weight: 700; }
+.acc-money { display: flex; }
+.acc-money .acc-money__sym {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 .45rem;
+  border: 1px solid var(--acc-line);
+  border-right: 0;
+  border-radius: .375rem 0 0 .375rem;
+  background: var(--acc-soft);
+  font-weight: 700;
+  font-size: .8rem;
+  color: var(--acc-muted);
+}
+.acc-money .form-control { border-radius: 0 .375rem .375rem 0; }
+.acc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  align-items: center;
+}
+.acc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  font-size: .72rem;
+  font-weight: 600;
+  background: var(--bs-light, #f8f9fa);
+  border: 1px solid var(--acc-line);
+  border-radius: 999px;
+  padding: .05rem .2rem .05rem .45rem;
+}
+.acc-chip button {
+  border: 0;
+  background: transparent;
+  line-height: 1;
+  padding: 0 .15rem;
+  font-size: .8rem;
+  cursor: pointer;
+  color: var(--acc-muted);
+}
+.acc-chip button:hover { color: var(--bs-danger); }
+
+.acc-priority {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+.acc-priority .form-control { max-width: 6.5rem; }
+
+.acc-target-role { max-width: 16rem; }
+
+.acc-preview-box {
+  border: 1px solid var(--acc-line);
+  border-radius: var(--acc-radius);
+  background: var(--acc-soft);
+  padding: .5rem .6rem;
+}
+
+/* ------------------------------------------------------ 8. test access ---- */
+.acc-test-grid {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.acc-test-out { margin-top: .6rem; }
+
+/* ------------------------------------------------------- 9. bulk ABAC ----- */
+.acc-bulk-lock {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+  font-size: .74rem;
+  color: var(--acc-muted);
+}
+
+/* --------------------------------------------------------- 10. a11y ------- */
+#rbacCard :is(button, a, input, select, label):focus-visible,
+.acc-drawer :is(button, a, input, select, label):focus-visible,
+.acc-modal :is(button, a, input, select, label):focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+  border-radius: .25rem;
+}
+
+.visually-hidden-focusable:not(:focus):not(:focus-within) {
+  position: absolute !important;
+  width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important;
+  overflow: hidden !important; clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important; border: 0 !important;
+}
+
+/* ------------------------------------------------------ 11. responsive ---- */
+@media (max-width: 1199.98px) {
+  .acc-f-object { grid-column: span 4; }
+  .acc-f-attr   { grid-column: span 4; }
+  .acc-f-operator { grid-column: span 4; }
+  .acc-f-value  { grid-column: span 12; }
+}
+
+@media (max-width: 991.98px) {
+  #rbacTable td, #rbacTable th { font-size: .8rem; }
+  #rbacTbody [data-rbac-cycle], #rbacTbody [data-rbac-set] { min-width: 0; }
+}
+
+/* Tablet: the detail drawer becomes a full-height stacked panel. */
+@media (max-width: 991.98px) {
+  .acc-drawer { --bs-offcanvas-width: 100vw; }
+}
+
+/* Mobile: the matrix becomes a stack of permission cards
+   (Module → RBAC → ABAC → Result → Open Details). */
+@media (max-width: 767.98px) {
+  #rbacTable thead { display: none; }
+  #rbacTable, #rbacTable tbody { display: block; }
+  #rbacTable tr[data-rbac-row] {
+    display: block;
+    border: 1px solid var(--acc-line);
+    border-radius: var(--acc-radius);
+    padding: .4rem .55rem;
+    margin-bottom: .5rem;
+    background: #fff;
+  }
+  #rbacTable tr[data-module-row] { display: block; }
+  #rbacTable tr[data-module-row] > td { border-radius: var(--acc-radius); }
+  #rbacTable td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    border: 0 !important;
+    padding: .18rem 0;
+    min-width: 0 !important;
+  }
+  #rbacTable td::before {
+    content: attr(data-label);
+    font-size: .62rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-weight: 700;
+    color: var(--acc-muted);
+    flex: 0 0 34%;
+    text-align: left;
+  }
+  #rbacTable td.acc-cell-check::before,
+  #rbacTable td.acc-cell-actions::before,
+  #rbacTable td[data-label=""]::before { content: none; }
+  #rbacTable td.acc-cell-check { justify-content: flex-start; gap: .35rem; }
+  #rbacTable td.acc-cell-check::after {
+    content: "Select";
+    font-size: .62rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-weight: 700;
+    color: var(--acc-muted);
+  }
+  #rbacTable td.acc-cell-actions { flex-wrap: wrap; justify-content: flex-start; gap: .25rem; }
+  #rbacTable td.acc-cell-perm { display: block; }
+  #rbacTable td.acc-cell-perm::after { content: none; }
+  #rbacTable tr.rbac-selected { background: #eef5ff; box-shadow: none; }
+  #rbacTable tr.rbac-in-assigned > td:first-child { box-shadow: none; }
+  #rbacTable tr.rbac-in-assigned { border-left: 3px solid #198754; }
+  #rbacTable tr[data-rbac-row].rbac-dragging { opacity: .5; }
+  .acc-drawer .offcanvas-body { padding: .65rem .65rem 5rem; }
+  .acc-f-object, .acc-f-attr, .acc-f-operator, .acc-f-value { grid-column: 1 / -1; }
+  .acc-cond__grid { gap: .35rem; }
+}
+
+@media print {
+  .acc-drawer, .acc-modal { display: none !important; }
+}

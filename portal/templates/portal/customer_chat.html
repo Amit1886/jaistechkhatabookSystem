@@ -1,0 +1,288 @@
+{% extends "portal/base_portal.html" %}
+{% load static %}
+
+{% block title %}Customer Support Chat — {{ company_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2 unified-screen">
+  <!-- Breadcrumb & Header Bar -->
+  <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h3 class="mb-0 d-flex align-items-center gap-2">
+        <i class="bi bi-chat-dots-fill text-success"></i> Customer Support Chat
+      </h3>
+      <div class="ds-toolbar-subtitle text-muted small">
+        Direct real-time WhatsApp-style communication with {{ company_name }}
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'portal:customer_dashboard' %}" class="btn btn-sm btn-brand-outline">
+        <i class="bi bi-house-door me-1"></i> Dashboard
+      </a>
+      <a href="{% url 'portal:profile' %}" class="btn btn-sm btn-brand-outline">
+        <i class="bi bi-person me-1"></i> My Profile
+      </a>
+    </div>
+  </div>
+
+  <!-- Messages Alert -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- WhatsApp-style Chat Shell -->
+  <div class="card border rounded-3 shadow-sm overflow-hidden bg-white" style="min-height: 650px;">
+    <div class="row g-0">
+      
+      <!-- Left Panel: Support Channel & Company Profile -->
+      <div class="col-md-4 col-xl-3 border-end bg-light d-flex flex-column" style="height: 650px;">
+        <div class="p-3 border-bottom bg-white d-flex align-items-center gap-3">
+          <div class="rounded-circle p-2 bg-success text-white fs-4 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+            <i class="bi bi-whatsapp"></i>
+          </div>
+          <div>
+            <h6 class="fw-bold mb-0 text-dark">{{ company_name }}</h6>
+            <small class="text-success"><i class="bi bi-circle-fill" style="font-size: 8px;"></i> Online Support</small>
+          </div>
+        </div>
+
+        <div class="p-3 border-bottom bg-white">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+            <input type="text" id="chatSearchInput" class="form-control bg-light border-start-0" placeholder="Search in chat...">
+          </div>
+        </div>
+
+        <div class="list-group list-group-flush overflow-y-auto flex-grow-1">
+          <div class="list-group-item active bg-light text-dark border-0 p-3">
+            <div class="d-flex align-items-center gap-3">
+              <div class="rounded-circle bg-success text-white p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                <i class="bi bi-headset fs-5"></i>
+              </div>
+              <div class="flex-grow-1 overflow-hidden">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-truncate">{{ channel.name }}</span>
+                  <small class="text-muted" style="font-size: 0.7rem;">Live</small>
+                </div>
+                <small class="text-muted text-truncate d-block">Official support channel</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Help Info Box -->
+        <div class="p-3 border-top bg-white small text-muted">
+          <div class="fw-semibold text-dark mb-1"><i class="bi bi-shield-check text-primary me-1"></i> Secure Communication</div>
+          Your messages and shared video notes are transmitted privately to authorized staff only.
+        </div>
+      </div>
+
+      <!-- Right Panel: Active Conversation Feed -->
+      <div class="col-md-8 col-xl-9 d-flex flex-column" style="height: 650px; background-color: #efeae2;">
+        
+        <!-- Conversation Header -->
+        <div class="p-3 border-bottom bg-white d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center gap-3">
+            <div class="rounded-circle bg-primary text-white p-2 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+              <i class="bi bi-building"></i>
+            </div>
+            <div>
+              <h5 class="fw-bold mb-0 text-dark">{{ channel.name }}</h5>
+              <small class="text-muted">Customer Account: <span class="fw-semibold">{{ party.name }}</span></small>
+            </div>
+          </div>
+          <div>
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+              <i class="bi bi-broadcast me-1"></i> Real-time Connected
+            </span>
+          </div>
+        </div>
+
+        <!-- Messages Feed (WhatsApp Bubbles) -->
+        <div class="flex-grow-1 p-3 overflow-y-auto" id="customerChatFeed" style="display: flex; flex-direction: column; gap: 10px;">
+          {% for m in chat_messages %}
+          {% with is_cust=m.metadata.sender_is_customer %}
+          <div class="d-flex flex-column {% if is_cust %}align-items-end{% else %}align-items-start{% endif %}">
+            <div class="p-2 px-3 rounded-3 shadow-sm text-break" style="max-width: 75%; {% if is_cust %}background-color: #d9fdd3; border-bottom-right-radius: 2px !important;{% else %}background-color: #ffffff; border-bottom-left-radius: 2px !important;{% endif %}">
+              <div class="d-flex justify-content-between align-items-center gap-3 mb-1">
+                <span class="fw-semibold small {% if is_cust %}text-success{% else %}text-primary{% endif %}">
+                  {% if is_cust %}{{ party.name }} (You){% else %}{{ company_name }}{% endif %}
+                </span>
+                <span class="text-muted" style="font-size: 0.7rem;">{{ m.created_at|date:"h:i A" }}</span>
+              </div>
+
+              {% if m.message_type == 'VIDEO' and m.metadata.video_url %}
+              <div class="video-preview-box my-1">
+                <video controls width="100%" class="rounded border" style="max-height: 240px;">
+                  <source src="{{ m.metadata.video_url }}" type="{{ m.metadata.content_type|default:'video/mp4' }}">
+                  Your browser does not support video playback.
+                </video>
+              </div>
+              {% endif %}
+
+              <div class="message-body text-dark" style="font-size: 0.92rem;">
+                {{ m.message }}
+              </div>
+            </div>
+          </div>
+          {% endwith %}
+          {% empty %}
+          <div class="text-center my-auto py-5 text-muted">
+            <i class="bi bi-chat-heart fs-1 d-block mb-2 text-success opacity-75"></i>
+            <h6 class="fw-bold">Welcome to Customer Support!</h6>
+            <p class="small mb-0">Type your query or upload an inquiry video below to connect with our team.</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- Typing Indicator -->
+        <div id="customerTypingIndicator" class="px-3 py-1 text-muted small fst-italic bg-light" style="display: none;"></div>
+
+        <!-- Compose Toolbar -->
+        <div class="p-3 border-top bg-white">
+          {% if can_send %}
+          <form id="customerMessageForm" method="POST" action="{% url 'portal:chat_send' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            <!-- Video Preview Box -->
+            <div id="videoUploadPreview" class="p-2 mb-2 bg-light border rounded d-none align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-camera-video text-primary fs-5"></i>
+                <span id="videoFileName" class="small fw-semibold text-truncate" style="max-width: 250px;"></span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger" id="btnCancelVideo">
+                <i class="bi bi-x-circle me-1"></i> Remove
+              </button>
+            </div>
+
+            <div class="input-group">
+              {% if can_upload %}
+              <label class="btn btn-outline-secondary mb-0 d-flex align-items-center" for="videoFileInput" title="Attach Video Message">
+                <i class="bi bi-camera-video"></i>
+              </label>
+              <input type="file" id="videoFileInput" name="video_file" accept="video/mp4,video/webm,video/ogg" class="d-none">
+              {% endif %}
+
+              <input type="text" id="customerMessageInput" name="message" class="form-control" placeholder="Type a message..." autocomplete="off">
+              
+              <button type="submit" class="btn btn-brand d-flex align-items-center gap-1" id="btnCustomerSend">
+                <i class="bi bi-send-fill"></i> Send
+              </button>
+            </div>
+          </form>
+          {% else %}
+          <div class="alert alert-secondary py-2 mb-0 small text-center">
+            <i class="bi bi-lock-fill me-1"></i> Sending messages is currently disabled for your portal account.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const feed = document.getElementById("customerChatFeed");
+  if (feed) {
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  // Video attachment preview
+  const videoInput = document.getElementById("videoFileInput");
+  const videoPreview = document.getElementById("videoUploadPreview");
+  const videoName = document.getElementById("videoFileName");
+  const btnCancelVideo = document.getElementById("btnCancelVideo");
+
+  if (videoInput && videoPreview && videoName) {
+    videoInput.addEventListener("change", function () {
+      if (this.files && this.files[0]) {
+        videoName.textContent = this.files[0].name;
+        videoPreview.classList.remove("d-none");
+        videoPreview.classList.add("d-flex");
+      }
+    });
+
+    if (btnCancelVideo) {
+      btnCancelVideo.addEventListener("click", function () {
+        videoInput.value = "";
+        videoPreview.classList.remove("d-flex");
+        videoPreview.classList.add("d-none");
+      });
+    }
+  }
+
+  // Search filter inside chat feed
+  const searchInput = document.getElementById("chatSearchInput");
+  if (searchInput && feed) {
+    searchInput.addEventListener("input", function () {
+      const q = this.value.toLowerCase();
+      const messages = feed.querySelectorAll(".message-body");
+      messages.forEach(msg => {
+        const parent = msg.closest(".d-flex.flex-column");
+        if (!q || msg.textContent.toLowerCase().includes(q)) {
+          if (parent) parent.style.display = "";
+        } else {
+          if (parent) parent.style.display = "none";
+        }
+      });
+    });
+  }
+
+  // WebSocket Connection
+  const channelId = "{{ channel.id }}";
+  const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+  const wsUrl = `${wsScheme}://${window.location.host}/ws/company/communication/${channelId}/`;
+
+  try {
+    const socket = new WebSocket(wsUrl);
+
+    socket.onmessage = function (event) {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "chat_message") {
+          const wrapper = document.createElement("div");
+          wrapper.className = "d-flex flex-column align-items-start";
+
+          let videoHtml = "";
+          if (data.message_type === "VIDEO" && data.video_url) {
+            videoHtml = `<div class="video-preview-box my-1">
+              <video controls width="100%" class="rounded border" style="max-height: 240px;">
+                <source src="${data.video_url}">
+              </video>
+            </div>`;
+          }
+
+          wrapper.innerHTML = `
+            <div class="p-2 px-3 rounded-3 shadow-sm text-break" style="max-width: 75%; background-color: #ffffff; border-bottom-left-radius: 2px !important;">
+              <div class="d-flex justify-content-between align-items-center gap-3 mb-1">
+                <span class="fw-semibold small text-primary">${data.sender}</span>
+                <span class="text-muted" style="font-size: 0.7rem;">${data.created_at || 'Just now'}</span>
+              </div>
+              ${videoHtml}
+              <div class="message-body text-dark" style="font-size: 0.92rem;">${data.text}</div>
+            </div>
+          `;
+          feed.appendChild(wrapper);
+          feed.scrollTop = feed.scrollHeight;
+        }
+      } catch (err) {
+        console.error("WS Parse error", err);
+      }
+    };
+  } catch (err) {
+    console.warn("WebSocket not available", err);
+  }
+});
+</script>
+{% endblock %}
+

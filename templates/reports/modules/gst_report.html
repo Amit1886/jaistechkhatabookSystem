@@ -1,81 +1,133 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}GST Report - Billentra{% endblock %}
 
-{% block title %}GST Report{% endblock %}
+{% block content %}
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>GST Report (GSTR-1 Base)</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Taxable supplies and GST breakdown for {{ date_from|date:"d M Y" }} to {{ date_to|date:"d M Y" }}
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-brand-outline" href="{% url 'reports:erp_gst_summary' %}?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}" target="_blank">
+          <i class="bi bi-code-slash me-1"></i>JSON API
+        </a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#gstInvoiceTable" data-export-name="gst_report">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#gstInvoiceTable" data-export-name="gst_report">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#gstInvoiceTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+      </div>
+    </div>
 
-{% block pc_content %}
-  <div class="unified-section unified-filter-row">
-    <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-3">
-        <label class="unified-label">From</label>
-        <input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+    <div class="ds-card-body p-0">
+      <!-- KPI Metrics Grid -->
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Total Taxable Value</div>
+          <div class="value text-primary">₹{{ total_taxable|default:0|floatformat:2 }}</div>
+          <div class="text-muted small">Base Supply Amount</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total GST Collected</div>
+          <div class="value text-success">₹{{ total_gst|default:0|floatformat:2 }}</div>
+          <div class="text-muted small">Output Tax Liability</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Total Invoices</div>
+          <div class="value">{{ invoices|length }}</div>
+          <div class="text-muted small">Period B2B/B2C Invoices</div>
+        </div>
       </div>
-      <div class="col-md-3">
-        <label class="unified-label">To</label>
-        <input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
-      </div>
-      <div class="col-md-3">
-        <button class="btn unified-btn-primary" type="submit">Apply</button>
-        <a class="btn unified-btn-outline" href="{% url 'reports:gst_report' %}">Reset</a>
-      </div>
-    </form>
-  </div>
 
-  <div class="unified-section">
-    <h5 class="mb-2">Summary by GST Rate</h5>
-    <div class="unified-table-wrap">
-      <table class="table unified-table">
-        <thead>
-          <tr>
-            <th>GST Rate</th>
-            <th class="text-end">Invoices</th>
-            <th class="text-end">Taxable</th>
-            <th class="text-end">GST</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for s in summary %}
-            <tr>
-              <td>{{ s.gst_rate }}</td>
-              <td class="text-end">{{ s.count }}</td>
-              <td class="text-end">{{ s.taxable }}</td>
-              <td class="text-end" style="font-weight:900;">{{ s.gst }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="4" class="text-center text-muted py-4">No GST data found.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <!-- Date Filter Bar -->
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="gstFrom">From</label>
+          <input id="gstFrom" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="gstTo">To</label>
+          <input id="gstTo" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-brand" type="submit">
+            <i class="bi bi-funnel me-1"></i>Apply</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:gst_report' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+      </form>
+
+      <!-- Section: GST Rate Summary -->
+      <div class="p-3 border-bottom">
+        <h5 class="mb-3 fw-bold">Summary by GST Rate</h5>
+        <div class="table-responsive">
+          <table class="table ds-table align-middle" id="gstSummaryTable">
+            <thead>
+              <tr>
+                <th>GST Rate</th>
+                <th class="text-end">Invoice Count</th>
+                <th class="text-end">Taxable Amount</th>
+                <th class="text-end">GST Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in summary %}
+              <tr>
+                <td><span class="badge bg-secondary font-monospace">{{ s.gst_rate }}%</span></td>
+                <td class="text-end">{{ s.count }}</td>
+                <td class="text-end fw-semibold">₹{{ s.taxable|floatformat:2 }}</td>
+                <td class="text-end fw-bold text-success">₹{{ s.gst|floatformat:2 }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-3 text-muted">No GST rate groupings for this period.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section: Period Invoices -->
+      <div class="p-3">
+        <h5 class="mb-3 fw-bold">Period Invoices Detail</h5>
+        <div class="ds-table-wrap table-responsive">
+          <table class="table ds-table align-middle" id="gstInvoiceTable" data-master-list data-page-size="20">
+            <thead>
+              <tr>
+                <th style="min-width:110px;">Date</th>
+                <th style="min-width:140px;">Invoice #</th>
+                <th class="text-end" style="min-width:120px;">Taxable</th>
+                <th class="text-end" style="min-width:120px;">GST Amount</th>
+                <th class="text-end" style="min-width:100px;">Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for inv in invoices %}
+              <tr>
+                <td>{{ inv.date|date:"d M Y" }}</td>
+                <td><span class="font-monospace fw-semibold">#{{ inv.invoice_no }}</span></td>
+                <td class="text-end fw-semibold">₹{{ inv.taxable|floatformat:2 }}</td>
+                <td class="text-end fw-bold text-success">₹{{ inv.gst|floatformat:2 }}</td>
+                <td class="text-end"><span class="badge bg-light text-dark">{{ inv.gst_rate|default:"-" }}%</span></td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted">No invoices found for this filing period.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end p-3" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>
-
-  <div class="unified-section">
-    <h5 class="mb-2">Invoices</h5>
-    <div class="unified-table-wrap">
-      <table class="table unified-table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Invoice No</th>
-            <th class="text-end">Taxable</th>
-            <th class="text-end">GST</th>
-            <th class="text-end">Rate</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for inv in invoices %}
-            <tr>
-              <td>{{ inv.date|date:"Y-m-d" }}</td>
-              <td style="font-family: monospace;">{{ inv.invoice_no }}</td>
-              <td class="text-end">{{ inv.taxable }}</td>
-              <td class="text-end">{{ inv.gst }}</td>
-              <td class="text-end">{{ inv.gst_rate|default:"-" }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="5" class="text-center text-muted py-4">No invoices in this period.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
+</div>
 {% endblock %}
-

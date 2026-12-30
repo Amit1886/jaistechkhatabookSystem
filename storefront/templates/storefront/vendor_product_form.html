@@ -1,0 +1,141 @@
+{% extends "storefront/vendor_admin_shell.html" %}
+{% load static %}
+
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/ds_system.css' %}">
+{% endblock %}
+
+{% block vendor_content %}
+<div class="ds-page">
+  <div class="ds-card" style="max-width: 900px; margin: 0 auto;">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Add Product to Store</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Create a new product listing for {{ vendor.name }}</div>
+      </div>
+      <div class="ds-toolbar-actions d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'vendor-products' vendor.subdomain %}">
+          <i class="bi bi-arrow-left me-1"></i>Back to Products
+        </a>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-4">
+      <form method="post" class="row g-3">
+        {% csrf_token %}
+        <div class="col-12 p-3 bg-light rounded border mb-2">
+          <label class="form-label small fw-bold text-dark d-flex align-items-center gap-1">
+            <i class="bi bi-link-45deg text-primary"></i> Link From Existing Authoritative Master Product
+          </label>
+          {{ form.master_product }}
+          <div class="form-text small text-muted">
+            Choose an item from your central Product Master (<code>/commerce/products/</code>) to automatically populate its SKU, name, price, stock, and description without creating duplicates.
+          </div>
+        </div>
+
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold text-muted">Product Name *</label>
+          {{ form.name }}
+          {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">SKU / Item Code *</label>
+          {{ form.sku }}
+          {% if form.sku.errors %}<div class="text-danger small mt-1">{{ form.sku.errors.0 }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold text-muted">Category</label>
+          {{ form.category }}
+          {% if form.category.errors %}<div class="text-danger small mt-1">{{ form.category.errors.0 }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold text-muted">Selling Price (₹) *</label>
+          {{ form.price }}
+          {% if form.price.errors %}<div class="text-danger small mt-1">{{ form.price.errors.0 }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold text-muted">MRP (₹)</label>
+          {{ form.mrp }}
+          {% if form.mrp.errors %}<div class="text-danger small mt-1">{{ form.mrp.errors.0 }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Initial Stock Quantity</label>
+          {{ form.stock }}
+          {% if form.stock.errors %}<div class="text-danger small mt-1">{{ form.stock.errors.0 }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-4 d-flex align-items-center pt-3">
+          <div class="form-check">
+            {{ form.is_online }}
+            <label class="form-check-label fw-semibold" for="{{ form.is_online.id_for_label }}">
+              Publish Immediately (Online)
+            </label>
+          </div>
+        </div>
+
+        <div class="col-md-4 d-flex align-items-center pt-3">
+          <div class="form-check">
+            {{ form.is_featured }}
+            <label class="form-check-label fw-semibold" for="{{ form.is_featured.id_for_label }}">
+              Mark as Featured Product
+            </label>
+          </div>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label small fw-semibold text-muted">Product Description</label>
+          {{ form.description }}
+          {% if form.description.errors %}<div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>{% endif %}
+        </div>
+
+        <div class="col-12 mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+          <a class="btn btn-outline-secondary" href="{% url 'vendor-products' vendor.subdomain %}">Cancel</a>
+          <button class="btn btn-brand px-4" type="submit">
+            <i class="bi bi-check-circle me-1"></i>Save &amp; Add Product
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const select = document.getElementById("masterProductSelect");
+  if (!select) return;
+
+  select.addEventListener("change", function() {
+    const opt = select.options[select.selectedIndex];
+    if (!opt || !opt.value) return;
+    
+    // Parse label format: Name (SKU: code) — ₹Price
+    const text = opt.textContent || "";
+    const skuMatch = text.match(/\(SKU:\s*([^)]+)\)/);
+    const priceMatch = text.match(/₹\s*([0-9.]+)/);
+    
+    let namePart = text;
+    if (text.indexOf(" (SKU:") !== -1) {
+      namePart = text.substring(0, text.indexOf(" (SKU:")).trim();
+    }
+    
+    const nameInput = document.querySelector('input[name="name"]');
+    const skuInput = document.querySelector('input[name="sku"]');
+    const priceInput = document.querySelector('input[name="price"]');
+    
+    if (nameInput && namePart) nameInput.value = namePart;
+    if (skuInput && skuMatch && skuMatch[1]) skuInput.value = skuMatch[1].trim();
+    if (priceInput && priceMatch && priceMatch[1]) priceInput.value = priceMatch[1].trim();
+  });
+});
+</script>
+{% endblock %}
+

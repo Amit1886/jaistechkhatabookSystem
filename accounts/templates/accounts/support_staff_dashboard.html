@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h4 class="mb-0">Support Staff Ticket Management</h4>
+      <form method="post" action="{% url 'accounts:support_staff_availability' %}" class="d-inline-flex align-items-center gap-1 mt-1">
+        {% csrf_token %}
+        <span class="small text-muted">Agent Status:</span>
+        <select name="status" class="form-select form-select-sm" style="width:auto;">
+          <option value="online" {% if availability.status == 'online' %}selected{% endif %}>Online</option>
+          <option value="away" {% if availability.status == 'away' %}selected{% endif %}>Away</option>
+          <option value="offline" {% if availability.status == 'offline' %}selected{% endif %}>Offline</option>
+        </select>
+        <button type="submit" class="btn btn-outline-success btn-sm">🟢 Set</button>
+      </form>
+    </div>
+    <a href="{% url 'accounts:help_center' %}" class="btn btn-outline-secondary btn-sm">⬅️ Back to Help Center</a>
+  </div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md"><div class="card border-0 shadow-sm text-center p-2"><div class="small text-muted">Open</div><div class="fw-bold text-primary">{{ staff_counts.open|default:0 }}</div></div></div>
+    <div class="col-6 col-md"><div class="card border-0 shadow-sm text-center p-2"><div class="small text-muted">In Progress</div><div class="fw-bold text-warning">{{ staff_counts.in_progress|default:0 }}</div></div></div>
+    <div class="col-6 col-md"><div class="card border-0 shadow-sm text-center p-2"><div class="small text-muted">Resolved</div><div class="fw-bold text-success">{{ staff_counts.resolved|default:0 }}</div></div></div>
+    <div class="col-6 col-md"><div class="card border-0 shadow-sm text-center p-2"><div class="small text-muted">Unassigned</div><div class="fw-bold">{{ staff_counts.unassigned|default:0 }}</div></div></div>
+    <div class="col-12 col-md"><div class="card border-0 shadow-sm text-center p-2"><div class="small text-muted">My Workload</div><div class="fw-bold">{{ staff_counts.my_assigned|default:0 }}</div></div></div>
+  </div>
+
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search reference or subject..."></div>
+    <div class="col-md-3">
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        <option value="open" {% if status_f == 'open' %}selected{% endif %}>Open</option>
+        <option value="in_progress" {% if status_f == 'in_progress' %}selected{% endif %}>In Progress</option>
+        <option value="resolved" {% if status_f == 'resolved' %}selected{% endif %}>Resolved</option>
+        <option value="closed" {% if status_f == 'closed' %}selected{% endif %}>Closed</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select name="kind" class="form-select form-select-sm">
+        <option value="">All Types</option>
+        <option value="problem" {% if kind_f == 'problem' %}selected{% endif %}>Problem Report</option>
+        <option value="feature" {% if kind_f == 'feature' %}selected{% endif %}>Feature Suggestion</option>
+      </select>
+    </div>
+    <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">🔍 Filter</button></div>
+  </form>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      {% if tickets %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+          <thead class="table-light">
+            <tr><th>Reference</th><th>Type</th><th>Subject</th><th>User</th><th>Status</th><th>Update</th></tr>
+          </thead>
+          <tbody>
+            {% for t in tickets %}
+            <tr>
+              <td class="fw-semibold">{{ t.reference }}</td>
+              <td>{{ t.get_kind_display }}</td>
+              <td>{{ t.subject }}</td>
+              <td>{{ t.user.username }}</td>
+              <td><a href="?status={{ t.status }}" class="badge bg-secondary text-decoration-none" title="Filter by {{ t.get_status_display }}">{{ t.get_status_display }}</a></td>
+              <td>
+                <form method="post" action="{% url 'accounts:support_staff_update_status' t.id %}" class="d-flex gap-1">
+                  {% csrf_token %}
+                  <select name="status" class="form-select form-select-sm">
+                    <option value="open" {% if t.status == 'open' %}selected{% endif %}>Open</option>
+                    <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                    <option value="resolved" {% if t.status == 'resolved' %}selected{% endif %}>Resolved</option>
+                    <option value="closed" {% if t.status == 'closed' %}selected{% endif %}>Closed</option>
+                  </select>
+                  <button type="submit" class="btn btn-outline-primary btn-sm">🔄 Save</button>
+                </form>
+                <form method="post" action="{% url 'accounts:support_staff_assign' t.id %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-dark btn-sm">👤 Assign Me</button>
+                </form>
+                <a href="{% url 'accounts:support_ticket_detail' t.id %}" class="btn btn-outline-secondary btn-sm">🎫 Details</a>
+                  <button type="button" class="btn btn-outline-secondary btn-sm open-agent-chat" data-ticket-id="{{ t.id }}" data-ticket-ref="{{ t.reference }}">💬 Open Chat</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted p-3 mb-0">No support tickets found.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="agentChatModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title">💬 Agent Chat: <span id="agentChatRef"></span></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="agentChatList" class="border rounded p-2 mb-2 bg-light small" style="min-height:150px; max-height:260px; overflow-y:auto;"></div>
+        <form id="agentChatForm">
+          {% csrf_token %}
+          <input type="text" id="agentChatInput" class="form-control form-control-sm mb-2" placeholder="Type reply or internal note..." required>
+          <div class="d-flex gap-2">
+            <button type="submit" data-internal="0" class="btn btn-primary btn-sm flex-fill">📨 Reply to Customer</button>
+            <button type="submit" data-internal="1" class="btn btn-warning btn-sm flex-fill">🔒 Add Internal Note</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  let tid = null, lastId = 0, timer = null, nextInternal = false;
+  const listEl = document.getElementById('agentChatList');
+  const modalEl = document.getElementById('agentChatModal');
+  const formEl = document.getElementById('agentChatForm');
+  const inputEl = document.getElementById('agentChatInput');
+
+  async function poll() {
+    if (!tid) return;
+    const res = await fetch(`/accounts/help-center/tickets/${tid}/messages/?after=${lastId}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    (data.messages || []).forEach(m => {
+      if (m.id > lastId) {
+        lastId = m.id;
+        const badge = m.is_internal ? '<span class="badge bg-warning text-dark me-1">🔒 Internal</span>' : '';
+        listEl.innerHTML += `<div class="mb-1">${badge}<strong>${m.sender}:</strong> ${m.body.replace(/</g, '&lt;')}</div>`;
+      }
+    });
+    listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  document.querySelectorAll('.open-agent-chat').forEach(b => {
+    b.addEventListener('click', () => {
+      tid = b.dataset.ticketId; lastId = 0; listEl.innerHTML = '';
+      document.getElementById('agentChatRef').textContent = b.dataset.ticketRef;
+      if (window.bootstrap) new bootstrap.Modal(modalEl).show();
+      poll();
+      if (timer) clearInterval(timer);
+      timer = setInterval(poll, 2000);
+    });
+  });
+
+  if (modalEl) {
+    modalEl.addEventListener('hidden.bs.modal', () => { if (timer) { clearInterval(timer); timer = null; } tid = null; });
+  }
+
+  formEl.querySelectorAll('button[type=submit]').forEach(btn => {
+    btn.addEventListener('click', () => { nextInternal = btn.dataset.internal === '1'; });
+  });
+
+  formEl.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!tid) return;
+    const body = inputEl.value.trim();
+    if (!body) return;
+    const csrf = formEl.querySelector('[name=csrfmiddlewaretoken]').value;
+    const clientMsgId = 'ag-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8);
+    inputEl.value = '';
+    await fetch(`/accounts/help-center/tickets/${tid}/messages/send/`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+      body: JSON.stringify({body, client_msg_id: clientMsgId, is_internal: nextInternal})
+    });
+    await poll();
+  });
+})();
+</script>
+{% endblock %}

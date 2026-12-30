@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Admin Document Template Center" %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 1140px;">
+  <h2 class="fw-bold mb-3">{% trans "Admin Document Template Management" %}</h2>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <h5 class="fw-bold mb-3">{% trans "Create & Publish New Template" %}</h5>
+      <form method="post" class="row g-2">
+        {% csrf_token %}
+        <div class="col-md-4">
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="Template Name (e.g. Corporate Gold V2)" required>
+        </div>
+        <div class="col-md-3">
+          <select name="document_type" class="form-select form-select-sm">
+            {% for code, label in doc_types %}
+              <option value="{{ code }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3 d-flex align-items-center gap-2">
+          <input type="checkbox" name="is_active" id="id_is_active" checked>
+          <label for="id_is_active" class="small mb-0">{% trans "Published (Active)" %}</label>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-primary btn-sm w-100">{% trans "Publish" %}</button>
+        </div>
+        <div class="col-12">
+          <textarea name="html_template" rows="3" class="form-control form-control-sm" placeholder="Optional HTML template body"></textarea>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr><th>{% trans "Name" %}</th><th>{% trans "Category" %}</th><th>{% trans "Active" %}</th><th>{% trans "Default" %}</th></tr>
+        </thead>
+        <tbody>
+          {% for tpl in templates %}
+          <tr>
+            <td>{{ tpl.name }}</td>
+            <td><span class="badge bg-secondary-subtle text-dark">{{ tpl.document_type }}</span></td>
+            <td>{{ tpl.is_active }}</td>
+            <td>{{ tpl.is_default }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-3">{% trans "No templates yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

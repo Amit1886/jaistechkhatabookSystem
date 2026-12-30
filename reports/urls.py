@@ -20,8 +20,12 @@ urlpatterns = [
     path('outstanding/', views.outstanding, name='outstanding'),
 
     path('profit-loss/', views.profit_loss, name='profit_loss'),
+    path('balance-sheet/', views.balance_sheet_view, name='balance_sheet'),
     path('day-book/', views.day_book, name='day_book'),
     path('audit-trail/', views.audit_trail, name='audit_trail'),
+    path('roj-namcha/', views.roj_namcha, name='roj_namcha'),
+    path('bank-book/', views.bank_book_view, name='bank_book'),
+    path('receipt-report/', views.receipt_report, name='receipt_report'),
 
     # -----------------------------
     # ERP Accounting Reports (GL + StockLedger based)
@@ -53,4 +57,39 @@ urlpatterns = [
     path("queries/", views.query_list, name="query_list"),
     path("queries/new/", views.query_create, name="query_create"),
     path("queries/<int:ticket_id>/", views.query_detail, name="query_detail"),
+
+    # -----------------------------
+    # Step 36 Retail Intelligence & Analytics
+    # -----------------------------
+    path("intelligence/", views.retail_intelligence_dashboard_view, name="retail_intelligence_dashboard"),
+    path("retail-intelligence/", views.retail_intelligence_dashboard_view, name="retail_intelligence_alias"),
+    path("intelligence/api/", views.retail_intelligence_api, name="retail_intelligence_api"),
+    path("intelligence/export/<str:dimension>/", views.retail_intelligence_export_csv_view, name="retail_intelligence_export_csv"),
+
+    # -----------------------------
+    # Step 37 Business Automation & Alerts
+    # -----------------------------
+    path("alerts/", views.business_alerts_center_view, name="business_alerts_center"),
+    path("alerts/acknowledge/<int:alert_id>/", views.acknowledge_alert_api, name="acknowledge_alert_api"),
+    path("alerts/evaluate/", views.trigger_alert_evaluation_api, name="trigger_alert_evaluation_api"),
+
+    # -----------------------------
+    # Step 55 Scheduled Reconciliation & Report Delivery
+    # -----------------------------
+    path("scheduled-reconciliation/", views.scheduled_reconciliation_dashboard_view, name="scheduled_reconciliation_dashboard"),
+    path("scheduled-reconciliation/wizard/", views.scheduled_setup_wizard_view, name="scheduled_setup_wizard"),
+    path("scheduled-reconciliation/exceptions/", views.reconciliation_exception_center_view, name="reconciliation_exception_center"),
+    path("scheduled-reconciliation/exceptions/<int:exception_id>/resolve/", views.reconciliation_exception_resolve_view, name="reconciliation_exception_resolve"),
+    path("scheduled-reconciliation/approvals/", views.reconciliation_approval_center_view, name="reconciliation_approval_center"),
+    path("scheduled-reconciliation/admin-policy/", views.admin_policy_settings_view, name="admin_policy_settings"),
+
+    path("delivery/schedules/", views.scheduled_delivery_list_view, name="scheduled_delivery_list"),
+    path("delivery/schedules/create/", views.scheduled_delivery_create_view, name="scheduled_delivery_create"),
+    path("delivery/schedules/<int:schedule_id>/edit/", views.scheduled_delivery_edit_view, name="scheduled_delivery_edit"),
+    path("delivery/schedules/<int:schedule_id>/toggle/", views.scheduled_delivery_toggle_view, name="scheduled_delivery_toggle"),
+    path("delivery/schedules/<int:schedule_id>/delete/", views.scheduled_delivery_delete_view, name="scheduled_delivery_delete"),
+    path("delivery/schedules/<int:schedule_id>/detail/", views.scheduled_delivery_detail_view, name="scheduled_delivery_detail"),
+    path("delivery/schedules/<int:schedule_id>/execute/", views.scheduled_delivery_execute_now_view, name="scheduled_delivery_execute_now"),
+    path("delivery/logs/", views.scheduled_delivery_logs_view, name="scheduled_delivery_logs"),
+    path("delivery/catalog/", views.financial_report_catalog_view, name="financial_report_catalog"),
 ]

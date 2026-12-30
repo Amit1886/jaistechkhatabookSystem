@@ -154,20 +154,28 @@
     if (payBtn) {
       payBtn.addEventListener('click', async () => {
         const total = state.items.reduce((a, x) => a + x.qty * x.price, 0);
-        const tender = prompt('Enter tender amount (cash) — total ' + total.toFixed(2));
+        const promptMsg = (typeof gettext === "function")
+          ? gettext("Enter tender amount (cash) — total ") + total.toFixed(2)
+          : "Enter tender amount (cash) — total " + total.toFixed(2);
+        const tender = prompt(promptMsg);
         const tenderAmt = parseFloat(tender || '0');
         if (isNaN(tenderAmt)) {
-          alert('Invalid amount');
+          const msg = (typeof gettext === "function") ? gettext("Invalid amount") : "Invalid amount";
+          alert(msg);
           return;
         }
         if (tenderAmt < total) {
-          alert('Insufficient amount');
+          const msg = (typeof gettext === "function") ? gettext("Insufficient amount") : "Insufficient amount";
+          alert(msg);
           return;
         }
 
         const ok = await checkout(tenderAmt);
         if (ok) {
-          alert('Payment accepted. Change: ' + (tenderAmt - total).toFixed(2));
+          const successMsg = (typeof gettext === "function")
+            ? gettext("Payment accepted. Change: ") + (tenderAmt - total).toFixed(2)
+            : "Payment accepted. Change: " + (tenderAmt - total).toFixed(2);
+          alert(successMsg);
         }
       });
     }

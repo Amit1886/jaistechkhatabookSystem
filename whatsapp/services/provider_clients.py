@@ -21,6 +21,8 @@ class OutboundResult:
 
 
 def get_outbound_client(account: WhatsAppAccount):
+    from khatapro.test_safety import require_provider_client_initialization
+    require_provider_client_initialization("whatsapp", {"__test_fake__": False})
     provider = (account.provider or "").strip().lower()
     if provider == WhatsAppAccount.Provider.META_CLOUD_API:
         return MetaCloudWhatsAppClient(
@@ -43,6 +45,8 @@ def get_outbound_client(account: WhatsAppAccount):
 
 
 def send_text(*, account: WhatsAppAccount, to: str, text: str) -> OutboundResult:
+    from khatapro.test_safety import require_outbound_dispatch
+    require_outbound_dispatch("WhatsApp")
     provider = account.provider
     to_norm = normalize_wa_phone(to, default_country_code=str(getattr(settings, "WA_DEFAULT_COUNTRY_CODE", "") or ""))
     if not to_norm:

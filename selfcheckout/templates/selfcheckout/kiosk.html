@@ -259,6 +259,7 @@
   </style>
 </head>
 <body x-data="selfCheckoutApp()" x-init="init()" :class="bodyClasses()">
+{% include "content_studio/_channel_screen_design.html" %}
   <form style="display:none;">{% csrf_token %}</form>
   {{ cart_state|json_script:"selfco-initial" }}
   <canvas id="selfco-heatmap" class="heatmap-canvas" :class="{active: heatmap.visible}"></canvas>
@@ -686,7 +687,11 @@
             <button class="btn-k" :class="{active:paymentMethod==='upi'}" @click="paymentMethod='upi'" type="button">UPI QR</button>
             <button class="btn-k" :class="{active:paymentMethod==='card'}" @click="paymentMethod='card'" type="button">Card</button>
             <button class="btn-k" :class="{active:paymentMethod==='wallet'}" @click="paymentMethod='wallet'" type="button">Wallet</button>
-            <button class="btn-k" :class="{active:paymentMethod==='watch'}" @click="paymentMethod='watch'" type="button">Watch</button>
+            <button class="btn-k" :class="{active:paymentMethod==='cash'}" @click="paymentMethod='cash'" type="button">Cash</button>
+          </div>
+          <div class="mt-2 text-center" style="font-size: 11px;">
+            <span x-show="gatewayConfigured" style="color: var(--mint);"><i class="bi bi-shield-check"></i> Razorpay Gateway Active</span>
+            <span x-show="!gatewayConfigured" class="muted"><i class="bi bi-info-circle"></i> Direct Cash / Manual Mode</span>
           </div>
           <div class="tap-zone mt-3" @click="nfcTap()">
             <div><div class="tap-ring mx-auto mb-2"><i class="bi bi-nfc fs-3"></i></div><strong>Tap to Pay</strong><div class="muted">Instant detect with retry support</div></div>
@@ -819,6 +824,8 @@
       return {
         sessionKey: initial.session_key,
         kioskId: initial.kiosk_id || "KIOSK-1",
+        gatewayConfigured: Boolean(initial.gateway_configured),
+        gatewayProvider: initial.gateway_provider || "",
         cart: initial,
         customer: initial.customer || {identified: false, mode: "unidentified"},
         showIdentity: !(initial.customer && initial.customer.identified),
@@ -1353,10 +1360,54 @@
             const serverCart = await this.refreshCart();
             if (!serverCart.items || !serverCart.items.length) throw new Error("Cart is empty.");
             const reference = `SELF-${Date.now()}`;
-            const data = await this.request(`/pos/self-checkout/${this.sessionKey}/pay/`, {method: "POST", headers: {"X-CSRFToken": this.csrf()}, body: new URLSearchParams({method: this.paymentMethod, reference})});
-            this.paymentSuccess(data);
+            if (this.paymentMethod === "cash") {
+              const data = await this.request(`/pos/self-checkout/${this.sessionKey}/pay/`, {method: "POST", headers: {"X-CSRFToken": this.csrf()}, body: new URLSearchParams({method: "cash", cash_confirmed: "true", reference})});
+              this.paymentSuccess(data);
+              return;
+            }
+            // The kiosk, not POS, creates the intent.  Its invoice, amount and
+            // tenant are therefore the exact values verified by the webhook.
+            const pending = await this.request(`/pos/self-checkout/${this.sessionKey}/pay/`, {method: "POST", headers: {"X-CSRFToken": this.csrf()}, body: new URLSearchParams({method: this.paymentMethod, reference})});
+            const intent = pending.gateway_intent;
+            if (!intent || !intent.order_id) throw new Error(pending.detail || "Gateway is not ready.");
+            let gateway = {};
+            {
+              if (intent.demo) {
+                if (!window.confirm(`Shadab Demo Gateway: approve Rs ${serverCart.total}? No real money will be collected.`)) throw new Error("Demo payment cancelled.");
+                gateway = {gateway_order_id:intent.order_id, gateway_payment_id:intent.payment_id, gateway_signature:intent.signature};
+              } else {
+              if (!window.Razorpay) await new Promise((resolve, reject) => { const s=document.createElement("script"); s.src="https://checkout.razorpay.com/v1/checkout.js"; s.onload=resolve; s.onerror=() => reject(new Error("Unable to load secure checkout.")); document.head.appendChild(s); });
+              gateway = await new Promise((resolve, reject) => new window.Razorpay({key:intent.key_id, amount:intent.amount, currency:intent.currency, order_id:intent.order_id, name:"Secure self-checkout", handler:r => resolve({gateway_order_id:r.razorpay_order_id, gateway_payment_id:r.razorpay_payment_id, gateway_signature:r.razorpay_signature}), modal:{ondismiss:() => reject(new Error("Payment cancelled."))}}).open());
+              }
+            }
+            const data = await this.request(`/pos/self-checkout/${this.sessionKey}/pay/`, {method: "POST", headers: {"X-CSRFToken": this.csrf()}, body: new URLSearchParams({method: gateway.gateway_payment_id ? "razorpay" : this.paymentMethod, reference, ...gateway})});
+            if (data.paid) {
+              this.paymentSuccess(data);
+            } else {
+              this.toast(data.detail || "Payment proof recorded. Confirming with secure gateway...");
+              await this.pollSettlement(this.sessionKey);
+            }
           } catch (err) { this.toast(err.message); this.speak(err.message); this.errorSound(); }
           this.paying = false;
+        },
+        async pollSettlement(sessionKey, maxAttempts = 20) {
+          let attempts = 0;
+          while (attempts < maxAttempts) {
+            attempts += 1;
+            await new Promise(r => setTimeout(r, 1500));
+            try {
+              const res = await fetch(`/pos/self-checkout/${sessionKey}/payment-status/`, {
+                headers: {"X-Requested-With": "XMLHttpRequest"}
+              });
+              if (!res.ok) continue;
+              const statusData = await res.json();
+              if (statusData.ok && statusData.paid) {
+                this.paymentSuccess(statusData);
+                return;
+              }
+            } catch (pollErr) {}
+          }
+          this.toast("Gateway webhook pending. If debited, exit slip will be confirmed automatically.");
         },
         async nfcTap() {
           if (!this.cart.items.length) { this.toast("Cart is empty"); return; }
@@ -1364,8 +1415,9 @@
           try {
             const serverCart = await this.refreshCart();
             if (!serverCart.items || !serverCart.items.length) throw new Error("Cart is empty.");
-            const data = await this.request(`/pos/self-checkout/${this.sessionKey}/nfc-tap/`, {method: "POST", headers: {"X-CSRFToken": this.csrf()}, body: new URLSearchParams({method: this.paymentMethod, reference: `NFC-${Date.now()}`})});
-            this.paymentSuccess(data);
+            // NFC/tap is not settlement evidence.  Use the same secure
+            // checkout path and wait for the verified gateway webhook.
+            await this.pay();
           } catch (err) { this.toast(err.message || "Tap failed. Please retry."); this.speak(err.message || "Payment failed. Please retry."); this.errorSound(); }
           this.paying = false;
         },

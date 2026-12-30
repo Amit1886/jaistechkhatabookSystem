@@ -1,41 +1,72 @@
+{% load i18n %}
 {% for p in products %}
 <tr>
-  <td class="fw-semibold">{{ p.name }}</td>
-  <td>{{ p.category.name|default:"-" }}</td>
-  <td>{{ p.sku }}</td>
-  <td class="text-end fw-bold">{{ p.price }}</td>
-  <td class="text-end">{{ p.stock|default:0 }}</td>
   <td>
-    {% if p.stock|default:0 <= 0 %}
-      <span class="badge bg-danger">Rejected</span>
-    {% elif p.stock <= p.min_stock %}
-      <span class="badge bg-warning text-dark">Pending</span>
+    <div class="d-flex align-items-center gap-2">
+      <div style="width:36px;height:36px;border-radius:6px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+        {% if p.image %}
+          <img src="{{ p.image.url }}" alt="{{ p.name }}" style="width:100%;height:100%;object-fit:cover;">
+        {% else %}
+          <i class="bi bi-box text-secondary" style="font-size:16px;"></i>
+        {% endif %}
+      </div>
+      <div>
+        <a href="{% url 'commerce:product_detail' p.id %}" class="ds-record-link fw-semibold text-dark text-decoration-none d-block">
+          {{ p.name }}
+        </a>
+      </div>
+    </div>
+  </td>
+  <td>
+    {% if p.category %}
+      <a href="{% url 'commerce:product_list' %}?category={{ p.category.name }}" class="text-decoration-none text-secondary small">
+        {{ p.category.name }}
+      </a>
     {% else %}
-      <span class="badge bg-success">Accepted</span>
+      <span class="text-muted small">—</span>
     {% endif %}
   </td>
-  <td>{{ p.created_at|date:"d M Y" }}</td>
+  <td>
+    <a href="{% url 'commerce:product_detail' p.id %}" class="font-monospace text-decoration-none small text-dark">
+      {{ p.sku }}
+    </a>
+  </td>
+  <td class="text-end fw-bold text-dark">₹{{ p.price }}</td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:product_detail' p.id %}">View</a></li>
-        {% if erp_can_edit %}
-          <li><a class="dropdown-item" href="{% url 'commerce:product_edit' p.id %}">Edit</a></li>
-        {% endif %}
-        {% if erp_can_delete %}
-          <li><hr class="dropdown-divider"></li>
-          <li>
-            <form method="post" action="{% url 'commerce:product_delete' p.id %}" data-confirm data-confirm-title="Delete Product" data-confirm-message="Delete this product? This action cannot be undone." data-confirm-ok-text="Delete" style="margin:0;">
-            {% csrf_token %}
-            <button type="submit" class="dropdown-item text-danger">Delete</button>
-          </form>
-          </li>
-        {% endif %}
-      </ul>
+    <span class="fw-semibold">{{ p.stock|default:0 }}</span>
+    <span class="text-muted small">{{ p.unit|default:"pcs" }}</span>
+  </td>
+  <td>
+    {% if p.stock|default:0 <= 0 %}
+      <span class="ds-badge ds-badge-danger">{% trans "Out of Stock" %}</span>
+    {% elif p.stock <= p.min_stock %}
+      <span class="ds-badge ds-badge-warning">{% trans "Low Stock" %}</span>
+    {% else %}
+      <span class="ds-badge ds-badge-success">{% trans "In Stock" %}</span>
+    {% endif %}
+  </td>
+  <td class="text-muted small">{{ p.created_at|date:"d M Y" }}</td>
+  <td class="text-end">
+    <div class="action-icon-group">
+      <a class="btn btn-outline-primary btn-sm action-icon-btn" href="{% url 'commerce:product_detail' p.id %}" title="{% trans 'View product' %}" aria-label="{% trans 'View product' %} {{ p.name }}">
+        <i class="bi bi-eye"></i>
+      </a>
+      {% if erp_can_edit %}
+        <a class="btn btn-outline-secondary btn-sm action-icon-btn" href="{% url 'commerce:product_edit' p.id %}" title="{% trans 'Edit product' %}" aria-label="{% trans 'Edit product' %} {{ p.name }}">
+          <i class="bi bi-pencil"></i>
+        </a>
+      {% endif %}
+      {% if erp_can_delete %}
+        <form method="post" action="{% url 'commerce:product_delete' p.id %}" class="d-inline m-0" data-confirm data-confirm-title="{% trans 'Delete Product' %}" data-confirm-message="{% trans 'Delete this product? This action cannot be undone.' %}" data-confirm-ok-text="{% trans 'Delete' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="{% trans 'Delete product' %}" aria-label="{% trans 'Delete product' %} {{ p.name }}">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      {% endif %}
     </div>
   </td>
 </tr>
 {% empty %}
-<tr><td colspan="8" class="text-center text-muted py-4">No products found.</td></tr>
+<tr><td colspan="8" class="text-center text-muted py-4"><i class="bi bi-inbox me-2"></i>{% trans "No products found matching your search." %}</td></tr>
 {% endfor %}

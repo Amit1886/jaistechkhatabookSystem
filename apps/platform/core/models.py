@@ -306,34 +306,17 @@ class Product(TenantScopedModel):
     category = models.CharField(max_length=160, blank=True, default="", db_index=True)
     tax_code = models.CharField(max_length=60, blank=True, default="")
     uom = models.CharField(max_length=40, default="pcs")
-    
-    image = models.ImageField(
-    upload_to="products/",
-    blank=True,
-    null=True
-)
+    image = models.ImageField(upload_to="products/", blank=True, null=True)
+    sale_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    description = models.TextField(blank=True, default="")
+    is_featured = models.BooleanField(default=False)
 
-sale_price = models.DecimalField(
-    max_digits=12,
-    decimal_places=2,
-    default=0
-)
-
-description = models.TextField(
-    blank=True,
-    default=""
-)
-
-is_featured = models.BooleanField(
-    default=False
-)
-
-class Meta:
+    class Meta:
         db_table = "platform_inventory_products"
         unique_together = ("tenant", "sku")
         ordering = ("name",)
 
-def __str__(self):
+    def __str__(self):
         return self.name
 
 

@@ -1,0 +1,69 @@
+{% extends "core/base_ui.html" %}
+{% block title %}Delivery Challan DC-{{ challan.challan_number }}{% url 'commerce:delivery_challan_print' challan.id as ps_print %}
+{% url 'commerce:delivery_challan_list' as ps_list %}
+{% include 'commerce/includes/post_save_action_modal.html' with post_save_print_url=ps_print post_save_pdf_url=ps_print|add:'?format=pdf' post_save_list_url=ps_list %}
+{% endblock %}
+{% block content %}
+{% include 'commerce/includes/workflow_stepper.html' with active_step='delivery' stepper_party_id=challan.party_id %}
+<div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h4 class="mb-0 fw-bold">Delivery Challan DC-{{ challan.challan_number }}</h4>
+      <span class="badge bg-{% if challan.status == 'issued' %}success{% elif challan.status == 'cancelled' %}danger{% else %}secondary{% endif %}">{{ challan.get_status_display }}</span>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'commerce:delivery_challan_list' %}" class="btn btn-outline-secondary btn-sm">Back to Challan List</a>
+      {% url 'commerce:delivery_challan_print' challan.id as dc_print_url %}
+      {% include "includes/unified_action_toolbar.html" with print_url=dc_print_url pdf_url=dc_print_url|add:"?format=pdf" %}
+      {% if challan.status == 'draft' %}
+      <form method="post" action="{% url 'commerce:delivery_challan_issue' challan.id %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" id="btnIssueChallan" class="btn btn-success btn-sm" onclick="return confirm('Issue this Delivery Challan?');">Issue Challan</button>
+      </form>
+      {% endif %}
+      {% if challan.status != 'cancelled' %}
+      <form method="post" action="{% url 'commerce:delivery_challan_cancel' challan.id %}" class="d-inline d-flex gap-1">
+        {% csrf_token %}
+        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Cancellation reason" required style="width: 180px;">
+        <button type="submit" id="btnCancelChallan" class="btn btn-danger btn-sm">Cancel Challan</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body row g-3">
+      <div class="col-md-3"><strong>Party:</strong> {{ challan.party.name|default:"—" }}</div>
+      <div class="col-md-3"><strong>Challan Date:</strong> {{ challan.challan_date }}</div>
+      <div class="col-md-3"><strong>Vehicle:</strong> {{ challan.vehicle_number|default:"—" }}</div>
+      <div class="col-md-3"><strong>Transporter:</strong> {{ challan.transporter_name|default:"—" }}</div>
+      {% if challan.cancellation_reason %}
+      <div class="col-12 text-danger"><strong>Cancellation Reason:</strong> {{ challan.cancellation_reason }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body table-responsive">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr><th>#</th><th>Item / SKU</th><th>Unit</th><th>Dispatched Qty</th></tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ item.description }}{% if item.sku %} ({{ item.sku }}){% endif %}</td>
+            <td>{{ item.unit }}</td>
+            <td>{{ item.dispatched_qty }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% url 'commerce:delivery_challan_print' challan.id as ps_print %}
+{% url 'commerce:delivery_challan_list' as ps_list %}
+{% include 'commerce/includes/post_save_action_modal.html' with post_save_print_url=ps_print post_save_pdf_url=ps_print|add:'?format=pdf' post_save_list_url=ps_list %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% with cur=request.resolver_match.url_name role=company_settings_role|default:"restricted" %}
+<nav aria-label="Company Settings Navigation" class="mb-3">
+  <ul class="nav nav-pills flex-wrap gap-1" id="companySettingsNav">
+    {% if role == 'owner' or role == 'manager' %}
+    <li class="nav-item">
+      <a class="nav-link {% if cur == 'company_overview' or cur == 'company_overview_alias' %}active{% endif %}"
+         {% if cur == 'company_overview' or cur == 'company_overview_alias' %}aria-current="page"{% endif %}
+         href="{% url 'core_settings:company_overview' %}">🏠 Overview</a>
+    </li>
+    {% endif %}
+    {% if role == 'owner' %}
+    <li class="nav-item">
+      <a class="nav-link {% if cur == 'company_profile' %}active{% endif %}"
+         {% if cur == 'company_profile' %}aria-current="page"{% endif %}
+         href="{% url 'core_settings:company_profile' %}">🏢 Profile</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if cur == 'company_users' %}active{% endif %}"
+         {% if cur == 'company_users' %}aria-current="page"{% endif %}
+         href="{% url 'core_settings:company_users' %}">👥 Users</a>
+    </li>
+    {% endif %}
+    {% if role == 'owner' or role == 'manager' %}
+    <li class="nav-item">
+      <a class="nav-link {% if cur == 'company_branches' %}active{% endif %}"
+         {% if cur == 'company_branches' %}aria-current="page"{% endif %}
+         href="{% url 'core_settings:company_branches' %}">🏬 Branches</a>
+    </li>
+    {% endif %}
+    {% if role == 'owner' %}
+    <li class="nav-item">
+      <a class="nav-link {% if cur == 'company_roles' %}active{% endif %}"
+         {% if cur == 'company_roles' %}aria-current="page"{% endif %}
+         href="{% url 'core_settings:company_roles' %}">🔐 Roles</a>
+    </li>
+    {% endif %}
+    {% if role == 'owner' or role == 'accountant' %}
+    <li class="nav-item">
+      <a class="nav-link {% if cur == 'company_reports' %}active{% endif %}"
+         {% if cur == 'company_reports' %}aria-current="page"{% endif %}
+         href="{% url 'core_settings:company_reports' %}">📊 Reports</a>
+    </li>
+    {% endif %}
+    {% if role == 'owner' %}
+    <li class="nav-item">
+      <a class="nav-link {% if cur == 'company_backup' %}active{% endif %}"
+         {% if cur == 'company_backup' %}aria-current="page"{% endif %}
+         href="{% url 'core_settings:company_backup' %}">💾 Backup &amp; Restore</a>
+    </li>
+    {% endif %}
+  </ul>
+</nav>
+{% endwith %}

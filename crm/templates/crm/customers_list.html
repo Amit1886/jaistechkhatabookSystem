@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+{% block pc_title %}{% trans "CRM Customers" %}{% endblock %}
+{% block content %}
+<div class="ds-page">
+
+  <!-- Toolbar -->
+  <div class="ds-toolbar mb-4">
+    <div class="ds-toolbar-title">
+      <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+        <a href="#">{% trans "Home" %}</a><span class="sep"> / </span>
+        <a href="{% url 'crm:dashboard' %}">{% trans "CRM" %}</a><span class="sep"> / </span>
+        <span class="current">{% trans "Customers" %}</span>
+      </nav>
+      <h2><i class="bi bi-people text-purple me-2"></i>{% trans "CRM Customers" %}</h2>
+      <p>{% if total_count is not None %}{{ total_count }}{% else %}{{ customers|length }}{% endif %} {% trans "customers found" %}</p>
+    </div>
+    <div class="ds-toolbar-actions">
+      <a href="{% url 'crm:customer_create' %}" class="btn btn-brand btn-sm"><i class="bi bi-person-plus me-1"></i>{% trans "New Customer" %}</a>
+      <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>{% trans "Dashboard" %}</a>
+    </div>
+  </div>
+
+  <!-- Standardized Horizontal KPI Grid -->
+  <div class="ds-kpi-grid mb-3">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Total Parties" %}</span>
+        <i class="bi bi-people ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+      <div class="ds-kpi-description">{% trans "Registered CRM Profiles" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Active Customers" %}</span>
+        <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">{{ kpis.customers_count }}</div>
+      <div class="ds-kpi-description">{% trans "Transacting Accounts" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--warning">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Leads & Prospects" %}</span>
+        <i class="bi bi-funnel ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-warning">{{ kpis.leads_count }}</div>
+      <div class="ds-kpi-description">{% trans "In Pipeline Pipeline" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Opportunities" %}</span>
+        <i class="bi bi-briefcase ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.prospects_count }}</div>
+      <div class="ds-kpi-description">{% trans "Deals in Progress" %}</div>
+    </div>
+  </div>
+
+  <!-- Quick Views -->
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="text-muted fw-bold small me-1"><i class="bi bi-bookmark-star me-1 text-purple"></i>{% trans "Quick Views:" %}</span>
+    <a href="{% url 'crm:customers_list' %}" class="ds-chip {% if not stage %}bg-purple text-white border-0{% endif %} text-decoration-none">{% trans "All Customers" %}</a>
+    <a href="{% url 'crm:customers_list' %}?stage=active" class="ds-chip text-decoration-none {% if stage == 'active' %}bg-purple text-white border-0{% endif %}">{% trans "Active" %}</a>
+    <a href="{% url 'crm:customers_list' %}?stage=customer" class="ds-chip text-decoration-none {% if stage == 'customer' %}bg-purple text-white border-0{% endif %}">{% trans "Customer" %}</a>
+    <a href="{% url 'crm:customers_list' %}?stage=lead" class="ds-chip text-decoration-none {% if stage == 'lead' %}bg-purple text-white border-0{% endif %}">{% trans "Lead Stage" %}</a>
+    <a href="{% url 'crm:customers_list' %}?stage=churned" class="ds-chip text-decoration-none {% if stage == 'churned' %}bg-purple text-white border-0{% endif %}">{% trans "Churned" %}</a>
+  </div>
+
+  <!-- Filters -->
+  <div class="ds-filter-bar mb-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold text-muted">{% trans "Search Customers" %}</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" name="q" class="form-control" placeholder="{% trans 'Search by name, email, username...' %}" value="{{ q }}">
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold text-muted">{% trans "Lifecycle Stage" %}</label>
+        <select name="stage" class="form-select form-select-sm">
+          <option value="">{% trans "All Stages" %}</option>
+          <option value="lead" {% if stage == "lead" %}selected{% endif %}>{% trans "Lead" %}</option>
+          <option value="active" {% if stage == "active" %}selected{% endif %}>{% trans "Active" %}</option>
+          <option value="customer" {% if stage == "customer" %}selected{% endif %}>{% trans "Customer" %}</option>
+          <option value="churned" {% if stage == "churned" %}selected{% endif %}>{% trans "Churned" %}</option>
+          <option value="suspended" {% if stage == "suspended" %}selected{% endif %}>{% trans "Suspended" %}</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-brand btn-sm w-100"><i class="bi bi-funnel me-1"></i>{% trans "Filter" %}</button>
+      </div>
+      {% if q or stage %}
+      <div class="col-md-1">
+        <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm w-100" title="{% trans 'Clear' %}"><i class="bi bi-x-lg"></i></a>
+      </div>
+      {% endif %}
+    </form>
+    {% if q or stage %}
+    <div class="ds-filter-active-chips mt-2">
+      {% if q %}<span class="ds-chip"><i class="bi bi-search me-1"></i>{{ q }} <a href="{% url 'crm:customers_list' %}{% if stage %}?stage={{ stage }}{% endif %}" class="chip-remove ms-1"><i class="bi bi-x"></i></a></span>{% endif %}
+      {% if stage %}<span class="ds-chip"><i class="bi bi-tag me-1"></i>{{ stage|title }} <a href="{% url 'crm:customers_list' %}{% if q %}?q={{ q }}{% endif %}" class="chip-remove ms-1"><i class="bi bi-x"></i></a></span>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Table -->
+  {% if customers %}
+  <div class="ds-table-wrap">
+    <div class="ds-table-responsive">
+      <table class="table ds-table mb-0" id="customersTable">
+        <thead>
+          <tr>
+            <th style="width:36px;">#</th>
+            <th>{% trans "Customer" %}</th>
+            <th>{% trans "Email" %}</th>
+            <th>{% trans "Company" %}</th>
+            <th>{% trans "Stage" %}</th>
+            <th>{% trans "Last Contacted" %}</th>
+            <th class="text-end">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for customer in customers %}
+            <tr style="cursor:pointer;" onclick="toggleCustomerExpand({{ customer.pk }}, event)">
+              <td class="text-muted small">
+                <i class="bi bi-chevron-right cust-expand-icon-{{ customer.pk }} text-muted me-1" style="font-size:0.75rem; transition: transform 0.2s;"></i>
+                {{ customer.pk }}
+              </td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div style="width:32px;height:32px;border-radius:50%;background:var(--brand-primary-light);color:var(--brand-primary);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">
+                    {{ customer.user.get_full_name|default:customer.user.username|slice:":1"|upper }}
+                  </div>
+                  <div>
+                    <a href="{% url 'crm:customer_360' customer.pk %}" class="ds-record-link fw-semibold d-block" onclick="event.stopPropagation()">{{ customer.user.get_full_name|default:customer.user.username }}</a>
+                    {% if customer.user.mobile %}<div class="text-muted" style="font-size:11px;"><i class="bi bi-telephone me-1"></i>{{ customer.user.mobile }}</div>{% endif %}
+                  </div>
+                </div>
+              </td>
+              <td class="small text-muted">{{ customer.user.email|default:"—" }}</td>
+              <td class="small">{{ customer.company.name|default:"—" }}</td>
+              <td>
+                {% if customer.lifecycle_stage %}
+                  <span class="ds-badge ds-badge-info">{{ customer.lifecycle_stage }}</span>
+                {% else %}
+                  <span class="ds-badge ds-badge-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ customer.last_contacted_at|date:"M d, Y H:i"|default:"Never" }}</td>
+              <td class="text-end" onclick="event.stopPropagation()">
+                <div class="action-icon-group">
+                  {% if customer.user.mobile %}
+                    <a href="https://wa.me/{{ customer.user.mobile|cut:' ' }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm action-icon-btn" title="{% trans 'WhatsApp' %}" aria-label="{% trans 'WhatsApp' %}"><i class="bi bi-whatsapp"></i></a>
+                    <a href="tel:{{ customer.user.mobile }}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'Call' %}" aria-label="{% trans 'Call' %}"><i class="bi bi-telephone"></i></a>
+                  {% endif %}
+                  {% if customer.user.email %}
+                    <a href="mailto:{{ customer.user.email }}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Email' %}" aria-label="{% trans 'Email' %}"><i class="bi bi-envelope"></i></a>
+                  {% endif %}
+                  <a href="{% url 'crm:customer_edit' customer.pk %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Edit Customer' %}" aria-label="{% trans 'Edit Customer' %}"><i class="bi bi-pencil"></i></a>
+                  <a href="{% url 'crm:customer_360' customer.pk %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'Open CRM 360°' %}" aria-label="{% trans 'Open CRM 360°' %}"><i class="bi bi-speedometer2"></i></a>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Expandable Detail Row -->
+            <tr id="cust-expand-{{ customer.pk }}" class="d-none" style="background: #faf8ff;">
+              <td colspan="7" class="p-3">
+                <div class="ds-card" style="border-left: 4px solid var(--brand-primary);">
+                  <div class="ds-card-body">
+                    <div class="row g-3">
+                      <div class="col-md-4 border-end">
+                        <h6 class="fw-bold mb-2"><i class="bi bi-person-lines-fill me-1 text-purple"></i>{% trans "Customer Profile" %}</h6>
+                        <div class="small mb-1"><span class="text-muted">{% trans "Username" %}:</span> {{ customer.user.username }}</div>
+                        <div class="small mb-1"><span class="text-muted">{% trans "Email" %}:</span> {{ customer.user.email|default:"None" }}</div>
+                        <div class="small mb-1"><span class="text-muted">{% trans "Mobile" %}:</span> {{ customer.user.mobile|default:"None" }}</div>
+                        <div class="small mb-1"><span class="text-muted">{% trans "Created" %}:</span> {{ customer.created_at|date:"d M Y"|default:"—" }}</div>
+                      </div>
+                      <div class="col-md-4 border-end">
+                        <h6 class="fw-bold mb-2"><i class="bi bi-clock-history me-1 text-purple"></i>{% trans "Engagement Status" %}</h6>
+                        <div class="small mb-1"><span class="text-muted">{% trans "Stage" %}:</span> {{ customer.lifecycle_stage|default:"Lead" }}</div>
+                        <div class="small mb-1"><span class="text-muted">{% trans "Assigned Agent" %}:</span> {% if customer.party and customer.party.assigned_to %}{{ customer.party.assigned_to.get_full_name|default:customer.party.assigned_to.username }}{% else %}{% trans "Unassigned" %}{% endif %}</div>
+                        <div class="small mb-1"><span class="text-muted">{% trans "Last Contacted" %}:</span> {{ customer.last_contacted_at|date:"d M Y H:i"|default:"Never" }}</div>
+                      </div>
+                      <div class="col-md-4">
+                        <h6 class="fw-bold mb-2"><i class="bi bi-lightning-charge me-1 text-purple"></i>{% trans "Quick Actions" %}</h6>
+                        <div class="d-flex flex-wrap gap-2">
+                          <a href="{% url 'crm:customer_360' customer.pk %}" class="btn btn-sm btn-brand"><i class="bi bi-speedometer2 me-1"></i>{% trans "Open 360°" %}</a>
+                          <a href="{% url 'crm:customer_detail' customer.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-card-text me-1"></i>{% trans "Classic View" %}</a>
+                          <a href="/commerce/quotations/new/?customer={{ customer.pk }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-text me-1"></i>{% trans "New Quote" %}</a>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if is_paginated and page_obj %}
+    <div class="ds-card-footer d-flex flex-wrap align-items-center justify-content-between p-3 border-top">
+      <div class="small text-muted mb-2 mb-sm-0">
+        {% trans "Showing" %} <strong>{{ page_obj.start_index }}</strong> {% trans "to" %} <strong>{{ page_obj.end_index }}</strong> {% trans "of" %} <strong>{{ paginator.count }}</strong> {% trans "customers" %}
+      </div>
+      <nav aria-label="{% trans 'Customer pagination' %}">
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+            <a class="page-link" href="?page=1{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="{% trans 'First' %}">&laquo; {% trans "First" %}</a>
+          </li>
+          <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+            <a class="page-link" href="?page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="{% trans 'Previous' %}">{% trans "Prev" %}</a>
+          </li>
+
+          {% for num in paginator.page_range %}
+            {% if num == page_obj.number %}
+              <li class="page-item active" aria-current="page">
+                <span class="page-link bg-purple border-purple text-white">{{ num }}</span>
+              </li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ num }}{% if extra_query %}&{{ extra_query }}{% endif %}">{{ num }}</a>
+              </li>
+            {% elif num == 1 or num == paginator.num_pages %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ num }}{% if extra_query %}&{{ extra_query }}{% endif %}">{{ num }}</a>
+              </li>
+            {% elif num == page_obj.number|add:'-3' or num == page_obj.number|add:'3' %}
+              <li class="page-item disabled"><span class="page-link">…</span></li>
+            {% endif %}
+          {% endfor %}
+
+          <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+            <a class="page-link" href="?page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ paginator.num_pages }}{% endif %}{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="{% trans 'Next' %}">{% trans "Next" %}</a>
+          </li>
+          <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ paginator.num_pages }}{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="{% trans 'Last' %}">{% trans "Last" %} &raquo;</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+
+  </div>
+  {% else %}
+  <div class="ds-empty">
+    <div class="ds-empty-icon"><i class="bi bi-people-fill"></i></div>
+    <div class="ds-empty-title">{% trans "No customers found" %}</div>
+    <div class="ds-empty-sub">{% trans "Try adjusting your search or filter criteria." %}</div>
+    <a href="{% url 'crm:customer_create' %}" class="btn btn-brand btn-sm mt-3"><i class="bi bi-person-plus me-1"></i>{% trans "Add Customer" %}</a>
+  </div>
+  {% endif %}
+
+</div><!-- .ds-page -->
+
+<script>
+function toggleCustomerExpand(custId, event) {
+  if (event && event.target && (event.target.closest('a') || event.target.closest('button') || event.target.closest('form') || event.target.closest('input') || event.target.closest('select'))) {
+    return;
+  }
+  const expandRow = document.getElementById('cust-expand-' + custId);
+  const icon = document.querySelector('.cust-expand-icon-' + custId);
+  if (!expandRow) return;
+  const isHidden = expandRow.classList.contains('d-none');
+  if (isHidden) {
+    expandRow.classList.remove('d-none');
+    if (icon) icon.style.transform = 'rotate(90deg)';
+  } else {
+    expandRow.classList.add('d-none');
+    if (icon) icon.style.transform = 'rotate(0deg)';
+  }
+}
+</script>
+{% endblock %}

@@ -14,6 +14,88 @@ from saas.models import (
 )
 
 
+# ---------------------------------------------------------------------------
+# Cache version tokens (Phase 3 / F13 fix)
+#
+# LocMemCache has no ``delete_pattern``, so we cannot enumerate every
+# ``apgs:permset:...`` key to invalidate them.  Instead we maintain a small
+# set of integer "version tokens" (one per scope).  When a permission
+# change occurs the relevant token is atomically incremented via
+# ``cache.incr``; cache keys embed the *current* token value, so bumping a
+# token automatically invalidates every cached entry that depended on it.
+#
+# Token hierarchy:
+#   apgs:version:global          — bumped by every global / ABAC-wide change
+#   apgs:version:s{seller_id}    — bumped by seller-scoped changes
+#   apgs:version:u{user_id}      — bumped by user-scoped changes
+#
+# Effective cache key:
+#   apgs:v{vg}:vs{svs}:vu{uv}:permset:u{user_id}:s{seller_id or 0}:d{depth}
+#
+# This guarantees:
+#   * global invalidate -> every entry (vg changes)
+#     seller-specific invalidate -> only that seller's entries (svs changes)
+#     user-specific invalidate -> only that user's entries (uv changes)
+# ---------------------------------------------------------------------------
+_CACHE_VERSION_PREFIX = "apgs:version"
+
+
+def _version_key(scope: str) -> str:
+    return f"{_CACHE_VERSION_PREFIX}:{scope}"
+
+
+def _get_version(scope: str) -> int:
+    """Return the current version token for *scope*, initialising to 1.
+
+    Uses ``cache.get`` (a read-only operation) so reading the cache never
+    bumps the version.  The token is stored with ``timeout=None`` (persistent)
+    so it survives normal key eviction and can be atomically incremented.
+    """
+    key = _version_key(scope)
+    v = cache.get(key)
+    if v is None:
+        cache.set(key, 1, timeout=None)
+        return 1
+    return int(v)
+
+
+def _bump_version(scope: str) -> int:
+    """Atomically increment the version token for *scope*.
+
+    Falls back to ``set`` if the key does not exist yet (first write).
+    Returns the new version value.
+    """
+    key = _version_key(scope)
+    try:
+        return cache.incr(key)
+    except (ValueError, KeyError):
+        cache.set(key, 1, timeout=None)
+        return 1
+
+
+def _build_cache_key(user_id: int, seller_id: Optional[int], depth: int) -> str:
+    """Build a depth-safe, version-scoped cache key.
+
+    The key embeds:
+      * ``vg``  — global version token
+      * ``vs``  — seller-scope version token
+      * ``vu``  — user-scope version token
+      * ``d{depth}`` — recursion depth (F5 fix)
+
+    All three version tokens must match for a cache hit, so bumping any
+    relevant scope token immediately invalidates stale entries without
+    requiring ``delete_pattern``.
+    """
+    vg = _get_version("global")
+    sv_scope = f"s{seller_id or 0}"
+    sv = _get_version(sv_scope)
+    uv = _get_version(f"u{user_id}")
+    return (
+        f"apgs:vg{vg}:vs{sv}:vu{uv}:permset:"
+        f"u{user_id}:s{seller_id or 0}:d{depth}"
+    )
+
+
 @dataclass(frozen=True)
 class _PermSet:
     allow: Set[str]
@@ -62,7 +144,7 @@ def _build_permset_for_user(user, *, seller_id: Optional[int], depth: int = 0) -
     if not user or not getattr(user, "is_authenticated", False):
         return _PermSet(set(), set())
 
-    cache_key = f"apgs:permset:u{user.id}:s{seller_id or 0}"
+    cache_key = _build_cache_key(user.id, seller_id, depth)
     cached = cache.get(cache_key)
     if isinstance(cached, dict) and "allow" in cached and "deny" in cached:
         return _PermSet(set(cached["allow"]), set(cached["deny"]))
@@ -151,22 +233,49 @@ def _build_permset_for_user(user, *, seller_id: Optional[int], depth: int = 0) -
     return _PermSet(allow=allow, deny=deny)
 
 
-def apgs_has_permission(user, key: str, *, seller_id: Optional[int] = None) -> bool:
+# ---------------------------------------------------------------------------
+# Three-outcome decision API (Phase 1B / F9 & F10 fix)
+#
+# ``apgs_has_permission`` collapses the resolver to a boolean, which hides the
+# difference between "APGS explicitly denies" and "APGS says nothing".  Legacy
+# ``permissions_json`` overlays used to be evaluated BEFORE the APGS lookup, so
+# a stored ``True`` could grant (F9) and a stored ``False`` could veto (F10) a
+# permission APGS explicitly denies/allows.  ``apgs_decision`` exposes the
+# three distinct outcomes so callers can give an explicit APGS decision
+# authority over the legacy overlay while keeping the legacy overlay (and every
+# compatibility layer below it) in force when APGS has no opinion.
+#
+#   APGS_ALLOW       -> explicit grant (row/role/json override, wildcard, owner)
+#   APGS_DENY        -> explicit refusal (deny always wins inside APGS)
+#   APGS_NO_DECISION -> APGS has no state for this key; lower layers decide
+# ---------------------------------------------------------------------------
+APGS_ALLOW = "allow"
+APGS_DENY = "deny"
+APGS_NO_DECISION = "no_decision"
+
+
+def apgs_decision(user, key: str, *, seller_id: Optional[int] = None) -> str:
     """
-    Advanced permission resolver.
+    Resolve *user*/*key* to one of ``APGS_ALLOW`` / ``APGS_DENY`` /
+    ``APGS_NO_DECISION``.
 
     - Canonical keys (underscored) are stored and compared.
     - Dotted keys may be used by callers and are normalized.
+    - Superuser / staff / owner are explicit ALLOW bypasses before any state
+      is consulted (preserves the documented bypasses).
+
+    This is the exact evaluation order that ``apgs_has_permission`` has always
+    implemented; only the return shape changes (bool -> three outcomes).
     """
     k = _normalize_key(key)
     if not k:
-        return False
+        return APGS_NO_DECISION
 
     if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
-        return True
+        return APGS_ALLOW
 
     if (getattr(user, "primary_role", "") or "").strip().lower() == "owner":
-        return True
+        return APGS_ALLOW
 
     sid = seller_id
     if sid is None:
@@ -174,13 +283,26 @@ def apgs_has_permission(user, key: str, *, seller_id: Optional[int] = None) -> b
 
     permset = _build_permset_for_user(user, seller_id=sid)
     if k in permset.deny:
-        return False
+        return APGS_DENY
     if k in permset.allow:
-        return True
+        return APGS_ALLOW
 
-    # Parent-key wildcarding: if role grants `order` then allow `order_create`, etc.
-    # (Simple heuristic; keeps storage slug-safe.)
+    # Parent-key wildcarding: if role grants `order` then allow `order_create`.
     prefix = k.split("_", 1)[0]
     if prefix and prefix in permset.allow and prefix not in permset.deny:
-        return True
-    return False
+        return APGS_ALLOW
+    return APGS_NO_DECISION
+
+
+def apgs_has_permission(user, key: str, *, seller_id: Optional[int] = None) -> bool:
+    """
+    Advanced permission resolver.
+
+    - Canonical keys (underscored) are stored and compared.
+    - Dotted keys may be used by callers and are normalized.
+
+    Boolean convenience wrapper over :func:`apgs_decision`: True only on
+    ``APGS_ALLOW``.  Both ``APGS_DENY`` and ``APGS_NO_DECISION`` are False,
+    exactly as before the three-outcome API existed.
+    """
+    return apgs_decision(user, key, seller_id=seller_id) == APGS_ALLOW

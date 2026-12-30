@@ -18,6 +18,13 @@
     return document.getElementById("keyboardHelp");
   }
 
+  function _tr(text) {
+    if (window.django && typeof window.django.gettext === "function") {
+      return window.django.gettext(text);
+    }
+    return text;
+  }
+
   function ensureHelpModal() {
     if (getHelpModal()) return;
     const modal = document.createElement("div");
@@ -26,21 +33,21 @@
     modal.style.display = "none";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
-    modal.setAttribute("aria-label", "Keyboard shortcuts");
+    modal.setAttribute("aria-label", _tr("Keyboard shortcuts"));
     modal.innerHTML = `
       <div class="keyboard-help-content">
-        <h3 class="fw-bold text-primary mb-4">Keyboard Shortcuts</h3>
+        <h3 class="fw-bold text-primary mb-4">${_tr("Keyboard Shortcuts")}</h3>
         <div class="shortcuts-grid">
-          <div class="shortcut-item"><kbd class="fw-bold">F1</kbd> <span>Show shortcuts</span></div>
-          <div class="shortcut-item"><kbd class="fw-bold">F2</kbd> <span>Focus first field</span></div>
-          <div class="shortcut-item"><kbd class="fw-bold">F5</kbd> <span>Save / Submit</span></div>
-          <div class="shortcut-item"><kbd class="fw-bold">Ctrl+S</kbd> <span>Save / Submit</span></div>
-          <div class="shortcut-item"><kbd class="fw-bold">Esc</kbd> <span>Close shortcuts / Back</span></div>
-          <div class="shortcut-item"><kbd class="fw-bold">Enter</kbd> <span>Next field</span></div>
-          <div class="shortcut-item"><kbd class="fw-bold">Shift+Enter</kbd> <span>Previous field</span></div>
+          <div class="shortcut-item"><kbd class="fw-bold">F1</kbd> <span>${_tr("Show shortcuts")}</span></div>
+          <div class="shortcut-item"><kbd class="fw-bold">F2</kbd> <span>${_tr("Focus first field")}</span></div>
+          <div class="shortcut-item"><kbd class="fw-bold">F5</kbd> <span>${_tr("Save / Submit")}</span></div>
+          <div class="shortcut-item"><kbd class="fw-bold">Ctrl+S</kbd> <span>${_tr("Save / Submit")}</span></div>
+          <div class="shortcut-item"><kbd class="fw-bold">Esc</kbd> <span>${_tr("Close shortcuts / Back")}</span></div>
+          <div class="shortcut-item"><kbd class="fw-bold">Enter</kbd> <span>${_tr("Next field")}</span></div>
+          <div class="shortcut-item"><kbd class="fw-bold">Shift+Enter</kbd> <span>${_tr("Previous field")}</span></div>
         </div>
         <div class="text-center mt-4">
-          <button type="button" class="btn btn-danger btn-lg fw-bold px-4" onclick="hideKeyboardHelp()">Close</button>
+          <button type="button" class="btn btn-danger btn-lg fw-bold px-4" onclick="hideKeyboardHelp()">${_tr("Close")}</button>
         </div>
       </div>
     `;

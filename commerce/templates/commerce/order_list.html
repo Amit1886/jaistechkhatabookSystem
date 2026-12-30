@@ -2,6 +2,12 @@
 {% load static %}
 
 {% block content %}
+{% include 'commerce/includes/workflow_stepper.html' with active_step='order' %}
+  <div class="container-fluid mb-2 d-flex justify-content-end">
+    {% url 'commerce:orders_export_csv' as orders_csv_url %}
+    {% url 'commerce:orders_export_xlsx' as orders_xlsx_url %}
+    {% include "includes/unified_action_toolbar.html" with csv_url=orders_csv_url xlsx_url=orders_xlsx_url %}
+  </div>
   {% include "commerce/partials/order_list_page.html" %}
 {% endblock %}
 

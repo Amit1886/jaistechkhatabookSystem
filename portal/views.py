@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import Count, DecimalField, F, Max, Sum
 from django.http import HttpRequest, JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -590,13 +591,184 @@ def portal_order_detail(request: HttpRequest, order_id: int):
         if portal_perms.get("place_orders", True) is False:
             messages.error(request, "Permission denied.")
             return redirect("portal:customer_dashboard")
-    order = get_object_or_404(Order.objects.select_related("party"), id=order_id, owner=owner, party=party)
-    items = order.items.select_related("product").all().order_by("id")
+    order = get_object_or_404(Order.objects.select_related("party", "warehouse"), id=order_id, owner=owner, party=party)
+    items = order.items.select_related("product", "warehouse").all().order_by("id")
+
+    acknowledgment = None
+    clarification_messages = []
+    delivery_schedules = []
+    if portal_user.role == PortalUser.Role.SUPPLIER:
+        from procurement.models import (
+            PurchaseOrderAcknowledgment,
+            SupplierClarificationMessage,
+            SupplierDeliveryScheduleProposal,
+        )
+        acknowledgment, _ = PurchaseOrderAcknowledgment.objects.get_or_create(
+            order=order,
+            defaults={"status": PurchaseOrderAcknowledgment.AcknowledgmentStatus.PENDING},
+        )
+        clarification_messages = list(order.clarification_messages.all().order_by("created_at"))
+        delivery_schedules = list(order.delivery_schedules.all().order_by("proposed_date"))
+
     return render(
         request,
         "portal/order_detail.html",
-        {"portal_user": portal_user, "portal_perms": portal_perms, "order": order, "items": items},
+        {
+            "portal_user": portal_user,
+            "portal_perms": portal_perms,
+            "order": order,
+            "items": items,
+            "acknowledgment": acknowledgment,
+            "clarification_messages": clarification_messages,
+            "delivery_schedules": delivery_schedules,
+        },
     )
+
+
+@portal_login_required(role=PortalUser.Role.SUPPLIER)
+@require_POST
+def supplier_acknowledge_order(request: HttpRequest, order_id: int):
+    """
+    Step 9: Supplier endpoint to submit formal PO acknowledgment (ACCEPT, CLARIFICATION, DECLINE).
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    from procurement.purchase_order_service import PurchaseOrderService
+    decision = request.POST.get("decision", "").strip()
+    notes = request.POST.get("notes", "").strip()
+    promised_delivery_date_raw = request.POST.get("promised_delivery_date", "").strip() or None
+    promised_delivery_date = None
+    if promised_delivery_date_raw:
+        try:
+            from django.utils.dateparse import parse_date
+            promised_delivery_date = parse_date(promised_delivery_date_raw)
+        except Exception:
+            promised_delivery_date = None
+
+    try:
+        ack = PurchaseOrderService.supplier_acknowledge_po(
+            order_id=order_id,
+            portal_user=portal_user,
+            decision=decision,
+            notes=notes,
+            promised_delivery_date=promised_delivery_date,
+        )
+        messages.success(request, f"Purchase Order response recorded: {ack.get_status_display()}")
+    except Exception as e:
+        messages.error(request, str(e))
+
+    return redirect("portal:order_detail", order_id=order_id)
+
+
+@portal_login_required(role=PortalUser.Role.SUPPLIER)
+@require_POST
+def supplier_propose_schedule(request: HttpRequest, order_id: int):
+    """
+    Step 9: Supplier endpoint to submit delivery milestone schedule proposals.
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    from procurement.purchase_order_service import PurchaseOrderService
+    dates = request.POST.getlist("proposed_date[]")
+    qtys = request.POST.getlist("proposed_qty[]")
+    labels = request.POST.getlist("milestone_label[]")
+
+    schedules = []
+    for idx, d_str in enumerate(dates):
+        if d_str and idx < len(qtys) and qtys[idx]:
+            schedules.append({
+                "date": d_str,
+                "quantity": qtys[idx],
+                "label": labels[idx] if idx < len(labels) else "",
+            })
+
+    try:
+        if not schedules:
+            raise ValidationError("Please provide at least one valid delivery schedule entry.")
+        PurchaseOrderService.supplier_propose_delivery_schedule(
+            order_id=order_id,
+            portal_user=portal_user,
+            schedules=schedules,
+        )
+        messages.success(request, "Delivery schedule proposals submitted successfully.")
+    except Exception as e:
+        messages.error(request, str(e))
+
+    return redirect("portal:order_detail", order_id=order_id)
+
+
+@portal_login_required(role=PortalUser.Role.SUPPLIER)
+@require_POST
+def supplier_send_clarification(request: HttpRequest, order_id: int):
+    """
+    Step 9: Supplier endpoint to post a clarification message to the buyer.
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    from procurement.purchase_order_service import PurchaseOrderService
+    subject = request.POST.get("subject", "").strip()
+    message = request.POST.get("message", "").strip()
+
+    try:
+        PurchaseOrderService.add_clarification_message(
+            order_id=order_id,
+            sender_role="supplier",
+            message=message,
+            subject=subject,
+            portal_user=portal_user,
+        )
+        messages.success(request, "Clarification message sent to purchasing team.")
+    except Exception as e:
+        messages.error(request, str(e))
+
+    return redirect("portal:order_detail", order_id=order_id)
+
+
+@portal_login_required()
+def portal_order_pdf(request: HttpRequest, order_id: int):
+    """
+    Step 9: Clean PDF generation for Purchase Order.
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    party = portal_user.party
+    owner = portal_user.owner
+
+    order = get_object_or_404(
+        Order.objects.select_related("party", "warehouse", "owner"),
+        id=order_id,
+        owner=owner,
+        party=party,
+    )
+    items = order.items.select_related("product", "warehouse").all().order_by("id")
+    ack = getattr(order, "acknowledgment", None)
+
+    pdf_bytes = render_to_pdf_bytes(
+        "portal/order_pdf.html",
+        {
+            "order": order,
+            "items": items,
+            "party": party,
+            "owner": owner,
+            "acknowledgment": ack,
+            "generated_at": timezone.now(),
+        },
+        request=request,
+    )
+    if not pdf_bytes:
+        return render(
+            request,
+            "portal/order_pdf.html",
+            {
+                "order": order,
+                "items": items,
+                "party": party,
+                "owner": owner,
+                "acknowledgment": ack,
+                "generated_at": timezone.now(),
+            },
+        )
+
+    resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="PO_{order.invoice_number or order.id}.pdf"'
+    return resp
+
 
 
 @portal_login_required(permission="view_invoices")
@@ -767,7 +939,7 @@ def portal_invoice_pdf(request: HttpRequest, invoice_id: int):
         "hide_sidebar": True,
         "hide_actions": True,
     }
-    pdf_bytes = render_to_pdf_bytes("commerce/invoice_print.html", context, request=request)
+    pdf_bytes = render_to_pdf_bytes("commerce/invoice_pdf.html", context, request=request)
     if not pdf_bytes:
         return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
 
@@ -802,53 +974,148 @@ def payment_link_view(request: HttpRequest, token: str):
 
     invoice = link.invoice
     order = invoice.order
+    if not link.owner_id or order.owner_id != link.owner_id:
+        # A public token must never bridge two merchants, even if legacy data
+        # was created incorrectly.
+        return HttpResponse("Payment link is unavailable.", status=404)
     party = order.party
     items = order.items.select_related("product").all().order_by("id")
     payments = invoice.payments.all().order_by("-created_at", "-id")
     paid_total = payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
     balance = (invoice.amount or Decimal("0.00")) - paid_total
 
-    # Confirm payment (manual / gateway callback simulation)
+    gateway_intent = None
+    # A POST creates a server-bound gateway intent.  It cannot record payment.
     if request.method == "POST":
         if link.status in {PaymentLink.Status.EXPIRED, PaymentLink.Status.PAID}:
             messages.error(request, "This payment link is not payable.")
             return redirect(request.path)
 
-        ref = (request.POST.get("reference") or "").strip()
-        amount = _to_decimal(request.POST.get("amount") or link.amount or invoice.amount or 0)
-        if amount <= 0:
-            amount = link.amount or invoice.amount or Decimal("0.00")
         if balance <= 0:
             messages.info(request, "Invoice is already paid.")
             return redirect(request.path)
-        if amount > balance:
-            amount = balance
-
-        with transaction.atomic():
-            Payment.objects.create(invoice=invoice, amount=amount, method="Online", reference=ref, note="Paid via Payment Link")
-            payments = invoice.payments.all()
-            paid_total = payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-            fully_paid = paid_total >= (invoice.amount or Decimal("0.00"))
-            if fully_paid:
-                Invoice.objects.filter(id=invoice.id).update(status="paid")
-                try:
-                    Order.objects.filter(id=order.id, status="pending").update(status="accepted")
-                except Exception:
-                    pass
-
-            link.status = PaymentLink.Status.PAID if fully_paid else PaymentLink.Status.OPENED
-            link.paid_at = timezone.now() if fully_paid else link.paid_at
-            link.reference = ref[:120]
-            link.save(update_fields=["status", "paid_at", "reference"])
-
-        messages.success(request, "Payment recorded successfully.")
-        return redirect(request.path)
+        amount = _to_decimal(link.amount or invoice.amount or 0)
+        if amount <= 0 or amount > balance:
+            messages.error(request, "This payment link amount is no longer valid. Please request a new link.")
+            return redirect(request.path)
+        from payments.services.payment_orchestrator import UniversalPaymentOrchestrator
+        try:
+            checkout_res = UniversalPaymentOrchestrator.initiate_checkout(
+                amount=amount,
+                invoice=invoice,
+                order=order,
+                user=link.owner,
+                channel="payment_links",
+                idempotency_key=f"PAYLINK-{link.id}-{link.token}",
+            )
+            from payments.models import PaymentTransaction
+            txn = PaymentTransaction.objects.get(id=checkout_res["transaction_id"])
+            gateway_intent = checkout_res.get("raw_response", {})
+            txn.payload = {**(txn.payload or {}), "payment_link_id": link.id}
+            txn.save(update_fields=["payload"])
+            link.provider, link.reference = checkout_res["provider"], txn.gateway_order_id
+            link.save(update_fields=["provider", "reference"])
+        except Exception as exc:
+            messages.error(request, str(exc))
+            return redirect(request.path)
 
     return render(
         request,
         "portal/payment_link.html",
-        {"link": link, "invoice": invoice, "order": order, "party": party, "items": items, "paid_total": paid_total, "balance": balance, "upi_link": invoice.payment_link or ""},
+        {"link": link, "invoice": invoice, "order": order, "party": party, "items": items, "paid_total": paid_total, "balance": balance, "upi_link": invoice.payment_link or "", "gateway_intent": gateway_intent, "gateway_intent_json": json.dumps(gateway_intent) if gateway_intent else ""},
     )
+
+
+@require_POST
+def payment_link_gateway_callback(request: HttpRequest, token: str):
+    """
+    Validate browser checkout proof dynamically across all supported gateway providers.
+    Inbound webhook remains the authoritative ledger settlement source.
+    """
+    link = get_object_or_404(PaymentLink.objects.select_related("invoice__order"), token=token)
+    if link.owner_id != link.invoice.order.owner_id:
+        return JsonResponse({"ok": False}, status=404)
+
+    from payments.models import PaymentTransaction
+    # Resolve the latest transaction associated with this invoice, owner, and payment link
+    txn = (
+        PaymentTransaction.objects.filter(
+            invoice=link.invoice,
+            user=link.owner,
+        )
+        .order_by("-id")
+        .first()
+    )
+    if not txn:
+        return JsonResponse({"ok": False, "detail": "Payment intent not found."}, status=404)
+
+    provider = txn.provider or link.provider or "razorpay"
+
+    # 1. Razorpay checkout callback verification
+    if provider == "razorpay":
+        order_id = request.POST.get("razorpay_order_id") or txn.gateway_order_id
+        payment_id = request.POST.get("razorpay_payment_id", "")
+        signature = request.POST.get("razorpay_signature", "")
+
+        if not payment_id or not signature:
+            return JsonResponse({"ok": False, "detail": "Missing Razorpay callback parameters."}, status=400)
+
+        # Validate adapter signature
+        if txn.gateway_config:
+            from payments.services.gateway_manager import instantiate_adapter
+            adapter = instantiate_adapter(txn.gateway_config)
+            is_valid = adapter.verify_payment_signature({
+                "razorpay_order_id": order_id,
+                "razorpay_payment_id": payment_id,
+                "razorpay_signature": signature,
+            })
+            if not is_valid:
+                return JsonResponse({"ok": False, "detail": "Payment callback verification failed."}, status=400)
+            txn.provider_payment_id = str(payment_id)
+            txn.save(update_fields=["provider_payment_id"])
+        else:
+            # Fallback legacy settlement bridge
+            from payments.services.settlement import PaymentError, record_browser_signature
+            try:
+                record_browser_signature(
+                    transaction_id=txn.id,
+                    owner=link.owner,
+                    order_id=order_id,
+                    payment_id=payment_id,
+                    signature=signature,
+                )
+            except PaymentError:
+                return JsonResponse({"ok": False, "detail": "Payment callback verification failed."}, status=400)
+
+        return JsonResponse({"ok": True, "payment_pending": True, "provider": provider})
+
+    # 2. Multi-provider generic browser verification (PhonePe, Paytm, PayU, Cashfree)
+    if txn.gateway_config:
+        from payments.services.gateway_manager import instantiate_adapter
+        adapter = instantiate_adapter(txn.gateway_config)
+        callback_params = request.POST.dict()
+        try:
+            is_valid = adapter.verify_payment_signature(callback_params)
+            if is_valid:
+                # Capture provider payment id if present
+                p_pay_id = (
+                    callback_params.get("transactionId")
+                    or callback_params.get("txnId")
+                    or callback_params.get("mihpayid")
+                    or callback_params.get("payment_id")
+                    or callback_params.get("cf_payment_id")
+                    or ""
+                )
+                if p_pay_id:
+                    txn.provider_payment_id = str(p_pay_id)
+                    txn.save(update_fields=["provider_payment_id"])
+                return JsonResponse({"ok": True, "payment_pending": True, "provider": provider})
+            else:
+                return JsonResponse({"ok": False, "detail": f"Signature verification failed for {provider}."}, status=400)
+        except Exception as exc:
+            return JsonResponse({"ok": False, "detail": str(exc)}, status=400)
+
+    return JsonResponse({"ok": False, "detail": "Gateway configuration not found."}, status=404)
 
 
 @require_http_methods(["GET"])
@@ -892,7 +1159,7 @@ def payment_link_invoice_pdf(request: HttpRequest, token: str):
         "hide_sidebar": True,
         "hide_actions": True,
     }
-    pdf_bytes = render_to_pdf_bytes("commerce/invoice_print.html", context, request=request)
+    pdf_bytes = render_to_pdf_bytes("commerce/invoice_pdf.html", context, request=request)
     if not pdf_bytes:
         return HttpResponse("PDF renderer unavailable", status=501, content_type="text/plain")
 
@@ -1338,6 +1605,7 @@ def _manage_list(request: HttpRequest, *, party_type: str, page_title: str):
 
     parties = qs.select_related("owner", "portal_account").order_by("-created_at", "-id")[:200]
     portal_map = {p.id: getattr(p, "portal_account", None) for p in parties}
+
     portal_globally_enabled = True
     portal_role_enabled = True
     try:
@@ -1346,6 +1614,18 @@ def _manage_list(request: HttpRequest, *, party_type: str, page_title: str):
     except Exception:
         portal_globally_enabled = True
         portal_role_enabled = True
+
+    total_parties = qs.count()
+    portal_users_active = sum(1 for p in parties if portal_map.get(p.id) and getattr(portal_map[p.id], "is_active", False))
+    pending_invites = sum(1 for p in parties if not portal_map.get(p.id))
+    self_service_enabled = total_parties if (portal_globally_enabled and portal_role_enabled) else 0
+
+    kpis = {
+        "total_parties": total_parties,
+        "portal_users_active": portal_users_active,
+        "pending_invites": pending_invites,
+        "self_service_enabled": self_service_enabled,
+    }
     return render(
         request,
         "portal/manage_list.html",
@@ -1357,6 +1637,7 @@ def _manage_list(request: HttpRequest, *, party_type: str, page_title: str):
             "portal_map": portal_map,
             "portal_globally_enabled": portal_globally_enabled,
             "portal_role_enabled": portal_role_enabled,
+            "kpis": kpis,
         },
     )
 
@@ -1518,3 +1799,246 @@ def manage_party_portal(request: HttpRequest, party_id: int):
             "perm_map": perm_map,
         },
     )
+
+
+# -----------------------------------------------------------------------------
+# STEP 50.1: CUSTOMER PORTAL CHAT, PROFILE, & SETTINGS VIEWS
+# -----------------------------------------------------------------------------
+
+@portal_login_required(role=PortalUser.Role.CUSTOMER)
+def customer_portal_chat(request: HttpRequest) -> HttpResponse:
+    """
+    WhatsApp-like interactive communication screen for portal customer.
+    Enforces 'view_chat' permission.
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    portal_perms = getattr(request, "portal_perms", {})
+
+    if portal_perms.get("view_chat", True) is False:
+        messages.error(request, "Chat access has been disabled by company administrator.")
+        return redirect("portal:customer_dashboard")
+
+    from apps.platform.identity.models import Tenant, Company, TenantMembership
+    from apps.platform.workforce.models import TeamChannel, TeamMessage
+    from core_settings.communication_views import get_or_create_customer_support_channel
+
+    owner = portal_user.owner
+    # Find owner's active tenant and company
+    membership = (
+        TenantMembership.objects.select_related("tenant", "company")
+        .filter(user=owner, is_active=True)
+        .first()
+    )
+    tenant = getattr(membership, "tenant", None) or Tenant.objects.first()
+    company = getattr(membership, "company", None) or Company.objects.first()
+
+    channel = get_or_create_customer_support_channel(tenant, company, portal_user)
+
+    chat_messages = TeamMessage.objects.filter(
+        channel=channel,
+        is_active=True,
+    ).order_by("created_at")[:100]
+
+    can_send = portal_perms.get("send_chat", True) is not False
+    can_upload = portal_perms.get("upload_attachments", True) is not False
+
+    context = {
+        "portal_user": portal_user,
+        "portal_perms": portal_perms,
+        "party": portal_user.party,
+        "channel": channel,
+        "chat_messages": chat_messages,
+        "can_send": can_send,
+        "can_upload": can_upload,
+        "company_name": company.name if company else (getattr(owner, "username", "") or "Company Support"),
+    }
+    return render(request, "portal/customer_chat.html", context)
+
+
+@portal_login_required(role=PortalUser.Role.CUSTOMER)
+@require_POST
+def customer_portal_send_message(request: HttpRequest) -> HttpResponse:
+    """
+    Customer portal API to send message or video to company support channel.
+    Enforces 'send_chat' and 'upload_attachments' permissions.
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    portal_perms = getattr(request, "portal_perms", {})
+
+    if portal_perms.get("send_chat", True) is False:
+        return JsonResponse({"ok": False, "error": "Sending messages is disabled for your account."}, status=403)
+
+    msg_text = request.POST.get("message", "").strip()
+    msg_type = request.POST.get("message_type", "TEXT").upper()
+
+    from apps.platform.identity.models import Tenant, Company, TenantMembership
+    from apps.platform.workforce.models import TeamChannel, TeamMessage, EmployeeProfile
+    from core_settings.communication_views import get_or_create_customer_support_channel, ALLOWED_VIDEO_MIMES, MAX_VIDEO_SIZE
+    from django.core.files.storage import default_storage
+    import uuid, mimetypes
+
+    owner = portal_user.owner
+    membership = (
+        TenantMembership.objects.select_related("tenant", "company")
+        .filter(user=owner, is_active=True)
+        .first()
+    )
+    tenant = getattr(membership, "tenant", None) or Tenant.objects.first()
+    company = getattr(membership, "company", None) or Company.objects.first()
+
+    channel = get_or_create_customer_support_channel(tenant, company, portal_user)
+
+    video_meta = {}
+    if "video_file" in request.FILES:
+        if portal_perms.get("upload_attachments", True) is False:
+            return JsonResponse({"ok": False, "error": "Media uploads are disabled for your account."}, status=403)
+
+        v_file = request.FILES["video_file"]
+        if v_file.size > MAX_VIDEO_SIZE:
+            return JsonResponse({"ok": False, "error": "File exceeds 50MB limit."}, status=400)
+
+        content_type = v_file.content_type or mimetypes.guess_type(v_file.name)[0]
+        if content_type not in ALLOWED_VIDEO_MIMES:
+            return JsonResponse({"ok": False, "error": "Unsupported video format."}, status=400)
+
+        file_path = default_storage.save(f"customer_media/{portal_user.id}/{uuid.uuid4().hex}_{v_file.name}", v_file)
+        video_url = default_storage.url(file_path)
+        msg_type = "VIDEO"
+        video_meta = {
+            "video_url": video_url,
+            "filename": v_file.name,
+            "size_bytes": v_file.size,
+            "content_type": content_type,
+        }
+
+    if not msg_text and not video_meta:
+        return JsonResponse({"ok": False, "error": "Message or video required."}, status=400)
+
+    # Resolve EmployeeProfile proxy for customer
+    cust_emp = EmployeeProfile.objects.filter(tenant=tenant, user=owner, metadata__is_customer_portal_proxy=True).first()
+    if not cust_emp:
+        cust_emp = EmployeeProfile.objects.create(
+            tenant=tenant,
+            company=company,
+            user=owner,
+            employee_code=f"CUST-{portal_user.id}",
+            worker_type="EXTERNAL",
+            lifecycle_status="ACTIVE",
+            is_active=True,
+            metadata={"is_customer_portal_proxy": True, "portal_user_id": portal_user.id},
+        )
+
+    # Attach customer author details in message metadata
+    metadata = dict(video_meta)
+    metadata.update({
+        "sender_is_customer": True,
+        "customer_id": portal_user.id,
+        "customer_name": portal_user.party.name,
+    })
+
+    msg = TeamMessage.objects.create(
+        tenant=tenant,
+        channel=channel,
+        sender=cust_emp,
+        message=msg_text or "Video message",
+        message_type=msg_type,
+        metadata=metadata,
+        is_active=True,
+    )
+    channel.updated_at = timezone.now()
+    channel.save(update_fields=["updated_at"])
+
+    # Create notification for company owner/staff
+    try:
+        from notifications.models import Notification
+        Notification.objects.create(
+            recipient=owner,
+            title=f"New message from {portal_user.party.name}",
+            message=(msg_text or "Video message")[:120],
+            type="info",
+            priority="normal",
+            status="unread",
+            action_url=f"/company/communication/?channel_id={channel.id}",
+            dedupe_key=f"cust_msg_{msg.id}_{owner.id}",
+        )
+    except Exception as e:
+        logger.warning(f"Could not dispatch notification: {e}")
+
+    if request.headers.get("x-requested-with") == "XMLHttpRequest" or request.POST.get("is_ajax"):
+        return JsonResponse({
+            "ok": True,
+            "message": {
+                "id": str(msg.id),
+                "text": msg.message,
+                "message_type": msg.message_type,
+                "created_at": msg.created_at.strftime("%I:%M %p"),
+                "sender": portal_user.party.name,
+                "video_url": metadata.get("video_url"),
+            }
+        })
+
+    messages.success(request, "Message sent.")
+    return redirect("portal:chat")
+
+
+@portal_login_required(role=PortalUser.Role.CUSTOMER)
+def portal_profile(request: HttpRequest) -> HttpResponse:
+    """
+    Customer portal profile overview & business contact details.
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    portal_perms = getattr(request, "portal_perms", {})
+    party = portal_user.party
+
+    if request.method == "POST":
+        email = (request.POST.get("email") or "").strip()
+        address = (request.POST.get("address") or "").strip()
+        if email:
+            party.email = email
+        if address:
+            party.address = address
+        party.save(update_fields=["email", "address"] if email and address else (["email"] if email else ["address"]))
+        messages.success(request, "Profile updated successfully.")
+        return redirect("portal:profile")
+
+    return render(
+        request,
+        "portal/customer_profile.html",
+        {
+            "portal_user": portal_user,
+            "portal_perms": portal_perms,
+            "party": party,
+        },
+    )
+
+
+@portal_login_required(role=PortalUser.Role.CUSTOMER)
+def portal_settings(request: HttpRequest) -> HttpResponse:
+    """
+    Customer portal settings (notification preferences, theme, security).
+    """
+    portal_user: PortalUser = request.portal_user  # type: ignore[attr-defined]
+    portal_perms = getattr(request, "portal_perms", {})
+    party = portal_user.party
+
+    pref_email = request.session.get("cust_pref_email", True)
+    pref_sms = request.session.get("cust_pref_sms", True)
+
+    if request.method == "POST":
+        request.session["cust_pref_email"] = bool(request.POST.get("pref_email"))
+        request.session["cust_pref_sms"] = bool(request.POST.get("pref_sms"))
+        messages.success(request, "Preferences saved successfully.")
+        return redirect("portal:settings")
+
+    return render(
+        request,
+        "portal/customer_settings.html",
+        {
+            "portal_user": portal_user,
+            "portal_perms": portal_perms,
+            "party": party,
+            "pref_email": pref_email,
+            "pref_sms": pref_sms,
+        },
+    )
+

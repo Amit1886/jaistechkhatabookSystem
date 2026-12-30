@@ -1,80 +1,225 @@
 {% extends 'base.html' %}
-{% block title %}Party Ledger{% endblock %}
+{% block title %}Party Ledger - Billentra{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-report-screen" data-master-list-wrap>
-  <div class="unified-report-card">
-    <div class="unified-report-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Party Ledger</h3>
-        <div class="unified-subtitle">Party-wise transaction statement</div>
+        <div class="ds-toolbar-subtitle text-muted small">
+          {% if selected_party_obj %}
+            Party: <strong>{{ selected_party_obj.name }}</strong> ({{ selected_party_obj.get_party_type_display|default:selected_party_obj.party_type|title }})
+            {% if selected_party_obj.mobile %} • {{ selected_party_obj.mobile }}{% endif %}
+          {% else %}
+            Select a party to view running ledger and statements
+          {% endif %}
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        {% if selected_party_obj %}
+          <a href="{% url 'khataapp:party_view' selected_party_obj.id %}" class="btn btn-brand-outline">
+            <i class="bi bi-person me-1"></i>Party 360
+          </a>
+        {% endif %}
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#partyLedgerTable" data-export-name="party_ledger">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#partyLedgerTable" data-export-name="party_ledger">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#partyLedgerTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>Print</button>
       </div>
     </div>
+    {% if experience_mode == "BEGINNER" %}
+      <div class="alert alert-success py-2 px-3 small m-3 mb-0" id="partyLedgerBeginnerGuide">
+        <strong>🧭 Ledger Guide:</strong> <strong>Debit (DR)</strong> increases what the party owes you; <strong>Credit (CR)</strong> records payments/advances received. <strong>Closing Balance</strong> = Opening + Debit − Credit.
+      </div>
+    {% elif experience_mode == "ADVANCED" %}
+      <div class="alert alert-primary py-2 px-3 small m-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" id="partyLedgerAdvancedBar">
+        <span><strong>⚡ Advanced Ledger:</strong> Use date &amp; party filters below.</span>
+        <span class="text-muted">Use the Print, Excel, and PDF buttons above to export.</span>
+      </div>
+    {% elif experience_mode == "SUPER_ADVANCED" %}
+      <div class="alert alert-dark py-2 px-3 small m-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" id="partyLedgerSuperBar">
+        <span><strong>🛡️ Super Advanced Ledger:</strong> Full debit/credit audit &amp; accounting reconciliation links active.</span>
+        <span class="d-flex gap-2 flex-wrap">
+          <a href="/company/reports/" class="btn btn-xs btn-sm btn-outline-light">📊 Company Reports</a>
+          <a href="/reports/audit-trail/" class="btn btn-xs btn-sm btn-outline-light">📜 Audit Trail</a>
+        </span>
+      </div>
+    {% endif %}
 
-    <div class="unified-report-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
-        <div style="min-width:240px;">
-          <label class="unified-label" for="partySelect">Party</label>
-          <select id="partySelect" name="party" class="form-select" required>
-            <option value="">Select Party</option>
+    <div class="ds-card-body p-0">
+      <!-- KPI Metrics Grid -->
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Opening Balance</div>
+          <div class="value {% if opening_balance > 0 %}text-danger{% elif opening_balance < 0 %}text-success{% endif %}">
+            ₹{{ opening_balance|floatformat:2 }}
+          </div>
+          <div class="text-muted small">
+            {% if opening_balance > 0 %}Receivable (DR){% elif opening_balance < 0 %}Advance / Payable (CR){% else %}Settled{% endif %}
+          </div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Period Debits (Given)</div>
+          <div class="value text-danger">₹{{ total_debit|floatformat:2 }}</div>
+          <div class="text-muted small">Sales / Debit Notes</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Period Credits (Received)</div>
+          <div class="value text-success">₹{{ total_credit|floatformat:2 }}</div>
+          <div class="text-muted small">Receipts / Credit Notes</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Closing Balance</div>
+          <div class="value fw-bold {% if closing_balance > 0 %}text-danger{% elif closing_balance < 0 %}text-success{% else %}text-primary{% endif %}">
+            ₹{{ closing_balance|floatformat:2 }}
+          </div>
+          <div class="text-muted small">
+            {% if closing_balance > 0 %}Net Due to You (DR){% elif closing_balance < 0 %}Net Due to Party (CR){% else %}Settled (0.00){% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Server-side Filter Bar -->
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div style="min-width:240px; flex:2;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="partySelect">Party</label>
+          <select id="partySelect" name="party" class="form-select" required onchange="this.form.submit()">
+            <option value="">-- Choose Party --</option>
             {% for p in parties %}
             <option value="{{ p.id }}" {% if selected_party|stringformat:'s' == p.id|stringformat:'s' %}selected{% endif %}>
-              {{ p.name }}
+              {{ p.name }} ({{ p.party_type|title }})
             </option>
             {% endfor %}
           </select>
         </div>
-        <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+        <div style="min-width:150px; flex:1;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
-        <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+        <div style="min-width:150px; flex:1;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
+        <div style="min-width:140px; flex:1;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="typeFilter">Type</label>
+          <select id="typeFilter" name="type" class="form-select">
+            <option value="">All Flow Types</option>
+            <option value="debit" {% if selected_type == 'debit' %}selected{% endif %}>Debit Only</option>
+            <option value="credit" {% if selected_type == 'credit' %}selected{% endif %}>Credit Only</option>
+          </select>
+        </div>
+        <div style="min-width:180px; flex:1.5;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="ledgerSearch">Search</label>
+          <input id="ledgerSearch" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Ref # / Mode / Notes">
+        </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <a class="btn unified-btn-outline" href="{% url 'reports:party_ledger' %}">Reset</a>
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-funnel me-1"></i>Filter
+          </button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:party_ledger' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
         </div>
       </form>
 
-      <div class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
-        <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="ledgerSearch">Search</label>
-          <input id="ledgerSearch" data-master-search type="text" class="form-control" placeholder="Search notes/mode/type">
-        </div>
-      </div>
-
-      <div class="unified-table-wrap">
-        <table class="table unified-table" data-master-list data-page-size="15">
+      <!-- Ledger Table -->
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="partyLedgerTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Type</th>
-              <th>Mode</th>
-              <th class="text-end">Debit</th>
-              <th class="text-end">Credit</th>
-              <th>Notes</th>
+              <th style="min-width:100px;">Date</th>
+              <th style="min-width:110px;">Voucher Type</th>
+              <th style="min-width:130px;">Ref / Txn #</th>
+              <th style="min-width:100px;">Mode</th>
+              <th class="text-end" style="min-width:110px;">Debit (Dr)</th>
+              <th class="text-end" style="min-width:110px;">Credit (Cr)</th>
+              <th class="text-end" style="min-width:130px;">Running Balance</th>
+              <th style="min-width:160px;">Notes / Narration</th>
+              <th class="text-end" style="min-width:90px;">Action</th>
             </tr>
           </thead>
           <tbody>
-            {% for t in transactions %}
+            {% if selected_party_obj and date_from %}
+            <tr class="table-light fw-semibold">
+              <td colspan="4">Opening Balance (prior to {{ date_from|date:"d M Y" }})</td>
+              <td class="text-end">{% if opening_balance > 0 %}₹{{ opening_balance|floatformat:2 }}{% else %}-{% endif %}</td>
+              <td class="text-end">{% if opening_balance < 0 %}₹{{ opening_balance|stringformat:".2f"|slice:"1:" }}{% else %}-{% endif %}</td>
+              <td class="text-end fw-bold">₹{{ opening_balance|floatformat:2 }}</td>
+              <td colspan="2"><span class="text-muted small">Balance brought forward</span></td>
+            </tr>
+            {% endif %}
+
+            {% for item in itemized_entries %}
             <tr>
-              <td>{{ t.date|date:"d M Y" }}</td>
-              <td>{{ t.txn_type }}</td>
-              <td>{{ t.txn_mode }}</td>
-              <td class="text-end">{% if t.txn_type == 'debit' %}{{ t.amount }}{% else %}-{% endif %}</td>
-              <td class="text-end">{% if t.txn_type == 'credit' %}{{ t.amount }}{% else %}-{% endif %}</td>
-              <td>{{ t.notes|default:"-" }}</td>
+              <td>{{ item.date|date:"d M Y" }}</td>
+              <td>
+                <span class="badge {% if item.debit > 0 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                  {{ item.voucher_type|upper }}
+                </span>
+              </td>
+              <td>
+                {% if item.action_url %}
+                  <a href="{{ item.action_url }}" class="fw-semibold font-monospace text-decoration-none text-primary">
+                    {{ item.reference_no|default:item.id }}
+                  </a>
+                {% else %}
+                  <span class="fw-semibold font-monospace">{{ item.reference_no|default:item.id }}</span>
+                {% endif %}
+              </td>
+              <td><span class="badge bg-light text-dark font-monospace">{{ item.txn_mode|default:"-"|title }}</span></td>
+              <td class="text-end text-danger fw-semibold">
+                {% if item.debit > 0 %}₹{{ item.debit|floatformat:2 }}{% else %}-{% endif %}
+              </td>
+              <td class="text-end text-success fw-semibold">
+                {% if item.credit > 0 %}₹{{ item.credit|floatformat:2 }}{% else %}-{% endif %}
+              </td>
+              <td class="text-end fw-bold {% if item.running_balance > 0 %}text-danger{% elif item.running_balance < 0 %}text-success{% else %}text-muted{% endif %}">
+                ₹{{ item.running_balance|floatformat:2 }}
+                <span class="small text-muted">{% if item.running_balance > 0 %}Dr{% elif item.running_balance < 0 %}Cr{% endif %}</span>
+              </td>
+              <td>{{ item.notes|default:"-" }}</td>
+              <td class="text-end">
+                <div class="action-icon-group">
+                  {% if item.action_url %}
+                    <a href="{{ item.action_url }}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View details" aria-label="View details">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                  {% else %}
+                    <button type="button" class="btn btn-outline-secondary btn-sm action-icon-btn disabled" title="No details available" aria-label="No details available">
+                      <i class="bi bi-eye text-muted"></i>
+                    </button>
+                  {% endif %}
+                </div>
+              </td>
             </tr>
             {% empty %}
-            <tr><td colspan="6" class="text-center">Select a party to view ledger.</td></tr>
+            <tr>
+              <td colspan="9" class="text-center py-4 text-muted">
+                {% if selected_party_obj %}
+                  No transaction entries found for the selected date range and filter criteria.
+                {% else %}
+                  Please select a party above to view the authoritative running ledger statement.
+                {% endif %}
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
+          {% if itemized_entries %}
+          <tfoot class="table-light fw-bold">
+            <tr>
+              <td colspan="4" class="text-end">Period Totals / Closing Balance:</td>
+              <td class="text-end text-danger">₹{{ total_debit|floatformat:2 }}</td>
+              <td class="text-end text-success">₹{{ total_credit|floatformat:2 }}</td>
+              <td class="text-end text-primary">₹{{ closing_balance|floatformat:2 }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+          {% endif %}
         </table>
       </div>
 
-      <div class="d-flex justify-content-end mt-2" data-master-pagination></div>
+      <div class="d-flex justify-content-end p-3" data-master-pagination></div>
       {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>

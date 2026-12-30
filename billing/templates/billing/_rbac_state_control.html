@@ -1,0 +1,30 @@
+{% comment %}
+  STEP 2B-B: tri-state permission control for a single permission row.
+
+  Four distinct backend states are represented:
+    ● Inherited  -> no UserPermissionOverride row, value comes from the role
+    ● Allow      -> explicit UserPermissionOverride(effect=allow)
+    ● Deny       -> explicit UserPermissionOverride(effect=deny)
+    ○ None       -> not assigned at all (no role edge, no override)
+
+  The main button cycles Inherited/None -> Allow -> Deny -> Inherited/None.
+  The caret opens an explicit menu for direct state selection (keyboard friendly).
+  "None" is never rendered as "Deny".
+{% endcomment %}
+{% if row.override_effect == "allow" %}
+  {% with rbac_state_label="Allow" rbac_state_icon="●" rbac_state_cls="success" rbac_state_btn="success" %}
+    {% include "billing/_rbac_state_button.html" %}
+  {% endwith %}
+{% elif row.override_effect == "deny" %}
+  {% with rbac_state_label="Deny" rbac_state_icon="●" rbac_state_cls="danger" rbac_state_btn="danger" %}
+    {% include "billing/_rbac_state_button.html" %}
+  {% endwith %}
+{% elif row.role_effect %}
+  {% with rbac_state_label="Inherited" rbac_state_icon="●" rbac_state_cls="secondary" rbac_state_btn="outline-secondary" %}
+    {% include "billing/_rbac_state_button.html" %}
+  {% endwith %}
+{% else %}
+  {% with rbac_state_label="None" rbac_state_icon="○" rbac_state_cls="light" rbac_state_btn="outline-secondary" %}
+    {% include "billing/_rbac_state_button.html" %}
+  {% endwith %}
+{% endif %}

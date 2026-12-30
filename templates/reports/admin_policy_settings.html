@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Admin Policy Settings — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="text-decoration-none"><i class="bi bi-robot me-1"></i>Reconciliation</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-shield-lock me-1"></i>Admin Policy Settings</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-danger text-white py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h4 class="mb-0"><i class="bi bi-shield-lock me-2"></i>Company Admin Policy Enforcement</h4>
+        <small class="text-white-50">Enterprise governance policies: Enforce non-negotiable financial reconciliation and reporting rules</small>
+      </div>
+      <a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="btn btn-outline-light btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Dashboard
+      </a>
+    </div>
+
+    <div class="card-body p-4">
+      <div class="alert alert-info border-0 shadow-sm mb-4">
+        <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+        <strong>Policy Precedence Rule:</strong> Schedules marked as <strong>Mandatory</strong> are locked at the enterprise level.
+        Non-admin staff members cannot deactivate or skip mandatory reconciliation runs, ensuring corporate financial compliance.
+      </div>
+
+      <h5 class="fw-bold mb-3"><i class="bi bi-list-check me-2"></i>Active Mandatory Schedules</h5>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Schedule Name</th>
+              <th>Enforced Roles</th>
+              <th>Frequency</th>
+              <th>Zero Variance Policy</th>
+              <th>Status</th>
+              <th class="text-end">Admin Controls</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in mandatory_schedules %}
+            <tr>
+              <td class="fw-bold">{{ s.name }}</td>
+              <td>
+                {% if s.enforced_roles %}
+                  <span class="badge bg-dark">{{ s.enforced_roles }}</span>
+                {% else %}
+                  <span class="badge bg-secondary">All Roles</span>
+                {% endif %}
+              </td>
+              <td>{{ s.get_frequency_display }}</td>
+              <td>
+                {% if s.require_zero_variance %}
+                  <span class="badge bg-success-subtle text-success border">Strict Zero Variance</span>
+                {% else %}
+                  <span class="badge bg-warning-subtle text-warning border">Warning Only</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if s.is_active %}
+                  <span class="badge bg-success">Enforced (Active)</span>
+                {% else %}
+                  <span class="badge bg-secondary">Suspended</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a href="{% url 'reports:scheduled_delivery_toggle' s.id %}" class="btn btn-sm btn-outline-warning">
+                  {% if s.is_active %}Suspend Policy{% else %}Enforce Policy{% endif %}
+                </a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <i class="bi bi-shield-check text-muted fs-2 d-block mb-2"></i>
+                No mandatory enterprise policies configured yet.
+                Create one using the <a href="{% url 'reports:scheduled_setup_wizard' %}">Smart Setup Wizard</a> with Enterprise Preset.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

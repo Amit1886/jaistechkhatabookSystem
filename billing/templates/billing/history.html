@@ -1,108 +1,204 @@
-{% extends "accounts/base.html" %}
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
 
-{% block title %}Billing History{% endblock %}
+{% block title %}{% trans "Billing & Subscription History" %} - Billentra{% endblock %}
 
 {% block content %}
-<div class="container mx-auto mt-8">
-    <div class="flex items-center justify-between mb-6">
-        <h2 class="text-2xl font-bold">Billing History</h2>
-        <a href="{% url 'accounts:dashboard' %}" class="text-blue-600 hover:underline">Back to Dashboard</a>
+<div class="container-fluid py-2 ds-page">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>{% trans "Billing History" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Subscription invoices, active tier plans and lifecycle audit events" %}</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'billing:choose_plan' %}" class="btn btn-brand">
+          <i class="bi bi-stars me-1"></i>{% trans "View Plans" %}
+        </a>
+        <a href="{% url 'billing:upgrade_plan' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-up-circle me-1"></i>{% trans "Upgrade Plan" %}
+        </a>
+        <a href="{% url 'billing:wallet_dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-wallet2 me-1"></i>{% trans "Central Wallet" %}
+        </a>
+      </div>
     </div>
 
-    <div class="bg-white shadow rounded-2xl p-6 mb-8">
-        <h3 class="text-lg font-semibold mb-3">Invoices</h3>
-        {% if invoices %}
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-left text-sm">
-                <thead>
-                    <tr class="text-gray-600">
-                        <th class="py-2">Invoice #</th>
-                        <th class="py-2">Plan</th>
-                        <th class="py-2">Amount</th>
-                        <th class="py-2">Status</th>
-                        <th class="py-2">Paid</th>
-                        <th class="py-2">Date</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for inv in invoices %}
-                    <tr class="border-t">
-                        <td class="py-2">{{ inv.invoice_number }}</td>
-                        <td class="py-2">{{ inv.plan.name }}</td>
-                        <td class="py-2">Rs {{ inv.amount }}</td>
-                        <td class="py-2">{{ inv.status|title }}</td>
-                        <td class="py-2">{{ inv.paid|yesno:"Yes,No" }}</td>
-                        <td class="py-2">{{ inv.created_at|date:"d M Y, H:i" }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="text-gray-500">No invoices yet.</p>
-        {% endif %}
-    </div>
+    <div class="ds-card-body p-3">
+      {% include "core/includes/messages.html" %}
 
-    <div class="bg-white shadow rounded-2xl p-6 mb-8">
-        <h3 class="text-lg font-semibold mb-3">Subscriptions</h3>
-        {% if subscriptions %}
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-left text-sm">
-                <thead>
-                    <tr class="text-gray-600">
-                        <th class="py-2">Plan</th>
-                        <th class="py-2">Status</th>
-                        <th class="py-2">Start</th>
-                        <th class="py-2">End</th>
-                        <th class="py-2">Trial End</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for sub in subscriptions %}
-                    <tr class="border-t">
-                        <td class="py-2">{{ sub.plan.name }}</td>
-                        <td class="py-2">{{ sub.status|title }}</td>
-                        <td class="py-2">{{ sub.start_date|date:"d M Y, H:i" }}</td>
-                        <td class="py-2">{{ sub.end_date|date:"d M Y, H:i" }}</td>
-                        <td class="py-2">{{ sub.trial_end|date:"d M Y, H:i" }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+      <!-- Section 1: Invoices -->
+      <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-receipt text-primary me-2"></i>{% trans "Subscription Invoices" %}
+          </h5>
+          <span class="badge bg-secondary">{{ invoices|length }}</span>
         </div>
-        {% else %}
-        <p class="text-gray-500">No subscriptions yet.</p>
-        {% endif %}
-    </div>
 
-    <div class="bg-white shadow rounded-2xl p-6">
-        <h3 class="text-lg font-semibold mb-3">Events</h3>
-        {% if events %}
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-left text-sm">
-                <thead>
-                    <tr class="text-gray-600">
-                        <th class="py-2">Event</th>
-                        <th class="py-2">Plan</th>
-                        <th class="py-2">Details</th>
-                        <th class="py-2">Date</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for e in events %}
-                    <tr class="border-t">
-                        <td class="py-2">{{ e.event_type|title }}</td>
-                        <td class="py-2">{{ e.plan.name }}</td>
-                        <td class="py-2">{{ e.details }}</td>
-                        <td class="py-2">{{ e.created_at|date:"d M Y, H:i" }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="ds-table-wrap table-responsive">
+          <table class="table ds-table align-middle" id="invoicesTable">
+            <thead>
+              <tr>
+                <th>{% trans "Invoice #" %}</th>
+                <th>{% trans "Plan" %}</th>
+                <th>{% trans "Amount" %}</th>
+                <th>{% trans "Status" %}</th>
+                <th>{% trans "Payment" %}</th>
+                <th>{% trans "Date" %}</th>
+                <th class="text-end">{% trans "Receipt" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for inv in invoices %}
+              <tr>
+                <td class="fw-bold text-dark font-monospace">
+                  <span class="badge bg-light text-dark border">
+                    <i class="bi bi-file-earmark-text text-primary me-1"></i>{{ inv.invoice_number }}
+                  </span>
+                </td>
+                <td class="fw-semibold">{{ inv.plan.name }}</td>
+                <td class="fw-bold text-dark">₹{{ inv.amount }}</td>
+                <td>
+                  {% if inv.status|lower == 'paid' or inv.paid %}
+                    <span class="ds-badge ds-badge-success">{% trans "Paid" %}</span>
+                  {% elif inv.status|lower == 'pending' %}
+                    <span class="ds-badge ds-badge-warning">{% trans "Pending" %}</span>
+                  {% else %}
+                    <span class="ds-badge ds-badge-muted">{{ inv.status|title }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if inv.paid %}
+                    <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>{% trans "Settled" %}</span>
+                  {% else %}
+                    <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>{% trans "Unpaid" %}</span>
+                  {% endif %}
+                </td>
+                <td>{{ inv.created_at|date:"d M Y, H:i" }}</td>
+                <td class="text-end">
+                  {% if inv.receipt_url %}
+                    <a href="{{ inv.receipt_url }}" class="btn btn-sm btn-brand-outline" target="_blank" title="{% trans 'Download Receipt' %}" aria-label="{% trans 'Download Receipt' %}">
+                      <i class="bi bi-download me-1"></i>{% trans "Receipt" %}
+                    </a>
+                  {% else %}
+                    <span class="text-muted small">{% trans "Generated" %}</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="7" class="text-center py-4 text-muted">
+                  <i class="bi bi-receipt-cutoff display-6 d-block mb-2 text-secondary"></i>
+                  {% trans "No billing invoices recorded yet." %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-        {% else %}
-        <p class="text-gray-500">No events yet.</p>
-        {% endif %}
+      </div>
+
+      <!-- Section 2: Active & Historical Subscriptions -->
+      <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-award text-success me-2"></i>{% trans "Subscriptions & Licenses" %}
+          </h5>
+          <span class="badge bg-secondary">{{ subscriptions|length }}</span>
+        </div>
+
+        <div class="ds-table-wrap table-responsive">
+          <table class="table ds-table align-middle" id="subsTable">
+            <thead>
+              <tr>
+                <th>{% trans "Plan Name" %}</th>
+                <th>{% trans "Status" %}</th>
+                <th>{% trans "Start Date" %}</th>
+                <th>{% trans "End Date" %}</th>
+                <th>{% trans "Trial Expiry" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sub in subscriptions %}
+              <tr>
+                <td class="fw-bold text-dark">
+                  <i class="bi bi-shield-check text-success me-1"></i>{{ sub.plan.name }}
+                </td>
+                <td>
+                  {% if sub.status|lower == 'active' %}
+                    <span class="ds-badge ds-badge-success">{% trans "Active" %}</span>
+                  {% elif sub.status|lower == 'trialing' %}
+                    <span class="ds-badge ds-badge-info">{% trans "Trialing" %}</span>
+                  {% elif sub.status|lower == 'cancelled' %}
+                    <span class="ds-badge ds-badge-danger">{% trans "Cancelled" %}</span>
+                  {% else %}
+                    <span class="ds-badge ds-badge-muted">{{ sub.status|title }}</span>
+                  {% endif %}
+                </td>
+                <td>{{ sub.start_date|date:"d M Y, H:i"|default:"-" }}</td>
+                <td>{{ sub.end_date|date:"d M Y, H:i"|default:"Active Ongoing" }}</td>
+                <td>{{ sub.trial_end|date:"d M Y, H:i"|default:"-" }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted">
+                  <i class="bi bi-card-checklist display-6 d-block mb-2 text-secondary"></i>
+                  {% trans "No subscription history found." %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 3: Billing Audit Events -->
+      <div class="mb-2">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-clock-history text-purple me-2"></i>{% trans "Billing Audit Events" %}
+          </h5>
+          <span class="badge bg-secondary">{{ events|length }}</span>
+        </div>
+
+        <div class="ds-table-wrap table-responsive">
+          <table class="table ds-table align-middle" id="eventsTable">
+            <thead>
+              <tr>
+                <th>{% trans "Event Type" %}</th>
+                <th>{% trans "Plan" %}</th>
+                <th>{% trans "Audit Details" %}</th>
+                <th>{% trans "Timestamp" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for e in events %}
+              <tr>
+                <td>
+                  <span class="badge bg-light text-dark font-monospace">
+                    {{ e.event_type|title }}
+                  </span>
+                </td>
+                <td class="fw-semibold">{{ e.plan.name|default:"-" }}</td>
+                <td class="text-muted small">{{ e.details|default:"-" }}</td>
+                <td>{{ e.created_at|date:"d M Y, H:i:s" }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-4 text-muted">
+                  <i class="bi bi-journal-text display-6 d-block mb-2 text-secondary"></i>
+                  {% trans "No audit events logged yet." %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
     </div>
+  </div>
 </div>
 {% endblock %}

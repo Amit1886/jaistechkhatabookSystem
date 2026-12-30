@@ -1,0 +1,101 @@
+{% comment %}
+Centralized, context-aware ERP Action Toolbar (Task 24830).
+Guarantees at most ONE canonical Print, Download PDF, CSV Export, Excel Export, and Share entry point.
+{% endcomment %}
+<div class="unified-action-toolbar d-flex flex-wrap align-items-center gap-2" role="toolbar" aria-label="Document and Export Actions">
+  {% if print_url %}
+  <button type="button" class="btn btn-outline-secondary btn-sm" data-action="print" data-print-url="{{ print_url }}" data-pdf-url="{{ pdf_url|default:'' }}" onclick="window.__openUniversalPrintPreview && window.__openUniversalPrintPreview(this)" aria-label="Print Document">
+    <i class="bi bi-printer" aria-hidden="true"></i> Print
+  </button>
+  {% endif %}
+
+  {% if pdf_url %}
+  <a href="{{ pdf_url }}" class="btn btn-outline-primary btn-sm" data-action="pdf" aria-label="Download PDF">
+    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Download PDF
+  </a>
+  {% endif %}
+
+  {% if csv_url %}
+  <a href="{{ csv_url }}" class="btn btn-outline-success btn-sm" data-action="csv" aria-label="Export CSV">
+    <i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV Export
+  </a>
+  {% endif %}
+
+  {% if xlsx_url %}
+  <a href="{{ xlsx_url }}" class="btn btn-outline-success btn-sm" data-action="xlsx" aria-label="Export Excel">
+    <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel Export
+  </a>
+  {% endif %}
+
+  {% if share_url or share_create_url %}
+  <button type="button" class="btn btn-primary btn-sm" data-action="share" data-bs-toggle="modal" data-bs-target="#unifiedShareModal" aria-label="Share Document">
+    <i class="bi bi-share" aria-hidden="true"></i> Share
+  </button>
+  {% endif %}
+</div>
+
+<div class="modal fade" id="universalPrintPreviewModal" tabindex="-1" aria-labelledby="universalPrintPreviewLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h5 class="modal-title fs-6" id="universalPrintPreviewLabel">Print Preview</h5>
+        <div class="d-flex align-items-center gap-2 ms-auto me-2">
+          <select id="uppPaperSize" class="form-select form-select-sm" aria-label="Paper Size" style="width:auto;">
+            <option value="A4" selected>A4</option>
+            <option value="A5">A5</option>
+            <option value="Letter">Letter</option>
+          </select>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="uppZoomOut" aria-label="Zoom Out">-</button>
+          <span id="uppZoomLabel" class="small">100%</span>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="uppZoomIn" aria-label="Zoom In">+</button>
+          <button type="button" class="btn btn-primary btn-sm" id="uppPrintNow">Print Now</button>
+          <a href="#" id="uppDownloadPdf" class="btn btn-outline-primary btn-sm d-none">Download PDF</a>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-2 bg-light" style="min-height:70vh;">
+        <iframe id="uppFrame" title="Document Print Preview" style="width:100%;height:68vh;border:1px solid #dee2e6;background:#fff;"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  if (window.__openUniversalPrintPreview) return;
+  let zoom = 1.0;
+  window.__openUniversalPrintPreview = function(btn) {
+    const printUrl = btn.getAttribute("data-print-url");
+    const pdfUrl = btn.getAttribute("data-pdf-url");
+    const frame = document.getElementById("uppFrame");
+    const dl = document.getElementById("uppDownloadPdf");
+    if (frame && printUrl) frame.src = printUrl;
+    if (dl) {
+      if (pdfUrl) { dl.href = pdfUrl; dl.classList.remove("d-none"); }
+      else { dl.classList.add("d-none"); }
+    }
+    const modalEl = document.getElementById("universalPrintPreviewModal");
+    if (modalEl && window.bootstrap) {
+      window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+  };
+  document.addEventListener("click", function(e){
+    const frame = document.getElementById("uppFrame");
+    const lbl = document.getElementById("uppZoomLabel");
+    if (e.target && e.target.id === "uppZoomIn" && frame) {
+      zoom = Math.min(1.5, zoom + 0.1);
+      frame.style.transform = "scale(" + zoom + ")";
+      frame.style.transformOrigin = "top left";
+      if (lbl) lbl.textContent = Math.round(zoom * 100) + "%";
+    } else if (e.target && e.target.id === "uppZoomOut" && frame) {
+      zoom = Math.max(0.6, zoom - 0.1);
+      frame.style.transform = "scale(" + zoom + ")";
+      frame.style.transformOrigin = "top left";
+      if (lbl) lbl.textContent = Math.round(zoom * 100) + "%";
+    } else if (e.target && e.target.id === "uppPrintNow" && frame && frame.contentWindow) {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    }
+  });
+})();
+</script>

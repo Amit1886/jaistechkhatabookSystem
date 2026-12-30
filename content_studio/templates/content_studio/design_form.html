@@ -1,54 +1,7 @@
-{% extends "content_studio/base.html" %}
+﻿{% extends "content_studio/base.html" %}
 {% block title %}Create Design{% endblock %}
 {% block header_title %}Create New Design{% endblock %}
-{% block content %}
-<div class="container-fluid py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header">New Design</div>
-                <form method="post" class="card-body">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label">Title</label>
-                        <input type="text" name="title" class="form-control" placeholder="e.g. Summer Sale Poster" required>
-                    </div>
-                    <div class="row g-3 mb-3">
-                        <div class="col-6">
-                            <label class="form-label">Width (px)</label>
-                            <input type="number" name="width" class="form-control" value="1080">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label">Height (px)</label>
-                            <input type="number" name="height" class="form-control" value="1080">
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Preset Sizes</label>
-                        <select class="form-select" id="presetSize" onchange="applyPreset(this.value)">
-                            <option value="1080x1080">Instagram Square (1080×1080)</option>
-                            <option value="1080x1350">Instagram Portrait (1080×1350)</option>
-                            <option value="1080x1920">Stories / Reel (1080×1920)</option>
-                            <option value="1200x630">Facebook Post (1200×630)</option>
-                            <option value="1920x1080">YouTube Thumbnail (1920×1080)</option>
-                            <option value="1080x1350">Poster (1080×1350)</option>
-                        </select>
-                    </div>
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{% url 'content_studio:dashboard' %}" class="btn btn-light">Cancel</a>
-                        <button type="submit" class="btn btn-primary">Create &amp; Edit</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-<script>
-function applyPreset(size){
-    if(!size){return;}
-    const [w,h]=size.split('x');
-    document.querySelector('input[name="width"]').value=w;
-    document.querySelector('input[name="height"]').value=h;
-}
-</script>
+{% block studio_content %}
+<div class="container-fluid py-4"><div class="row justify-content-center"><div class="col-xl-8 col-lg-9"><div class="card shadow-sm border-0"><div class="card-body p-4 p-md-5"><div class="d-flex align-items-start gap-3 mb-4"><span class="rounded-circle bg-primary-subtle text-primary p-3"><i class="bi bi-plus-square fs-4"></i></span><div><h2 class="h4 mb-1">Start a smart design</h2><p class="text-muted mb-0">Choose a size and brand kit. Your design opens in the existing editor.</p></div></div><form method="post">{% csrf_token %}<div class="mb-3"><label class="form-label fw-semibold" for="designTitle">Design name</label><input id="designTitle" type="text" name="title" class="form-control form-control-lg" value="{{ initial_title }}" placeholder="e.g. Diwali sale poster" required maxlength="200" autofocus></div><div class="row g-3 mb-3"><div class="col-md-6"><label class="form-label fw-semibold" for="presetSize">Smart size preset</label><select class="form-select" id="presetSize" onchange="applyPreset(this)"><option value="">Custom size</option>{% for slug, preset in presets.items %}<option value="{{ preset.1 }}x{{ preset.2 }}" data-name="{{ preset.0 }}" {% if slug == active_preset %}selected{% endif %}>{{ preset.0 }} · {{ preset.1 }} × {{ preset.2 }}</option>{% endfor %}</select></div><div class="col-md-3"><label class="form-label fw-semibold" for="designWidth">Width</label><input id="designWidth" type="number" min="64" max="10000" name="width" class="form-control" value="{{ initial_width }}" required></div><div class="col-md-3"><label class="form-label fw-semibold" for="designHeight">Height</label><input id="designHeight" type="number" min="64" max="10000" name="height" class="form-control" value="{{ initial_height }}" required></div></div><div class="row g-3 mb-4"><div class="col-md-6"><label class="form-label fw-semibold" for="brandKit">Brand kit</label><select id="brandKit" name="brand_kit" class="form-select"><option value="">Use my default brand kit</option>{% for kit in brand_kits %}<option value="{{ kit.pk }}">{{ kit.name }}{% if kit.is_default %} · Default{% endif %}</option>{% endfor %}</select></div><div class="col-md-6"><label class="form-label fw-semibold" for="backgroundColor">Background</label><input id="backgroundColor" type="color" name="background_color" class="form-control form-control-color d-block" value="#FFFFFF" title="Canvas background"></div></div><div class="d-flex justify-content-end gap-2"><a href="{% url 'content_studio:dashboard' %}" class="btn btn-light">Cancel</a><button type="submit" class="btn btn-primary"><i class="bi bi-pencil-square me-1"></i>Create and edit</button></div></form></div></div></div></div></div>
+<script>function applyPreset(select){if(!select.value)return;const [width,height]=select.value.split('x');document.getElementById('designWidth').value=width;document.getElementById('designHeight').value=height;const title=document.getElementById('designTitle');if(!title.value.trim())title.value=`${select.options[select.selectedIndex].dataset.name} design`;}</script>
 {% endblock %}

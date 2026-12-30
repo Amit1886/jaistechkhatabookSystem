@@ -1,0 +1,55 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block pc_title %}Purchase Analytics{% endblock %}
+
+{% block pc_content %}
+<div class="container-fluid px-0">
+  {% include "analytics/_nav_header.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Procurement & Purchase Analytics</h5>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small text-uppercase">Total Purchases Incurred</div>
+        <div class="fs-4 fw-bold text-dark mt-1">₹{{ purchases.total_purchases }}</div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="text-muted small text-uppercase">Total Purchase Invoices / Bills</div>
+        <div class="fs-4 fw-bold text-primary mt-1">{{ purchases.purchase_count }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-0">
+      <h6 class="mb-0 fw-bold"><i class="bi bi-truck me-2"></i>Supplier Procurement Volume</h6>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light small">
+          <tr>
+            <th>Supplier Name</th>
+            <th class="text-end">Total Purchase Volume</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in purchases.top_suppliers %}
+          <tr>
+            <td class="fw-semibold">{{ s.supplier_name }}</td>
+            <td class="text-end fw-bold text-primary">₹{{ s.total_purchase }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="2" class="text-center py-4 text-muted">No purchase records found in this date range. Direct sales only.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

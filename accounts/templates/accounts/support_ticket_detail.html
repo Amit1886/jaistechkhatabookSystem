@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h4 class="mb-1">🎫 {{ ticket.reference }} — {{ ticket.subject }}</h4>
+      <div class="small text-muted">
+        Type: {{ ticket.get_kind_display }} · Status: <span class="badge bg-secondary">{{ ticket.get_status_display }}</span> · Created: {{ ticket.created_at|date:"d M Y H:i" }} · Updated: {{ ticket.updated_at|date:"d M Y H:i" }}
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'accounts:help_center' %}" class="btn btn-outline-secondary btn-sm">⬅️ Back to My Tickets</a>
+      <button type="button" onclick="location.reload()" class="btn btn-outline-primary btn-sm">🔄 Refresh</button>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+          <span>💬 Live Conversation</span>
+          <span id="wsConnBadge" class="badge bg-light text-dark border">HTTP Polling</span>
+        </div>
+        <div class="card-body">
+          <div id="detailChatList" class="border rounded p-3 mb-3 bg-light small" style="min-height: 220px; max-height: 360px; overflow-y: auto;">
+            {% for m in ticket_messages %}
+            <div class="mb-2" data-msg-id="{{ m.id }}">
+              {% if m.is_internal %}<span class="badge bg-warning text-dark me-1">🔒 Internal</span>{% endif %}
+              <strong>{{ m.sender.username }}:</strong> {{ m.body }}
+              <span class="text-muted ms-1" style="font-size:0.75rem;">{{ m.created_at|date:"H:i" }}</span>
+            </div>
+            {% empty %}
+            <div class="text-muted">No messages yet. Start the conversation below.</div>
+            {% endfor %}
+          </div>
+          <form id="detailChatForm" class="d-flex gap-2">
+            {% csrf_token %}
+            <input type="text" id="detailChatInput" class="form-control form-control-sm" placeholder="Type your message..." required>
+            <button type="submit" class="btn btn-primary btn-sm">📨 Send Message</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-semibold">🕒 Activity Timeline</div>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item">Ticket created ({{ ticket.created_at|date:"d M Y H:i" }})</li>
+          {% for h in status_history %}
+          <li class="list-group-item">Status: <strong>{{ h.from_status }}</strong> → <strong>{{ h.to_status }}</strong> ({{ h.created_at|date:"d M Y H:i" }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const tid = {{ ticket.id }};
+  const listEl = document.getElementById('detailChatList');
+  const formEl = document.getElementById('detailChatForm');
+  const inputEl = document.getElementById('detailChatInput');
+  const badgeEl = document.getElementById('wsConnBadge');
+  let lastId = {{ ticket_messages.last.id|default:0 }};
+
+  function appendMsg(m) {
+    if (m.id <= lastId) return;
+    lastId = m.id;
+    const badge = m.is_internal ? '<span class="badge bg-warning text-dark me-1">🔒 Internal</span>' : '';
+    listEl.innerHTML += `<div class="mb-2" data-msg-id="${m.id}">${badge}<strong>${m.sender}:</strong> ${m.body.replace(/</g, '&lt;')}</div>`;
+    listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let ws = null;
+  try {
+    ws = new WebSocket(`${proto}//${location.host}/ws/support/tickets/${tid}/`);
+    ws.onopen = () => { badgeEl.textContent = 'Connected (WS)'; badgeEl.className = 'badge bg-success'; };
+    ws.onmessage = e => { const d = JSON.parse(e.data); if (d.message) appendMsg(d.message); };
+    ws.onclose = () => { badgeEl.textContent = 'HTTP Polling'; badgeEl.className = 'badge bg-light text-dark border'; };
+  } catch (e) {}
+
+  setInterval(async () => {
+    const r = await fetch(`/accounts/help-center/tickets/${tid}/messages/?after=${lastId}`);
+    if (r.ok) { const d = await r.json(); (d.messages || []).forEach(appendMsg); }
+  }, 4000);
+
+  formEl.addEventListener('submit', async e => {
+    e.preventDefault();
+    const body = inputEl.value.trim();
+    if (!body) return;
+    inputEl.value = '';
+    const cid = 'det-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8);
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({body, client_msg_id: cid}));
+    } else {
+      const csrf = formEl.querySelector('[name=csrfmiddlewaretoken]').value;
+      await fetch(`/accounts/help-center/tickets/${tid}/messages/send/`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+        body: JSON.stringify({body, client_msg_id: cid})
+      });
+    }
+  });
+})();
+</script>
+{% endblock %}

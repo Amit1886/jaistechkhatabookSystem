@@ -2,6 +2,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 from .models import Plan
 from .models import Commerce
 
@@ -46,24 +47,24 @@ class LinkedBillingUserForm(forms.Form):
     billing_role_type = forms.ChoiceField(
         required=True,
         choices=[
-            ("sub_user", "Sub User"),
-            ("supplier", "Supplier"),
-            ("vendor", "Vendor"),
-            ("customer", "Customer"),
-            ("field_agent", "Field Agent"),
-            ("ai_agent", "AI Agent"),
+            ("sub_user", _("Sub User")),
+            ("supplier", _("Supplier")),
+            ("vendor", _("Vendor")),
+            ("customer", _("Customer")),
+            ("field_agent", _("Field Agent")),
+            ("ai_agent", _("AI Agent")),
         ],
         widget=forms.Select(attrs={"class": "form-select"}),
-        label="Role Type",
+        label=_("Role Type"),
     )
     billing_child_role = forms.CharField(
         required=False,
         max_length=30,
         widget=forms.TextInput(attrs={"class": "form-control"}),
-        label="Child Role (key)",
-        help_text="Example: shop_manager / data_entry / field_executive",
+        label=_("Child Role (key)"),
+        help_text=_("Example: shop_manager / data_entry / field_executive"),
     )
-    is_active = forms.BooleanField(required=False, initial=True, label="Active")
+    is_active = forms.BooleanField(required=False, initial=True, label=_("Active"))
 
     def __init__(self, *args, **kwargs):
         self.owner = kwargs.pop("owner", None)
@@ -156,6 +157,10 @@ class LinkedBillingUserForm(forms.Form):
             except Exception:
                 pass
             user.save()
+            # Sync billing role to APGS (after save so billing_role_type/child_role are persisted)
+            from billing.hierarchy import sync_billing_role_to_apgs
+
+            sync_billing_role_to_apgs(user, overwrite=False)
             try:
                 ensure_free_plan(user)
             except Exception:
@@ -179,6 +184,10 @@ class LinkedBillingUserForm(forms.Form):
             except Exception:
                 pass
             user.save()
+            # Sync billing role to APGS (after save so billing_role_type/child_role are persisted)
+            from billing.hierarchy import sync_billing_role_to_apgs
+
+            sync_billing_role_to_apgs(user, overwrite=True)
 
         # Ensure profiles exist (used across the system)
         try:

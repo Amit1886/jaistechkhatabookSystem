@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{{ page_title }}</title>
+    <meta name="description" content="{{ meta_description }}">
+    <!-- Open Graph for WhatsApp, iMessage, Facebook preview -->
+    <meta property="og:title" content="{{ page_title }}">
+    <meta property="og:description" content="{{ meta_description }}">
+    {% if profile.get_avatar %}<meta property="og:image" content="{{ profile.get_avatar }}">{% endif %}
+    <meta property="og:type" content="profile">
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+        :root {
+            --primary: {{ card.custom_styles.primary_color|default:template.primary_color|default:"#6366f1" }};
+            --accent: {{ card.custom_styles.accent_color|default:template.accent_color|default:"#06b6d4" }};
+            --bg: {{ card.custom_styles.background_color|default:template.background_color|default:"#0a0f1d" }};
+            --card-bg: {{ card.custom_styles.card_bg|default:template.card_bg|default:"rgba(30, 41, 59, 0.75)" }};
+            --font: {{ card.custom_styles.font_family|default:template.font_family|default:"'Inter', sans-serif" }};
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
+            --glass-border: rgba(255, 255, 255, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(6, 182, 212, 0.12) 0px, transparent 50%);
+            color: var(--text-main);
+            font-family: var(--font);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 16px 12px 60px;
+        }
+
+        .card-shell {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Cover & Avatar Header */
+        .card-cover {
+            height: 150px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            background-size: cover;
+            background-position: center;
+            position: relative;
+        }
+        {% if profile.get_cover %}
+        .card-cover {
+            background-image: url('{{ profile.get_cover }}');
+        }
+        {% endif %}
+
+        .cover-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.1), rgba(10, 15, 29, 0.8));
+        }
+
+        .header-body {
+            padding: 0 24px 20px;
+            position: relative;
+            text-align: center;
+        }
+
+        .avatar-wrap {
+            margin-top: -65px;
+            margin-bottom: 12px;
+            position: relative;
+            display: inline-block;
+        }
+
+        .avatar-img {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid var(--card-bg);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            background: #1e293b;
+        }
+
+        .avatar-fallback {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            border: 4px solid var(--card-bg);
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+            font-weight: 700;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            margin: 0 auto;
+        }
+
+        .profile-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 12px;
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            color: #a5b4fc;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            border-radius: 20px;
+            margin-bottom: 8px;
+        }
+
+        .profile-name {
+            font-size: 24px;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.25;
+            margin-bottom: 4px;
+        }
+
+        .profile-headline {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+            line-height: 1.4;
+            max-width: 90%;
+            margin: 0 auto;
+        }
+
+        /* Quick Action Bar */
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 0 20px 20px;
+        }
+
+        .action-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 6px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            color: #ffffff;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .action-btn:hover, .action-btn:active {
+            background: rgba(255, 255, 255, 0.09);
+            transform: translateY(-2px);
+            border-color: var(--primary);
+        }
+
+        .action-btn .btn-icon {
+            font-size: 20px;
+            margin-bottom: 4px;
+            color: var(--accent);
+        }
+
+        .action-btn span {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        /* Save Contact Primary CTA */
+        .primary-cta-wrap {
+            padding: 0 20px 20px;
+        }
+
+        .btn-save-vcard {
+            width: 100%;
+            padding: 14px 20px;
+            border-radius: 16px;
+            border: none;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            text-decoration: none;
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.5);
+            transition: all 0.2s ease;
+        }
+
+        .btn-save-vcard:active {
+            transform: scale(0.98);
+        }
+
+        /* Content Blocks */
+        .blocks-container {
+            padding: 0 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card-block {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 18px;
+            transition: all 0.2s ease;
+        }
+
+        .block-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .block-header i {
+            color: var(--accent);
+            font-size: 16px;
+        }
+
+        .block-title {
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #cbd5e1;
+        }
+
+        /* About text */
+        .about-text {
+            font-size: 14px;
+            color: #e2e8f0;
+            line-height: 1.6;
+            white-space: pre-line;
+        }
+
+        /* Contact Items */
+        .contact-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .contact-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+            text-decoration: none;
+            color: #e2e8f0;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+
+        .contact-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .contact-item i {
+            font-size: 18px;
+            color: var(--primary);
+        }
+
+        /* Social Links */
+        .social-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .social-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 8px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .social-chip:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255,255,255,0.2);
+        }
+
+        /* Products list */
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .product-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px;
+        }
+
+        .product-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 4px;
+        }
+
+        .product-price {
+            font-size: 13px;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+
+        /* Payment QR */
+        .payment-box {
+            text-align: center;
+        }
+
+        .qr-img {
+            width: 180px;
+            height: 180px;
+            border-radius: 16px;
+            background: #ffffff;
+            padding: 10px;
+            margin: 0 auto 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            display: block;
+        }
+
+        .upi-badge {
+            display: inline-block;
+            padding: 6px 14px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            font-size: 13px;
+            font-family: monospace;
+            color: #38bdf8;
+            margin-bottom: 8px;
+        }
+
+        /* Footer */
+        .card-footer {
+            padding: 30px 20px 10px;
+            text-align: center;
+        }
+
+        .footer-logo {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .footer-logo span {
+            color: var(--accent);
+        }
+
+        .share-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 14px;
+            padding: 8px 18px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            color: #cbd5e1;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .share-pill:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <main class="card-shell" id="digitalCard">
+        <!-- Cover Section -->
+        <div class="card-cover">
+            <div class="cover-overlay"></div>
+        </div>
+
+        <!-- Header Section -->
+        <div class="header-body">
+            <div class="avatar-wrap">
+                {% if profile.get_avatar %}
+                <img src="{{ profile.get_avatar }}" alt="{{ profile.display_name }}" class="avatar-img">
+                {% else %}
+                <div class="avatar-fallback">{{ profile.display_name|slice:':1'|upper }}</div>
+                {% endif %}
+            </div>
+
+            <div>
+                <span class="profile-badge"><i class="bi bi-patch-check-fill"></i> {{ profile.get_profile_type_display }}</span>
+            </div>
+            <h1 class="profile-name">{{ profile.display_name }}</h1>
+            {% if profile.headline %}
+            <p class="profile-headline">{{ profile.headline }}</p>
+            {% endif %}
+        </div>
+
+        <!-- Quick Action Buttons -->
+        <div class="quick-actions">
+            {% if profile.phone %}
+            <a href="tel:{{ profile.phone }}" class="action-btn" onclick="trackClick('click_call')" title="Call">
+                <i class="bi bi-telephone-fill btn-icon"></i>
+                <span>Call</span>
+            </a>
+            {% endif %}
+
+            {% if profile.whatsapp or profile.phone %}
+            <a href="https://wa.me/{% if profile.whatsapp %}{{ profile.whatsapp }}{% else %}{{ profile.phone }}{% endif %}?text=Hello%20{{ profile.display_name|urlencode }}" class="action-btn" target="_blank" onclick="trackClick('click_whatsapp')" title="WhatsApp">
+                <i class="bi bi-whatsapp btn-icon" style="color: #25D366;"></i>
+                <span>WhatsApp</span>
+            </a>
+            {% endif %}
+
+            {% if profile.email %}
+            <a href="mailto:{{ profile.email }}" class="action-btn" onclick="trackClick('click_email')" title="Email">
+                <i class="bi bi-envelope-fill btn-icon"></i>
+                <span>Email</span>
+            </a>
+            {% endif %}
+
+            {% if profile.website %}
+            <a href="{{ profile.website }}" class="action-btn" target="_blank" onclick="trackClick('click_website')" title="Website">
+                <i class="bi bi-globe2 btn-icon"></i>
+                <span>Website</span>
+            </a>
+            {% elif profile.address %}
+            <a href="https://www.google.com/maps/search/?api=1&query={{ profile.address|urlencode }}" class="action-btn" target="_blank" onclick="trackClick('click_location')" title="Directions">
+                <i class="bi bi-geo-alt-fill btn-icon"></i>
+                <span>Directions</span>
+            </a>
+            {% else %}
+            <button type="button" class="action-btn" onclick="shareCard()" title="Share">
+                <i class="bi bi-share-fill btn-icon"></i>
+                <span>Share</span>
+            </button>
+            {% endif %}
+        </div>
+
+        <!-- Save Contact CTA -->
+        {% if card.enable_vcard %}
+        <div class="primary-cta-wrap">
+            <a href="{% url 'public_card:card_vcard' slug=card.slug %}" class="btn-save-vcard" onclick="trackClick('vcard_download')">
+                <i class="bi bi-person-vcard-fill"></i> Save to Contacts
+            </a>
+        </div>
+        {% endif %}
+
+        <!-- Rendered Card Blocks -->
+        <div class="blocks-container">
+            {% for block in blocks %}
+                {% if block.block_type == 'about' and block.data.bio %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <p class="about-text">{{ block.data.bio }}</p>
+                </section>
+
+                {% elif block.block_type == 'contact' %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="contact-list">
+                        {% if block.data.phone %}
+                        <a href="{{ block.data.tel_url }}" class="contact-item" onclick="trackClick('click_call')">
+                            <i class="bi bi-telephone-outbound"></i>
+                            <span>{{ block.data.phone }}</span>
+                        </a>
+                        {% endif %}
+                        {% if profile.email %}
+                        <a href="mailto:{{ profile.email }}" class="contact-item" onclick="trackClick('click_email')">
+                            <i class="bi bi-envelope"></i>
+                            <span>{{ profile.email }}</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </section>
+
+                {% elif block.block_type == 'social_links' and block.data.social_items %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="social-grid">
+                        {% for soc in block.data.social_items %}
+                        <a href="{{ soc.url }}" class="social-chip" target="_blank" rel="noopener" onclick="trackClick('click_social')">
+                            <i class="bi {{ soc.icon }}" style="color: {{ soc.color }};"></i>
+                            <span>{{ soc.name }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                {% elif block.block_type == 'location' and block.data.address %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <p class="about-text" style="margin-bottom: 10px;">{{ block.data.address }}</p>
+                    {% if block.data.maps_url %}
+                    <a href="{{ block.data.maps_url }}" target="_blank" class="contact-item" onclick="trackClick('click_location')">
+                        <i class="bi bi-map-fill"></i>
+                        <span>Open in Google Maps</span>
+                    </a>
+                    {% endif %}
+                </section>
+
+                {% elif block.block_type == 'products' and block.data.products %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="product-grid">
+                        {% for p in block.data.products %}
+                        <div class="product-card">
+                            <div class="product-name">{{ p.name }}</div>
+                            {% if p.price %}<div class="product-price">₹{{ p.price }}</div>{% endif %}
+                            {% if p.description %}<p style="font-size: 11px; color: var(--text-muted); margin: 4px 0 8px;">{{ p.description }}</p>{% endif %}
+                            <button type="button" class="btn-save-vcard" style="padding: 6px 10px; font-size: 11px; margin-top: 6px;" onclick="openBuyNow('{{ p.id }}', '{{ p.name|escapejs }}', '{{ p.price }}')">
+                                <i class="bi bi-bag-check"></i> Buy Now
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                {% elif block.block_type == 'services' and block.data.services %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="contact-list">
+                        {% for s in block.data.services %}
+                        <div class="contact-item" style="cursor: default;">
+                            <i class="bi bi-check2-circle" style="color: var(--accent);"></i>
+                            <div>
+                                <strong style="display:block; font-size: 13px;">{{ s.title }}</strong>
+                                <span style="font-size: 12px; color: var(--text-muted);">{{ s.description }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                {% elif block.block_type == 'offers' and block.data.offers %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="contact-list">
+                        {% for o in block.data.offers %}
+                        <div class="contact-item" style="cursor: default; border-left: 3px solid #10b981;">
+                            <i class="bi bi-percent" style="color: #10b981;"></i>
+                            <div>
+                                <strong style="display:block; font-size: 13px;">{{ o.title }}</strong>
+                                <span style="font-size: 12px; color: var(--text-muted);">{{ o.discount }} {% if o.code %}(Code: <code>{{ o.code }}</code>){% endif %}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                {% elif block.block_type == 'events' and block.data.events %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="contact-list">
+                        {% for e in block.data.events %}
+                        <div class="contact-item" style="cursor: default; border-left: 3px solid #38bdf8;">
+                            <i class="bi bi-calendar2-week" style="color: #38bdf8;"></i>
+                            <div>
+                                <strong style="display:block; font-size: 13px;">{{ e.title }}</strong>
+                                <span style="font-size: 12px; color: var(--text-muted);">{{ e.date }} | {{ e.location }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                {% elif block.block_type == 'qr' and block.data.qr_data_uri %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="payment-box">
+                        <img src="{{ block.data.qr_data_uri }}" alt="Card QR" class="qr-img">
+                        <p style="font-size: 12px; color: var(--text-muted);">Scan to open & share this profile</p>
+                    </div>
+                </section>
+
+                {% elif block.block_type == 'payment' %}
+                <section class="card-block">
+                    <div class="block-header">
+                        <i class="bi {{ block.icon }}"></i>
+                        <span class="block-title">{{ block.title }}</span>
+                    </div>
+                    <div class="payment-box">
+                        {% if block.data.payment_qr_data_uri %}
+                        <img src="{{ block.data.payment_qr_data_uri }}" alt="Payment QR" class="qr-img">
+                        {% endif %}
+                        {% if block.data.upi_id %}
+                        <div class="upi-badge"><i class="bi bi-upc-scan"></i> {{ block.data.upi_id }}</div>
+                        {% endif %}
+
+                        <!-- Interactive Pay Button -->
+                        <div style="margin-top: 10px;">
+                            <button type="button" class="btn-save-vcard" style="padding: 12px 20px; font-size: 15px; font-weight: 700; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #10b981, #059669);" onclick="openPayModal()">
+                                <i class="bi bi-lightning-charge-fill"></i> PAY MERCHANT NOW
+                            </button>
+                        </div>
+                    </div>
+                </section>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <!-- AI Assistant Floating Bubble -->
+        <div style="padding: 0 20px 20px;">
+            <button type="button" class="contact-item" style="width: 100%; justify-content: center; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.3); color: #a5b4fc; font-weight: 600;" onclick="toggleAiDrawer()">
+                <i class="bi bi-robot" style="color: #a5b4fc;"></i> Ask AI Assistant about this business
+            </button>
+        </div>
+
+        <!-- Footer -->
+        <footer class="card-footer">
+            <div class="footer-logo">
+                <span>{{ card.title }}</span>
+            </div>
+            <button type="button" class="share-pill" onclick="shareCard()">
+                <i class="bi bi-share"></i> Share Profile
+            </button>
+        </footer>
+    </main>
+
+    <!-- PAY MODAL -->
+    <div id="payModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 999; backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 24px; max-width: 400px; width: 100%; padding: 24px; color: #fff; box-shadow: 0 25px 50px rgba(0,0,0,0.5);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 style="font-size: 18px; font-weight: 700; margin: 0;"><i class="bi bi-credit-card-2-front" style="color: #10b981;"></i> Pay {{ profile.display_name }}</h3>
+                <button type="button" onclick="closePayModal()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+            </div>
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px;">Enter Amount (INR)</label>
+                <input type="number" id="payAmountInput" placeholder="₹ 100.00" style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff; font-size: 20px; font-weight: 700;" min="1" step="0.01">
+            </div>
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px;">Your Name (Optional)</label>
+                <input type="text" id="payCustName" placeholder="Full Name" style="width: 100%; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff;">
+            </div>
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px;">Phone / WhatsApp (For receipt)</label>
+                <input type="text" id="payCustPhone" placeholder="Mobile Number" style="width: 100%; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff;">
+            </div>
+            <div id="payStatusMsg" style="font-size: 12px; margin-bottom: 12px; display: none;"></div>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" onclick="closePayModal()" style="flex: 1; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; cursor: pointer;">Cancel</button>
+                <button type="button" id="paySubmitBtn" onclick="executePayment()" style="flex: 2; padding: 12px; border-radius: 12px; border: none; background: #10b981; color: #fff; font-weight: 700; cursor: pointer;">Proceed to Pay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BUY NOW MODAL -->
+    <div id="buyNowModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 999; backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 24px; max-width: 420px; width: 100%; padding: 24px; color: #fff; box-shadow: 0 25px 50px rgba(0,0,0,0.5);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 style="font-size: 18px; font-weight: 700; margin: 0;"><i class="bi bi-bag-check" style="color: #38bdf8;"></i> Buy Now Checkout</h3>
+                <button type="button" onclick="closeBuyNowModal()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+            </div>
+            <input type="hidden" id="buyProductId">
+            <div style="background: #0f172a; padding: 12px; border-radius: 12px; margin-bottom: 14px;">
+                <div id="buyProductName" style="font-weight: 700; font-size: 15px;">Product</div>
+                <div id="buyProductPrice" style="color: #38bdf8; font-weight: 700; font-size: 14px; margin-top: 2px;">₹ 0.00</div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-bottom: 14px;">
+                <div style="flex: 1;">
+                    <label style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Quantity</label>
+                    <input type="number" id="buyQuantity" value="1" min="1" max="10" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff;">
+                </div>
+                <div style="flex: 2;">
+                    <label style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Customer Name</label>
+                    <input type="text" id="buyCustName" placeholder="Full Name" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff;">
+                </div>
+            </div>
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Phone / Mobile</label>
+                <input type="text" id="buyCustPhone" placeholder="Mobile Number" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff;">
+            </div>
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Delivery Address</label>
+                <textarea id="buyCustAddress" placeholder="Street, City, Pincode" rows="2" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff;"></textarea>
+            </div>
+            <div id="buyStatusMsg" style="font-size: 12px; margin-bottom: 12px; display: none;"></div>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" onclick="closeBuyNowModal()" style="flex: 1; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; cursor: pointer;">Cancel</button>
+                <button type="button" id="buySubmitBtn" onclick="executeBuyNow()" style="flex: 2; padding: 12px; border-radius: 12px; border: none; background: #0284c7; color: #fff; font-weight: 700; cursor: pointer;">Confirm & Pay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI ASSISTANT DRAWER -->
+    <div id="aiDrawer" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 999; backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 24px; max-width: 420px; width: 100%; padding: 24px; color: #fff; box-shadow: 0 25px 50px rgba(0,0,0,0.5);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 style="font-size: 16px; font-weight: 700; margin: 0;"><i class="bi bi-robot" style="color: #a5b4fc;"></i> AI Assistant</h3>
+                <button type="button" onclick="toggleAiDrawer()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+            </div>
+            <div id="aiChatBox" style="height: 220px; overflow-y: auto; background: #0f172a; border-radius: 12px; padding: 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.4;">
+                <div style="margin-bottom: 8px; color: #38bdf8;"><strong>AI:</strong> Hello! Ask me anything about products, pricing, store location, or offers for {{ profile.display_name }}.</div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="aiQueryInput" placeholder="e.g. What products are available?" style="flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: #0f172a; color: #fff; font-size: 13px;">
+                <button type="button" onclick="sendAiQuery()" style="padding: 10px 16px; border-radius: 10px; border: none; background: #6366f1; color: #fff; font-weight: 600; cursor: pointer;">Ask</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function trackClick(eventType, metadata = {}) {
+            try {
+                fetch('{% url "public_card:card_track" slug=card.slug %}', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ event_type: eventType, metadata: metadata })
+                });
+            } catch(e) {
+                // Ignore background tracking failure
+            }
+        }
+
+        function shareCard() {
+            trackClick('click_share');
+            if (navigator.share) {
+                navigator.share({
+                    title: '{{ page_title|escapejs }}',
+                    text: 'Connect with {{ profile.display_name|escapejs }} on JaisTech Digital Card:',
+                    url: window.location.href
+                }).catch(() => {});
+            } else {
+                navigator.clipboard.writeText(window.location.href);
+                alert('Card link copied to clipboard!');
+            }
+        }
+
+        // PAY MODAL LOGIC
+        function openPayModal() {
+            document.getElementById('payModal').style.display = 'flex';
+        }
+        function closePayModal() {
+            document.getElementById('payModal').style.display = 'none';
+        }
+        function executePayment() {
+            const amount = document.getElementById('payAmountInput').value;
+            const name = document.getElementById('payCustName').value;
+            const phone = document.getElementById('payCustPhone').value;
+            const statusDiv = document.getElementById('payStatusMsg');
+
+            if (!amount || parseFloat(amount) <= 0) {
+                alert("Please enter a valid amount.");
+                return;
+            }
+
+            statusDiv.style.display = 'block';
+            statusDiv.style.color = '#38bdf8';
+            statusDiv.innerText = "Initiating secure payment intent...";
+
+            fetch('{% url "public_card:card_pay_initiate" slug=card.slug %}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ amount: amount, name: name, phone: phone, provider: 'upi' })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.ok) {
+                    statusDiv.innerText = "Payment intent created. Verifying server-side...";
+                    // Simulate client UPI redirect / confirmation then server-side settlement
+                    return fetch('{% url "public_card:card_pay_verify" slug=card.slug %}', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ external_ref: data.external_ref, provider: 'upi', payload: { status: 'success' } })
+                    });
+                } else {
+                    throw new Error(data.error || "Initiation failed.");
+                }
+            })
+            .then(r => r.json())
+            .then(settleData => {
+                if (settleData.ok) {
+                    statusDiv.style.color = '#10b981';
+                    statusDiv.innerHTML = `<strong>Payment Verified!</strong><br>Invoice: ${settleData.invoice_number}<br>Amount: ₹${settleData.amount}`;
+                    setTimeout(() => { closePayModal(); }, 2500);
+                } else {
+                    throw new Error(settleData.error || "Verification failed.");
+                }
+            })
+            .catch(err => {
+                statusDiv.style.color = '#ef4444';
+                statusDiv.innerText = err.message;
+            });
+        }
+
+        // BUY NOW LOGIC
+        function openBuyNow(id, name, price) {
+            document.getElementById('buyProductId').value = id;
+            document.getElementById('buyProductName').innerText = name;
+            document.getElementById('buyProductPrice').innerText = '₹ ' + price;
+            document.getElementById('buyNowModal').style.display = 'flex';
+        }
+        function closeBuyNowModal() {
+            document.getElementById('buyNowModal').style.display = 'none';
+        }
+        function executeBuyNow() {
+            const prodId = document.getElementById('buyProductId').value;
+            const qty = document.getElementById('buyQuantity').value;
+            const name = document.getElementById('buyCustName').value;
+            const phone = document.getElementById('buyCustPhone').value;
+            const address = document.getElementById('buyCustAddress').value;
+            const statusDiv = document.getElementById('buyStatusMsg');
+
+            statusDiv.style.display = 'block';
+            statusDiv.style.color = '#38bdf8';
+            statusDiv.innerText = "Processing order with inventory & ledger...";
+
+            fetch('{% url "public_card:card_buy_now" slug=card.slug %}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    product_id: prodId,
+                    quantity: qty,
+                    customer_name: name,
+                    customer_phone: phone,
+                    delivery_address: address
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.ok) {
+                    statusDiv.style.color = '#10b981';
+                    statusDiv.innerHTML = `<strong>Order Confirmed!</strong><br>Invoice: ${data.invoice_number}<br>Total: ₹${data.total_amount}`;
+                    setTimeout(() => { closeBuyNowModal(); }, 2500);
+                } else {
+                    statusDiv.style.color = '#ef4444';
+                    statusDiv.innerText = data.error || "Failed to place order.";
+                }
+            })
+            .catch(err => {
+                statusDiv.style.color = '#ef4444';
+                statusDiv.innerText = err.message;
+            });
+        }
+
+        // AI ASSISTANT LOGIC
+        function toggleAiDrawer() {
+            const drawer = document.getElementById('aiDrawer');
+            drawer.style.display = (drawer.style.display === 'flex') ? 'none' : 'flex';
+        }
+        function sendAiQuery() {
+            const input = document.getElementById('aiQueryInput');
+            const q = input.value.trim();
+            if (!q) return;
+
+            const box = document.getElementById('aiChatBox');
+            box.innerHTML += `<div style="margin-bottom: 6px; text-align: right; color: #cbd5e1;"><strong>You:</strong> ${q}</div>`;
+            input.value = '';
+
+            fetch('{% url "public_card:card_ai_assistant" slug=card.slug %}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: q })
+            })
+            .then(r => r.json())
+            .then(data => {
+                box.innerHTML += `<div style="margin-bottom: 8px; color: #38bdf8;"><strong>AI:</strong> ${data.answer}</div>`;
+                box.scrollTop = box.scrollHeight;
+            })
+            .catch(() => {
+                box.innerHTML += `<div style="margin-bottom: 8px; color: #ef4444;"><strong>AI:</strong> Error communicating with AI assistant.</div>`;
+            });
+        }
+    </script>
+</body>
+</html>

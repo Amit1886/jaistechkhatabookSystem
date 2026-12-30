@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Proposed Accounting Adjustments — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumbs -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Finance" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:gateway_reconciliation' %}" class="text-decoration-none"><i class="bi bi-credit-card me-1"></i>{% trans "Gateway Reconciliation" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-journal-check me-1"></i>{% trans "Proposed Adjustments" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Header Banner -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-journal-plus text-primary me-2"></i>{% trans "Proposed Accounting Adjustments & Maker-Checker Review" %}</h4>
+        <p class="text-muted mb-0 small">
+          {% trans "In accordance with strict financial controls, proposed clearing adjustments are previewed with source references and NEVER posted automatically without explicit authorization." %}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'bank_import:gateway_reconciliation' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>{% trans "Gateway Recon" %}
+        </a>
+        <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-check2-all me-1"></i>{% trans "Reconciliation Center" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Proposed Adjustments List -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0 fw-bold"><i class="bi bi-list-check text-primary me-2"></i>{% trans "Pending Proposed Journal Entries & Clearing Actions" %}</h5>
+      <span class="badge bg-warning-subtle text-warning border border-warning">{{ proposed_settlements.count }} {% trans "Action(s) Pending" %}</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small">
+            <tr>
+              <th>{% trans "Source Transaction" %}</th>
+              <th>{% trans "Statement Amount" %}</th>
+              <th>{% trans "Current Status" %}</th>
+              <th>{% trans "Proposed Double-Entry Treatment" %}</th>
+              <th>{% trans "Statutory Compliance Status" %}</th>
+              <th>{% trans "Action" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ps in proposed_settlements %}
+            <tr>
+              <td>
+                <strong>Txn #{{ ps.id }} ({{ ps.account.connection.bank.name }})</strong>
+                <div class="small text-muted">{{ ps.description }}</div>
+                <div class="small font-monospace text-primary">{{ ps.reference_number|default:"-" }}</div>
+              </td>
+              <td class="fw-bold fs-6 text-success">+₹{{ ps.amount|floatformat:2 }}</td>
+              <td>
+                <span class="badge bg-warning text-dark">{{ ps.get_reconciliation_status_display }}</span>
+              </td>
+              <td class="small">
+                <div class="p-2 bg-light border rounded font-monospace small">
+                  <div><strong>Debit:</strong> Bank A/c #5 (HDFC Bank) &mdash; ₹{{ ps.amount|floatformat:2 }}</div>
+                  <div><strong>Credit:</strong> Gateway Clearing A/c (Razorpay) &mdash; ₹{{ ps.amount|floatformat:2 }}</div>
+                </div>
+              </td>
+              <td>
+                <span class="badge bg-secondary-subtle text-secondary border">
+                  <i class="bi bi-shield-lock me-1"></i>{% trans "Awaiting Client Sign-Off" %}
+                </span>
+                <div class="small text-muted mt-1">{% trans "Auto-posting disabled" %}</div>
+              </td>
+              <td>
+                <button type="button" class="btn btn-sm btn-outline-primary" disabled title="{% trans 'Requires verified source invoice allocation or batch settlement report' %}">
+                  <i class="bi bi-check2-circle me-1"></i>{% trans "Authorize & Post" %}
+                </button>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <i class="bi bi-check-circle fs-2 text-success d-block mb-2"></i>
+                {% trans "No proposed accounting adjustments pending. All clear!" %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

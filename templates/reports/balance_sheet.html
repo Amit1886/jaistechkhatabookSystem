@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Balance Sheet" %} — Billentra ERP{% endblock %}
+
+{% block content %}
+{% include "reports/includes/experience_mode_report_bar.html" with report_name="Balance Sheet" beginner_text="Assets must equal Liabilities plus Equity." %}
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>{% trans "Reports" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-bank2 me-1"></i>{% trans "Balance Sheet" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <!-- Header & Actions -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h3 class="mb-0">{% trans "Balance Sheet" %}</h3>
+          <span class="badge bg-primary-subtle text-primary border border-primary">{% trans "As on" %} {{ as_of|date:"d M Y" }}</span>
+        </div>
+        <div class="ds-toolbar-subtitle text-muted small">
+          {% trans "Statutory Financial Statement of Assets, Liabilities, and Owner's Equity" %}
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'reports:erp_balance_sheet' %}?as_of={{ as_of|date:'Y-m-d' }}" class="btn btn-brand-outline" target="_blank">
+          <i class="bi bi-code-slash me-1"></i>{% trans "JSON API" %}
+        </a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#bsTable" data-export-name="balance_sheet_{{ as_of|date:'Ymd' }}">
+          <i class="bi bi-printer me-1"></i>{% trans "Print" %}
+        </button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#bsTable" data-export-name="balance_sheet_{{ as_of|date:'Ymd' }}">
+          <i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}
+        </button>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <!-- 4 Standardized KPI Metric Cards -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Assets" %}</span>
+            <i class="bi bi-wallet2 ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ total_assets|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Current & Fixed Capital Assets" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Liabilities" %}</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ total_liabilities|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Current & Long-Term Obligations" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Owner's Equity" %}</span>
+            <i class="bi bi-building-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ total_equity|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Capital & Retained Net Profit" %}</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Accounting Equation" %}</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-indigo">{% if is_balanced %}BALANCED{% else %}VARIANCE{% endif %}</div>
+          <div class="ds-kpi-description">{% trans "Assets = Liabilities + Equity" %}</div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <form method="get" class="p-3 bg-light border-bottom d-flex gap-3 align-items-end flex-wrap">
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="asOfDate">{% trans "As of Date" %}</label>
+          <input id="asOfDate" name="as_of" type="date" class="form-control" value="{{ as_of|date:'Y-m-d'|default:'' }}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "View Report" %}</button>
+          <a href="{% url 'reports:balance_sheet' %}" class="btn btn-brand-outline">{% trans "Reset" %}</a>
+        </div>
+      </form>
+
+      <!-- Two-Column Balance Sheet Table -->
+      <div class="p-3">
+        <div class="row g-3" id="bsTable">
+          <!-- Assets Column -->
+          <div class="col-md-6">
+            <div class="border rounded bg-white p-3 h-100 shadow-sm">
+              <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-plus-circle me-2"></i>{% trans "ASSETS" %}</h5>
+                <span class="fw-bold fs-5 text-primary">&#8377;{{ total_assets|floatformat:2 }}</span>
+              </div>
+              <table class="table table-sm ds-table align-middle">
+                <thead>
+                  <tr class="table-light">
+                    <th>{% trans "Account" %}</th>
+                    <th class="text-end">{% trans "Amount" %}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for a in assets_lines %}
+                    <tr>
+                      <td>
+                        <a href="{% url 'reports:bank_book' %}?account_id={{ a.account_id }}" class="fw-semibold text-dark text-decoration-none" title="Click to view ledger">
+                          {{ a.name }} <span class="badge bg-light text-muted border ms-1">{{ a.code }}</span>
+                        </a>
+                      </td>
+                      <td class="text-end fw-bold">&#8377;{{ a.debit|floatformat:2 }}</td>
+                    </tr>
+                  {% empty %}
+                    <tr>
+                      <td colspan="2" class="text-muted text-center py-3">{% trans "No asset ledger balances recorded." %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Liabilities & Equity Column -->
+          <div class="col-md-6">
+            <div class="border rounded bg-white p-3 h-100 shadow-sm">
+              <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                <h5 class="fw-bold mb-0 text-danger"><i class="bi bi-dash-circle me-2"></i>{% trans "LIABILITIES & EQUITY" %}</h5>
+                <span class="fw-bold fs-5 text-danger">&#8377;{{ liabilities_and_equity|floatformat:2 }}</span>
+              </div>
+              <table class="table table-sm ds-table align-middle">
+                <thead>
+                  <tr class="table-light">
+                    <th>{% trans "Account / Item" %}</th>
+                    <th class="text-end">{% trans "Amount" %}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="table-light"><td colspan="2" class="fw-bold text-muted small text-uppercase">{% trans "Liabilities" %}</td></tr>
+                  {% for l in liabilities_lines %}
+                    <tr>
+                      <td>
+                        <a href="{% url 'reports:bank_book' %}?account_id={{ l.account_id }}" class="fw-semibold text-dark text-decoration-none" title="Click to view ledger">
+                          {{ l.name }} <span class="badge bg-light text-muted border ms-1">{{ l.code }}</span>
+                        </a>
+                      </td>
+                      <td class="text-end fw-bold text-danger">&#8377;{{ l.credit|floatformat:2 }}</td>
+                    </tr>
+                  {% empty %}
+                    <tr><td colspan="2" class="text-muted text-center py-2">{% trans "No liabilities recorded." %}</td></tr>
+                  {% endfor %}
+
+                  <tr class="table-light"><td colspan="2" class="fw-bold text-muted small text-uppercase">{% trans "Owner's Capital & Equity" %}</td></tr>
+                  {% for eq in equity_lines %}
+                    <tr>
+                      <td>
+                        <a href="{% url 'reports:bank_book' %}?account_id={{ eq.account_id }}" class="fw-semibold text-dark text-decoration-none" title="Click to view ledger">
+                          {{ eq.name }} <span class="badge bg-light text-muted border ms-1">{{ eq.code }}</span>
+                        </a>
+                      </td>
+                      <td class="text-end fw-bold text-success">&#8377;{{ eq.credit|floatformat:2 }}</td>
+                    </tr>
+                  {% empty %}
+                    <tr><td colspan="2" class="text-muted text-center py-2">{% trans "No equity ledger entries." %}</td></tr>
+                  {% endfor %}
+                  <tr class="table-success fw-bold">
+                    <td><i class="bi bi-calculator me-1"></i>{% trans "Net Profit / (Loss) for Period" %}</td>
+                    <td class="text-end text-success">&#8377;{{ net_profit|floatformat:2 }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

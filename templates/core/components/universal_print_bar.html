@@ -1,0 +1,55 @@
+{% load i18n %}
+<div class="d-flex flex-wrap align-items-center gap-2 no-print p-2 mb-3 bg-light border rounded" data-universal-print-bar>
+  <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+    <i class="bi bi-printer"></i> {% trans "Print / Save PDF" %}
+  </button>
+
+  {% if pdf_url %}
+  <a href="{{ pdf_url }}" class="btn btn-outline-dark btn-sm" target="_blank" rel="noopener">
+    <i class="bi bi-file-earmark-pdf"></i> {% trans "Download Server PDF" %}
+  </a>
+  {% endif %}
+
+  <a href="{% url 'document_templates_settings' %}" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-palette"></i> {% trans "Change Template" %}{% if resolved_template %} ({{ resolved_template.name }}){% endif %}
+  </a>
+  <a href="{% url 'print_settings_view' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-gear"></i> {% trans "Print Settings" %}
+  </a>
+
+  <div class="d-flex align-items-center gap-1 ms-auto">
+    <label for="universalPaperSize" class="small text-muted mb-0">{% trans "Paper" %}:</label>
+    <select id="universalPaperSize" class="form-select form-select-sm" style="width:auto;" onchange="BillentraPrint && BillentraPrint.setPaper(this.value)">
+      <option value="A4" selected>A4</option>
+      <option value="80mm">80mm Thermal</option>
+      <option value="58mm">58mm Thermal</option>
+      <option value="A5">A5</option>
+    </select>
+
+    <label for="universalOrientation" class="small text-muted mb-0 ms-2">{% trans "Layout" %}:</label>
+    <select id="universalOrientation" class="form-select form-select-sm" style="width:auto;" onchange="BillentraPrint && BillentraPrint.setOrientation(this.value)">
+      <option value="portrait" selected>{% trans "Portrait" %}</option>
+      <option value="landscape">{% trans "Landscape" %}</option>
+    </select>
+  </div>
+</div>
+<script>
+window.BillentraPrint = window.BillentraPrint || {
+  _paper: 'A4',
+  _orientation: 'portrait',
+  _apply() {
+    let style = document.getElementById('billentra-dynamic-page-style');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'billentra-dynamic-page-style';
+      document.head.appendChild(style);
+    }
+    const size = (this._paper === '80mm' || this._paper === '58mm')
+      ? `${this._paper} auto`
+      : `${this._paper} ${this._orientation}`;
+    style.textContent = `@page { size: ${size}; margin: ${this._paper.endsWith('mm') ? '2mm' : '10mm'}; }`;
+  },
+  setPaper(p) { this._paper = p; this._apply(); },
+  setOrientation(o) { this._orientation = o; this._apply(); }
+};
+</script>

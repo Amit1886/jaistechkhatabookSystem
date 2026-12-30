@@ -1,34 +1,36 @@
+{% load i18n %}
 {% for txn in transactions %}
 <tr>
+  <td class="fw-semibold"><a href="{% url 'khataapp:transaction_view' txn.id %}" class="text-decoration-none text-primary"><i class="bi bi-receipt me-1"></i>#{{ txn.id }}</a></td>
   <td>{{ txn.date|date:"d M Y" }}</td>
-  <td class="fw-semibold">{{ txn.party.name }}</td>
+  <td class="fw-semibold"><a href="{% url 'khataapp:party_view' txn.party.id %}" class="text-decoration-none text-dark"><i class="bi bi-person me-1 text-muted"></i>{{ txn.party.name }}</a></td>
   <td>
-    <span class="badge bg-success">Accepted</span>
+    <span class="ds-badge ds-badge-success">{% trans "Accepted" %}</span>
   </td>
   <td><span class="badge bg-light text-dark">{{ txn.txn_type }}</span></td>
   <td><span class="badge bg-light text-dark">{{ txn.txn_mode }}</span></td>
-  <td class="text-end fw-bold">{{ txn.amount|floatformat:2 }}</td>
+  <td class="text-end fw-bold">&#8377;{{ txn.amount|floatformat:2 }}</td>
   <td class="text-end">
-    <div class="dropdown">
-      <button class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'khataapp:transaction_view' txn.id %}">View</a></li>
-        {% if erp_can_edit %}
-          <li><a class="dropdown-item" href="{% url 'khataapp:transaction_edit' txn.id %}">Edit</a></li>
-        {% endif %}
-        {% if erp_can_delete %}
-          <li><hr class="dropdown-divider"></li>
-          <li>
-          <form method="post" action="{% url 'khataapp:transaction_delete' txn.id %}" data-confirm data-confirm-title="Delete Transaction" data-confirm-message="Delete this transaction? This action cannot be undone." data-confirm-ok-text="Delete" style="margin:0;">
-            {% csrf_token %}
-            <button type="submit" class="dropdown-item text-danger">Delete</button>
-          </form>
-          </li>
-        {% endif %}
-      </ul>
+    <div class="action-icon-group">
+      <a href="{% url 'khataapp:transaction_view' txn.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'View Details' %}" aria-label="{% trans 'View Details' %}">
+        <i class="bi bi-eye"></i>
+      </a>
+      {% if erp_can_edit %}
+        <a href="{% url 'khataapp:transaction_edit' txn.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Edit Entry' %}" aria-label="{% trans 'Edit Entry' %}">
+          <i class="bi bi-pencil"></i>
+        </a>
+      {% endif %}
+      {% if erp_can_delete %}
+        <form method="post" action="{% url 'khataapp:transaction_delete' txn.id %}" data-confirm data-confirm-title="{% trans 'Delete Transaction' %}" data-confirm-message="{% trans 'Delete this transaction? This action cannot be undone.' %}" data-confirm-ok-text="{% trans 'Delete' %}" class="d-inline m-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="{% trans 'Delete Entry' %}" aria-label="{% trans 'Delete Entry' %}">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      {% endif %}
     </div>
   </td>
 </tr>
 {% empty %}
-<tr><td colspan="7" class="text-center text-muted py-4">No transactions found.</td></tr>
+<tr><td colspan="8" class="text-center text-muted py-4">{% trans "No transactions found." %}</td></tr>
 {% endfor %}

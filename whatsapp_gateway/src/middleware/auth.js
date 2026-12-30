@@ -31,10 +31,9 @@ const KEY_SET = buildKeySet();
 
 function requireAuth(req, res, next) {
   if (!KEY_SET.size) {
-    // Dev-friendly: allow localhost calls without an API key when explicitly enabled or not in production.
-    // This keeps the demo/simple setup working for non-technical users.
-    const env = String(process.env.NODE_ENV || "").trim().toLowerCase();
-    const allowNoAuth = isTruthy(process.env.ALLOW_NO_AUTH || process.env.GATEWAY_ALLOW_NO_AUTH) || (env && env !== "production");
+    // Only allow unauthenticated requests if explicitly opted in via ALLOW_NO_AUTH.
+    // Never silently disable authentication based on loopback IP or non-production environment.
+    const allowNoAuth = isTruthy(process.env.ALLOW_NO_AUTH || process.env.GATEWAY_ALLOW_NO_AUTH);
     if (allowNoAuth && isLoopbackIp(req.ip)) return next();
     return res.status(500).json({ ok: false, error: "gateway_api_key_not_configured" });
   }

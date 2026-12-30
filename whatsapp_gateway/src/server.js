@@ -1,6 +1,10 @@
 const path = require("path");
 
-require("dotenv").config({ path: path.join(process.cwd(), ".env") });
+// Load gateway-local .env first (whatsapp_gateway/.env), then project root as fallback.
+// override:false means already-set env vars (or earlier loads) take priority.
+require("dotenv").config({ path: path.resolve(__dirname, "..", ".env") });
+require("dotenv").config({ path: path.resolve(__dirname, "..", "..", ".env"), override: false });
+
 
 const express = require("express");
 const cors = require("cors");
@@ -37,9 +41,11 @@ const templatesPath = path.resolve(process.env.TEMPLATES_PATH || "./templates.js
 const templateStore = new TemplateStore(templatesPath);
 templateStore.load();
 
-// Optional: restore & auto-start persisted sessions (keeps webhooks working after restart)
+// Optional: restore & auto-start persisted sessions (disabled by default, requires explicit opt-in)
+// Starting the HTTP server must not automatically connect existing sessions unless explicitly enabled.
 const _autoStart = String(process.env.AUTO_START_SESSIONS || "").trim().toLowerCase();
-if (_autoStart === "1" || _autoStart === "true" || _autoStart === "yes" || _autoStart === "on") {
+const _explicitOptIn = _autoStart === "1" || _autoStart === "true" || _autoStart === "yes" || _autoStart === "on";
+if (_explicitOptIn) {
   sessionManager.autoStartAll().catch((e) => logger.warn({ err: String(e && e.message ? e.message : e) }, "AUTO_START_SESSIONS failed"));
 }
 
@@ -81,7 +87,7 @@ app.get("/", (req, res) => {
       </div>
     </div>
     <script>
-      const API_KEY = prompt("Gateway API Key (Bearer)", "${process.env.GATEWAY_API_KEY || process.env.WA_GATEWAY_API_KEY || ""}") || "";
+      const API_KEY = prompt("Gateway API Key (Bearer)") || "";
       function headers(){ return { "Content-Type":"application/json", "Authorization":"Bearer " + API_KEY }; }
       function sid(){ return document.getElementById("sid").value.trim(); }
       function setStatus(t){ document.getElementById("status").textContent = t; }
@@ -132,58 +138,111 @@ function _truthy(v) {
   return s === "1" || s === "true" || s === "yes" || s === "on";
 }
 
-// ---------------- Backwards-compatible endpoints ----------------
-// Django's existing gateway client expects:
-// - POST /sessions/qr -> plain text response: "connected" OR "data:image..." OR status text
-// - GET  /sessions/status -> JSON including qr_image/status/is_ready
-// - POST /messages/text -> JSON ok/error
-// - POST /sessions/reconnect (optional)
+function sessionSummary(s) {
+  return {
+    session_id: s.sessionId,
+    status: s.status,
+    is_ready: Boolean(s.isReady && s.isReady()),
+    last_error: s.lastError || "",
+    qr: s.lastQrText || "",
+    qr_image: s.lastQrDataUrl || "",
+    last_qr_at: s.lastQrAt ? s.lastQrAt.toISOString() : null,
+    has_webhook: Boolean(s.webhookUrl),
+  };
+}
+
+async function buildSessionStatus(s) {
+  let isLoggedIn = false;
+  if (s && typeof s.isLoggedInSafe === "function") {
+    isLoggedIn = await s.isLoggedInSafe({ timeoutMs: Number(process.env.IS_LOGGED_IN_TIMEOUT_MS || 1800) });
+  } else if (s && s.client && typeof s.client.isLoggedIn === "function") {
+    try {
+      isLoggedIn = await s.client.isLoggedIn();
+    } catch {
+      isLoggedIn = false;
+    }
+  }
+
+  // Keep internal status aligned with actual login status to avoid "connected but not_ready".
+  try {
+    if (isLoggedIn && s.status !== "ready") {
+      s.status = "ready";
+      s.lastQrDataUrl = "";
+      s.lastQrText = "";
+    }
+    if (!isLoggedIn && s.status === "ready") {
+      s.status = "disconnected";
+    }
+  } catch {
+    // ignore
+  }
+
+  const base = sessionSummary(s);
+  return { ...base, is_logged_in: isLoggedIn, is_ready: isLoggedIn };
+}
+
+// ---------------- Primary Session & Messaging Endpoints ----------------
+// POST /sessions/qr:
+// Starts the requested session only upon request.
+// Contract: Returns plain text "connected", "data:image...", ASCII QR, or status text.
 app.post("/sessions/qr", async (req, res) => {
-  const sid = requireSessionId(req, res);
-  if (!sid) return;
+  const sid = String((req.body && req.body.session_id) || req.query.session_id || "").trim();
+  if (!sid) return res.status(400).send("missing_session_id");
   const s = sessionManager.ensure(sid);
   if (!s) return res.status(400).send("invalid_session_id");
   _applyWebhookFromReq(s, req);
   sessionManager.persist(s);
   s.start().catch((e) => logger.warn({ session_id: sid, err: String(e && e.message ? e.message : e) }, "Session start failed"));
-  const timeoutMs = Math.max(1000, Number((req.body && req.body.timeout_ms) || req.query.timeout_ms || 5000));
+  const timeoutMs = Math.max(1000, Number((req.body && req.body.timeout_ms) || req.query.timeout_ms || 25000));
   const out = await s.waitForQr({ timeoutMs });
-  if (String(out.status || "").toLowerCase() === "connected") return res.status(200).send("connected");
-  if (out.qr_image) return res.status(200).send(out.qr_image);
-  if (out.qr) return res.status(200).send(out.qr);
-  return res.status(200).send(String(out.status || "qr_not_ready"));
-});
-
-app.get("/sessions/status", async (req, res) => {
-  const sid = requireSessionId(req, res);
-  if (!sid) return;
-  const s = sessionManager.ensure(sid);
-  if (!s) return res.status(400).json({ ok: false, error: "invalid_session_id" });
-  _applyWebhookFromReq(s, req);
-  sessionManager.persist(s);
-  s.start().catch(() => null);
-  const is_ready = await s.isLoggedInSafe({ timeoutMs: 900 });
-  if (is_ready) {
-    s.status = "ready";
-    s.lastQrDataUrl = "";
-    s.lastQrText = "";
+  // Task C: Do not return plain-text "connected" unless verified authentication predicate passes
+  const verified = await s.isLoggedInSafe({ timeoutMs: 1500 });
+  if (verified) {
+    return res.status(200).send("connected");
   }
-  return res.json({
-    ok: true,
-    status: s.status,
-    is_ready: Boolean(is_ready || s.isReady()),
-    last_error: s.lastError || "",
-    qr_image: s.lastQrDataUrl || "",
-    qr: s.lastQrText || "",
-    last_qr_at: s.lastQrAt ? s.lastQrAt.toISOString() : null
-  });
+
+  const payload = (out.qr_image || out.qr || "").trim();
+  if (payload) return res.status(200).send(payload);
+  const fallbackStatus = (out.status === "connected" || out.status === "ready") ? "qr_not_ready" : (out.status || "qr_not_ready");
+  return res.status(200).send((s.lastError || fallbackStatus) + "");
 });
 
-app.post("/sessions/reconnect", async (req, res) => {
-  const sid = requireSessionId(req, res);
-  if (!sid) return;
+// GET /sessions/status:
+// - With ?session_id=... -> status for one session (including is_ready, qr_image, qr)
+// - Without session_id -> list all known sessions
+app.get("/sessions/status", async (req, res) => {
+  const sid = String(req.query.session_id || "").trim();
+
+  if (!sid) {
+    const configured = sessionManager.listConfigured();
+    const inMemory = Array.from(sessionManager.sessions.keys());
+    const ids = Array.from(new Set([...(configured || []), ...(inMemory || [])])).sort();
+    const sessions = ids.map((id) => sessionSummary(sessionManager.ensure(id)));
+    return res.json({ ok: true, count: sessions.length, sessions });
+  }
+
   const s = sessionManager.ensure(sid);
   if (!s) return res.status(400).json({ ok: false, error: "invalid_session_id" });
+
+  const webhookUrl = String(req.query.webhook_url || "").trim();
+  const webhookSecret = String(req.query.webhook_secret || "").trim();
+  if (webhookUrl || webhookSecret) {
+    s.setWebhook({ url: webhookUrl, secret: webhookSecret });
+    sessionManager.persist(s);
+  }
+
+  const out = await buildSessionStatus(s);
+  return res.json({ ok: true, ...out });
+});
+
+// POST /sessions/reconnect
+app.post("/sessions/reconnect", async (req, res) => {
+  const sid = String((req.body && req.body.session_id) || req.query.session_id || "").trim();
+  if (!sid) return res.status(400).json({ ok: false, error: "missing_session_id" });
+
+  const s = sessionManager.ensure(sid);
+  if (!s) return res.status(400).json({ ok: false, error: "invalid_session_id" });
+
   _applyWebhookFromReq(s, req);
   sessionManager.persist(s);
 
@@ -193,23 +252,28 @@ app.post("/sessions/reconnect", async (req, res) => {
   } catch {
     // ignore
   }
-  s.start().catch(() => null);
+  s.start().catch((e) => logger.warn({ session_id: sid, err: String(e && e.message ? e.message : e) }, "Session reconnect start failed"));
 
   const waitForQr = _truthy(req.body && req.body.wait_for_qr);
-  if (!waitForQr) return res.json({ ok: true, session_id: sid, status: "reconnecting" });
-  const timeoutMs = Math.max(1000, Number((req.body && req.body.timeout_ms) || 15000));
-  const out = await s.waitForQr({ timeoutMs });
-  return res.json({ ok: true, session_id: sid, ...out, last_error: s.lastError || "" });
+  if (waitForQr) {
+    const timeoutMs = Math.max(1000, Number((req.body && req.body.timeout_ms) || req.query.timeout_ms || 15000));
+    const out = await s.waitForQr({ timeoutMs });
+    const status = await buildSessionStatus(s);
+    return res.json({ ok: true, session_id: sid, wait: out, ...status });
+  }
+
+  const status = await buildSessionStatus(s);
+  return res.json({ ok: true, ...status });
 });
 
+// POST /messages/text
 app.post("/messages/text", async (req, res) => {
-  const sid = requireSessionId(req, res);
-  if (!sid) return;
-  const to = digitsOnly(req.body.to);
-  const text = String(req.body.text || "");
+  const sid = String((req.body && req.body.session_id) || req.query.session_id || "").trim();
+  if (!sid) return res.status(400).json({ ok: false, error: "missing_session_id" });
+  const to = digitsOnly(req.body && req.body.to);
+  const text = String((req.body && req.body.text) || "");
   const s = sessionManager.ensure(sid);
   if (!s) return res.status(400).json({ ok: false, error: "invalid_session_id" });
-  s.start().catch(() => null);
   try {
     const out = await s.sendText({ phone: to, text });
     return res.json({ ok: true, message_id: out.id });
@@ -217,6 +281,7 @@ app.post("/messages/text", async (req, res) => {
     return res.status(400).json({ ok: false, error: String(e && e.message ? e.message : e) });
   }
 });
+
 
 // MODULE 1/2: Session management
 app.post("/session/start", async (req, res) => {
@@ -360,141 +425,6 @@ app.post("/templates", (req, res) => {
   return res.json({ ok, name });
 });
 
-// ---------------- Django compatibility routes ----------------
-// Used by the existing Django WhatsApp app in this repo (provider client)
-app.post("/sessions/qr", async (req, res) => {
-  const sid = String((req.body && req.body.session_id) || "").trim();
-  if (!sid) return res.status(400).send("missing_session_id");
-  const s = sessionManager.ensure(sid);
-  if (!s) return res.status(400).send("invalid_session_id");
-  s.setWebhook({ url: req.body.webhook_url, secret: req.body.webhook_secret });
-  sessionManager.persist(s);
-  s.start().catch((e) => logger.warn({ session_id: sid, err: String(e && e.message ? e.message : e) }, "Session start failed"));
-  const out = await s.waitForQr({ timeoutMs: Number(req.body.timeout_ms || 25000) });
-  if (out.status === "connected") return res.status(200).send("connected");
-  // Plain text response: QR image as data URL
-  const payload = (out.qr_image || out.qr || "").trim();
-  if (payload) return res.status(200).send(payload);
-  // If QR isn't available, return a meaningful error/status for Django UI.
-  return res.status(200).send((s.lastError || out.status || "qr_not_ready") + "");
-});
-
-app.post("/messages/text", async (req, res) => {
-  const sid = String((req.body && req.body.session_id) || "").trim();
-  const to = digitsOnly(req.body.to);
-  const text = String(req.body.text || "");
-  if (!sid) return res.status(400).json({ ok: false, error: "missing_session_id" });
-  const s = sessionManager.ensure(sid);
-  if (!s) return res.status(400).json({ ok: false, error: "invalid_session_id" });
-  s.start().catch(() => null);
-  try {
-    const out = await s.sendText({ phone: to, text });
-    return res.json({ ok: true, message_id: out.id });
-  } catch (e) {
-    return res.status(400).json({ ok: false, error: String(e && e.message ? e.message : e) });
-  }
-});
-
-function sessionSummary(s) {
-  return {
-    session_id: s.sessionId,
-    status: s.status,
-    // NOTE: is_ready is computed in route handler using isLoggedIn when possible.
-    is_ready: Boolean(s.isReady && s.isReady()),
-    last_error: s.lastError || "",
-    qr: s.lastQrText || "",
-    qr_image: s.lastQrDataUrl || "",
-    last_qr_at: s.lastQrAt ? s.lastQrAt.toISOString() : null,
-    has_webhook: Boolean(s.webhookUrl),
-  };
-}
-
-async function buildSessionStatus(s) {
-  let isLoggedIn = false;
-  if (s && typeof s.isLoggedInSafe === "function") {
-    isLoggedIn = await s.isLoggedInSafe({ timeoutMs: Number(process.env.IS_LOGGED_IN_TIMEOUT_MS || 1800) });
-  } else if (s && s.client && typeof s.client.isLoggedIn === "function") {
-    try {
-      isLoggedIn = await s.client.isLoggedIn();
-    } catch {
-      isLoggedIn = false;
-    }
-  }
-
-  // Keep internal status aligned with actual login status to avoid "connected but not_ready".
-  try {
-    if (isLoggedIn && s.status !== "ready") {
-      s.status = "ready";
-      s.lastQrDataUrl = "";
-      s.lastQrText = "";
-    }
-    if (!isLoggedIn && s.status === "ready") {
-      // Browser/session exists but WhatsApp isn't logged in anymore.
-      s.status = "disconnected";
-    }
-  } catch {
-    // ignore
-  }
-
-  const base = sessionSummary(s);
-  return { ...base, is_logged_in: isLoggedIn, is_ready: isLoggedIn };
-}
-
-// Required API: GET /sessions/status
-// - With ?session_id=... -> status for one session
-// - Without session_id -> list all known sessions (configured + in-memory)
-app.get("/sessions/status", async (req, res) => {
-  const sid = String(req.query.session_id || "").trim();
-
-  if (!sid) {
-    const configured = sessionManager.listConfigured();
-    const inMemory = Array.from(sessionManager.sessions.keys());
-    const ids = Array.from(new Set([...(configured || []), ...(inMemory || [])])).sort();
-    const sessions = ids.map((id) => sessionSummary(sessionManager.ensure(id)));
-    return res.json({ ok: true, count: sessions.length, sessions });
-  }
-
-  const s = sessionManager.ensure(sid);
-  if (!s) return res.status(400).json({ ok: false, error: "invalid_session_id" });
-
-  // Optional: keep webhook config in sync
-  const webhookUrl = String(req.query.webhook_url || "").trim();
-  const webhookSecret = String(req.query.webhook_secret || "").trim();
-  if (webhookUrl || webhookSecret) {
-    s.setWebhook({ url: webhookUrl, secret: webhookSecret });
-    sessionManager.persist(s);
-  }
-
-  const out = await buildSessionStatus(s);
-  return res.json({ ok: true, ...out });
-});
-
-// Required API: POST /sessions/reconnect
-// Body: { session_id, webhook_url?, webhook_secret?, wait_for_qr?, timeout_ms? }
-app.post("/sessions/reconnect", async (req, res) => {
-  const sid = String((req.body && req.body.session_id) || "").trim();
-  if (!sid) return res.status(400).json({ ok: false, error: "missing_session_id" });
-
-  const s = sessionManager.ensure(sid);
-  if (!s) return res.status(400).json({ ok: false, error: "invalid_session_id" });
-
-  s.setWebhook({ url: req.body.webhook_url, secret: req.body.webhook_secret });
-  sessionManager.persist(s);
-
-  // Don't block HTTP while Puppeteer boots (can hang on some machines).
-  s.start().catch((e) => logger.warn({ session_id: sid, err: String(e && e.message ? e.message : e) }, "Session reconnect start failed"));
-
-  const waitForQr = Boolean(req.body.wait_for_qr);
-  if (waitForQr) {
-    const out = await s.waitForQr({ timeoutMs: Number(req.body.timeout_ms || 15000) });
-    const status = await buildSessionStatus(s);
-    return res.json({ ok: true, session_id: sid, wait: out, ...status });
-  }
-
-  const status = await buildSessionStatus(s);
-  return res.json({ ok: true, ...status });
-});
-
 // ---------------- Error handler ----------------
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
@@ -504,3 +434,5 @@ app.use((err, req, res, next) => {
 
 const port = Number(process.env.PORT || 3100);
 app.listen(port, () => logger.info({ port }, "WhatsApp Gateway listening"));
+
+

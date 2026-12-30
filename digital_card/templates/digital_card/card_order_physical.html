@@ -1,0 +1,704 @@
+﻿{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block pc_title %}Order NFC Card – {{ profile.display_name }}{% endblock %}
+
+{% block extra_css %}
+  {{ block.super }}
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --nfc-primary: #6366f1;
+      --nfc-accent: #06b6d4;
+      --nfc-gold: #d97706;
+      --nfc-surface: rgba(99,102,241,0.06);
+      --nfc-border: rgba(99,102,241,0.2);
+    }
+
+    .order-page { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    /* Header */
+    .order-header { margin-bottom: 2rem; }
+    .order-header .back-link {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      color: #64748b; text-decoration: none; font-size: 0.85rem; font-weight: 600;
+      padding: 0.4rem 0.8rem; border-radius: 8px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+      transition: all 0.2s; margin-bottom: 1rem;
+    }
+    .order-header .back-link:hover { color: var(--nfc-accent); border-color: var(--nfc-accent); }
+    .order-header h1 { font-family: 'Outfit', sans-serif; font-size: 1.6rem; font-weight: 800; }
+    .order-header h1 span { background: linear-gradient(135deg, var(--nfc-primary), var(--nfc-accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .order-header p { color: #94a3b8; font-size: 0.9rem; margin-top: 0.3rem; }
+
+    /* Steps indicator */
+    .steps-bar {
+      display: flex; gap: 0; margin-bottom: 2rem;
+      background: rgba(255,255,255,0.03); border-radius: 12px; padding: 0.5rem;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .step-item {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+      padding: 0.6rem; border-radius: 8px; font-size: 0.8rem; font-weight: 600;
+      color: #64748b; transition: all 0.3s;
+    }
+    .step-item.active { background: var(--nfc-primary); color: white; }
+    .step-item.done { color: var(--nfc-accent); }
+    .step-num { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; }
+    .step-item.active .step-num { background: rgba(255,255,255,0.3); }
+
+    /* Main grid */
+    .order-grid { display: grid; grid-template-columns: 1fr 420px; gap: 1.5rem; }
+    @media (max-width: 900px) { .order-grid { grid-template-columns: 1fr; } }
+
+    /* Form card */
+    .form-card {
+      background: rgba(255,255,255,0.03); border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08); overflow: hidden;
+    }
+    .form-card-header {
+      padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.06);
+      background: rgba(99,102,241,0.05);
+    }
+    .form-card-header h3 { font-family: 'Outfit', sans-serif; font-size: 1rem; font-weight: 700; }
+    .form-card-header p { color: #64748b; font-size: 0.8rem; margin-top: 0.2rem; }
+    .form-card-body { padding: 1.5rem; }
+
+    /* Material Cards */
+    .material-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .material-card {
+      border-radius: 12px; padding: 1rem; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.06); transition: all 0.25s; position: relative;
+      background: rgba(255,255,255,0.02);
+    }
+    .material-card:hover { border-color: rgba(99,102,241,0.4); transform: translateY(-2px); }
+    .material-card.selected { border-color: var(--nfc-primary); background: rgba(99,102,241,0.08); }
+    .material-card input[type=radio] { position: absolute; opacity: 0; }
+    .material-icon { font-size: 1.5rem; margin-bottom: 0.4rem; }
+    .material-name { font-weight: 700; font-size: 0.85rem; }
+    .material-desc { font-size: 0.7rem; color: #64748b; margin-top: 0.1rem; }
+    .material-price { font-size: 1rem; font-weight: 800; color: var(--nfc-accent); margin-top: 0.4rem; }
+    .material-badge {
+      position: absolute; top: 8px; right: 8px;
+      font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 2px 6px; border-radius: 999px;
+    }
+    .badge-popular { background: rgba(99,102,241,0.2); color: var(--nfc-primary); }
+    .badge-premium { background: rgba(217,119,6,0.2); color: var(--nfc-gold); }
+
+    /* Form fields */
+    .field-group { margin-bottom: 1rem; }
+    .field-group label { display: block; font-size: 0.78rem; font-weight: 600; color: #94a3b8; margin-bottom: 0.3rem; }
+    .field-group input, .field-group textarea, .field-group select {
+      width: 100%; padding: 0.65rem 0.85rem;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; color: #f1f5f9; font-size: 0.88rem;
+      outline: none; transition: border-color 0.2s; font-family: 'Inter', sans-serif;
+    }
+    .field-group input:focus, .field-group textarea:focus { border-color: var(--nfc-primary); }
+    .field-group textarea { resize: vertical; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .field-row-3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem; }
+
+    /* Section divider */
+    .section-divider {
+      display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0 1.25rem;
+    }
+    .section-divider::before, .section-divider::after { content:''; flex:1; height:1px; background: rgba(255,255,255,0.06); }
+    .section-divider span { font-size: 0.75rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
+
+    /* Right column — Preview + Summary */
+    .preview-col { display: flex; flex-direction: column; gap: 1.25rem; }
+
+    /* Card Preview */
+    .preview-box {
+      background: #090e1a; border-radius: 16px; padding: 1.5rem;
+      border: 1px solid rgba(99,102,241,0.15);
+    }
+    .preview-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; margin-bottom: 1rem; text-align: center; }
+
+    /* Physical card mockup - flip */
+    .card-flip-wrapper {
+      perspective: 1000px;
+      width: 100%; max-width: 320px; margin: 0 auto;
+      aspect-ratio: 1.586; cursor: pointer;
+    }
+    .card-flipper {
+      width: 100%; height: 100%;
+      transition: transform 0.7s cubic-bezier(0.4,0,0.2,1);
+      transform-style: preserve-3d;
+      position: relative;
+    }
+    .card-flipper.flipped { transform: rotateY(180deg); }
+    .card-face {
+      position: absolute; width: 100%; height: 100%;
+      backface-visibility: hidden; border-radius: 12px;
+      overflow: hidden;
+    }
+    .card-face-back { transform: rotateY(180deg); }
+
+    /* Mockup content */
+    .mockup-content {
+      width: 100%; height: 100%; padding: 16px 18px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .mockup-top { display: flex; justify-content: space-between; align-items: center; }
+    .mockup-brand { font-size: 7pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .mockup-nfc { font-size: 1.1rem; }
+    .mockup-name { font-family: 'Outfit', sans-serif; font-size: 13pt; font-weight: 800; margin: 8px 0 2px; }
+    .mockup-headline { font-size: 7pt; opacity: 0.65; }
+    .mockup-footer { display: flex; justify-content: space-between; align-items: flex-end; }
+    .mockup-chip { font-size: 1.2rem; opacity: 0.35; }
+    .mockup-tap { font-size: 5.5pt; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.45; }
+
+    .flip-hint { text-align: center; font-size: 0.72rem; color: #64748b; margin-top: 0.6rem; }
+
+    /* Material styles */
+    .mat-pvc_matte { background: linear-gradient(135deg, #1e293b, #0f172a); color: white; }
+    .mat-pvc_matte .mockup-brand { color: #06b6d4; }
+    .mat-metal_obsidian { background: linear-gradient(135deg, #050505, #1a1a1a); color: white; border: 1px solid rgba(245,158,11,0.3); }
+    .mat-metal_obsidian .mockup-brand { color: #fbbf24; }
+    .mat-bamboo_wood { background: linear-gradient(135deg, #451a03, #78350f); color: #fef3c7; }
+    .mat-bamboo_wood .mockup-brand { color: #fcd34d; }
+    .mat-frosted_acrylic { background: rgba(148,163,184,0.12); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.25); color: white; }
+    .mat-frosted_acrylic .mockup-brand { color: #a5f3fc; }
+
+    /* Order summary */
+    .summary-card {
+      background: rgba(255,255,255,0.03); border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08); overflow: hidden;
+    }
+    .summary-card-header { padding: 1rem 1.25rem; background: rgba(99,102,241,0.05); border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .summary-card-header h4 { font-family: 'Outfit', sans-serif; font-size: 0.9rem; font-weight: 700; }
+    .summary-body { padding: 1.25rem; }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0; font-size: 0.85rem; color: #94a3b8; }
+    .summary-row strong { color: #f1f5f9; }
+    .summary-total { border-top: 1px solid rgba(255,255,255,0.06); padding-top: 0.75rem; margin-top: 0.5rem; }
+    .summary-total .summary-row { font-size: 1rem; font-weight: 700; color: #f1f5f9; }
+    .summary-total .summary-row strong { color: var(--nfc-accent); font-size: 1.25rem; }
+
+    /* Features list */
+    .features-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
+    .feat-item { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.78rem; color: #94a3b8; }
+    .feat-icon { color: #10b981; flex-shrink: 0; margin-top: 1px; }
+
+    /* Pay button */
+    .pay-btn {
+      width: 100%; padding: 0.9rem; border: none; border-radius: 12px; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 1rem; font-weight: 700;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white; transition: all 0.3s;
+      box-shadow: 0 6px 20px rgba(99,102,241,0.4);
+      display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    }
+    .pay-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(99,102,241,0.5); }
+    .pay-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .secure-note { text-align: center; font-size: 0.72rem; color: #64748b; margin-top: 0.6rem; }
+
+    /* ===== SUCCESS MODAL ===== */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+      z-index: 9999; display: none; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-box {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      border: 1px solid rgba(99,102,241,0.3); border-radius: 20px;
+      padding: 2.5rem; max-width: 480px; width: 100%; text-align: center;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+      animation: modalIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes modalIn { from { opacity:0; transform:scale(0.85) translateY(20px); } to { opacity:1; transform:scale(1) translateY(0); } }
+    .modal-icon { font-size: 3.5rem; margin-bottom: 1rem; display: block; }
+    .modal-title { font-family: 'Outfit', sans-serif; font-size: 1.5rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .modal-subtitle { color: #94a3b8; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .invoice-box {
+      background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2);
+      border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; text-align: left;
+    }
+    .invoice-row { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 0.25rem 0; }
+    .invoice-row .ik { color: #64748b; }
+    .invoice-row .iv { font-weight: 700; color: #f1f5f9; }
+    .modal-actions { display: flex; gap: 0.75rem; }
+    .modal-btn {
+      flex: 1; padding: 0.75rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem;
+      cursor: pointer; border: none; text-decoration: none; display: block; text-align: center;
+      transition: all 0.2s;
+    }
+    .modal-btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; }
+    .modal-btn-outline { background: rgba(255,255,255,0.06); color: #f1f5f9; border: 1px solid rgba(255,255,255,0.1); }
+    .modal-btn:hover { transform: translateY(-1px); }
+
+    /* Error alert */
+    .error-alert { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem; color: #fca5a5; margin-bottom: 1rem; display: none; }
+    .error-alert.show { display: block; }
+
+    /* Spinner */
+    .spinner {
+      width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white; border-radius: 50%;
+      animation: spin 0.7s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Dark mode adaptations */
+    body.dark .order-page { background: #0f172a; }
+    body.dark .form-card { background: rgba(255,255,255,0.02); }
+    body.dark .form-card-header { background: rgba(99,102,241,0.03); }
+  </style>
+{% endblock %}
+
+{% block pc_content %}
+<div class="order-page">
+
+  <!-- Header -->
+  <div class="order-header">
+    <a href="{% url 'digital_card:card_edit' card.id %}" class="back-link"><i class="bi bi-chevron-left"></i> Back to Card Editor</a>
+    <h1>Order Custom <span>NFC Visiting Card</span></h1>
+    <p>Premium hardware card with dynamic NFC chip — tap to share your digital profile instantly</p>
+  </div>
+
+  <!-- Steps -->
+  <div class="steps-bar">
+    <div class="step-item active" id="step1-item">
+      <div class="step-num">1</div> Design & Material
+    </div>
+    <div class="step-item" id="step2-item">
+      <div class="step-num">2</div> Shipping Details
+    </div>
+    <div class="step-item" id="step3-item">
+      <div class="step-num">3</div> Payment
+    </div>
+  </div>
+
+  <div id="errorAlert" class="error-alert{% if order_errors %} show{% endif %}">{% if order_errors %}{{ order_errors|join:" " }}{% endif %}</div>
+
+  <form id="orderForm" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="order_number" id="formOrderNumber" value="{{ order.order_number|default:'' }}">
+    <div class="order-grid">
+      <!-- LEFT COL: FORM -->
+      <div>
+        <!-- STEP 1: MATERIAL -->
+        <div class="form-card" id="step1Panel">
+          <div class="form-card-header">
+            <h3>1. Select Card Material</h3>
+            <p>Choose your hardware card material — NFC chip included in all</p>
+          </div>
+          <div class="form-card-body">
+            <div class="material-grid">
+              <label class="material-card selected" id="mat-pvc_matte">
+                <input type="radio" name="card_material" value="pvc_matte" checked>
+                <div class="material-badge badge-popular">Popular</div>
+                <div class="material-icon">💳</div>
+                <div class="material-name">Premium Matte PVC</div>
+                <div class="material-desc">Durable, slim & lightweight</div>
+                <div class="material-price">₹999</div>
+              </label>
+              <label class="material-card" id="mat-metal_obsidian">
+                <input type="radio" name="card_material" value="metal_obsidian">
+                <div class="material-badge badge-premium">Premium</div>
+                <div class="material-icon">⚙️</div>
+                <div class="material-name">Executive Metal</div>
+                <div class="material-desc">Obsidian black steel, luxury feel</div>
+                <div class="material-price">₹2,499</div>
+              </label>
+              <label class="material-card" id="mat-bamboo_wood">
+                <input type="radio" name="card_material" value="bamboo_wood">
+                <div class="material-icon">🪵</div>
+                <div class="material-name">Eco Bamboo Wood</div>
+                <div class="material-desc">Sustainable natural finish</div>
+                <div class="material-price">₹1,499</div>
+              </label>
+              <label class="material-card" id="mat-frosted_acrylic">
+                <input type="radio" name="card_material" value="frosted_acrylic">
+                <div class="material-icon">🔮</div>
+                <div class="material-name">Frosted Acrylic</div>
+                <div class="material-desc">Luxe transparent crystal look</div>
+                <div class="material-price">₹1,299</div>
+              </label>
+            </div>
+
+            <!-- Engrave Details -->
+            <div class="field-group">
+              <label>Engraved Full Name *</label>
+              <input type="text" name="custom_name_on_card" id="customName"
+                value="{{ profile.display_name }}" placeholder="Name to engrave on card" required>
+            </div>
+            <div class="field-group">
+              <label>Sub-headline / Company</label>
+              <input type="text" name="custom_headline" id="customHeadline"
+                value="{{ profile.headline|default:'' }}" placeholder="e.g. Founder & CEO | JaisTech">
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 2: SHIPPING -->
+        <div class="form-card" style="margin-top: 1rem;">
+          <div class="form-card-header">
+            <h3>2. Shipping Address</h3>
+            <p>We'll ship your NFC card within 5–7 business days</p>
+          </div>
+          <div class="form-card-body">
+            <div class="field-row">
+              <div class="field-group">
+                <label>Contact Name *</label>
+                <input type="text" name="shipping_name" value="{{ profile.display_name }}" required>
+              </div>
+              <div class="field-group">
+                <label>Phone Number *</label>
+                <input type="tel" name="shipping_phone" value="{{ profile.phone }}" required>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>Street Address *</label>
+              <textarea name="shipping_address" rows="2"
+                placeholder="Building, Street, Landmark" required>{{ profile.address }}</textarea>
+            </div>
+            <div class="field-row-3">
+              <div class="field-group">
+                <label>City *</label>
+                <input type="text" name="shipping_city" value="{{ profile.city }}" required>
+              </div>
+              <div class="field-group">
+                <label>State *</label>
+                <input type="text" name="shipping_state" value="{{ profile.state }}" required>
+              </div>
+              <div class="field-group">
+                <label>Pincode *</label>
+                <input type="text" name="shipping_pincode" placeholder="110001" required>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COL: PREVIEW + SUMMARY -->
+      <div class="preview-col">
+
+        <!-- Card Preview -->
+        <div class="preview-box">
+          <div class="preview-label">📱 Live Card Preview (click to flip)</div>
+          <div class="card-flip-wrapper" onclick="flipCard()">
+            <div class="card-flipper" id="cardFlipper">
+              <!-- FRONT -->
+              <div class="card-face card-face-front mat-pvc_matte" id="mockupFront">
+                <div class="mockup-content">
+                  <div class="mockup-top">
+                    <div class="mockup-brand" id="mockBrand">{{ card.title|default:"Business Card" }}</div>
+                    <div class="mockup-nfc">📶</div>
+                  </div>
+                  <div>
+                    <div class="mockup-name" id="mockName">{{ profile.display_name }}</div>
+                    <div class="mockup-headline" id="mockHeadline">{{ profile.headline|default:"" }}</div>
+                  </div>
+                  <div class="mockup-footer">
+                    <div class="mockup-chip">💳</div>
+                    <div class="mockup-tap">NFC • TAP TO CONNECT</div>
+                  </div>
+                </div>
+              </div>
+              <!-- BACK -->
+              <div class="card-face card-face-back mat-pvc_matte" id="mockupBack">
+                <div class="mockup-content" style="align-items:center; justify-content:center; text-align:center; gap:0.5rem;">
+                  <div style="font-size:0.6rem; font-weight:700; text-transform:uppercase; letter-spacing:0.12em; opacity:0.5;">JaisTech NFC</div>
+                  <div style="font-size:2rem; margin: 0.3rem 0;">📶</div>
+                  <div style="font-size:0.55rem; text-transform:uppercase; letter-spacing:0.1em; opacity:0.4;">Tap to open digital card</div>
+                  <div style="font-size:0.45rem; font-family:monospace; opacity:0.2; margin-top:0.4rem;">{{ card.slug }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flip-hint">👆 Click card to see front/back</div>
+        </div>
+
+        <!-- Order Summary -->
+        <div class="summary-card">
+          <div class="summary-card-header">
+            <h4>📋 Order Summary</h4>
+          </div>
+          <div class="summary-body">
+            <div class="summary-row">
+              <span>Card Material</span>
+              <strong id="summaryMaterial">Premium Matte PVC</strong>
+            </div>
+            <div class="summary-row">
+              <span>NFC Chip</span>
+              <strong style="color:#10b981;">✓ Included</strong>
+            </div>
+            <div class="summary-row">
+              <span>Dynamic QR</span>
+              <strong style="color:#10b981;">✓ Included</strong>
+            </div>
+            <div class="summary-row">
+              <span>Laser Engraving</span>
+              <strong style="color:#10b981;">✓ Included</strong>
+            </div>
+            <div class="summary-row">
+              <span>Delivery</span>
+              <strong>5–7 Business Days</strong>
+            </div>
+            <div class="summary-total">
+              <div class="summary-row">
+                <span>Total Amount</span>
+                <strong id="summaryPrice">₹999</strong>
+              </div>
+            </div>
+
+            <div class="features-list">
+              <div class="feat-item"><span class="feat-icon">✓</span> <span>Dynamic redirect — card stays updated forever</span></div>
+              <div class="feat-item"><span class="feat-icon">✓</span> <span>Works on iPhone & Android — no app needed</span></div>
+              <div class="feat-item"><span class="feat-icon">✓</span> <span>Tap-proof encrypted NFC UID</span></div>
+              <div class="feat-item"><span class="feat-icon">✓</span> <span>Invoice generated instantly</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pay Button -->
+        <button type="button" class="pay-btn" id="payBtn" onclick="placeOrder()">
+          <span id="payBtnText">💳 Place Order & Pay ₹999</span>
+          <div class="spinner" id="paySpinner"></div>
+        </button>
+        <div class="secure-note">🔒 Secure checkout • Invoice generated instantly • GST receipt available</div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- ==================== SUCCESS MODAL ==================== -->
+<div class="modal-backdrop" id="successModal">
+  <div class="modal-box">
+    <span class="modal-icon">🎉</span>
+    <div class="modal-title">Order Placed Successfully!</div>
+    <div class="modal-subtitle">Your custom NFC visiting card is in production. You'll receive a tracking update soon.</div>
+    <div class="invoice-box" id="invoiceBox">
+      <div class="invoice-row">
+        <span class="ik">Order Number</span>
+        <span class="iv" id="invOrderNum">—</span>
+      </div>
+      <div class="invoice-row">
+        <span class="ik">Invoice #</span>
+        <span class="iv" id="invInvoiceNum">—</span>
+      </div>
+      <div class="invoice-row">
+        <span class="ik">Amount Paid</span>
+        <span class="iv" id="invAmount">—</span>
+      </div>
+      <div class="invoice-row">
+        <span class="ik">Payment Ref</span>
+        <span class="iv" id="invRef">—</span>
+      </div>
+      <div class="invoice-row">
+        <span class="ik">Material</span>
+        <span class="iv" id="invMaterial">—</span>
+      </div>
+      <div class="invoice-row">
+        <span class="ik">Status</span>
+        <span class="iv" style="color:#10b981;">✓ Confirmed</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <a href="{% url 'digital_card:card_edit' card.id %}" class="modal-btn modal-btn-outline">← Back to Card</a>
+      <a href="{% url 'digital_card:card_list' %}" class="modal-btn modal-btn-primary">Dashboard 🏠</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRICES = {
+  'pvc_matte': { price: 999, name: 'Premium Matte PVC' },
+  'metal_obsidian': { price: 2499, name: 'Executive Metal Obsidian' },
+  'bamboo_wood': { price: 1499, name: 'Eco Bamboo Wood' },
+  'frosted_acrylic': { price: 1299, name: 'Luxe Frosted Acrylic' },
+};
+
+let currentMaterial = 'pvc_matte';
+let isFlipped = false;
+
+// ===== MATERIAL SELECTION =====
+document.querySelectorAll('input[name="card_material"]').forEach(radio => {
+  radio.addEventListener('change', function() {
+    currentMaterial = this.value;
+    document.querySelectorAll('.material-card').forEach(c => c.classList.remove('selected'));
+    document.getElementById('mat-' + this.value).classList.add('selected');
+    updateMockupMaterial(this.value);
+    const info = PRICES[this.value];
+    document.getElementById('summaryMaterial').textContent = info.name;
+    document.getElementById('summaryPrice').textContent = '₹' + info.price.toLocaleString('en-IN');
+    document.getElementById('payBtnText').textContent = '💳 Place Order & Pay ₹' + info.price.toLocaleString('en-IN');
+  });
+});
+
+function updateMockupMaterial(mat) {
+  const matClasses = Object.keys(PRICES).map(k => 'mat-' + k);
+  ['mockupFront', 'mockupBack'].forEach(id => {
+    const el = document.getElementById(id);
+    matClasses.forEach(c => el.classList.remove(c));
+    el.classList.add('mat-' + mat);
+  });
+}
+
+// ===== LIVE PREVIEW =====
+document.getElementById('customName').addEventListener('input', e => {
+  document.getElementById('mockName').textContent = e.target.value;
+});
+document.getElementById('customHeadline').addEventListener('input', e => {
+  document.getElementById('mockHeadline').textContent = e.target.value;
+});
+
+// ===== FLIP CARD =====
+function flipCard() {
+  isFlipped = !isFlipped;
+  document.getElementById('cardFlipper').classList.toggle('flipped', isFlipped);
+}
+
+// Set initial pay button text
+document.getElementById('payBtnText').textContent = '💳 Place Order & Pay ₹999';
+
+// ===== PLACE ORDER (AJAX) =====
+function placeOrder() {
+  const form = document.getElementById('orderForm');
+  const btn = document.getElementById('payBtn');
+  const spinner = document.getElementById('paySpinner');
+  const btnText = document.getElementById('payBtnText');
+  const errorAlert = document.getElementById('errorAlert');
+
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  btnText.textContent = 'Processing...';
+  errorAlert.classList.remove('show');
+
+  const formData = new FormData(form);
+
+  fetch('', {
+    method: 'POST',
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: formData,
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.ok) {
+      if (data.payment_needed && data.razorpay) {
+        // Initiate Razorpay checkout
+        startRazorpayCheckout(data);
+      } else {
+        // No payment gateway configured — show success directly
+        showSuccess(data);
+      }
+    } else {
+      errorAlert.textContent = '✗ ' + (data.error || 'Something went wrong. Please try again.');
+      errorAlert.classList.add('show');
+      btn.disabled = false;
+      spinner.style.display = 'none';
+      btnText.textContent = '💳 Place Order & Pay';
+    }
+  })
+  .catch(err => {
+    errorAlert.textContent = '✗ Network error. Please check your connection and try again.';
+    errorAlert.classList.add('show');
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    btnText.textContent = '💳 Place Order & Pay';
+  });
+}
+
+function startRazorpayCheckout(data) {
+  const btn = document.getElementById('payBtn');
+  const btnText = document.getElementById('payBtnText');
+  const spinner = document.getElementById('paySpinner');
+
+  // Load Razorpay SDK
+  if (typeof Razorpay === 'undefined') {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => doRazorpayCheckout(data);
+    script.onerror = () => {
+      btn.disabled = false;
+      spinner.style.display = 'none';
+      btnText.textContent = '💳 Place Order & Pay';
+      showSuccess(data);
+    };
+    document.head.appendChild(script);
+  } else {
+    doRazorpayCheckout(data);
+  }
+}
+
+function doRazorpayCheckout(data) {
+  const rzp = new Razorpay({
+    key: data.razorpay.key_id,
+    order_id: data.razorpay.order_id,
+    amount: data.razorpay.amount,
+    currency: data.razorpay.currency,
+    name: 'JaisTech NFC Card',
+    description: data.material + ' NFC Card Order',
+    prefill: {
+      email: '{{ request.user.email|default:"" }}',
+      contact: '{{ profile.phone|default:"" }}',
+      name: '{{ profile.display_name|default:"" }}',
+    },
+    theme: { color: '#6366f1' },
+    handler: function(response) {
+      // Verify payment on server
+      fetch(data.verify_url, {
+        method: 'POST',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+          order_number: data.order_number,
+        }),
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (result.ok) {
+          showSuccess(result);
+        } else {
+          const errorAlert = document.getElementById('errorAlert');
+          errorAlert.textContent = '✗ ' + (result.error || 'Payment verification failed.');
+          errorAlert.classList.add('show');
+          const btn = document.getElementById('payBtn');
+          btn.disabled = false;
+          document.getElementById('paySpinner').style.display = 'none';
+          document.getElementById('payBtnText').textContent = '💳 Place Order & Pay';
+        }
+      })
+      .catch(() => {
+        const errorAlert = document.getElementById('errorAlert');
+        errorAlert.textContent = '✗ Network error during payment verification.';
+        errorAlert.classList.add('show');
+        const btn = document.getElementById('payBtn');
+        btn.disabled = false;
+        document.getElementById('paySpinner').style.display = 'none';
+        document.getElementById('payBtnText').textContent = '💳 Place Order & Pay';
+      });
+    },
+  });
+  rzp.open();
+}
+
+function showSuccess(data) {
+  document.getElementById('invOrderNum').textContent = data.order_number || '—';
+  document.getElementById('invInvoiceNum').textContent = data.invoice_number || '—';
+  document.getElementById('invAmount').textContent = '₹' + (data.amount || '—');
+  document.getElementById('invRef').textContent = data.payment_ref || '—';
+  document.getElementById('invMaterial').textContent = PRICES[currentMaterial]?.name || currentMaterial;
+  document.getElementById('successModal').classList.add('show');
+  document.getElementById('payBtn').disabled = false;
+  document.getElementById('paySpinner').style.display = 'none';
+  document.getElementById('payBtnText').textContent = '💳 Place Order & Pay';
+}
+</script>
+{% endblock %}

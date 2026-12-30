@@ -1,0 +1,1722 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Company Communication Center — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> Company</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Communication Center</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2 align-items-center">
+      <div class="dropdown">
+        <button type="button" id="btnNotificationBell" class="btn btn-sm btn-outline-secondary position-relative" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+          <i class="bi bi-bell"></i>
+          <span id="notificationUnreadBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
+        </button>
+        <div id="notificationCenterPanel" class="dropdown-menu dropdown-menu-end p-2 shadow" style="width: 320px; max-height: 400px; overflow-y: auto;">
+          <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+            <strong class="small">Notifications</strong>
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-secondary active" id="btnNotifFilterAll" onclick="window._loadNotifications('all')">All</button>
+              <button type="button" class="btn btn-outline-secondary" id="btnNotifFilterUnread" onclick="window._loadNotifications('unread')">Unread</button>
+            </div>
+            <button type="button" id="btnMarkAllNotificationsRead" class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
+          </div>
+          <div id="notificationListContainer" class="list-group list-group-flush small">
+            <div class="text-center text-muted py-3">No notifications</div>
+          </div>
+        </div>
+      </div>
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Overview</a>
+      <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#newDirectChatModal">
+        <i class="bi bi-chat-plus"></i> New Direct Chat
+      </button>
+      {% if is_owner_or_admin %}
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#newGroupModal">
+        <i class="bi bi-people-fill"></i> New Group
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Team Channels</span>
+        <i class="bi bi-chat-square-dots-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_channels|default:channels|length }}</div>
+      <div class="ds-kpi-description">Authorized Workspaces & Rooms</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--warning">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Unread Alerts</span>
+        <i class="bi bi-bell-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-warning">{{ kpis.unread_notifications|default:0 }}</div>
+      <div class="ds-kpi-description">Pending Unread Messages & Pings</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Feed Activity</span>
+        <i class="bi bi-chat-left-text-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">{{ kpis.active_messages|default:chat_messages|length }}</div>
+      <div class="ds-kpi-description">Messages in Current Selected Channel</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Direct Contacts</span>
+        <i class="bi bi-people-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.company_contacts|default:company_members|length }}</div>
+      <div class="ds-kpi-description">Available Colleagues for Direct Chat</div>
+    </div>
+  </div>
+
+  <!-- Main Chat Container Grid -->
+  <div class="ds-card p-0 border rounded bg-white shadow-sm overflow-hidden" style="min-height: 700px;">
+    <div class="row g-0 h-100">
+      
+      <!-- Left Sidebar: Conversations & Channels -->
+      <div class="col-md-4 col-xl-3 border-end bg-light-subtle d-flex flex-column" style="height: 700px;">
+        <div class="p-3 border-bottom bg-white d-flex justify-content-between align-items-center">
+          <div>
+            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-chat-dots-fill text-primary"></i> Channels & Chats</h6>
+            <small class="text-muted">{{ company.name }}</small>
+          </div>
+          {% if unread_notifications_count > 0 %}
+          <span class="badge bg-danger rounded-pill">{{ unread_notifications_count }} unread</span>
+          {% endif %}
+        </div>
+
+        <!-- Filter / Search tab list -->
+        <div class="p-2 border-bottom bg-white">
+          <input type="text" id="chatSearchInput" class="form-control form-control-sm" placeholder="Search conversations...">
+        </div>
+
+        <!-- Channels List -->
+        <div class="list-group list-group-flush overflow-y-auto flex-grow-1" id="channelsListContainer">
+          {% for ch in channels %}
+          <a href="{% url 'company:communication' %}?channel_id={{ ch.id }}" class="list-group-item list-group-item-action p-3 border-bottom {% if active_channel and active_channel.id == ch.id %}active bg-primary-subtle border-primary text-primary{% endif %}">
+            <div class="d-flex justify-content-between align-items-center">
+              <div class="d-flex align-items-center gap-2">
+                {% if ch.config.channel_kind == 'CUSTOMER_SUPPORT' %}
+                <span class="rounded-circle p-2 bg-success text-white small"><i class="bi bi-whatsapp"></i></span>
+                {% elif ch.channel_type == 'DIRECT' %}
+                <span class="rounded-circle p-2 bg-success text-white small"><i class="bi bi-person"></i></span>
+                {% elif ch.channel_type == 'GROUP' %}
+                <span class="rounded-circle p-2 bg-info text-white small"><i class="bi bi-people"></i></span>
+                {% else %}
+                <span class="rounded-circle p-2 bg-primary text-white small"><i class="bi bi-hash"></i></span>
+                {% endif %}
+                <div>
+                  <div class="fw-semibold text-truncate" style="max-width: 170px;">{{ ch.name }}</div>
+                  <small class="text-muted d-block text-truncate" style="font-size: 0.75rem; max-width: 170px;">
+                    {% if ch.last_message_preview %}{{ ch.last_message_preview }}{% elif ch.config.channel_kind == 'CUSTOMER_SUPPORT' %}<span class="badge bg-success-subtle text-success">Customer Support</span>{% else %}{{ ch.channel_type }}{% endif %}
+                  </small>
+                </div>
+              </div>
+              <div class="text-end">
+                <small class="text-muted d-block" style="font-size: 0.7rem;">{{ ch.last_message_time|date:"M d, H:i" }}</small>
+                {% if ch.unread_count %}
+                <span class="badge bg-success rounded-pill wa-unread-badge" style="font-size: 0.65rem;">{{ ch.unread_count }}</span>
+                {% endif %}
+              </div>
+            </div>
+          </a>
+          {% empty %}
+          <div class="p-3 text-center text-muted small">
+            No active conversations yet.
+          </div>
+          {% endfor %}
+
+          {% if contact_directory %}
+          <div class="px-3 py-2 bg-light border-top border-bottom small fw-semibold text-muted text-uppercase">
+            Colleagues ({{ contact_directory|length }})
+          </div>
+          {% for c in contact_directory %}
+          <form method="post" action="{% url 'company:start_direct' %}" class="m-0">
+            <div id="replyPreview" class="p-2 mb-2 bg-light border-start border-3 border-primary rounded d-none align-items-center justify-content-between">
+              <div>
+                <div class="small fw-semibold text-primary" id="replyPreviewSender"></div>
+                <div class="small text-muted text-truncate" id="replyPreviewExcerpt" style="max-width: 280px;"></div>
+              </div>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0" id="cancelReplyBtn"><i class="bi bi-x-circle"></i></button>
+            </div>
+            <input type="hidden" name="reply_to_id" id="replyToInput" value="">
+            <div id="typingIndicator" class="px-1 py-1 small text-muted fst-italic d-none" aria-live="polite"></div>
+            {% csrf_token %}
+            <input type="hidden" name="target_user_id" value="{{ c.id }}">
+            <button type="submit" class="list-group-item list-group-item-action border-0 border-bottom py-2 px-3 w-100 text-start wa-colleague-item" data-name="{{ c.name|lower }}" data-favorite="{% if c.is_favorite %}1{% else %}0{% endif %}">
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="rounded-circle p-2 bg-secondary-subtle text-dark small"><i class="bi bi-person-fill"></i></span>
+                  <div>
+                    <div class="fw-semibold text-truncate" style="max-width: 170px;">{{ c.name }}</div>
+                    <small class="text-muted text-capitalize">{{ c.role }}</small>
+                  </div>
+                </div>
+                {% if c.is_favorite %}<i class="bi bi-star-fill text-warning small"></i>{% endif %}
+              </div>
+            </button>
+          </form>
+          {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Right Area: Chat Feed & Active Conversation -->
+      <div class="col-12 col-md-8 col-xl-9 d-flex flex-column bg-white {% if not active_channel %}d-none d-md-flex{% endif %}" style="height: 700px;">
+        {% if active_channel %}
+        <!-- Chat Header -->
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-white">
+          <div class="d-flex align-items-center gap-2 gap-md-3">
+            <a id="waBackBtn" href="{% url 'company:communication' %}" class="btn btn-sm btn-outline-secondary d-md-none" aria-label="Back to chats">
+              <i class="bi bi-arrow-left"></i>
+            </a>
+            <div class="rounded-circle p-2 bg-primary text-white fs-5">
+              {% if active_channel.channel_type == 'DIRECT' %}<i class="bi bi-person"></i>
+              {% elif active_channel.channel_type == 'GROUP' %}<i class="bi bi-people"></i>
+              {% else %}<i class="bi bi-hash"></i>{% endif %}
+            </div>
+            <div>
+              <h5 class="fw-bold mb-0 text-dark">{{ active_channel.name }}</h5>
+              <small class="text-muted">
+                {{ active_channel.channel_type }} Channel &bull; Tenant: {{ tenant.name }}
+              </small>
+            </div>
+          </div>
+          <div class="d-flex gap-2 align-items-center">
+            <button type="button" id="btnAudioCall" class="btn btn-sm btn-outline-primary" title="Start Audio Call" aria-label="Start Audio Call"><i class="bi bi-telephone-fill"></i></button>
+            <button type="button" id="btnVideoCall" class="btn btn-sm btn-outline-primary" title="Start Video Call" aria-label="Start Video Call"><i class="bi bi-camera-video-fill"></i></button>
+            <button type="button" id="btnToggleInfoPanel" class="btn btn-sm btn-outline-secondary" title="Conversation Info" aria-label="Toggle Conversation Info" onclick="document.getElementById('rightInfoPanel')?.classList.toggle('d-none');"><i class="bi bi-layout-sidebar-inset-reverse"></i></button>
+            <span class="badge bg-success-subtle text-success d-flex align-items-center gap-1">
+              <span class="spinner-grow spinner-grow-sm" role="status"></span> Live
+            </span>
+          </div>
+        </div>
+
+        <!-- Collapsible Right Info Panel -->
+        <div id="rightInfoPanel" class="border-top bg-white p-3 d-none">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="small text-uppercase text-muted">Conversation Info</strong>
+            <button type="button" class="btn-close btn-sm" aria-label="Close Info Panel" onclick="document.getElementById('rightInfoPanel').classList.add('d-none');"></button>
+          </div>
+          <div class="small text-muted">{{ active_channel.name }} &bull; {{ active_channel.get_channel_type_display|default:active_channel.channel_type }}</div>
+        </div>
+
+        <!-- Chat Messages Scroll Area -->
+        <div class="flex-grow-1 p-4 overflow-y-auto bg-light" id="chatMessagesFeed" style="display: flex; flex-direction: column; gap: 12px;">
+          {% for m in chat_messages %}
+          <div class="d-flex flex-column {% if m.sender.user_id == request.user.id and not m.metadata.sender_is_customer %}align-items-end{% else %}align-items-start{% endif %}" data-message-id="{{ m.id }}">
+            <div class="small text-muted mb-1 font-monospace" style="font-size: 0.75rem;">
+              {% if m.metadata.sender_is_customer %}
+                <span class="badge bg-success-subtle text-success me-1"><i class="bi bi-person-fill"></i> Customer</span>
+                <strong>{{ m.metadata.customer_name|default:m.sender.user.username }}</strong>
+              {% else %}
+                {{ m.sender.user.get_full_name|default:m.sender.user.username }}
+              {% endif %}
+              &bull; {{ m.created_at|date:"h:i A" }}
+              {% if m.status_label %}
+              <span class="ms-1 badge bg-light text-secondary border wa-msg-status">{{ m.status_label }}</span>
+              {% endif %}
+            </div>
+              &bull; {{ m.created_at|date:"h:i A" }}
+            </div>
+            
+            <div class="p-3 rounded-3 shadow-sm text-break" style="max-width: 75%; {% if m.sender.user_id == request.user.id and not m.metadata.sender_is_customer %}background-color: #e3f2fd; border-bottom-right-radius: 2px !important;{% elif m.metadata.sender_is_customer %}background-color: #d9fdd3; border-bottom-left-radius: 2px !important; border: 1px solid #bbf7d0;{% else %}background-color: #ffffff; border-bottom-left-radius: 2px !important; border: 1px solid #dee2e6;{% endif %}">
+              {% if m.message_type == 'VIDEO' and m.metadata.video_url %}
+              <div class="video-message-card mb-2">
+                <video controls width="100%" class="rounded border" style="max-height: 260px;">
+                  <source src="{{ m.metadata.video_url }}" type="{{ m.metadata.content_type|default:'video/mp4' }}">
+                  Your browser does not support video playback.
+                </video>
+              </div>
+              {% endif %}
+              {% if m.metadata.reply_to %}
+            <a href="#msg-{{ m.metadata.reply_to.id }}" class="d-block text-decoration-none p-2 mb-2 rounded bg-light border-start border-3 border-primary wa-reply-quote" data-reply-target="{{ m.metadata.reply_to.id }}">
+              <div class="small fw-semibold text-primary">{{ m.metadata.reply_to.sender }}</div>
+              <div class="small text-muted text-truncate" style="max-width: 240px;">{{ m.metadata.reply_to.excerpt }}</div>
+            </a>
+            {% endif %}
+            {% if m.metadata.deleted %}
+            <div class="message-text mb-0 fst-italic text-muted wa-deleted-msg">This message was deleted</div>
+            {% else %}
+            <div class="message-text mb-0">{{ m.message }}</div>
+            {% if m.metadata.edited %}<span class="badge bg-light text-muted border ms-1 wa-edited-badge" style="font-size: 0.65rem;">Edited</span>{% endif %}
+            {% endif %}
+            {% for att in m.attachments.all %}
+            <div class="mt-2 pt-2 border-top wa-attachment-item" data-attachment-id="{{ att.id }}">
+              {% if "image/" in att.content_type %}
+              <a href="{% url 'company:download_attachment' att.id %}" target="_blank" class="d-block mb-1">
+                <img src="{% url 'company:download_attachment' att.id %}" alt="{{ att.original_filename }}" class="img-fluid rounded" style="max-height: 180px;">
+              </a>
+              {% endif %}
+              <a href="{% url 'company:download_attachment' att.id %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 wa-attachment-download">
+                <i class="bi bi-download"></i>
+                <span class="text-truncate" style="max-width: 180px;">{{ att.original_filename }}</span>
+                <small class="text-muted">({{ att.file_size|filesizeformat }})</small>
+              </a>
+            </div>
+            {% endfor %}
+            <div class="mt-1 d-flex flex-wrap gap-1 wa-reactions-bar" data-msg-id="{{ m.id }}">
+              {% for r in m.reactions_summary %}
+              <button type="button" class="btn btn-sm py-0 px-2 rounded-pill wa-reaction-chip {% if request.user.id in r.user_ids %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-emoji="{{ r.emoji }}" data-count="{{ r.count }}">
+                {{ r.emoji }} <span class="wa-reaction-count">{{ r.count }}</span>
+              </button>
+              {% endfor %}
+            </div>
+            </div>
+          </div>
+          {% empty %}
+          <div class="text-center my-auto py-5 text-muted">
+            <i class="bi bi-chat-quote fs-1 d-block mb-2 text-primary opacity-50"></i>
+            <h6 class="fw-bold">No messages in this channel yet.</h6>
+            <p class="small mb-0">Say hello or share an asynchronous video message below!</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- Typing Indicator Area -->
+        <div id="typingIndicator" class="px-4 py-1 text-muted small fst-italic" style="display: none;"></div>
+
+        <!-- Message Compose Toolbar -->
+        <div class="p-3 border-top bg-white">
+          <form id="chatMessageForm" method="POST" action="{% url 'company:send_message' %}" enctype="multipart/form-data">
+            <div id="replyPreview" class="p-2 mb-2 bg-light border-start border-3 border-primary rounded d-none align-items-center justify-content-between">
+              <div>
+                <div class="small fw-semibold text-primary" id="replyPreviewSender"></div>
+                <div class="small text-muted text-truncate" id="replyPreviewExcerpt" style="max-width: 280px;"></div>
+              </div>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0" id="cancelReplyBtn"><i class="bi bi-x-circle"></i></button>
+            </div>
+            <input type="hidden" name="reply_to_id" id="replyToInput" value="">
+            <div id="typingIndicator" class="px-1 py-1 small text-muted fst-italic d-none" aria-live="polite"></div>
+            {% csrf_token %}
+            <input type="hidden" name="channel_id" value="{{ active_channel.id }}">
+            
+            <!-- Video preview thumbnail before sending -->
+            <div id="videoUploadPreview" class="p-2 mb-2 bg-light border rounded d-none align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-camera-video text-primary fs-5"></i>
+                <span id="videoFileName" class="small fw-semibold text-truncate" style="max-width: 300px;"></span>
+              </div>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0" id="cancelVideoUploadBtn"><i class="bi bi-x-circle"></i> Remove</button>
+            </div>
+
+            <div id="attachmentPreview" class="p-2 mb-2 bg-light border rounded d-none align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-paperclip text-primary fs-5"></i>
+                <span id="attachmentFileName" class="small fw-semibold text-truncate" style="max-width: 260px;"></span>
+              </div>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0" id="removeAttachmentBtn"><i class="bi bi-x-circle"></i> Remove</button>
+            </div>
+            <div id="attachmentError" class="small text-danger mb-1 d-none"></div>
+
+            <div class="input-group">
+              <label class="btn btn-outline-secondary" for="chatAttachmentInput" title="Attach Image, PDF, DOCX, XLSX, or TXT">
+                <i class="bi bi-paperclip"></i>
+                <input type="file" id="chatAttachmentInput" name="attachment" accept=".jpg,.jpeg,.png,.pdf,.docx,.xlsx,.txt" class="d-none">
+              </label>
+              <label class="btn btn-outline-secondary" for="videoFileInput" title="Attach Async Video Message">
+                <i class="bi bi-camera-video-fill text-primary"></i>
+                <input type="file" id="videoFileInput" name="video_file" accept="video/mp4,video/webm,video/ogg" class="d-none">
+              </label>
+              
+              <input type="text" id="chatMessageInput" name="message" class="form-control" placeholder="Write a message to {{ active_channel.name }}..." autocomplete="off">
+              
+              <button class="btn btn-brand" type="submit" id="sendMsgBtn">
+                <i class="bi bi-send-fill"></i> Send
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {% else %}
+        <!-- No Channel Selected Empty State -->
+        <div class="m-auto text-center p-5 text-muted">
+          <i class="bi bi-chat-square-text fs-1 text-primary opacity-50 d-block mb-3"></i>
+          <h4>Company Communication Center</h4>
+          <p class="small text-muted mb-3" style="max-width: 400px;">
+            Select an existing conversation on the left or start a new direct chat with an authorized company colleague.
+          </p>
+          <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#newDirectChatModal">
+            <i class="bi bi-chat-plus"></i> Start Direct Conversation
+          </button>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Start Direct Chat -->
+<div class="modal fade" id="newDirectChatModal" tabindex="-1" aria-labelledby="newDirectChatModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{% url 'company:start_direct' %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="newDirectChatModalLabel"><i class="bi bi-person-lines-fill text-primary"></i> Contact Book ({{ contact_directory|length }})</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex gap-1 mb-2" role="group" aria-label="Contact filters">
+            <button type="button" class="btn btn-sm btn-primary" id="cbFilterAll" onclick="window._cbFilter='all';window._cbApplyFilter();">All Contacts</button>
+            <button type="button" class="btn btn-sm btn-outline-warning" id="cbFilterFav" onclick="window._cbFilter='fav';window._cbApplyFilter();">Favorites</button>
+          </div>
+          <div class="input-group input-group-sm mb-2">
+            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+            <input type="search" id="contactBookSearch" class="form-control" placeholder="Search contacts by name, username, role or branch…" aria-label="Search contacts" autocomplete="off">
+            <button type="button" id="contactBookClear" class="btn btn-outline-secondary d-none" aria-label="Clear contact search" title="Clear search">&times;</button>
+          </div>
+          <div id="contactBookEmptyState" class="text-center py-4 text-muted small d-none">No matching contacts found for this company.</div>
+          <div id="contactBookList" class="list-group list-group-flush" style="max-height: 300px; overflow-y: auto;">
+            {% for c in contact_directory %}
+            <div class="list-group-item d-flex align-items-center gap-2 p-2 contact-book-item" data-search="{{ c.name|lower }} {{ c.role|lower }} {{ c.branch|lower }}" data-saved="{% if c.is_saved %}1{% else %}0{% endif %}" data-fav="{% if c.is_favorite %}1{% else %}0{% endif %}">
+              <input class="form-check-input flex-shrink-0" type="radio" name="target_user_id" value="{{ c.id }}" required aria-label="Select {{ c.name }}">
+              <span class="rounded-circle bg-primary-subtle text-primary fw-bold d-inline-flex align-items-center justify-content-center" style="width:32px;height:32px;font-size:.8rem;">{{ c.name|slice:":1"|upper }}</span>
+              <div class="flex-grow-1">
+                <strong class="d-block text-dark">{{ c.name }}</strong>
+                <small class="text-muted">{{ c.role|title }} &bull; {{ c.branch }}</small>
+              </div>
+              <button type="button" class="btn btn-sm {% if c.is_saved %}btn-success{% else %}btn-outline-secondary{% endif %} btn-cb-save" data-uid="{{ c.id }}" onclick="window._cbToggle(this, '{% url 'company:toggle_saved_contact' %}', this.dataset.saved==='1'?'remove':'save');" data-saved="{% if c.is_saved %}1{% else %}0{% endif %}">{% if c.is_saved %}Saved{% else %}Save{% endif %}</button>
+              <button type="button" class="btn btn-sm {% if c.is_favorite %}btn-warning{% else %}btn-outline-warning{% endif %} btn-cb-fav" data-uid="{{ c.id }}" onclick="window._cbToggle(this, '{% url 'company:toggle_saved_contact' %}', this.dataset.fav==='1'?'unfavorite':'favorite');" data-fav="{% if c.is_favorite %}1{% else %}0{% endif %}">{% if c.is_favorite %}★{% else %}☆{% endif %}</button>
+            </div>
+            {% empty %}
+            <div class="text-center py-4 text-muted small">No other colleagues registered under this company entity.</div>
+            {% endfor %}
+            <div class="mt-1 d-flex flex-wrap gap-1 wa-reactions-bar" data-msg-id="{{ m.id }}">
+              {% for r in m.reactions_summary %}
+              <button type="button" class="btn btn-sm py-0 px-2 rounded-pill wa-reaction-chip {% if request.user.id in r.user_ids %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-emoji="{{ r.emoji }}" data-count="{{ r.count }}">
+                {{ r.emoji }} <span class="wa-reaction-count">{{ r.count }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+          <script>
+          window._cbFilter = 'all';
+          window._cbDebounceTimer = null;
+          window._cbActiveIndex = -1;
+          window._cbVisibleItems = function(){
+            return Array.prototype.slice.call(document.querySelectorAll('#contactBookList .contact-book-item:not(.d-none)'));
+          };
+          window._cbHighlight = function(idx){
+            var items = window._cbVisibleItems();
+            items.forEach(function(el, i){
+              var active = (i === idx);
+              el.classList.toggle('active', active);
+              if (active) {
+                var r = el.querySelector('input[type="radio"]');
+                if (r) r.checked = true;
+                el.scrollIntoView({block: 'nearest'});
+              }
+            });
+            window._cbActiveIndex = idx;
+          };
+          window._cbApplyFilter = function(){
+            var listEl = document.getElementById('contactBookList');
+            var prevScroll = listEl ? listEl.scrollTop : 0;
+            var inp = document.getElementById('contactBookSearch');
+            var q = (inp ? inp.value : '').trim().toLowerCase();
+            var clearBtn = document.getElementById('contactBookClear');
+            if (clearBtn) clearBtn.classList.toggle('d-none', !q);
+            var visibleCount = 0;
+            document.querySelectorAll('#contactBookList .contact-book-item').forEach(function(el){
+              var matchQ = !q || el.dataset.search.indexOf(q) !== -1;
+              var matchF = window._cbFilter === 'all' || el.dataset.fav === '1';
+              var show = (matchQ && matchF);
+              el.classList.toggle('d-none', !show);
+              if (show) visibleCount++;
+            });
+            var emptyEl = document.getElementById('contactBookEmptyState');
+            if (emptyEl) emptyEl.classList.toggle('d-none', visibleCount > 0);
+            window._cbActiveIndex = -1;
+            if (listEl) listEl.scrollTop = prevScroll;
+          };
+          (function(){
+            var inp = document.getElementById('contactBookSearch');
+            var clearBtn = document.getElementById('contactBookClear');
+            if (inp) {
+              inp.addEventListener('input', function(){
+                clearTimeout(window._cbDebounceTimer);
+                window._cbDebounceTimer = setTimeout(window._cbApplyFilter, 220);
+              });
+              inp.addEventListener('keydown', function(e){
+                var items = window._cbVisibleItems();
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  if (!items.length) return;
+                  var next = (window._cbActiveIndex + 1) % items.length;
+                  window._cbHighlight(next);
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  if (!items.length) return;
+                  var prev = window._cbActiveIndex <= 0 ? items.length - 1 : window._cbActiveIndex - 1;
+                  window._cbHighlight(prev);
+                } else if (e.key === 'Enter') {
+                  if (window._cbActiveIndex >= 0 && items[window._cbActiveIndex]) {
+                    e.preventDefault();
+                    var form = inp.closest('form');
+                    if (form && !form.dataset.submitting) {
+                      form.dataset.submitting = '1';
+                      var tokEl = form.querySelector('[name="csrfmiddlewaretoken"]');
+                      fetch(form.action, {method:'POST', body: new FormData(form), headers: tokEl ? {'X-CSRFToken': tokEl.value} : {}, credentials:'same-origin'})
+                        .then(function(r){ if (r.redirected) { window.location.href = r.url; return null; } return r.json(); })
+                        .then(function(d){ if (d && d.channel_id) window.location.href = '/company/communication/?channel_id=' + d.channel_id; else form.dataset.submitting = ''; })
+                        .catch(function(){ form.dataset.submitting = ''; });
+                    }
+                  }
+                } else if (e.key === 'Escape') {
+                  if (inp.value) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    inp.value = '';
+                    window._cbApplyFilter();
+                  }
+                }
+              });
+            }
+            if (clearBtn) {
+              clearBtn.addEventListener('click', function(){
+                if (inp) { inp.value = ''; inp.focus(); }
+                window._cbApplyFilter();
+              });
+            }
+            document.querySelectorAll('#contactBookList .contact-book-item').forEach(function(el){
+              el.addEventListener('click', function(e){
+                if (e.target.closest('button')) return;
+                var r = el.querySelector('input[type="radio"]');
+                if (r) r.checked = true;
+              });
+              el.addEventListener('dblclick', function(e){
+                if (e.target.closest('button')) return;
+                var r = el.querySelector('input[type="radio"]');
+                if (r) r.checked = true;
+                var form = el.closest('form');
+                if (form && !form.dataset.submitting) {
+                  form.dataset.submitting = '1';
+                  form.submit();
+                }
+              });
+            });
+          })();
+          window._cbToggle = function(btn, url, op){
+            var tokEl = document.querySelector('[name="csrfmiddlewaretoken"]');
+            var tok = tokEl ? tokEl.value : '';
+            var fd = new FormData();
+            fd.append('target_user_id', btn.dataset.uid);
+            fd.append('op', op);
+            fetch(url, {method:'POST', headers:{'X-CSRFToken':tok}, body:fd, credentials:'same-origin'})
+              .then(function(r){ return r.json(); })
+              .then(function(d){ if(d && d.success) window.location.reload(); });
+          };
+          </script>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-chat-fill"></i> Open Chat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Group Channel -->
+{% if is_owner_or_admin %}
+<div class="modal fade" id="newGroupModal" tabindex="-1" aria-labelledby="newGroupModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{% url 'company:create_group' %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="newGroupModalLabel"><i class="bi bi-people-fill text-primary"></i> Create Group Channel</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="groupChannelName" class="form-label fw-semibold">Group Channel Name <span class="text-danger">*</span></label>
+            <input type="text" id="groupChannelName" name="name" class="form-control" placeholder="e.g. Sales Team or Operations HQ" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Select Company Members</label>
+            <div class="border rounded p-2" style="max-height: 200px; overflow-y: auto;">
+              {% for m in company_members %}
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="members" value="{{ m.user.id }}" id="userCheck_{{ m.user.id }}">
+                <label class="form-check-label small" for="userCheck_{{ m.user.id }}">
+                  {{ m.user.get_full_name|default:m.user.username }} (@{{ m.user.username }})
+                </label>
+              </div>
+              {% endfor %}
+            <div class="mt-1 d-flex flex-wrap gap-1 wa-reactions-bar" data-msg-id="{{ m.id }}">
+              {% for r in m.reactions_summary %}
+              <button type="button" class="btn btn-sm py-0 px-2 rounded-pill wa-reaction-chip {% if request.user.id in r.user_ids %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-emoji="{{ r.emoji }}" data-count="{{ r.count }}">
+                {{ r.emoji }} <span class="wa-reaction-count">{{ r.count }}</span>
+              </button>
+              {% endfor %}
+            </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-check2-circle"></i> Create Group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Real-time WebSocket Client Script -->
+{% if active_channel %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const channelId = "{{ active_channel.id }}";
+  const currentUserId = {{ request.user.id }};
+  const currentUserName = "{{ request.user.get_full_name|default:request.user.username|escapejs }}";
+  const messagesFeed = document.getElementById("chatMessagesFeed");
+  const msgInput = document.getElementById("chatMessageInput");
+  const videoInput = document.getElementById("videoFileInput");
+  const videoPreview = document.getElementById("videoUploadPreview");
+  const videoFileName = document.getElementById("videoFileName");
+  const cancelVideoBtn = document.getElementById("cancelVideoUploadBtn");
+
+  // Auto-scroll to bottom of chat
+  function scrollToBottom() {
+    if (messagesFeed) {
+      messagesFeed.scrollTop = messagesFeed.scrollHeight;
+    }
+  }
+  scrollToBottom();
+
+  // Video selection preview
+  if (videoInput) {
+    videoInput.addEventListener("change", function(e) {
+      if (this.files && this.files[0]) {
+        videoFileName.textContent = this.files[0].name + " (" + (this.files[0].size / (1024*1024)).toFixed(1) + " MB)";
+        videoPreview.classList.remove("d-none");
+        videoPreview.classList.add("d-flex");
+      }
+    });
+  }
+
+  if (cancelVideoBtn) {
+    cancelVideoBtn.addEventListener("click", function() {
+      videoInput.value = "";
+      videoPreview.classList.remove("d-flex");
+      videoPreview.classList.add("d-none");
+    });
+  }
+
+  // WebSocket connection
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const wsUrl = protocol + "//" + window.location.host + "/ws/company/communication/" + channelId + "/";
+  let socket = null;
+  let reconnectTimer = null;
+
+  function initWebSocket() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    try {
+      socket = new WebSocket(wsUrl);
+      socket.onopen = function() {
+        clearAllTyping();
+      };
+      socket.onmessage = function(e) {
+        const data = JSON.parse(e.data);
+        if (data.type === "chat_message") {
+          if (data.sender_id && typingUsers[data.sender_id]) {
+            clearTimeout(typingUsers[data.sender_id].timer);
+            delete typingUsers[data.sender_id];
+            renderTypingIndicator();
+          }
+          appendMessage(data);
+          scrollToBottom();
+          if (data.sender_id && data.sender_id !== currentUserId && (data.message_id || data.id)) {
+            try {
+              socket.send(JSON.stringify({ type: "ack_delivery", message_id: data.message_id || data.id }));
+            } catch (err) {}
+          }
+        } else if (data.type === "presence_update") {
+          window._presenceMap = window._presenceMap || {};
+          window._presenceMap[data.user_id] = { status: data.status, last_seen: data.last_seen, active_sessions: data.active_sessions };
+          const hdr = document.getElementById("chatHeaderPresence");
+          if (hdr && data.user_id !== Number("{{ request.user.id }}")) {
+            hdr.textContent = data.status === "online" ? "● Online" : (data.status === "away" ? "● Away" : "○ Offline");
+          }
+        } else if (data.type === "chat_typing") {
+          handleTypingEvent(data);
+        } else if (data.type === "chat_delivery") {
+          const msgEl = messagesFeed.querySelector('[data-message-id="' + data.message_id + '"]');
+          if (msgEl) {
+            const st = msgEl.querySelector('.wa-msg-status');
+            if (st && st.textContent.trim() !== 'Read') {
+              st.textContent = 'Delivered';
+            }
+          }
+        } else if (data.type === "chat_message_edited") {
+          const msgEl = messagesFeed.querySelector('[data-message-id="' + data.message_id + '"]');
+          if (msgEl) {
+            const txtEl = msgEl.querySelector('.message-text');
+            if (txtEl) txtEl.textContent = data.text;
+            if (!msgEl.querySelector('.wa-edited-badge') && txtEl) {
+              const b = document.createElement('span');
+              b.className = 'badge bg-light text-muted border ms-1 wa-edited-badge';
+              b.style.fontSize = '0.65rem';
+              b.textContent = 'Edited';
+              txtEl.after(b);
+            }
+          }
+        } else if (data.type === "call_signal") {
+          handleCallSignal(data);
+        } else if (data.type === "chat_reaction_updated") {
+          const msgEl = messagesFeed.querySelector('[data-message-id="' + data.message_id + '"]');
+          if (msgEl) {
+            renderReactions(msgEl, data.reactions || []);
+          }
+        } else if (data.type === "chat_message_deleted") {
+          const msgEl = messagesFeed.querySelector('[data-message-id="' + data.message_id + '"]');
+          if (msgEl) {
+            const txtEl = msgEl.querySelector('.message-text');
+            if (txtEl) {
+              txtEl.textContent = 'This message was deleted';
+              txtEl.classList.add('fst-italic', 'text-muted', 'wa-deleted-msg');
+            }
+            const acts = msgEl.querySelector('.wa-msg-actions');
+            if (acts) acts.remove();
+            const ed = msgEl.querySelector('.wa-edited-badge');
+            if (ed) ed.remove();
+          }
+        }
+      };
+      socket.onclose = function() {
+        console.warn("Communication WebSocket closed. Reconnecting in 3 seconds...");
+        reconnectTimer = setTimeout(initWebSocket, 3000);
+      };
+    } catch (err) {
+      console.error("WebSocket init error:", err);
+    }
+  }
+  initWebSocket();
+
+  window.addEventListener("beforeunload", function() {
+    sendTypingState(false);
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (socket) {
+      socket.onclose = null;
+      socket.close();
+    }
+  });
+
+  // Typing indicator state & throttling
+  const typingIndicatorEl = document.getElementById("typingIndicator");
+  const typingUsers = {};
+  let lastTypingSentAt = 0;
+  let typingIdleTimer = null;
+
+  function renderTypingIndicator() {
+    if (!typingIndicatorEl) return;
+    const names = Object.values(typingUsers).map(function(u) { return u.name; });
+    if (names.length === 0) {
+      typingIndicatorEl.textContent = "";
+      typingIndicatorEl.classList.add("d-none");
+    } else if (names.length === 1) {
+      typingIndicatorEl.textContent = names[0] + " is typing...";
+      typingIndicatorEl.classList.remove("d-none");
+    } else {
+      typingIndicatorEl.textContent = names.join(", ") + " are typing...";
+      typingIndicatorEl.classList.remove("d-none");
+    }
+  }
+
+  function clearAllTyping() {
+    Object.keys(typingUsers).forEach(function(uid) {
+      clearTimeout(typingUsers[uid].timer);
+      delete typingUsers[uid];
+    });
+    renderTypingIndicator();
+  }
+
+  function handleTypingEvent(data) {
+    if (!data || data.user_id === currentUserId) return;
+    const uid = data.user_id || data.user;
+    if (data.is_typing === false) {
+      if (typingUsers[uid]) {
+        clearTimeout(typingUsers[uid].timer);
+        delete typingUsers[uid];
+      }
+      renderTypingIndicator();
+      return;
+    }
+    if (typingUsers[uid]) clearTimeout(typingUsers[uid].timer);
+    typingUsers[uid] = {
+      name: data.user || "Someone",
+      timer: setTimeout(function() {
+        delete typingUsers[uid];
+        renderTypingIndicator();
+      }, 3000),
+    };
+    renderTypingIndicator();
+  }
+
+  function sendTypingState(isTyping) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    const now = Date.now();
+    if (isTyping && now - lastTypingSentAt < 900) return;
+    if (isTyping) lastTypingSentAt = now;
+    try {
+      socket.send(JSON.stringify({ type: "typing", is_typing: isTyping }));
+    } catch (err) {}
+  }
+
+  if (msgInput) {
+    msgInput.addEventListener("input", function() {
+      if (msgInput.value.trim().length > 0) {
+        sendTypingState(true);
+        if (typingIdleTimer) clearTimeout(typingIdleTimer);
+        typingIdleTimer = setTimeout(function() { sendTypingState(false); }, 2000);
+      } else {
+        sendTypingState(false);
+      }
+    });
+    msgInput.addEventListener("blur", function() { sendTypingState(false); });
+  }
+
+  // AJAX form submit so sender stays connected to WebSocket without page reload
+  const chatForm = msgInput ? msgInput.closest("form") : null;
+  if (chatForm) {
+    chatForm.addEventListener("submit", async function(e) {
+      e.preventDefault();
+      const textVal = (msgInput ? msgInput.value : "").trim();
+      const attInput = document.getElementById("chatAttachmentInput");
+      const hasAtt = attInput && attInput.files && attInput.files.length > 0;
+      const hasFile = videoInput && videoInput.files && videoInput.files.length > 0;
+      if (!textVal && !hasFile && !hasAtt) return;
+
+      const attErrEl = document.getElementById("attachmentError");
+      if (attErrEl) { attErrEl.textContent = ""; attErrEl.classList.add("d-none"); }
+
+      sendTypingState(false);
+      const tempId = "temp-" + Date.now();
+      appendMessage({
+        message_id: tempId,
+        sender_id: currentUserId,
+        sender: currentUserName,
+        text: textVal,
+        created_at: "Sending...",
+        status_label: "Sending",
+      });
+      scrollToBottom();
+
+      const replyInput = document.getElementById("replyToInput");
+      const formData = new FormData(chatForm);
+      if (replyInput && replyInput.value) {
+        formData.set("reply_to_id", replyInput.value);
+      }
+      if (msgInput) msgInput.value = "";
+      if (replyInput) replyInput.value = "";
+      const replyPrev = document.getElementById("replyPreview");
+      if (replyPrev) { replyPrev.classList.remove("d-flex"); replyPrev.classList.add("d-none"); }
+      if (attInput) attInput.value = "";
+      const attPrev = document.getElementById("attachmentPreview");
+      if (attPrev) { attPrev.classList.remove("d-flex"); attPrev.classList.add("d-none"); }
+      try {
+        const resp = await fetch(chatForm.action, {
+          method: "POST",
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+          body: formData,
+        });
+        const tempEl = messagesFeed.querySelector('[data-message-id="' + tempId + '"]');
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.success) {
+            if (tempEl) tempEl.remove();
+            appendMessage({
+              message_id: data.message_id,
+              sender_id: currentUserId,
+              sender: data.sender || currentUserName,
+              text: data.text,
+              metadata: data.metadata || {},
+              attachments: data.attachments || [],
+              created_at: data.created_at,
+              status_label: "Sent",
+            });
+            scrollToBottom();
+          }
+        } else {
+          if (tempEl) tempEl.remove();
+          const errData = await resp.json().catch(() => ({}));
+          if (attErrEl) {
+            attErrEl.textContent = errData.error || "Upload failed.";
+            attErrEl.classList.remove("d-none");
+          }
+        }
+      } catch (err) {
+        console.error("Send message error:", err);
+      }
+    });
+  }
+
+  function renderReactions(msgEl, reactions) {
+    let bar = msgEl.querySelector('.wa-reactions-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'mt-1 d-flex flex-wrap gap-1 wa-reactions-bar';
+      const bubble = msgEl.querySelector('.rounded-3') || msgEl;
+      bubble.appendChild(bar);
+    }
+    bar.innerHTML = '';
+    (reactions || []).forEach(function(r) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isMine = Array.isArray(r.user_ids) && r.user_ids.indexOf(currentUserId) !== -1;
+      btn.className = 'btn btn-sm py-0 px-2 rounded-pill wa-reaction-chip ' + (isMine ? 'btn-primary' : 'btn-outline-secondary');
+      btn.setAttribute('data-emoji', r.emoji);
+      btn.setAttribute('data-count', r.count);
+      btn.innerHTML = escapeHtml(r.emoji) + ' <span class="wa-reaction-count">' + r.count + '</span>';
+      bar.appendChild(btn);
+    });
+  }
+
+  function appendMessage(msg) {
+    const msgId = msg.message_id || msg.id;
+    const isSelf = msg.sender_id === currentUserId;
+    if (msgId) {
+      const existing = messagesFeed.querySelector('[data-message-id="' + msgId + '"]');
+      if (existing) {
+        if (isSelf && msg.status_label) {
+          let st = existing.querySelector('.wa-msg-status');
+          if (!st) {
+            const meta = existing.querySelector('.font-monospace');
+            if (meta) {
+              st = document.createElement('span');
+              st.className = 'ms-1 badge bg-light text-secondary border wa-msg-status';
+              st.textContent = msg.status_label;
+              meta.appendChild(st);
+            }
+          }
+        }
+        return;
+      }
+    }
+    const wrapper = document.createElement("div");
+    if (msgId) wrapper.setAttribute("data-message-id", msgId);
+    wrapper.className = "d-flex flex-column " + (isSelf ? "align-items-end" : "align-items-start");
+    
+    let html = '<div class="small text-muted mb-1 font-monospace" style="font-size: 0.75rem;">' +
+               msg.sender + ' &bull; ' + msg.created_at +
+               (isSelf && msg.status_label ? ' <span class="ms-1 badge bg-light text-secondary border wa-msg-status">' + msg.status_label + '</span>' : '') +
+               '</div>';
+    html += '<div class="p-3 rounded-3 shadow-sm text-break" style="max-width: 75%; ' +
+            (isSelf ? 'background-color: #e3f2fd; border-bottom-right-radius: 2px !important;' : 'background-color: #ffffff; border-bottom-left-radius: 2px !important; border: 1px solid #dee2e6;') + '">';
+    const replyTo = msg.reply_to || (msg.metadata && msg.metadata.reply_to) || null;
+    let replyHtml = '';
+    if (replyTo) {
+      replyHtml = '<a href="#msg-' + replyTo.id + '" class="d-block text-decoration-none p-2 mb-2 rounded bg-light border-start border-3 border-primary wa-reply-quote" data-reply-target="' + replyTo.id + '">' +
+                  '<div class="small fw-semibold text-primary">' + escapeHtml(replyTo.sender || '') + '</div>' +
+                  '<div class="small text-muted text-truncate" style="max-width: 240px;">' + escapeHtml(replyTo.excerpt || '') + '</div></a>';
+    }
+    html += replyHtml + '<div class="message-text mb-0">' + escapeHtml(msg.text || "") + '</div>';
+    if (Array.isArray(msg.attachments)) {
+      msg.attachments.forEach(function(att) {
+        html += '<div class="mt-2 pt-2 border-top wa-attachment-item" data-attachment-id="' + att.id + '">';
+        if (att.is_image) {
+          html += '<a href="' + att.url + '" target="_blank" class="d-block mb-1"><img src="' + att.url + '" alt="' + escapeHtml(att.filename) + '" class="img-fluid rounded" style="max-height: 180px;"></a>';
+        }
+        html += '<a href="' + att.url + '" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 wa-attachment-download"><i class="bi bi-download"></i><span class="text-truncate" style="max-width: 180px;">' + escapeHtml(att.filename) + '</span></a></div>';
+      });
+    }
+    html += '</div>';
+    
+    wrapper.innerHTML = html;
+    messagesFeed.appendChild(wrapper);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // Highlight target message from ?highlight=
+  const urlParams = new URLSearchParams(window.location.search);
+  const highlightId = urlParams.get("highlight");
+  if (highlightId && messagesFeed) {
+    const targetMsg = messagesFeed.querySelector('[data-message-id="' + highlightId + '"]');
+    if (targetMsg) {
+      targetMsg.scrollIntoView({ behavior: "smooth", block: "center" });
+      targetMsg.classList.add("bg-warning-subtle", "border", "border-warning", "rounded", "p-1", "wa-highlighted-msg");
+    }
+  }
+  // WebRTC Calling Engine
+  let activeCallSessionId = null;
+  let activeCallType = "video";
+  let peerConn = null;
+  let localStream = null;
+  let callTimerInterval = null;
+  let callSeconds = 0;
+  let pendingOfferPayload = null;
+
+  const callStageHtml = `
+    <style>
+      #activeCallWorkspace .call-dock-btn {
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        font-weight: 500;
+        transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      #activeCallWorkspace .call-dock-btn:focus-visible,
+      #incomingCallModal button:focus-visible {
+        outline: 2px solid #38bdf8;
+        outline-offset: 2px;
+      }
+      #activeCallWorkspace .call-control-dock {
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 1.5rem;
+        padding: 0.6rem 0.9rem;
+        max-width: 100%;
+      }
+      @media (max-width: 576px) {
+        #activeCallWorkspace .call-btn-label { display: none; }
+        #activeCallWorkspace #localVideo { width: 112px !important; height: 84px !important; }
+      }
+    </style>
+    <div id="activeCallWorkspace" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark text-white flex-column justify-content-between p-2 p-md-3" style="z-index: 2050; background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);" role="dialog" aria-modal="true" aria-label="Active Call Workspace">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-2 py-1 rounded-4" style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08);">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="badge bg-primary rounded-pill px-3 py-2" id="callStatusBadge">Connecting...</span>
+          <span class="badge bg-secondary rounded-pill px-2 py-2" id="callQualityBadge" title="WebRTC getStats quality">Quality: --</span>
+          <span class="font-monospace small text-light opacity-75" id="callTimer" aria-live="off">00:00</span>
+        </div>
+        <button type="button" id="btnEndCallTop" class="btn btn-sm btn-outline-light rounded-pill px-3 call-dock-btn" aria-label="Close Call Workspace">Close</button>
+      </div>
+      <div id="videoStageArea" class="position-relative flex-grow-1 d-flex align-items-center justify-content-center overflow-hidden my-2 bg-black rounded-4 border border-secondary border-opacity-25">
+        <div id="groupVideoGrid" class="d-none w-100 h-100 p-2 gap-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));"></div>
+        <video id="remoteVideo" autoplay playsinline class="w-100 h-100" style="object-fit: contain;"></video>
+        <video id="localVideo" autoplay playsinline muted class="position-absolute bottom-0 end-0 m-2 m-md-3 rounded-3 border border-light border-opacity-25 bg-dark shadow" style="width: 160px; height: 110px; object-fit: cover;"></video>
+      </div>
+      <div id="callDiagnosticsPanel" class="bg-dark text-light border border-secondary rounded-4 p-3 mx-auto mb-2 d-none shadow-lg" style="max-width: 540px; width: 100%; font-size: 0.8rem;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong>Call Quality Diagnostics</strong>
+          <div class="d-flex gap-2">
+            <button type="button" id="btnRefreshDiagnostics" class="btn btn-sm btn-outline-info py-1 px-2" style="min-height:36px;" aria-label="Refresh Diagnostics">Refresh</button>
+            <button type="button" id="btnCopyDiagnostics" class="btn btn-sm btn-outline-secondary py-1 px-2" style="min-height:36px;" aria-label="Copy Diagnostics">Copy</button>
+          </div>
+        </div>
+        <div id="participantHealthCards" class="d-flex flex-column gap-2 mb-2"></div>
+        <pre id="callDiagnosticsBody" class="mb-0 text-info" style="white-space: pre-wrap;">Collecting stats...</pre>
+      </div>
+      <div class="d-flex justify-content-center pb-1">
+        <div class="call-control-dock d-flex flex-wrap justify-content-center align-items-center gap-2 gap-md-3">
+          <button type="button" id="btnToggleMute" class="btn btn-secondary rounded-pill px-3 call-dock-btn" aria-label="Mute" title="Mute / Unmute"><i class="bi bi-mic-fill"></i> <span class="call-btn-label">Mute</span></button>
+          <button type="button" id="btnToggleCamera" class="btn btn-secondary rounded-pill px-3 call-dock-btn" aria-label="Camera" title="Camera On / Off"><i class="bi bi-camera-video-fill"></i> <span class="call-btn-label">Camera</span></button>
+          <button type="button" id="btnScreenShare" class="btn btn-secondary rounded-pill px-3 call-dock-btn" aria-label="Share Screen" title="Share Screen"><i class="bi bi-display"></i> <span class="call-btn-label">Share Screen</span></button>
+          <button type="button" id="btnToggleDiagnostics" class="btn btn-outline-light rounded-pill px-3 call-dock-btn" aria-label="Call Diagnostics" title="Call Diagnostics"><i class="bi bi-activity"></i> <span class="call-btn-label">Diagnostics</span></button>
+          <button type="button" id="btnToggleFullscreen" class="btn btn-outline-light rounded-pill px-3 call-dock-btn" aria-label="Toggle Fullscreen" title="Toggle Fullscreen" onclick="const w=document.getElementById('activeCallWorkspace'); if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});}else if(w&&w.requestFullscreen){w.requestFullscreen().catch(()=>{});}"><i class="bi bi-arrows-fullscreen"></i> <span class="call-btn-label">Fullscreen</span></button>
+          <button type="button" id="btnEndCall" class="btn btn-danger rounded-pill px-4 call-dock-btn" aria-label="End Call" title="End Call"><i class="bi bi-telephone-x-fill"></i> <span class="call-btn-label">End</span></button>
+        </div>
+      </div>
+    </div>
+    <div id="incomingCallModal" class="d-none position-fixed bottom-0 end-0 m-3 m-md-4 p-3 bg-dark text-white rounded-4 shadow-lg border border-primary" style="z-index: 2060; width: min(320px, calc(100vw - 2rem));" role="alertdialog" aria-modal="true" aria-label="Incoming Call">
+      <div class="fw-bold mb-1" id="incomingCallerName">Incoming Call</div>
+      <div class="small text-light opacity-75 mb-3" id="incomingCallTypeLabel">Audio/Video Call</div>
+      <div class="d-flex gap-2">
+        <button type="button" id="btnAcceptCall" class="btn btn-success btn-sm flex-grow-1 rounded-pill" style="min-height:44px;" aria-label="Accept Call">Accept</button>
+        <button type="button" id="btnDeclineCall" class="btn btn-danger btn-sm flex-grow-1 rounded-pill" style="min-height:44px;" aria-label="Decline Call">Decline</button>
+      </div>
+    </div>
+    <div id="callSummaryModal" class="d-none position-fixed top-50 start-50 translate-middle p-4 bg-dark text-white rounded-4 shadow-lg border border-secondary" style="z-index: 2070; width: min(440px, calc(100vw - 2rem));" role="dialog" aria-modal="true" aria-label="Call Summary">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0 fw-bold">Call Summary</h6>
+        <button type="button" id="btnCloseCallSummary" class="btn btn-sm btn-outline-light rounded-pill px-3" style="min-height:36px;" aria-label="Close Summary">Close</button>
+      </div>
+      <pre id="callSummaryBody" class="bg-black text-info p-3 rounded-3 small mb-3" style="white-space: pre-wrap; max-height: 260px; overflow: auto;"></pre>
+      <div class="d-flex justify-content-end gap-2">
+        <button type="button" id="btnCopyCallSummary" class="btn btn-sm btn-outline-info rounded-pill px-3" style="min-height:44px;" aria-label="Copy Call Summary">Copy Summary</button>
+      </div>
+    </div>`;
+  document.body.insertAdjacentHTML("beforeend", callStageHtml);
+
+  function sendCallSignal(signalType, payload) {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: signalType, payload: payload || {} }));
+    }
+  }
+
+  // Multi-peer WebRTC Mesh (Direct + Group up to 4 participants)
+  const peerConns = {};
+  const pendingIceQueues = {};
+  let qualityStatsInterval = null;
+  const isGroupChannel = "{{ active_channel.channel_type }}" === "GROUP";
+
+  async function ensureLocalStream() {
+    if (!localStream) {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: activeCallType === "video" });
+      const localVid = document.getElementById("localVideo");
+      if (localVid) localVid.srcObject = localStream;
+    }
+    return localStream;
+  }
+
+  let _cachedIceServers = null;
+  async function getIceServers() {
+    if (_cachedIceServers) return _cachedIceServers;
+    try {
+      const r = await fetch("/company/communication/call/ice-config/", { credentials: "same-origin" });
+      if (r.ok) {
+        const d = await r.json();
+        if (Array.isArray(d.iceServers) && d.iceServers.length) {
+          _cachedIceServers = d.iceServers;
+          return _cachedIceServers;
+        }
+      }
+    } catch (_) {}
+    return [{ urls: "stun:stun.l.google.com:19302" }];
+  }
+
+  const _recoveryState = {};
+  window._recoveryState = _recoveryState;
+  function _clearRecovery(pid) {
+    if (_recoveryState[pid] && _recoveryState[pid].timer) {
+      clearTimeout(_recoveryState[pid].timer);
+    }
+    delete _recoveryState[pid];
+  }
+  function _scheduleRecovery(pid, pc) {
+    if (!activeCallSessionId || !peerConns[pid]) return;
+    const st = _recoveryState[pid] || (_recoveryState[pid] = { state: "CONNECTED", retries: 0, timer: null, maxRetries: 3 });
+    if (st.timer || st.state === "RECOVERY_FAILED") return;
+    if (st.retries >= st.maxRetries) {
+      st.state = "RECOVERY_FAILED";
+      const badge = document.getElementById("callStatusBadge");
+      if (badge) badge.textContent = "Connection lost";
+      return;
+    }
+    st.state = "RECOVERING";
+    const badge = document.getElementById("callStatusBadge");
+    if (badge) badge.textContent = "Reconnecting...";
+    const delay = 1000 * Math.pow(2, st.retries);
+    st.retries += 1;
+    st.timer = setTimeout(async () => {
+      st.timer = null;
+      if (!activeCallSessionId || !peerConns[pid]) return;
+      try {
+        if (typeof pc.restartIce === "function") pc.restartIce();
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        sendCallSignal("call_offer", { target_id: pid, sdp: offer });
+      } catch (_) {}
+    }, delay);
+  }
+
+  async function getOrCreatePeer(peerId, peerName, isInitiator) {
+    if (peerConns[peerId]) return peerConns[peerId];
+    await ensureLocalStream();
+    const iceServers = await getIceServers();
+    const pc = new RTCPeerConnection({ iceServers });
+    peerConns[peerId] = pc;
+    _recoveryState[peerId] = { state: "CONNECTED", retries: 0, timer: null, maxRetries: 3 };
+    pc.oniceconnectionstatechange = () => {
+      const s = pc.iceConnectionState;
+      if (s === "connected" || s === "completed") {
+        if (_recoveryState[peerId]) {
+          if (_recoveryState[peerId].timer) { clearTimeout(_recoveryState[peerId].timer); _recoveryState[peerId].timer = null; }
+          _recoveryState[peerId].state = _recoveryState[peerId].retries > 0 ? "RECONNECTED" : "CONNECTED";
+          _recoveryState[peerId].retries = 0;
+        }
+        const badge = document.getElementById("callStatusBadge");
+        if (badge) badge.textContent = "Connected";
+      } else if (s === "disconnected" || s === "failed") {
+        _scheduleRecovery(peerId, pc);
+      }
+    };
+    localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+
+    pc.ontrack = function(ev) {
+      if (!ev.streams || !ev.streams[0]) return;
+      document.getElementById("callStatusBadge").textContent = "Connected";
+      if (!callTimerInterval) {
+        callSeconds = 0;
+        callTimerInterval = setInterval(() => {
+          callSeconds++;
+          const mm = String(Math.floor(callSeconds / 60)).padStart(2, "0");
+          const ss = String(callSeconds % 60).padStart(2, "0");
+          document.getElementById("callTimer").textContent = mm + ":" + ss;
+        }, 1000);
+      }
+      if (isGroupChannel) {
+        const grid = document.getElementById("groupVideoGrid");
+        const remVid = document.getElementById("remoteVideo");
+        if (remVid) remVid.classList.add("d-none");
+        if (grid) {
+          grid.classList.remove("d-none");
+          let tile = grid.querySelector('[data-peer-id="' + peerId + '"]');
+          if (!tile) {
+            tile = document.createElement("div");
+            tile.className = "position-relative bg-dark rounded overflow-hidden border border-secondary wa-group-tile";
+            tile.setAttribute("data-peer-id", peerId);
+            tile.innerHTML = '<video autoplay playsinline class="w-100 h-100" style="object-fit: cover;"></video><div class="position-absolute bottom-0 start-0 m-2 badge bg-dark bg-opacity-75">' + escapeHtml(peerName || ("User " + peerId)) + '</div>';
+            grid.appendChild(tile);
+          }
+          const tileVid = tile.querySelector("video");
+          if (tileVid) {
+            if (!tileVid.srcObject) tileVid.srcObject = new MediaStream();
+            if (ev.track && !tileVid.srcObject.getTracks().some(t => t.id === ev.track.id)) {
+              tileVid.srcObject.addTrack(ev.track);
+            }
+          }
+        }
+      } else {
+        const remoteVid = document.getElementById("remoteVideo");
+        if (remoteVid) remoteVid.srcObject = ev.streams[0];
+      }
+    };
+
+    pc.onicecandidate = function(ev) {
+      if (ev.candidate) sendCallSignal("call_ice", { target_id: peerId, candidate: ev.candidate });
+    };
+
+    pc.onconnectionstatechange = function() {
+      const st = pc.connectionState;
+      const badge = document.getElementById("callStatusBadge");
+      if (!badge) return;
+      if (st === "disconnected") {
+        badge.textContent = "Reconnecting...";
+        if (typeof pc.restartIce === "function") pc.restartIce();
+      } else if (st === "failed") {
+        badge.textContent = "Connection Lost";
+      } else if (st === "connected") {
+        badge.textContent = "Connected";
+      }
+    };
+
+    if (isInitiator) {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendCallSignal("call_offer", { target_id: peerId, sdp: offer });
+    }
+    return pc;
+  }
+
+  async function initPeerConnection(isInitiator) {
+    await ensureLocalStream();
+  }
+
+  const RingToneEngine = (() => {
+    let ctx = null;
+    let timer = null;
+    let mode = "idle";
+    function ensureCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      return ctx;
+    }
+    ["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, () => ensureCtx(), { passive: true }));
+    function playBurst(freq1, freq2, durSec) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+      gain.connect(c.destination);
+      [freq1, freq2].forEach(f => {
+        const osc = c.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, now);
+        osc.connect(gain);
+        osc.start(now);
+        osc.stop(now + durSec + 0.02);
+      });
+    }
+    function stop() {
+      if (timer) { clearInterval(timer); timer = null; }
+      mode = "idle";
+      window._ringState = { mode, ctxState: ctx ? ctx.state : "uninitialized" };
+    }
+    function startIncoming() {
+      if (mode === "incoming") return;
+      stop();
+      mode = "incoming";
+      playBurst(523.25, 659.25, 0.45);
+      timer = setInterval(() => playBurst(523.25, 659.25, 0.45), 1600);
+      window._ringState = { mode, ctxState: ctx ? ctx.state : "uninitialized" };
+    }
+    function startRingback() {
+      if (mode === "ringback") return;
+      stop();
+      mode = "ringback";
+      playBurst(440, 480, 0.35);
+      timer = setInterval(() => playBurst(440, 480, 0.35), 2200);
+      window._ringState = { mode, ctxState: ctx ? ctx.state : "uninitialized" };
+    }
+    window._ringState = { mode: "idle", ctxState: "uninitialized" };
+    return { startIncoming, startRingback, stop };
+  })();
+
+  function cleanupCallUI() {
+    _stopDiagPolling();
+    RingToneEngine.stop();
+    if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
+    if (qualityStatsInterval) { clearInterval(qualityStatsInterval); qualityStatsInterval = null; }
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    Object.keys(peerConns).forEach(pid => { _clearRecovery(pid); peerConns[pid].close(); delete peerConns[pid]; });
+    Object.keys(pendingIceQueues).forEach(pid => { delete pendingIceQueues[pid]; });
+    const grid = document.getElementById("groupVideoGrid");
+    if (grid) { grid.innerHTML = ""; grid.classList.add("d-none"); }
+    const remVid = document.getElementById("remoteVideo");
+    if (remVid) remVid.classList.remove("d-none");
+    document.getElementById("activeCallWorkspace").classList.add("d-none");
+    document.getElementById("activeCallWorkspace").classList.remove("d-flex");
+    document.getElementById("incomingCallModal").classList.add("d-none");
+    activeCallSessionId = null;
+  }
+
+  async function startCall(callType) {
+    activeCallType = callType;
+    const csrf = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || '';
+    const r = await fetch('/company/communication/call/start/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf},
+      body: new URLSearchParams({ channel_id: channelId, call_type: callType })
+    });
+    if (!r.ok) return;
+    const data = await r.json();
+    activeCallSessionId = data.session_id;
+    document.getElementById("callStatusBadge").textContent = "Ringing...";
+    document.getElementById("activeCallWorkspace").classList.remove("d-none");
+    document.getElementById("activeCallWorkspace").classList.add("d-flex");
+    RingToneEngine.startRingback();
+    sendCallSignal("call_ring", { session_id: activeCallSessionId, call_type: callType });
+  }
+
+  async function handleCallSignal(data) {
+    if (data.sender_id === currentUserId) return;
+    const sig = data.signal_type;
+    const pl = data.payload || {};
+    if (sig === "call_ring") {
+      activeCallSessionId = pl.session_id;
+      activeCallType = pl.call_type || "video";
+      document.getElementById("incomingCallerName").textContent = data.sender_name + " is calling...";
+      document.getElementById("incomingCallTypeLabel").textContent = activeCallType.toUpperCase() + " Call";
+      document.getElementById("incomingCallModal").classList.remove("d-none");
+      RingToneEngine.startIncoming();
+    } else if (sig === "call_accept") {
+      RingToneEngine.stop();
+      await getOrCreatePeer(data.sender_id, data.sender_name, true);
+    } else if (sig === "call_offer" && pl.sdp && (!pl.target_id || pl.target_id === currentUserId)) {
+      const pc = await getOrCreatePeer(data.sender_id, data.sender_name, false);
+      const polite = currentUserId < data.sender_id;
+      if (pc.signalingState !== "stable") {
+        if (!polite) return;
+        await pc.setLocalDescription({ type: "rollback" });
+      }
+      await pc.setRemoteDescription(new RTCSessionDescription(pl.sdp));
+      if (pendingIceQueues[data.sender_id]) {
+        for (const c of pendingIceQueues[data.sender_id]) {
+          await pc.addIceCandidate(new RTCIceCandidate(c));
+        }
+        delete pendingIceQueues[data.sender_id];
+      }
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      sendCallSignal("call_answer", { target_id: data.sender_id, sdp: ans });
+    } else if (sig === "call_answer" && pl.sdp && (!pl.target_id || pl.target_id === currentUserId)) {
+      const pc = peerConns[data.sender_id];
+      if (pc && pc.signalingState === "have-local-offer") {
+        await pc.setRemoteDescription(new RTCSessionDescription(pl.sdp));
+        if (pendingIceQueues[data.sender_id]) {
+          for (const c of pendingIceQueues[data.sender_id]) {
+            await pc.addIceCandidate(new RTCIceCandidate(c));
+          }
+          delete pendingIceQueues[data.sender_id];
+        }
+      }
+    } else if (sig === "call_ice" && pl.candidate && (!pl.target_id || pl.target_id === currentUserId)) {
+      const pc = peerConns[data.sender_id];
+      if (pc && pc.remoteDescription) {
+        await pc.addIceCandidate(new RTCIceCandidate(pl.candidate));
+      } else {
+        pendingIceQueues[data.sender_id] = pendingIceQueues[data.sender_id] || [];
+        pendingIceQueues[data.sender_id].push(pl.candidate);
+      }
+    } else if (sig === "call_hangup" || sig === "call_decline") {
+      cleanupCallUI();
+    }
+  }
+
+  document.getElementById("btnAudioCall")?.addEventListener("click", () => startCall("audio"));
+  document.getElementById("btnVideoCall")?.addEventListener("click", () => startCall("video"));
+  document.getElementById("btnAcceptCall")?.addEventListener("click", async () => {
+    RingToneEngine.stop();
+    document.getElementById("incomingCallModal").classList.add("d-none");
+    document.getElementById("activeCallWorkspace").classList.remove("d-none");
+    document.getElementById("activeCallWorkspace").classList.add("d-flex");
+    await initPeerConnection(false);
+    sendCallSignal("call_accept", { session_id: activeCallSessionId });
+  });
+  document.getElementById("btnDeclineCall")?.addEventListener("click", async () => {
+    const sid = activeCallSessionId;
+    sendCallSignal("call_decline", { session_id: sid });
+    cleanupCallUI();
+    if (sid) {
+      const csrf = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || '';
+      await fetch('/company/communication/call/' + sid + '/end/', { method: 'POST', headers: {'X-CSRFToken': csrf} });
+    }
+  });
+  let _hangupSummaryShownForSid = null;
+  document.getElementById("btnEndCall")?.addEventListener("click", async () => {
+    const sid = activeCallSessionId;
+    let summary = null;
+    try {
+      if (sid && _hangupSummaryShownForSid !== sid && typeof window._buildRedactedCallSummary === "function") {
+        summary = window._buildRedactedCallSummary("hangup");
+      }
+    } catch (_) {}
+    try {
+      sendCallSignal("call_hangup", { session_id: sid });
+      cleanupCallUI();
+    } finally {
+      if (summary && sid && _hangupSummaryShownForSid !== sid && typeof window._showCallSummaryAfterHangup === "function") {
+        _hangupSummaryShownForSid = sid;
+        window._showCallSummaryAfterHangup(summary);
+      }
+    }
+    if (sid) {
+      const csrf = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || '';
+      await fetch('/company/communication/call/' + sid + '/end/', { method: 'POST', headers: {'X-CSRFToken': csrf} });
+    }
+  });
+  document.getElementById("btnToggleMute")?.addEventListener("click", () => {
+    if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = !t.enabled; });
+  });
+  window._disableCameraExplicit = function() {
+    if (!localStream) return false;
+    let disabled = false;
+    localStream.getVideoTracks().forEach(t => {
+      if (t.readyState === "live") { t.enabled = false; disabled = true; }
+    });
+    return disabled;
+  };
+  document.getElementById("btnToggleCamera")?.addEventListener("click", () => {
+    if (localStream) localStream.getVideoTracks().forEach(t => { t.enabled = !t.enabled; });
+  });
+
+  // Screen Sharing (getDisplayMedia + replaceTrack)
+  let screenStream = null;
+  async function stopScreenShare() {
+    if (screenStream) {
+      screenStream.getTracks().forEach(t => t.stop());
+      screenStream = null;
+    }
+    const camTrack = localStream ? localStream.getVideoTracks()[0] : null;
+    if (camTrack) {
+      Object.values(peerConns).forEach(pc => {
+        const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
+        if (sender) sender.replaceTrack(camTrack);
+      });
+    }
+    const btn = document.getElementById("btnScreenShare");
+    if (btn) btn.innerHTML = '<i class="bi bi-display"></i> Share Screen';
+  }
+
+  let _diagPollTimer = null;
+  let _diagInFlight = false;
+  function _stopDiagPolling() {
+    if (_diagPollTimer) { clearInterval(_diagPollTimer); _diagPollTimer = null; }
+  }
+  window._classifyCallHealth = function(entry) {
+    const ts = new Date().toISOString();
+    if (!entry) return { quality: "Insufficient Data", explanation: "No peer entry available.", confidence: "low", recommendedAction: "Wait for peer connection.", timestamp: ts };
+    if (entry.iceConnectionState === "failed" || entry.connectionState === "failed") {
+      return { quality: "Poor", explanation: "ICE/peer connection failed.", confidence: "high", recommendedAction: "Retry connection or check network.", timestamp: ts };
+    }
+    if (entry.iceConnectionState === "disconnected") {
+      return { quality: "Poor", explanation: "ICE connection temporarily disconnected.", confidence: "high", recommendedAction: "Wait for automatic recovery or retry.", timestamp: ts };
+    }
+    if (entry.rttMs === null && entry.jitterMs === null && entry.packetsLost === null) {
+      return { quality: "Insufficient Data", explanation: "Waiting for WebRTC getStats() samples.", confidence: "low", recommendedAction: "Wait a few seconds for statistics.", timestamp: ts };
+    }
+    const rtt = entry.rttMs, jit = entry.jitterMs, loss = entry.packetsLost;
+    if ((rtt !== null && rtt > 300) || (jit !== null && jit > 40) || (loss !== null && loss > 15)) {
+      return { quality: "Poor", explanation: "High latency, jitter, or packet loss detected.", confidence: "high", recommendedAction: "Consider switching to audio-only.", timestamp: ts };
+    }
+    if ((rtt !== null && rtt >= 150) || (jit !== null && jit >= 20) || (loss !== null && loss > 2)) {
+      return { quality: "Fair", explanation: "Moderate network latency or jitter.", confidence: "medium", recommendedAction: "Consider reducing video resolution.", timestamp: ts };
+    }
+    if ((rtt !== null && rtt < 80) && (jit === null || jit < 10) && (loss === null || loss === 0)) {
+      return { quality: "Excellent", explanation: "Low latency and stable media transport.", confidence: "high", recommendedAction: "None", timestamp: ts };
+    }
+    return { quality: "Good", explanation: "Healthy media transport.", confidence: "high", recommendedAction: "None", timestamp: ts };
+  };
+
+  window._buildRedactedCallSummary = function(reason) {
+    return {
+      durationSeconds: typeof callSeconds === "number" ? callSeconds : 0,
+      participantCount: Object.keys(peerConns || {}).length,
+      terminationReason: reason || "hangup",
+      capturedAt: new Date().toISOString(),
+      recoveryEvents: Object.entries(window._recoveryState || {}).map(([pid, st]) => ({
+        peer: String(pid),
+        state: st.state,
+        retries: st.retries
+      }))
+    };
+  };
+
+  window._collectCallDiagnostics = async function() {
+    if (_diagInFlight) return null;
+    _diagInFlight = true;
+    try {
+      const peers = {};
+      for (const [pid, pc] of Object.entries(peerConns)) {
+        const entry = {
+          connectionState: pc.connectionState,
+          iceConnectionState: pc.iceConnectionState,
+          signalingState: pc.signalingState,
+          rttMs: null, jitterMs: null, packetsLost: null,
+          framesDecoded: null, frameWidth: null, frameHeight: null,
+          bytesReceived: null, bytesSent: null,
+          quality: "Insufficient Data",
+          diagnosis: null
+        };
+        try {
+          const stats = await pc.getStats();
+          stats.forEach(rep => {
+            if (rep.type === "candidate-pair" && rep.state === "succeeded" && typeof rep.currentRoundTripTime === "number") {
+              entry.rttMs = Math.round(rep.currentRoundTripTime * 1000);
+            }
+            if (rep.type === "inbound-rtp") {
+              if (typeof rep.jitter === "number") entry.jitterMs = Math.round(rep.jitter * 1000);
+              if (typeof rep.packetsLost === "number") entry.packetsLost = (entry.packetsLost || 0) + rep.packetsLost;
+              if (typeof rep.bytesReceived === "number") entry.bytesReceived = (entry.bytesReceived || 0) + rep.bytesReceived;
+              if (rep.kind === "video") {
+                if (typeof rep.framesDecoded === "number") entry.framesDecoded = rep.framesDecoded;
+                if (typeof rep.frameWidth === "number") entry.frameWidth = rep.frameWidth;
+                if (typeof rep.frameHeight === "number") entry.frameHeight = rep.frameHeight;
+              }
+            }
+            if (rep.type === "outbound-rtp" && typeof rep.bytesSent === "number") {
+              entry.bytesSent = (entry.bytesSent || 0) + rep.bytesSent;
+            }
+          });
+        } catch (_) {}
+        const diag = window._classifyCallHealth(entry);
+        entry.quality = diag.quality;
+        entry.diagnosis = diag;
+        peers[pid] = entry;
+      }
+      const report = { timestamp: new Date().toISOString(), peers };
+      const cardsEl = document.getElementById("participantHealthCards");
+      if (cardsEl) {
+        cardsEl.innerHTML = Object.entries(peers).map(([pid, p]) => {
+          const fmt = (v, unit) => (v === null || v === undefined) ? "Unavailable" : `${v}${unit || ""}`;
+          const recBtn = (p.diagnosis && p.diagnosis.recommendedAction && p.diagnosis.recommendedAction.includes("audio-only"))
+            ? `<button type="button" class="btn btn-sm btn-outline-warning mt-1" onclick="if(confirm('Switch to audio-only to improve call quality?')){if(typeof window._disableCameraExplicit==='function')window._disableCameraExplicit();}">Switch to Audio-Only</button>`
+            : "";
+          return `<details class="border border-secondary rounded-3 p-2 bg-black bg-opacity-50"><summary class="fw-semibold" style="cursor:pointer;">Peer ${escapeHtml(String(pid))} — ${escapeHtml(p.quality)}</summary><div class="mt-1 small text-light opacity-75">ICE: ${escapeHtml(p.iceConnectionState || "unknown")} | Conn: ${escapeHtml(p.connectionState || "unknown")}<br>RTT: ${fmt(p.rttMs, "ms")} | Jitter: ${fmt(p.jitterMs, "ms")} | Loss: ${fmt(p.packetsLost, "")}<br>${escapeHtml((p.diagnosis && p.diagnosis.explanation) || "")}</div>${recBtn}</details>`;
+        }).join("");
+      }
+      const body = document.getElementById("callDiagnosticsBody");
+      if (body) body.textContent = Object.keys(peers).length ? JSON.stringify(report, null, 2) : "No active peer connections.";
+      return report;
+    } finally {
+      _diagInFlight = false;
+    }
+  };
+  document.getElementById("btnToggleDiagnostics")?.addEventListener("click", () => {
+    const p = document.getElementById("callDiagnosticsPanel");
+    if (!p) return;
+    p.classList.toggle("d-none");
+    if (!p.classList.contains("d-none")) {
+      window._collectCallDiagnostics();
+      _stopDiagPolling();
+      _diagPollTimer = setInterval(() => window._collectCallDiagnostics(), 2000);
+    } else {
+      _stopDiagPolling();
+    }
+  });
+  document.getElementById("btnRefreshDiagnostics")?.addEventListener("click", () => window._collectCallDiagnostics());
+  document.getElementById("btnCopyDiagnostics")?.addEventListener("click", () => {
+    const txt = document.getElementById("callDiagnosticsBody")?.textContent || "";
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  });
+  document.getElementById("btnCloseCallSummary")?.addEventListener("click", () => {
+    document.getElementById("callSummaryModal")?.classList.add("d-none");
+  });
+  document.getElementById("btnCopyCallSummary")?.addEventListener("click", () => {
+    const txt = document.getElementById("callSummaryBody")?.textContent || "";
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  });
+  window._showCallSummaryAfterHangup = function(summary) {
+    try {
+      const modal = document.getElementById("callSummaryModal");
+      const body = document.getElementById("callSummaryBody");
+      if (modal && body && summary) {
+        body.textContent = JSON.stringify(summary, null, 2);
+        modal.classList.remove("d-none");
+      }
+    } catch (_) {}
+  };
+
+  document.getElementById("btnScreenShare")?.addEventListener("click", async () => {
+    if (screenStream) {
+      await stopScreenShare();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return;
+    try {
+      screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const screenTrack = screenStream.getVideoTracks()[0];
+      if (screenTrack) {
+        Object.values(peerConns).forEach(pc => {
+          const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
+          if (sender) sender.replaceTrack(screenTrack);
+        });
+        screenTrack.onended = () => { stopScreenShare(); };
+        const btn = document.getElementById("btnScreenShare");
+        if (btn) btn.innerHTML = '<i class="bi bi-stop-circle"></i> Stop Sharing';
+      }
+    } catch (err) {
+      console.warn("Screen share cancelled or denied:", err);
+    }
+  });
+
+  // Call Quality Monitoring via RTCPeerConnection.getStats()
+  qualityStatsInterval = setInterval(async () => {
+    const firstPc = Object.values(peerConns)[0];
+    const qBadge = document.getElementById("callQualityBadge");
+    if (!firstPc || !qBadge || firstPc.connectionState !== "connected") return;
+    try {
+      const stats = await firstPc.getStats();
+      let rttMs = null;
+      stats.forEach(report => {
+        if (report.type === "candidate-pair" && report.state === "succeeded" && typeof report.currentRoundTripTime === "number") {
+          rttMs = Math.round(report.currentRoundTripTime * 1000);
+        }
+      });
+      if (rttMs !== null) {
+        const label = rttMs < 150 ? "Good" : (rttMs < 350 ? "Fair" : "Poor");
+        qBadge.textContent = "Quality: " + label + " (" + rttMs + "ms)";
+      }
+    } catch (e) {}
+  }, 3000);
+
+  // Calling History UI
+  const headerActions = document.getElementById("btnVideoCall")?.parentElement;
+  if (headerActions) {
+    const histBtn = document.createElement("button");
+    histBtn.type = "button";
+    histBtn.id = "btnToggleCallHistory";
+    histBtn.className = "btn btn-sm btn-outline-secondary";
+    histBtn.title = "Call History";
+    histBtn.setAttribute("aria-label", "Call History");
+    histBtn.innerHTML = '<i class="bi bi-clock-history"></i>';
+    headerActions.insertBefore(histBtn, headerActions.firstChild);
+  }
+
+  const callHistoryModalHtml = `
+    <div id="callHistoryPanel" class="d-none position-fixed top-0 end-0 h-100 bg-white shadow-lg border-start p-3 flex-column" style="z-index: 2040; width: min(380px, 100vw);">
+      <div class="d-flex justify-content-between align-items-center pb-2 border-bottom mb-2">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-1"></i> Call History</h6>
+        <button type="button" id="btnCloseCallHistory" class="btn btn-sm btn-outline-secondary" aria-label="Close Call History"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Call history filters">
+        <button type="button" class="btn btn-outline-primary active wa-ch-filter" data-filter="all">All</button>
+        <button type="button" class="btn btn-outline-primary wa-ch-filter" data-filter="missed">Missed</button>
+        <button type="button" class="btn btn-outline-primary wa-ch-filter" data-filter="incoming">Incoming</button>
+        <button type="button" class="btn btn-outline-primary wa-ch-filter" data-filter="outgoing">Outgoing</button>
+      </div>
+      <input type="text" id="callHistorySearch" class="form-control form-control-sm mb-2" placeholder="Search calls..." aria-label="Search call history">
+      <div id="callHistoryList" class="flex-grow-1 overflow-y-auto list-group list-group-flush"></div>
+    </div>`;
+  document.body.insertAdjacentHTML("beforeend", callHistoryModalHtml);
+
+  let currentCallFilter = "all";
+  async function loadCallHistory() {
+    const listEl = document.getElementById("callHistoryList");
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="p-3 small text-muted">Loading...</div>';
+    const q = (document.getElementById("callHistorySearch")?.value || "").trim();
+    const params = new URLSearchParams({ filter: currentCallFilter, q: q });
+    const r = await fetch("/company/communication/calls/history/?" + params.toString());
+    const data = await r.json();
+    if (!data.success || !data.results.length) {
+      listEl.innerHTML = '<div class="p-3 small text-muted text-center">No calls found.</div>';
+      return;
+    }
+    listEl.innerHTML = "";
+    data.results.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "list-group-item px-2 py-2 wa-call-history-item";
+      row.setAttribute("data-session-id", item.session_id);
+      row.innerHTML = '<div class="d-flex justify-content-between align-items-center">' +
+        '<div><div class="fw-semibold small">' + escapeHtml(item.display_name) + '</div>' +
+        '<div class="small text-muted">' + escapeHtml(item.direction) + ' &bull; ' + escapeHtml(item.call_type) + ' &bull; <span class="badge bg-light text-dark border">' + escapeHtml(item.status) + '</span>' + (item.duration_seconds ? ' (' + item.duration_seconds + 's)' : '') + '</div>' +
+        '<div class="text-muted" style="font-size:0.7rem;">' + escapeHtml(item.date_group) + ' &bull; ' + escapeHtml(item.started_at) + '</div></div>' +
+        '<button type="button" class="btn btn-sm btn-outline-primary wa-callback-btn" data-call-type="' + escapeHtml(item.call_type) + '" aria-label="Callback"><i class="bi bi-telephone-fill"></i></button></div>';
+      listEl.appendChild(row);
+    });
+  }
+
+  document.getElementById("btnToggleCallHistory")?.addEventListener("click", () => {
+    const p = document.getElementById("callHistoryPanel");
+    p.classList.remove("d-none");
+    p.classList.add("d-flex");
+    loadCallHistory();
+  });
+  document.getElementById("btnCloseCallHistory")?.addEventListener("click", () => {
+    const p = document.getElementById("callHistoryPanel");
+    p.classList.add("d-none");
+    p.classList.remove("d-flex");
+  });
+  document.querySelectorAll(".wa-ch-filter").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".wa-ch-filter").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentCallFilter = btn.getAttribute("data-filter");
+      loadCallHistory();
+    });
+  });
+  document.getElementById("callHistorySearch")?.addEventListener("input", loadCallHistory);
+
+});
+</script>
+{% endif %}
+{% endblock %}
+

@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Print Preview | {{ profile.display_name }} | JaisTech NFC Card</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --accent: #06b6d4;
+            --bg: #0a0f1e;
+            --surface: rgba(255,255,255,0.05);
+            --border: rgba(255,255,255,0.08);
+            --text: #f1f5f9;
+            --muted: #64748b;
+            --success: #10b981;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ==================== TOOLBAR ==================== */
+        .toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(10,15,30,0.95);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            padding: 0.85rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .toolbar-left { display: flex; align-items: center; gap: 0.75rem; }
+        .toolbar-right { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+        .btn-back {
+            background: var(--surface);
+            color: var(--muted);
+            border: 1px solid var(--border);
+        }
+        .btn-back:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            box-shadow: 0 4px 15px rgba(99,102,241,0.4);
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.5); }
+        .btn-success {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            box-shadow: 0 4px 15px rgba(16,185,129,0.4);
+        }
+        .btn-success:hover { transform: translateY(-1px); }
+        .btn-outline {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-outline:hover { background: var(--surface); }
+        .toolbar-title { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 1rem; }
+        .toolbar-title span { color: var(--accent); }
+
+        /* ==================== ZOOM CONTROLS ==================== */
+        .zoom-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.25rem 0.5rem;
+        }
+        .zoom-btn {
+            width: 28px; height: 28px;
+            border-radius: 6px;
+            background: none;
+            border: none;
+            color: var(--text);
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s;
+        }
+        .zoom-btn:hover { background: rgba(255,255,255,0.1); }
+        .zoom-level {
+            font-size: 0.78rem;
+            color: var(--muted);
+            min-width: 42px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        /* ==================== MAIN LAYOUT ==================== */
+        .main-layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ==================== SIDEBAR ==================== */
+        .sidebar {
+            width: 280px;
+            flex-shrink: 0;
+            background: rgba(255,255,255,0.02);
+            border-right: 1px solid var(--border);
+            overflow-y: auto;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .sidebar-section h4 {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 0.75rem;
+        }
+        .sidebar-section label {
+            font-size: 0.8rem;
+            color: var(--muted);
+            display: block;
+            margin-bottom: 0.3rem;
+        }
+        .sidebar-section input[type="text"],
+        .sidebar-section input[type="color"] {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 0.85rem;
+            margin-bottom: 0.75rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .sidebar-section input[type="color"] {
+            padding: 0.25rem;
+            height: 38px;
+            cursor: pointer;
+        }
+        .sidebar-section input[type="text"]:focus { border-color: var(--primary); }
+
+        /* Template Thumbnails */
+        .template-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+        }
+        .tmpl-thumb {
+            aspect-ratio: 1.586;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 4px;
+        }
+        .tmpl-thumb:hover { transform: scale(1.04); }
+        .tmpl-thumb.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(6,182,212,0.3); }
+        .tmpl-thumb span {
+            font-size: 0.55rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+        }
+        /* Template colors */
+        .tmpl-glass { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .tmpl-glass span { color: #06b6d4; }
+        .tmpl-gold { background: linear-gradient(135deg, #09090b 0%, #1c1917 100%); }
+        .tmpl-gold span { color: #d97706; }
+        .tmpl-navy { background: linear-gradient(135deg, #0c1445 0%, #1e3a8a 100%); }
+        .tmpl-navy span { color: #60a5fa; }
+        .tmpl-minimal { background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); }
+        .tmpl-minimal span { color: #1e40af; }
+        .tmpl-neon { background: linear-gradient(135deg, #050010 0%, #0d0024 100%); }
+        .tmpl-neon span { color: #a855f7; }
+
+        .lens-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            font-size: 0.82rem;
+            color: var(--muted);
+            padding: 0.4rem 0;
+        }
+        .lens-toggle input { accent-color: var(--accent); cursor: pointer; }
+
+        /* ==================== CANVAS AREA ==================== */
+        .canvas-area {
+            flex: 1;
+            overflow: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem 2rem;
+            position: relative;
+        }
+        .canvas-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2.5rem;
+            transform-origin: center top;
+            transition: transform 0.2s;
+        }
+        .card-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 0.5rem;
+            text-align: center;
+        }
+        .card-pair {
+            display: flex;
+            gap: 3rem;
+            align-items: flex-start;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .card-slot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ==================== VISITING CARD ==================== */
+        .vc {
+            /* Standard 85.6mm × 54mm (3.37" × 2.13") at 96dpi */
+            width: 327px;
+            height: 206px;
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
+            cursor: crosshair;
+            flex-shrink: 0;
+            transition: box-shadow 0.3s;
+        }
+        .vc:hover { box-shadow: 0 30px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.15); }
+
+        /* ---- TEMPLATE: GLASSMORPHIC DARK (default) ---- */
+        .vc.tmpl-glass-card {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+        }
+        .vc.tmpl-glass-card::before {
+            content: '';
+            position: absolute;
+            top: -60px; right: -60px;
+            width: 200px; height: 200px;
+            background: radial-gradient(circle, rgba(99,102,241,0.5) 0%, transparent 70%);
+        }
+        .vc.tmpl-glass-card::after {
+            content: '';
+            position: absolute;
+            bottom: -40px; left: -40px;
+            width: 150px; height: 150px;
+            background: radial-gradient(circle, rgba(6,182,212,0.3) 0%, transparent 70%);
+        }
+        /* ---- TEMPLATE: EXECUTIVE GOLD ---- */
+        .vc.tmpl-gold-card {
+            background: linear-gradient(135deg, #09090b 0%, #1c1917 60%, #09090b 100%);
+        }
+        .vc.tmpl-gold-card::before {
+            content: '';
+            position: absolute;
+            top: -40px; right: -40px;
+            width: 180px; height: 180px;
+            background: radial-gradient(circle, rgba(217,119,6,0.45) 0%, transparent 70%);
+        }
+        .vc.tmpl-gold-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #d97706, transparent);
+        }
+        /* ---- TEMPLATE: CORPORATE NAVY ---- */
+        .vc.tmpl-navy-card {
+            background: linear-gradient(135deg, #0c1445 0%, #1e3a8a 100%);
+        }
+        .vc.tmpl-navy-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #3b82f6, #06b6d4);
+        }
+        /* ---- TEMPLATE: MINIMAL WHITE ---- */
+        .vc.tmpl-minimal-card {
+            background: #ffffff;
+            color: #0f172a !important;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3), 0 0 0 1px rgba(0,0,0,0.06);
+        }
+        .vc.tmpl-minimal-card::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 5px;
+            background: linear-gradient(180deg, #1e40af, #06b6d4);
+        }
+        /* ---- TEMPLATE: VIBRANT NEON ---- */
+        .vc.tmpl-neon-card {
+            background: linear-gradient(135deg, #050010 0%, #0d0024 100%);
+            border: 1px solid rgba(168,85,247,0.4);
+        }
+        .vc.tmpl-neon-card::before {
+            content: '';
+            position: absolute;
+            top: -60px; right: -60px;
+            width: 200px; height: 200px;
+            background: radial-gradient(circle, rgba(168,85,247,0.4) 0%, transparent 70%);
+        }
+        .vc.tmpl-neon-card::after {
+            content: '';
+            position: absolute;
+            bottom: -60px; left: -60px;
+            width: 150px; height: 150px;
+            background: radial-gradient(circle, rgba(34,211,238,0.3) 0%, transparent 70%);
+        }
+
+        /* Front card inner content */
+        .vc-inner {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            padding: 20px 22px;
+            display: flex;
+            gap: 14px;
+        }
+        .vc-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-width: 0;
+        }
+        .vc-brand { font-size: 7.5pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+        .vc-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 15pt;
+            font-weight: 800;
+            line-height: 1.15;
+            margin: 6px 0 2px;
+            word-break: break-word;
+        }
+        .vc-headline { font-size: 7.5pt; line-height: 1.3; opacity: 0.7; }
+        .vc-contacts { display: flex; flex-direction: column; gap: 3px; }
+        .vc-contact-item { font-size: 6.5pt; display: flex; align-items: center; gap: 4px; opacity: 0.75; }
+        .vc-qr-col {
+            width: 78px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .vc-qr-frame {
+            background: white;
+            padding: 5px;
+            border-radius: 6px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+        }
+        .vc-qr-frame img { width: 64px; height: 64px; display: block; }
+        .vc-scan-label {
+            font-size: 5.5pt;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            text-align: center;
+            opacity: 0.6;
+        }
+
+        /* BACK CARD */
+        .vc-back-inner {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            padding: 18px 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .vc-back-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .vc-back-logo-area {
+            font-family: 'Outfit', sans-serif;
+            font-size: 11pt;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        /* NFC Waves animated */
+        .nfc-badge {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .nfc-waves {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+        }
+        .nfc-wave {
+            width: 3px;
+            border-radius: 10px;
+            background: currentColor;
+            animation: nfcPulse 1.4s ease-in-out infinite;
+            opacity: 0.8;
+        }
+        .nfc-wave:nth-child(1) { height: 8px; animation-delay: 0s; }
+        .nfc-wave:nth-child(2) { height: 14px; animation-delay: 0.15s; }
+        .nfc-wave:nth-child(3) { height: 10px; animation-delay: 0.3s; }
+        .nfc-wave:nth-child(4) { height: 16px; animation-delay: 0.45s; }
+        @keyframes nfcPulse {
+            0%, 100% { opacity: 0.3; transform: scaleY(0.8); }
+            50% { opacity: 1; transform: scaleY(1); }
+        }
+        .nfc-label-text { font-size: 6.5pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
+
+        .vc-back-mid {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .vc-back-nfc-circle {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.15;
+            position: relative;
+        }
+        .vc-back-nfc-circle::before, .vc-back-nfc-circle::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            border: 1.5px solid currentColor;
+            animation: nfcRipple 2s ease-out infinite;
+        }
+        .vc-back-nfc-circle::before { width: 70px; height: 70px; animation-delay: 0.3s; }
+        .vc-back-nfc-circle::after { width: 88px; height: 88px; animation-delay: 0.6s; }
+        @keyframes nfcRipple {
+            0% { opacity: 0.4; transform: scale(0.9); }
+            100% { opacity: 0; transform: scale(1.2); }
+        }
+        .vc-back-tap-text { font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.5; text-align: center; }
+        .vc-back-url { font-size: 6pt; opacity: 0.4; font-family: monospace; text-align: center; }
+
+        .vc-back-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        .vc-card-id { font-size: 5.5pt; opacity: 0.3; font-family: monospace; }
+        .vc-chip-icon { font-size: 1.3rem; opacity: 0.25; }
+
+        /* Minimal card text overrides */
+        .vc.tmpl-minimal-card .vc-name { color: #0f172a; }
+        .vc.tmpl-minimal-card .vc-brand { color: #1e40af; }
+        .vc.tmpl-minimal-card .vc-headline { color: #475569; }
+        .vc.tmpl-minimal-card .vc-contact-item { color: #374151; }
+        .vc.tmpl-minimal-card .vc-scan-label { color: #64748b; }
+        .vc.tmpl-minimal-card .vc-back-logo-area { color: #0f172a; }
+        .vc.tmpl-minimal-card .vc-back-tap-text { color: #334155; }
+        .vc.tmpl-minimal-card .vc-back-url { color: #64748b; }
+        .vc.tmpl-minimal-card .vc-card-id { color: #94a3b8; }
+        .vc.tmpl-minimal-card .nfc-label-text { color: #64748b; }
+        .vc.tmpl-minimal-card .nfc-wave { background: #1e40af; }
+        .vc.tmpl-minimal-card .vc-back-nfc-circle { border-color: #1e40af; }
+
+        /* Color-coded accents per template */
+        .tmpl-glass-card .vc-brand { color: #06b6d4; }
+        .tmpl-glass-card .vc-back-logo-area { color: #06b6d4; }
+        .tmpl-glass-card .nfc-wave { background: #6366f1; }
+        .tmpl-glass-card .vc-back-nfc-circle { border-color: #6366f1; }
+        .tmpl-gold-card .vc-brand { color: #d97706; }
+        .tmpl-gold-card .vc-back-logo-area { color: #fbbf24; }
+        .tmpl-gold-card .nfc-wave { background: #d97706; }
+        .tmpl-gold-card .vc-back-nfc-circle { border-color: #fbbf24; }
+        .tmpl-navy-card .vc-brand { color: #60a5fa; }
+        .tmpl-navy-card .vc-back-logo-area { color: #60a5fa; }
+        .tmpl-navy-card .nfc-wave { background: #60a5fa; }
+        .tmpl-navy-card .vc-back-nfc-circle { border-color: #60a5fa; }
+        .tmpl-neon-card .vc-brand { color: #a855f7; }
+        .tmpl-neon-card .vc-back-logo-area { color: #a855f7; }
+        .tmpl-neon-card .nfc-wave { background: #a855f7; }
+        .tmpl-neon-card .vc-back-nfc-circle { border-color: #a855f7; }
+
+        /* ==================== LENS / MAGNIFIER ==================== */
+        .lens {
+            pointer-events: none;
+            position: fixed;
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            border: 3px solid rgba(99,102,241,0.8);
+            box-shadow: 0 0 0 4px rgba(99,102,241,0.15), 0 10px 30px rgba(0,0,0,0.6);
+            overflow: hidden;
+            display: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            background: #0f172a;
+        }
+        .lens-inner {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            transform-origin: center center;
+        }
+        .lens.active { display: block; }
+
+        /* ==================== BADGE (PRINT LABEL) ==================== */
+        .print-specs {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.6rem 1rem;
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-top: 2rem;
+        }
+        .print-specs strong { color: var(--text); }
+
+        /* ==================== PRINT STYLES ==================== */
+        @media print {
+            body { background: white; color: black; }
+            .toolbar, .sidebar, .print-specs { display: none !important; }
+            .canvas-area { padding: 0; overflow: visible; align-items: flex-start; justify-content: flex-start; }
+            .canvas-wrapper { transform: none !important; gap: 1cm; }
+            .card-pair { gap: 1.5cm; }
+            .vc {
+                width: 85.6mm;
+                height: 54mm;
+                border-radius: 3mm;
+                box-shadow: none;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+            .vc-qr-frame img { width: 18mm; height: 18mm; }
+            .vc-qr-col { width: 22mm; }
+            .card-label { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ==================== TOOLBAR ==================== -->
+<div class="toolbar">
+    <div class="toolbar-left">
+        <a href="{{ editor_url }}" class="btn btn-back">
+            ← Back to Editor
+        </a>
+        <div class="toolbar-title">Print Visiting Card &amp; <span>Preview</span></div>
+    </div>
+    <div class="toolbar-right">
+        <div class="zoom-controls">
+            <button class="zoom-btn" id="zoomOut" title="Zoom Out">−</button>
+            <span class="zoom-level" id="zoomDisplay">100%</span>
+            <button class="zoom-btn" id="zoomIn" title="Zoom In">+</button>
+            <button class="zoom-btn" id="zoomReset" title="Reset Zoom" style="font-size:0.7rem; padding: 0 4px;">↺</button>
+        </div>
+        <button class="btn btn-outline" onclick="window.print()">🖨️ Print / PDF</button>
+        <a href="{% url 'digital_card:order_physical_card' card.id %}" class="btn btn-success">📦 Order NFC Card</a>
+    </div>
+</div>
+
+<!-- ==================== MAIN LAYOUT ==================== -->
+<div class="main-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <!-- Templates -->
+        <div class="sidebar-section">
+            <h4>🎨 Card Templates</h4>
+            <div class="template-grid">
+                <div class="tmpl-thumb tmpl-glass active" data-tmpl="glass" title="Glassmorphic Dark">
+                    <span>Glassmorphic</span>
+                </div>
+                <div class="tmpl-thumb tmpl-gold" data-tmpl="gold" title="Executive Gold">
+                    <span>Exec Gold</span>
+                </div>
+                <div class="tmpl-thumb tmpl-navy" data-tmpl="navy" title="Corporate Navy">
+                    <span>Corp Navy</span>
+                </div>
+                <div class="tmpl-thumb tmpl-minimal" data-tmpl="minimal" title="Clean Minimal">
+                    <span style="color:#1e40af;">Minimal</span>
+                </div>
+                <div class="tmpl-thumb tmpl-neon" data-tmpl="neon" title="Vibrant Neon">
+                    <span>Neon</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Customize -->
+        <div class="sidebar-section">
+            <h4>✏️ Customize</h4>
+            <label>Full Name</label>
+            <input type="text" id="customName" value="{{ profile.display_name }}" placeholder="Your Name">
+            <label>Headline / Title</label>
+            <input type="text" id="customHeadline" value="{{ profile.headline|default:'' }}" placeholder="e.g. CEO & Founder">
+            <label>Phone</label>
+            <input type="text" id="customPhone" value="{{ profile.phone|default:'' }}" placeholder="+91 98765 43210">
+            <label>Website / Brand URL</label>
+            <input type="text" id="customWebsite" value="{{ profile.website|default:card.title }}" placeholder="yoursite.com">
+            <label>Card Brand Label</label>
+            <input type="text" id="customBrand" value="{{ card.title|default:'Digital Business Card' }}" placeholder="Company Name">
+        </div>
+
+        <!-- Options -->
+        <div class="sidebar-section">
+            <h4>⚙️ Options</h4>
+            <label class="lens-toggle">
+                <input type="checkbox" id="lensToggle"> Magnifier Lens Mode
+            </label>
+            <label class="lens-toggle" style="margin-top:0.4rem;">
+                <input type="checkbox" id="showBackToggle" checked> Show Back Side
+            </label>
+        </div>
+
+        <!-- Print Info -->
+        <div class="sidebar-section">
+            <h4>ℹ️ Specs</h4>
+            <div style="font-size:0.75rem; color: var(--muted); line-height:1.6;">
+                Standard: 85.6 × 54mm<br>
+                CR80 ISO 7810 format<br>
+                NFC chip embedded<br>
+                Dynamic QR linked
+            </div>
+        </div>
+    </aside>
+
+    <!-- CANVAS AREA -->
+    <div class="canvas-area" id="canvasArea">
+        <div class="canvas-wrapper" id="canvasWrapper">
+            <div class="card-pair">
+                <!-- FRONT CARD -->
+                <div class="card-slot">
+                    <div class="card-label">◆ Front Side</div>
+                    <div class="vc tmpl-glass-card" id="frontCard">
+                        <div class="vc-inner" style="color:white;">
+                            <div class="vc-info">
+                                <div>
+                                    <div class="vc-brand" id="vcBrand">{{ card.title|default:"Digital Business Card" }}</div>
+                                    <div class="vc-name" id="vcName">{{ profile.display_name }}</div>
+                                    <div class="vc-headline" id="vcHeadline">{{ profile.headline|default:"" }}</div>
+                                </div>
+                                <div class="vc-contacts">
+                                    {% if profile.phone %}
+                                    <div class="vc-contact-item" id="vcPhone">📞 {{ profile.phone }}</div>
+                                    {% else %}
+                                    <div class="vc-contact-item" id="vcPhone" style="display:none;"></div>
+                                    {% endif %}
+                                    {% if profile.email %}
+                                    <div class="vc-contact-item">✉️ {{ profile.email }}</div>
+                                    {% endif %}
+                                    {% if profile.website %}
+                                    <div class="vc-contact-item" id="vcWebsite">🌐 {{ profile.website }}</div>
+                                    {% else %}
+                                    <div class="vc-contact-item" id="vcWebsite" style="display:none;"></div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="vc-qr-col">
+                                <div class="vc-qr-frame">
+                                    <img src="{{ qr_data_uri }}" alt="QR Code">
+                                </div>
+                                <div class="vc-scan-label">Scan to Save</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BACK CARD -->
+                <div class="card-slot" id="backCardSlot">
+                    <div class="card-label">◆ Back Side (NFC)</div>
+                    <div class="vc tmpl-glass-card" id="backCard">
+                        <div class="vc-back-inner" style="color:white;">
+                            <div class="vc-back-top">
+                                <div class="vc-back-logo-area" id="vcBackBrand">{{ card.title|default:"JaisTech" }}</div>
+                                <div class="nfc-badge">
+                                    <div class="nfc-waves">
+                                        <div class="nfc-wave"></div>
+                                        <div class="nfc-wave"></div>
+                                        <div class="nfc-wave"></div>
+                                        <div class="nfc-wave"></div>
+                                    </div>
+                                    <span class="nfc-label-text">NFC</span>
+                                </div>
+                            </div>
+                            <div class="vc-back-mid">
+                                <div class="vc-back-nfc-circle">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" opacity="0.8">
+                                        <path d="M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 15v-4h-2v4H9V7h2v4h2V7h2v10h-2z"/>
+                                    </svg>
+                                </div>
+                                <div class="vc-back-tap-text">Tap to Connect</div>
+                                <div class="vc-back-url" id="vcBackUrl">{{ request.scheme }}://{{ request.get_host }}/card/{{ card.slug }}/</div>
+                            </div>
+                            <div class="vc-back-bottom">
+                                <div class="vc-card-id">ID: {{ card.slug|truncatechars:16 }}</div>
+                                <div style="display:flex; align-items:center; gap:6px;">
+                                    <span style="font-size:5.5pt; opacity:0.3; text-transform:uppercase; letter-spacing:0.06em;">JaisTech NFC</span>
+                                    <span class="vc-chip-icon">💳</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div><!-- end card-pair -->
+
+            <!-- Print specs bar -->
+            <div class="print-specs">
+                <span>📐 <strong>85.6mm × 54mm</strong> — CR80 Standard</span>
+                <span>•</span>
+                <span>📶 <strong>NFC Dynamic</strong> Chip Embedded</span>
+                <span>•</span>
+                <span>🔲 <strong>QR Linked</strong> to Live Profile</span>
+                <span>•</span>
+                <span>🔒 Token: <strong>{{ card.security_token|truncatechars:10 }}</strong></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- LENS ELEMENT -->
+<div class="lens" id="lensEl">
+    <div class="lens-inner" id="lensInner"></div>
+</div>
+
+<script>
+// ===== DATA =====
+const CARD_DATA = {
+    name: "{{ profile.display_name|escapejs }}",
+    headline: "{{ profile.headline|default:''|escapejs }}",
+    phone: "{{ profile.phone|default:''|escapejs }}",
+    website: "{{ profile.website|default:''|escapejs }}",
+    brand: "{{ card.title|default:'Digital Business Card'|escapejs }}",
+    qr: "{{ qr_data_uri|escapejs }}",
+    slug: "{{ card.slug|escapejs }}"
+};
+
+// ===== TEMPLATE CONFIG =====
+const TEMPLATES = {
+    glass: {
+        cardClass: 'tmpl-glass-card',
+        textColor: 'white',
+        backTextColor: 'white',
+    },
+    gold: {
+        cardClass: 'tmpl-gold-card',
+        textColor: 'white',
+        backTextColor: 'white',
+    },
+    navy: {
+        cardClass: 'tmpl-navy-card',
+        textColor: 'white',
+        backTextColor: 'white',
+    },
+    minimal: {
+        cardClass: 'tmpl-minimal-card',
+        textColor: '#0f172a',
+        backTextColor: '#0f172a',
+    },
+    neon: {
+        cardClass: 'tmpl-neon-card',
+        textColor: 'white',
+        backTextColor: 'white',
+    },
+};
+const ALL_CARD_CLASSES = Object.values(TEMPLATES).map(t => t.cardClass);
+let currentTemplate = 'glass';
+
+// ===== TEMPLATE SWITCHER =====
+document.querySelectorAll('.tmpl-thumb').forEach(thumb => {
+    thumb.addEventListener('click', function() {
+        const tmpl = this.dataset.tmpl;
+        currentTemplate = tmpl;
+        document.querySelectorAll('.tmpl-thumb').forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+        applyTemplate(tmpl);
+    });
+});
+
+function applyTemplate(tmpl) {
+    const cfg = TEMPLATES[tmpl];
+    const front = document.getElementById('frontCard');
+    const back = document.getElementById('backCard');
+    [front, back].forEach(el => {
+        ALL_CARD_CLASSES.forEach(c => el.classList.remove(c));
+        el.classList.add(cfg.cardClass);
+    });
+    front.querySelector('.vc-inner').style.color = cfg.textColor;
+    back.querySelector('.vc-back-inner').style.color = cfg.backTextColor;
+}
+
+// ===== LIVE CUSTOMIZE =====
+document.getElementById('customName').addEventListener('input', e => {
+    document.getElementById('vcName').textContent = e.target.value || CARD_DATA.name;
+});
+document.getElementById('customHeadline').addEventListener('input', e => {
+    document.getElementById('vcHeadline').textContent = e.target.value;
+});
+document.getElementById('customPhone').addEventListener('input', e => {
+    const el = document.getElementById('vcPhone');
+    if (e.target.value) {
+        el.style.display = '';
+        el.textContent = '📞 ' + e.target.value;
+    } else {
+        el.style.display = 'none';
+    }
+});
+document.getElementById('customWebsite').addEventListener('input', e => {
+    const el = document.getElementById('vcWebsite');
+    if (e.target.value) {
+        el.style.display = '';
+        el.textContent = '🌐 ' + e.target.value;
+    } else {
+        el.style.display = 'none';
+    }
+});
+document.getElementById('customBrand').addEventListener('input', e => {
+    const val = e.target.value;
+    document.getElementById('vcBrand').textContent = val;
+    document.getElementById('vcBackBrand').textContent = val;
+});
+
+// ===== ZOOM =====
+let zoomLevel = 1.0;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 2.0;
+const STEP = 0.1;
+const wrapper = document.getElementById('canvasWrapper');
+const display = document.getElementById('zoomDisplay');
+
+function setZoom(z) {
+    zoomLevel = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+    wrapper.style.transform = `scale(${zoomLevel})`;
+    display.textContent = Math.round(zoomLevel * 100) + '%';
+}
+
+document.getElementById('zoomIn').addEventListener('click', () => setZoom(zoomLevel + STEP));
+document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoomLevel - STEP));
+document.getElementById('zoomReset').addEventListener('click', () => setZoom(1.0));
+
+document.getElementById('canvasArea').addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? STEP : -STEP;
+        setZoom(zoomLevel + delta);
+    }
+}, { passive: false });
+
+// ===== SHOW/HIDE BACK =====
+document.getElementById('showBackToggle').addEventListener('change', e => {
+    document.getElementById('backCardSlot').style.display = e.target.checked ? '' : 'none';
+});
+
+// ===== MAGNIFIER LENS =====
+let lensActive = false;
+const lensEl = document.getElementById('lensEl');
+const lensInner = document.getElementById('lensInner');
+const LENS_ZOOM = 2.5;
+const LENS_RADIUS = 70; // half of lens width
+
+document.getElementById('lensToggle').addEventListener('change', e => {
+    lensActive = e.target.checked;
+    if (!lensActive) lensEl.classList.remove('active');
+    document.querySelectorAll('.vc').forEach(vc => {
+        vc.style.cursor = lensActive ? 'none' : 'crosshair';
+    });
+});
+
+document.querySelectorAll('.vc').forEach(vc => {
+    vc.addEventListener('mousemove', e => {
+        if (!lensActive) return;
+        const rect = vc.getBoundingClientRect();
+        const mx = e.clientX;
+        const my = e.clientY;
+
+        // Position lens at cursor
+        lensEl.style.left = mx + 'px';
+        lensEl.style.top = my + 'px';
+        lensEl.classList.add('active');
+
+        // Offset within card
+        const cx = mx - rect.left;
+        const cy = my - rect.top;
+
+        // Clone approach: use background-image from the card element
+        lensInner.style.width = rect.width * LENS_ZOOM + 'px';
+        lensInner.style.height = rect.height * LENS_ZOOM + 'px';
+        lensInner.style.left = -(cx * LENS_ZOOM - LENS_RADIUS) + 'px';
+        lensInner.style.top = -(cy * LENS_ZOOM - LENS_RADIUS) + 'px';
+        lensInner.style.background = window.getComputedStyle(vc).background;
+        lensInner.style.transform = `scale(${LENS_ZOOM})`;
+        lensInner.style.transformOrigin = `${cx}px ${cy}px`;
+
+        // Simpler: scale the whole card's screenshot using CSS zoom-in on a clone
+    });
+
+    vc.addEventListener('mouseleave', () => {
+        if (lensActive) lensEl.classList.remove('active');
+    });
+});
+
+// Better lens: directly zoom the cards using CSS filter
+document.addEventListener('mousemove', e => {
+    if (!lensActive) return;
+    lensEl.style.left = e.clientX + 'px';
+    lensEl.style.top = e.clientY + 'px';
+
+    // Check if hovering over any card
+    const hoveredCard = document.elementFromPoint(e.clientX, e.clientY)?.closest('.vc');
+    if (hoveredCard) {
+        lensEl.classList.add('active');
+        const rect = hoveredCard.getBoundingClientRect();
+        const cx = e.clientX - rect.left;
+        const cy = e.clientY - rect.top;
+
+        lensInner.style.cssText = `
+            width: ${rect.width}px;
+            height: ${rect.height}px;
+            left: ${-cx * LENS_ZOOM + LENS_RADIUS}px;
+            top: ${-cy * LENS_ZOOM + LENS_RADIUS}px;
+            transform: scale(${LENS_ZOOM});
+            transform-origin: top left;
+            background: ${window.getComputedStyle(hoveredCard).background};
+            border-radius: ${window.getComputedStyle(hoveredCard).borderRadius};
+        `;
+    } else {
+        lensEl.classList.remove('active');
+    }
+});
+</script>
+</body>
+</html>

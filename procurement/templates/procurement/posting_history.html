@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Three-Way Matching Financial Posting History — Billentra Procurement{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-journal-check text-success me-2"></i>Three-Way Matching Financial Posting History</h3>
+      <p class="text-muted small mb-0">Audit trail of authorized supplier invoices posted to the General Ledger.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'procurement:three_way_match_dashboard' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Matching Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Posted Date</th>
+            <th>Match Code</th>
+            <th>GL Voucher No</th>
+            <th>Supplier</th>
+            <th>Invoice No</th>
+            <th>Purchase Order</th>
+            <th class="text-end">Posted Amount</th>
+            <th>Authorized By</th>
+            <th class="text-end pe-3">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in history %}
+          <tr>
+            <td class="ps-3">{{ m.posted_at|date:"d M Y, H:i" }}</td>
+            <td class="fw-bold"><a href="{% url 'procurement:match_detail' m.id %}">{{ m.match_code }}</a></td>
+            <td>
+              <span class="badge bg-success-subtle text-success border border-success">
+                Voucher #{{ m.ledger_transaction_id }}
+              </span>
+            </td>
+            <td><span class="fw-semibold">{{ m.supplier.name }}</span></td>
+            <td><code>{{ m.supplier_invoice.invoice_number }}</code></td>
+            <td>PO #{{ m.purchase_order_id }}</td>
+            <td class="text-end fw-bold">₹{{ m.invoice_total }}</td>
+            <td>{{ m.posted_by.username|default:"System" }}</td>
+            <td class="text-end pe-3">
+              <a href="{% url 'procurement:match_detail' m.id %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-eye"></i> Audit
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="9" class="text-center py-5 text-muted">
+              <i class="bi bi-journal-text fs-1 d-block mb-2"></i>
+              No authorized financial postings found yet. Reconcile and authorize 3-way matches to post payables.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

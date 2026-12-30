@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}SMS Providers — Billentra{% endblock %}
+{% block content %}
+<div class="container-fluid py-3 ds-page">
+  <div class="ds-card mb-3"><div class="ds-card-body d-flex justify-content-between flex-wrap gap-2 align-items-start">
+    <div><nav aria-label="breadcrumb"><ol class="breadcrumb mb-1"><li class="breadcrumb-item"><a href="{% url 'sms_center:dashboard' %}">SMS Settings</a></li><li class="breadcrumb-item active">Providers</li></ol></nav><h2 class="mb-1"><i class="bi bi-broadcast me-2"></i>SMS Provider Management</h2><p class="text-muted mb-0">Safe configuration status only. Provider credentials are never displayed.</p></div>
+    <a class="btn btn-outline-primary" href="{% url 'sms_center:dashboard' %}"><i class="bi bi-arrow-left me-1"></i>SMS Settings</a>
+  </div></div>
+  {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}{% endif %}
+  <div class="alert alert-info"><i class="bi bi-shield-lock me-1"></i>Provider settings are global in the current schema, not tenant-owned. Tenant users can see safe status; only a global messaging administrator can change configuration. Health is not treated as verified without an approved non-billing check.</div>
+  <div class="row g-3">
+    <div class="col-12 {% if can_manage %}col-xl-8{% endif %}"><div class="card border-0 shadow-sm"><div class="card-header bg-white"><h5 class="mb-0">Configured gateways</h5></div><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Provider</th><th>Channels</th><th>Configuration</th><th>Dispatch</th><th>Health</th>{% if can_manage %}<th>Action</th>{% endif %}</tr></thead><tbody>{% for provider in providers %}<tr><td>{{ provider.get_provider_display }}</td><td>SMS</td><td>{% if provider.api_key %}<span class="badge bg-success">Configured</span>{% else %}<span class="badge bg-secondary">Not configured</span>{% endif %}</td><td>{% if provider.is_active %}<span class="badge bg-primary">Enabled</span>{% else %}<span class="badge bg-secondary">Disabled</span>{% endif %}</td><td><span class="badge bg-warning text-dark">Not verified</span></td>{% if can_manage %}<td><a class="btn btn-sm btn-outline-primary" href="{% url 'sms_center:provider_edit' provider.id %}"><i class="bi bi-pencil-square me-1"></i>Edit</a></td>{% endif %}</tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No provider configuration exists.</td></tr>{% endfor %}</tbody></table></div></div></div>
+    {% if can_manage %}<div class="col-12 col-xl-4"><div class="card border-0 shadow-sm"><div class="card-header bg-white"><h5 class="mb-0"><i class="bi bi-plus-circle me-1"></i>Add global provider</h5></div><div class="card-body"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary"><i class="bi bi-save me-1"></i>Save configuration</button></form></div></div></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

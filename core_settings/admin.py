@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 from .models import (
     UISettings,
     CompanySettings,
+    TeamSupportTenantMapping,
     AppSettings,
     ModuleSettings,
     FeatureSettings,
@@ -64,6 +65,14 @@ class UISettingsAdmin(admin.ModelAdmin):
 @admin.register(CompanySettings)
 class CompanySettingsAdmin(admin.ModelAdmin):
     list_display = ("company_name", "mobile", "email")
+
+
+@admin.register(TeamSupportTenantMapping)
+class TeamSupportTenantMappingAdmin(admin.ModelAdmin):
+    list_display = ("crm_company", "tenant", "platform_company", "branch", "approved_by", "approved_at")
+    list_select_related = ("crm_company", "tenant", "platform_company", "branch", "approved_by")
+    readonly_fields = ("created_by", "approved_by", "approved_at")
+    search_fields = ("crm_company__company_name", "tenant__name", "platform_company__name")
 
 
 @admin.register(AppSettings)

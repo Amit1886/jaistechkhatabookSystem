@@ -1,0 +1,40 @@
+import os
+import re
+
+print("=" * 70)
+print("DJANGO APP STRUCTURE ANALYSIS")
+print("=" * 70)
+
+base = r"C:\Users\hp\Pictures\gethub project\jaistechkhatabookSystem"
+
+apps = []
+for ad in ["_appdata", "crm", "core_settings", "content_studio", "video_studio"]:
+    path = os.path.join(base, ad)
+    if not os.path.exists(path):
+        continue
+    
+    for item in sorted(os.listdir(path)):
+        full_path = os.path.join(path, item)
+        
+        # Skip certain dirs and files
+        relname = os.path.relpath(full_path, base).replace("\\", "/")
+        if 'data' in relname.lower() or '__py__' in relname or '__pycache__' in relname:
+            continue
+        
+        # Check for Django app patterns
+        try:
+            with open(full_path, 'rb') as f:
+                content = f.read().decode('utf-8', errors='ignore').splitlines()
+            
+            is_django = any(['@app_router', 'urlpatterns', '__all__'] in ''.join(content))
+            
+            if is_django or 'settings.py' in item:
+                apps.append(f"{os.path.basename(full_path)} (Django)")
+        except Exception:
+            pass
+
+print("\nPotential Django Apps Found:")
+for app in sorted(set(apps)):
+    print(f"  {app}")
+    
+print(f"\nTotal potential apps: {len([x for x in apps if 'Django' in x])}")

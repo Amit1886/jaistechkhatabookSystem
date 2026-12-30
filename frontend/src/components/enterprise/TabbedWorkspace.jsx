@@ -73,16 +73,86 @@ function BillingModule({ invoices, orders }) {
   );
 }
 
+import CRM360Page from "../../pages/crm/CRM360Page";
+import CRMDashboardPage from "../../pages/crm/CRMDashboardPage";
+import CRMLeadsPage from "../../pages/crm/CRMLeadsPage";
+import CRMCustomersPage from "../../pages/crm/CRMCustomersPage";
+import CRMDealsPage from "../../pages/crm/CRMDealsPage";
+
 function CRMModule({ customers }) {
-  const leads = customers.filter((customer) => customer.type === "customer");
+  const [subTab, setSubTab] = React.useState("dashboard");
+  const live = useErpStore((state) => state.liveData) || {};
+  const selectedCustomerId = live.selected_customer_id || live.active_customer_id;
+
+  if (selectedCustomerId) {
+    return (
+      <div>
+        <button
+          onClick={() => setErpState({ liveData: { ...live, selected_customer_id: null, active_customer_id: null } })}
+          style={{
+            border: "none",
+            background: "#f1f5f9",
+            color: "#475569",
+            fontWeight: 600,
+            cursor: "pointer",
+            fontSize: 12,
+            padding: "6px 14px",
+            borderRadius: 6,
+            marginBottom: 12,
+          }}
+        >
+          ← Back to CRM
+        </button>
+        <CRM360Page customerId={selectedCustomerId} />
+      </div>
+    );
+  }
+
+  const navTabs = [
+    { id: "dashboard", label: "📊 Overview" },
+    { id: "leads", label: "🎯 Leads" },
+    { id: "customers", label: "👥 Customers" },
+    { id: "deals", label: "💼 Deals & Pipeline" },
+    { id: "table", label: "📋 Raw Records" },
+  ];
+
   return (
-    <div className="module-grid">
-      <DynamicTable title="Customers" rows={customers} />
-      <ERPCard title="Leads And Followups">
-        <div className="feed-list">
-          {leads.map((lead) => <p key={lead.id}><strong>{lead.name}</strong><span>{lead.mobile} | Grade {lead.grade} | Score {lead.credit_score}</span></p>)}
-        </div>
-      </ERPCard>
+    <div className="crm-workspace" style={{ padding: "8px 0" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          marginBottom: 16,
+          borderBottom: "1px solid #e2e8f0",
+          paddingBottom: 10,
+        }}
+      >
+        {navTabs.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setSubTab(t.id)}
+            style={{
+              border: "none",
+              background: subTab === t.id ? "#6366f1" : "#f8fafc",
+              color: subTab === t.id ? "#ffffff" : "#475569",
+              padding: "7px 16px",
+              borderRadius: 8,
+              fontWeight: 600,
+              fontSize: 13,
+              cursor: "pointer",
+              transition: "all .15s ease",
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {subTab === "dashboard" && <CRMDashboardPage onNavigate={(tab) => setSubTab(tab)} />}
+      {subTab === "leads" && <CRMLeadsPage />}
+      {subTab === "customers" && <CRMCustomersPage />}
+      {subTab === "deals" && <CRMDealsPage />}
+      {subTab === "table" && <DynamicTable title="Customers" rows={customers} />}
     </div>
   );
 }

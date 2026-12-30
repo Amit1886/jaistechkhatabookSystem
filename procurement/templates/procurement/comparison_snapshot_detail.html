@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Comparison Snapshot {{ snapshot.snapshot_code }} | Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 border-bottom pb-3">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 text-muted small">
+                    <li class="breadcrumb-item"><a href="/accounts/dashboard/" class="text-decoration-none">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="/procurement/compare-rates/" class="text-decoration-none">Rate Comparison</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">{{ snapshot.snapshot_code }}</li>
+                </ol>
+            </nav>
+            <h2 class="h3 fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-lock-fill text-primary"></i> Comparison Snapshot Audit
+                <span class="badge bg-secondary font-monospace fs-6">{{ snapshot.snapshot_code }}</span>
+            </h2>
+            <p class="text-muted small mb-0 mt-1">
+                Immutable record of supplier quotes, landed costs, and rankings captured on {{ snapshot.created_at|date:"Y-m-d H:i:s" }}.
+            </p>
+        </div>
+        <div class="d-flex gap-2 mt-3 mt-md-0">
+            <a href="/procurement/compare-rates/?product_id={{ product.id }}&qty={{ snapshot.requested_quantity }}" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-repeat"></i> Re-Run Live Comparison
+            </a>
+            <a href="/procurement/compare-rates/" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Back to Workspace
+            </a>
+        </div>
+    </div>
+
+    <!-- Snapshot Metrics Summary -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 bg-white">
+                <div class="text-muted small text-uppercase fw-semibold">Target Product</div>
+                <div class="h5 fw-bold text-dark my-1">{{ product.name }}</div>
+                <div class="small text-muted font-monospace">{{ product.sku|default:"N/A" }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 bg-white">
+                <div class="text-muted small text-uppercase fw-semibold">Requested Quantity</div>
+                <div class="h5 fw-bold text-info my-1">{{ snapshot.requested_quantity|floatformat:0 }} Units</div>
+                <div class="small text-muted">Benchmark: ₹{{ snapshot.benchmark_unit_price|default:"N/A" }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 bg-white">
+                <div class="text-muted small text-uppercase fw-semibold">Potential Savings</div>
+                <div class="h5 fw-bold text-success my-1">₹{{ snapshot.potential_savings_amount|floatformat:2 }}</div>
+                <div class="small text-success">{{ snapshot.potential_savings_pct|floatformat:1 }}% Savings Opportunity</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 bg-white">
+                <div class="text-muted small text-uppercase fw-semibold">Recommended Supplier</div>
+                <div class="h5 fw-bold text-primary my-1">{{ snapshot.recommended_supplier.name|default:"None" }}</div>
+                <div class="small text-muted">Compared: {{ snapshot.compared_count }} Suppliers</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Archived Statement Table -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="card-title fw-bold text-dark mb-0">Archived Supplier Pricing Snapshot</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small text-uppercase">
+                    <tr>
+                        <th class="ps-3">Rank</th>
+                        <th>Supplier</th>
+                        <th>Quoted Rate</th>
+                        <th>MOQ / Order Qty</th>
+                        <th>Tax</th>
+                        <th>Freight</th>
+                        <th>Total Landed Cost</th>
+                        <th>Effective Unit Cost</th>
+                        <th>Lead Time</th>
+                        <th>Rating</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sup in comparison_data.eligible_suppliers %}
+                    <tr>
+                        <td class="ps-3">
+                            <span class="badge bg-dark rounded-pill">#{{ sup.rank }}</span>
+                            {% if sup.badge %}
+                            <span class="badge bg-primary ms-1">{{ sup.badge }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <strong class="text-dark">{{ sup.supplier_name }}</strong>
+                            <div class="small text-muted font-monospace">{{ sup.supplier_code }}</div>
+                        </td>
+                        <td class="fw-semibold">₹{{ sup.quoted_unit_rate }}</td>
+                        <td>{{ sup.recommended_order_quantity }} units (MOQ: {{ sup.moq }})</td>
+                        <td class="small text-muted">₹{{ sup.tax_amount }}</td>
+                        <td class="small text-muted">₹{{ sup.freight_charges }}</td>
+                        <td class="fw-bold fs-6">₹{{ sup.total_landed_cost }}</td>
+                        <td class="fw-bold text-primary">₹{{ sup.effective_unit_cost }}</td>
+                        <td>{{ sup.delivery_lead_days }} days</td>
+                        <td>{{ sup.avg_rating|default:"N/A" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="text-center py-4 text-muted">No eligible suppliers recorded in this snapshot.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,308 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}Calendar{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/calendar.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrap">
+  <div class="calendar-page">
+
+    <!-- Header with navigation -->
+    <div class="calendar-header">
+      <div class="calendar-nav">
+        <a href="?year={{ prev_year }}&month={{ prev_month }}" class="calendar-nav-btn" title="Previous month">
+          <i class="bi bi-chevron-left"></i>
+        </a>
+        <h2 class="calendar-title">
+          {{ month_name }}
+        </h2>
+        <a href="?year={{ next_year }}&month={{ next_month }}" class="calendar-nav-btn" title="Next month">
+          <i class="bi bi-chevron-right"></i>
+        </a>
+      </div>
+      <div class="calendar-header-actions">
+        <a href="?year={{ today.year }}&month={{ today.month }}" class="calendar-today-btn">
+          <i class="bi bi-calendar-check"></i> Today
+        </a>
+        <span class="calendar-year-badge">{{ year }}</span>
+      </div>
+    </div>
+
+    <!-- Calendar Grid -->
+    <div class="calendar-card">
+      <div class="calendar-grid">
+
+        <!-- Weekday headers -->
+        <div class="calendar-weekdays">
+          {% for day in weekday_names %}
+            <div class="calendar-weekday">{{ day }}</div>
+          {% endfor %}
+        </div>
+
+        <!-- Calendar days -->
+        <div class="calendar-days">
+          {% for week in weeks %}
+            {% for day in week %}
+              {% if day == 0 %}
+                <div class="calendar-day calendar-day-empty"></div>
+              {% else %}
+                <div class="calendar-day {% if day == today.day and month == today.month and year == today.year %}calendar-day-today{% endif %}"
+                     onclick="openCalendarDayPopup({{ day }})"
+                     style="cursor: pointer; transition: all 0.2s ease;"
+                     title="Click for full date details">
+                  <div class="calendar-day-number">{{ day }}</div>
+                  <div class="calendar-day-items">
+                    {% for h in holidays %}
+                      {% if h.date.day == day and h.date.month == month and h.date.year == year %}
+                        <span class="calendar-item calendar-item-holiday" title="{{ h.name }}">
+                          🎉 {{ h.name|truncatechars:15 }}
+                        </span>
+                      {% endif %}
+                    {% endfor %}
+                    {% for f in festivals %}
+                      {% if f.date.day == day and f.date.month == month and f.date.year == year %}
+                        <span class="calendar-item calendar-item-festival" title="{{ f.name }}">
+                          🪔 {{ f.name|truncatechars:15 }}
+                        </span>
+                      {% endif %}
+                    {% endfor %}
+                    {% for e in events %}
+                      {% if e.start_datetime.date.day == day and e.start_datetime.date.month == month and e.start_datetime.date.year == year %}
+                        <span class="calendar-item calendar-item-event" style="border-left-color: {{ e.color }}" title="{{ e.title }}">
+                          📋 {{ e.title|truncatechars:15 }}
+                        </span>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Date Details Panel (Full Month Overview) -->
+    <div class="calendar-details-card">
+      <div class="calendar-details-header">
+        <h3>
+          <i class="bi bi-info-circle"></i>
+          Date Details &amp; Monthly Festivities
+        </h3>
+        <span class="calendar-details-subtitle">{{ month_name }} {{ year }}</span>
+      </div>
+
+      <div class="calendar-details-body">
+        <!-- Holidays -->
+        {% if holidays %}
+          <div class="calendar-detail-section">
+            <h4 class="calendar-detail-title">
+              🎉 Holidays &amp; National Observances ({{ holidays|length }})
+            </h4>
+            <ul class="calendar-detail-list">
+              {% for h in holidays %}
+                <li class="calendar-detail-item" onclick="openCalendarDayPopup({{ h.date.day }})" style="cursor: pointer;">
+                  <span class="calendar-detail-date">{{ h.date|date:"M d, D" }}</span>
+                  <span class="calendar-detail-name">🎉 {{ h.name }}</span>
+                  <span class="calendar-detail-badge {{ h.get_type_badge_class }}">{{ h.get_holiday_type_display }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <!-- Festivals -->
+        {% if festivals %}
+          <div class="calendar-detail-section">
+            <h4 class="calendar-detail-title">
+              🪔 Festivals &amp; Cultural Celebrations ({{ festivals|length }})
+            </h4>
+            <ul class="calendar-detail-list">
+              {% for f in festivals %}
+                <li class="calendar-detail-item" onclick="openCalendarDayPopup({{ f.date.day }})" style="cursor: pointer;">
+                  <span class="calendar-detail-date">{{ f.date|date:"M d, D" }}</span>
+                  <span class="calendar-detail-name">
+                    🪔 {{ f.name }}
+                  </span>
+                  <span class="calendar-detail-badge {{ f.get_type_badge_class }}">{{ f.get_festival_type_display }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <!-- Events -->
+        {% if events %}
+          <div class="calendar-detail-section">
+            <h4 class="calendar-detail-title">
+              📋 Scheduled Events &amp; Reminders ({{ events|length }})
+            </h4>
+            <ul class="calendar-detail-list">
+              {% for e in events %}
+                <li class="calendar-detail-item" onclick="openCalendarDayPopup({{ e.start_datetime.day }})" style="cursor: pointer;">
+                  <span class="calendar-detail-date">{{ e.start_datetime|date:"M d g:i A" }}</span>
+                  <span class="calendar-detail-name">{{ e.title }}</span>
+                  {% if e.is_reminder %}
+                    <span class="calendar-detail-badge smart-badge high-due-score good">Reminder</span>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if not holidays and not festivals and not events %}
+          <div class="calendar-detail-empty">
+            <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+            <p class="mt-2 mb-0">No holidays, festivals, or events for this month.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- DAY DETAILS POPUP OVERLAY -->
+    <div id="calendarDayModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.65);backdrop-filter:blur(6px);" onclick="if(event.target===this)closeCalendarDayPopup()">
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 30px 80px rgba(15,23,42,.35);width:min(480px,94vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+        <!-- Modal Header -->
+        <div style="background:linear-gradient(135deg,#0f766e,#0284c7);padding:20px 24px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ccfbf1;">
+              📅 Date Details View
+            </div>
+            <div style="font-size:22px;font-weight:900;margin-top:2px;" id="modalDateTitle">
+              --
+            </div>
+            <div style="font-size:12px;color:#e0f2fe;margin-top:2px;" id="modalDateSub">
+              --
+            </div>
+          </div>
+          <button onclick="closeCalendarDayPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:10px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;">✕ Close</button>
+        </div>
+
+        <!-- Modal Body -->
+        <div style="padding:22px 24px;overflow-y:auto;flex:1;" id="modalDayContent">
+          <!-- Injected via JavaScript -->
+        </div>
+
+        <!-- Modal Footer -->
+        <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;">
+          <button onclick="closeCalendarDayPopup()" style="background:#0f766e;color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer;">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <a href="{% url 'accounts:dashboard' %}" class="summary-modern-btn">
+        <i class="bi bi-arrow-left"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function initCalendarInteractive(){
+  var rawHolidays = {{ holidays_json|default:'[]'|safe }};
+  var rawFestivals = {{ festivals_json|default:'[]'|safe }};
+  var rawEvents = {{ events_json|default:'[]'|safe }};
+  var currentYear = {{ year }};
+  var currentMonth = {{ month }};
+  var currentMonthName = "{{ month_name }}";
+
+  window.openCalendarDayPopup = function(dayNumber){
+    var modal = document.getElementById('calendarDayModal');
+    if(!modal) return;
+
+    var dateObj = new Date(currentYear, currentMonth - 1, dayNumber);
+    var dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    var dayName = dayNames[dateObj.getDay()];
+
+    document.getElementById('modalDateTitle').textContent = dayName + ', ' + currentMonthName + ' ' + dayNumber;
+    document.getElementById('modalDateSub').textContent = 'Year ' + currentYear + ' · National Observances & Schedule';
+
+    var dayHolidays = rawHolidays.filter(function(h){ return h.day === dayNumber; });
+    var dayFestivals = rawFestivals.filter(function(f){ return f.day === dayNumber; });
+    var dayEvents = rawEvents.filter(function(e){ return e.day === dayNumber; });
+
+    var content = document.getElementById('modalDayContent');
+    var html = '';
+
+    // 1. Holidays Section
+    if(dayHolidays.length > 0){
+      html += '<div style="margin-bottom:16px;">'
+        + '<div style="font-size:11px;font-weight:800;color:#dc2626;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;display:flex;align-items:center;gap:6px;">'
+        + '<span>🎉</span><span>National & Company Holidays (' + dayHolidays.length + ')</span>'
+        + '</div>';
+      dayHolidays.forEach(function(h){
+        html += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;margin-bottom:8px;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+          + '<div style="font-size:15px;font-weight:800;color:#991b1b;">🎉 ' + h.name + '</div>'
+          + '<span style="font-size:10px;background:#fee2e2;color:#b91c1c;padding:3px 8px;border-radius:6px;font-weight:700;">' + (h.display_type || h.type || 'Holiday') + '</span>'
+          + '</div>'
+          + (h.description ? '<div style="font-size:12px;color:#7f1d1d;margin-top:6px;line-height:1.5;">' + h.description + '</div>' : '')
+          + '</div>';
+      });
+      html += '</div>';
+    }
+
+    // 2. Festivals Section
+    if(dayFestivals.length > 0){
+      html += '<div style="margin-bottom:16px;">'
+        + '<div style="font-size:11px;font-weight:800;color:#d97706;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;display:flex;align-items:center;gap:6px;">'
+        + '<span>🪔</span><span>Festival & Cultural Celebrations (' + dayFestivals.length + ')</span>'
+        + '</div>';
+      dayFestivals.forEach(function(f){
+        html += '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;margin-bottom:8px;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+          + '<div style="font-size:15px;font-weight:800;color:#92400e;">🪔 ' + f.name + '</div>'
+          + '<span style="font-size:10px;background:#fef3c7;color:#b45309;padding:3px 8px;border-radius:6px;font-weight:700;">' + (f.display_type || f.type || 'Festival') + '</span>'
+          + '</div>'
+          + (f.description ? '<div style="font-size:12px;color:#78350f;margin-top:6px;line-height:1.5;">' + f.description + '</div>' : '')
+          + '</div>';
+      });
+      html += '</div>';
+    }
+
+    // 3. Events Section
+    if(dayEvents.length > 0){
+      html += '<div style="margin-bottom:16px;">'
+        + '<div style="font-size:11px;font-weight:800;color:#2563eb;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;display:flex;align-items:center;gap:6px;">'
+        + '<span>📋</span><span>Scheduled Events & Tasks (' + dayEvents.length + ')</span>'
+        + '</div>';
+      dayEvents.forEach(function(e){
+        html += '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid ' + (e.color || '#2563eb') + ';border-radius:12px;padding:12px 14px;margin-bottom:8px;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+          + '<div style="font-size:14px;font-weight:800;color:#1e3a8a;">' + e.title + '</div>'
+          + '<span style="font-size:11px;color:#3b82f6;font-weight:700;">' + e.time + '</span>'
+          + '</div>'
+          + (e.description ? '<div style="font-size:12px;color:#1e40af;margin-top:4px;">' + e.description + '</div>' : '')
+          + '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Empty state for days with no holidays/festivals/events
+    if(dayHolidays.length === 0 && dayFestivals.length === 0 && dayEvents.length === 0){
+      html = '<div style="text-align:center;padding:30px 20px;color:#64748b;">'
+        + '<div style="font-size:42px;margin-bottom:10px;">☀️</div>'
+        + '<div style="font-size:16px;font-weight:800;color:#0f172a;">Regular Business Day</div>'
+        + '<p style="font-size:13px;color:#64748b;margin-top:6px;line-height:1.5;">'
+        + 'No national festivals, public holidays, or scheduled events on this date.'
+        + '</p>'
+        + '</div>';
+    }
+
+    content.innerHTML = html;
+    modal.style.display = 'block';
+  };
+
+  window.closeCalendarDayPopup = function(){
+    var modal = document.getElementById('calendarDayModal');
+    if(modal) modal.style.display = 'none';
+  };
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,321 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="profile-center">
+  <div class="profile-hero">
+    <div class="hero-left">
+      <h1>Profile & Control Center</h1>
+      <p>Manage identity, security, plan, and preferences in one place.</p>
+    </div>
+    <div class="hero-right">
+      <a href="{% url 'billing:plan_management' %}" class="primary-btn">Upgrade Plan</a>
+      {% if can_manage_users %}
+        <a href="{% url 'billing:users_manage' %}" class="ghost-btn" style="margin-left:8px;">User Management</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="profile-grid">
+    <div class="profile-card">
+      <div class="card-header">
+        <h3>Profile Card</h3>
+        <span class="badge">{% if subscription %}{{ subscription.plan.name }}{% else %}Free{% endif %}</span>
+      </div>
+      <div class="profile-info">
+        <div class="avatar-wrap">
+          <img src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}" alt="Avatar">
+        </div>
+        <div>
+          <h2>{{ profile.full_name|default:request.user.username }}</h2>
+          <p>{{ profile.business_name|default:"No business name" }}</p>
+          <div class="tag-row">
+            <span>GST: {{ profile.gst_number|default:"-" }}</span>
+            <span>Mobile: {{ profile.mobile|default:"-" }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="profile-card">
+      <div class="card-header">
+        <h3>Plan & Usage</h3>
+      </div>
+      <div class="plan-metrics">
+        <div>
+          <div class="metric-label">Locked Features</div>
+          <div class="metric-value">{{ locked_features_count|default:"0" }}</div>
+        </div>
+        <div>
+          <div class="metric-label">Usage</div>
+          <div class="metric-value">{{ usage_summary.usage }}/{{ usage_summary.limit }}</div>
+        </div>
+        <div>
+          <div class="metric-label">Expiry</div>
+          <div class="metric-value">
+            {% if subscription and subscription.end_date %}
+              {{ subscription.end_date|date:"Y-m-d" }}
+            {% else %}
+              
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <a href="{% url 'billing:plan_management' %}" class="ghost-btn">Manage Plan</a>
+    </div>
+  </div>
+
+  <form method="POST" enctype="multipart/form-data" class="profile-form">
+    {% csrf_token %}
+    <div class="section-grid">
+      <div class="section-card">
+        <h4>Account & Company</h4>
+        <div class="form-grid">
+          <label>Full Name {{ form.full_name }}</label>
+          <label>Mobile {{ form.mobile }}</label>
+          <label>Business Name {{ form.business_name }}</label>
+          <label>Business Type {{ form.business_type }}</label>
+          <label>GST Number {{ form.gst_number }}</label>
+          <label class="full">Address {{ form.address }}</label>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <h4>Bank & ID</h4>
+        <div class="form-grid">
+          <label>UPI ID {{ form.upi_id }}</label>
+          <label>Account Number {{ form.account_number }}</label>
+          <label>Bank Name {{ form.bank_name }}</label>
+          <label>IFSC Code {{ form.ifsc_code }}</label>
+          <label>Profile Picture {{ form.profile_picture }}</label>
+          <label>QR Code {{ form.qr_code }}</label>
+          <label>Plan {{ form.plan }}</label>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <h4>Billing Hierarchy</h4>
+        <div class="form-grid">
+          <label>Access Level {{ form.billing_access_level }}</label>
+          <label>Role Type {{ form.billing_role_type }}</label>
+          <label>Child Role {{ form.billing_child_role }}</label>
+          <div class="full" style="font-size:11px; color:#64748b;">
+            Current: <b>{{ billing_role.role_label|default:"-" }}</b>{% if billing_role.child_label %} / {{ billing_role.child_label }}{% endif %}
+            {% if not can_edit_billing %}
+              <span style="margin-left:8px;">(Read-only)</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div id="billingHierarchyPreview" class="ai-list" style="margin-top:10px; color:#334155;">
+          <div style="font-weight:600; margin-bottom:6px;">Capabilities</div>
+          <ul id="billingHierarchyCapabilities" style="margin:0; padding-left:18px;"></ul>
+          <div style="font-weight:600; margin:10px 0 6px;">Permissions</div>
+          <ul id="billingHierarchyPermissions" style="margin:0; padding-left:18px;"></ul>
+          <div style="font-weight:600; margin:10px 0 6px;">Data Access</div>
+          <ul id="billingHierarchyDataAccess" style="margin:0; padding-left:18px;"></ul>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <h4>Security Panel</h4>
+        <div class="security-list">
+          <div class="security-item">
+            <span>Change Password</span>
+            <button type="button" class="ghost-btn">Coming Soon</button>
+          </div>
+          <div class="security-item">
+            <span>2FA / OTP</span>
+            <label class="toggle">
+              <input type="checkbox" data-setting="user_2fa_enabled">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="security-item">
+            <span>OTP Login</span>
+            <label class="toggle">
+              <input type="checkbox" data-setting="user_2fa_enabled">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="security-item">
+            <span>Logout All Devices</span>
+            <button type="button" class="ghost-btn">Coming Soon</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <h4>Preferences</h4>
+        <div class="form-grid">
+          <label>Theme
+            <select data-setting="user_theme">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+          <label>Language
+            <select data-setting="user_language">
+              <option value="en">English</option>
+              <option value="hi">Hindi</option>
+              <option value="gu">Gujarati</option>
+              <option value="mr">Marathi</option>
+            </select>
+          </label>
+          <label>Currency
+            <select data-setting="company_currency">
+              <option value="INR">INR</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <h4>Connected Services</h4>
+        <div class="service-grid">
+          <div class="service-pill">WhatsApp: Pending</div>
+          <div class="service-pill">Payment Gateway: Pending</div>
+          <div class="service-pill">Printer: Pending</div>
+          <div class="service-pill">API Key: Pending</div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <h4>AI Assistant</h4>
+        <ul class="ai-list">
+          <li>Complete missing profile details to improve verification score.</li>
+          <li>Consider upgrading to unlock advanced reports.</li>
+          <li>Check settings center for tax configuration.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a href="{% url 'accounts:dashboard' %}" class="ghost-btn">Back</a>
+      <button type="submit" class="primary-btn">Save Changes</button>
+    </div>
+  </form>
+</div>
+
+<style>
+  .profile-center { padding: 24px; }
+  .profile-hero { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
+  .profile-hero h1 { margin:0; font-size:26px; }
+  .profile-hero p { margin:4px 0 0; color:#64748b; font-size:12px; }
+  .primary-btn { background:#0f766e; color:#fff; padding:8px 14px; border-radius:999px; text-decoration:none; border:none; }
+  .ghost-btn { background:transparent; color:#0f766e; padding:6px 12px; border-radius:999px; border:1px solid #0f766e; text-decoration:none; }
+  .profile-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap:12px; margin-bottom:16px; }
+  .profile-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px; }
+  .card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .badge { background:#e0f2f1; color:#0f766e; padding:4px 8px; border-radius:999px; font-size:11px; }
+  .profile-info { display:flex; gap:12px; align-items:center; }
+  .avatar-wrap img { width:64px; height:64px; border-radius:50%; object-fit:cover; }
+  .tag-row { display:flex; gap:10px; font-size:11px; color:#64748b; }
+  .plan-metrics { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:10px; margin-bottom:10px; }
+  .metric-label { font-size:10px; text-transform:uppercase; color:#94a3b8; }
+  .metric-value { font-size:16px; font-weight:700; }
+  .profile-form { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:16px; }
+  .section-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap:12px; }
+  .section-card { border:1px solid #e2e8f0; border-radius:14px; padding:12px; }
+  .section-card h4 { margin-top:0; }
+  .form-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:10px; font-size:12px; }
+  .form-grid label { display:flex; flex-direction:column; gap:6px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .security-list { display:flex; flex-direction:column; gap:8px; font-size:12px; }
+  .security-item { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .toggle { position:relative; width:42px; height:22px; }
+  .toggle input { opacity:0; width:0; height:0; }
+  .toggle-slider { position:absolute; inset:0; background:#cbd5f5; border-radius:999px; transition:0.2s; }
+  .toggle-slider:before { content:""; position:absolute; width:16px; height:16px; left:3px; top:3px; border-radius:50%; background:#fff; transition:0.2s; }
+  .toggle input:checked + .toggle-slider { background:#0f766e; }
+  .toggle input:checked + .toggle-slider:before { transform:translateX(18px); }
+  .service-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:8px; }
+  .service-pill { background:#f8fafc; border-radius:999px; padding:6px 10px; font-size:11px; text-align:center; }
+  .ai-list { font-size:12px; color:#64748b; padding-left:18px; }
+  .form-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  @media (max-width: 720px) {
+    .profile-hero { flex-direction:column; align-items:flex-start; }
+    .form-actions { flex-direction:column; }
+  }
+</style>
+
+<script>
+  const billingHierarchyCfg = {{ billing_hierarchy_json|safe }};
+  function setList(el, items) {
+    if (!el) return;
+    el.innerHTML = "";
+    (items || []).forEach((t) => {
+      const li = document.createElement("li");
+      li.textContent = String(t);
+      el.appendChild(li);
+    });
+  }
+  function refreshBillingHierarchyPreview() {
+    const roleTypeEl = document.getElementById("id_billing_role_type");
+    const childRoleEl = document.getElementById("id_billing_child_role");
+    const capsEl = document.getElementById("billingHierarchyCapabilities");
+    const permsEl = document.getElementById("billingHierarchyPermissions");
+    const dataEl = document.getElementById("billingHierarchyDataAccess");
+
+    const roleType = roleTypeEl ? String(roleTypeEl.value || "").trim() : "";
+    const childRole = childRoleEl ? String(childRoleEl.value || "").trim() : "";
+
+    const roles = (billingHierarchyCfg && billingHierarchyCfg.roles) || {};
+    const role = roles[roleType] || null;
+
+    if (!role) {
+      setList(capsEl, ["Select a role type to view capabilities."]);
+      setList(permsEl, []);
+      setList(dataEl, []);
+      return;
+    }
+
+    setList(capsEl, role.key_capabilities || role.capabilities || []);
+    setList(permsEl, role.permissions || []);
+    setList(dataEl, role.data_access || []);
+
+    // Rebuild child-role options dynamically based on roleType
+    if (childRoleEl) {
+      const prev = childRole;
+      const children = role.children || [];
+      childRoleEl.innerHTML = "";
+      const opt0 = document.createElement("option");
+      opt0.value = "";
+      opt0.textContent = "—";
+      childRoleEl.appendChild(opt0);
+      children.forEach((c) => {
+        const o = document.createElement("option");
+        o.value = String(c.key || "");
+        o.textContent = String(c.label || c.key || "");
+        childRoleEl.appendChild(o);
+      });
+      // restore if still valid
+      childRoleEl.value = prev;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const roleTypeEl = document.getElementById("id_billing_role_type");
+    const childRoleEl = document.getElementById("id_billing_child_role");
+    if (roleTypeEl) roleTypeEl.addEventListener("change", refreshBillingHierarchyPreview);
+    if (childRoleEl) childRoleEl.addEventListener("change", refreshBillingHierarchyPreview);
+    refreshBillingHierarchyPreview();
+  });
+
+  const updateUrl = "{% url 'core_settings:api_settings_update' %}";
+  const csrfToken = "{{ csrf_token }}";
+  document.querySelectorAll("[data-setting]").forEach(el => {
+    el.addEventListener("change", () => {
+      const key = el.dataset.setting;
+      const value = el.type === "checkbox" ? el.checked : el.value;
+      fetch(updateUrl, {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+        body: JSON.stringify({ updates: [{ key, value }] })
+      });
+    });
+  });
+</script>
+{% endblock %}

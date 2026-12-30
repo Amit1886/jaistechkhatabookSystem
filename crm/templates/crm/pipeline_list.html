@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Pipelines{% endblock %}
+{% block content %}
+<div class="ds-page">
+<style>
+  :root { --crm-purple: #7c3aed; }
+  .crm-page { min-height: calc(100vh - 140px); }
+  .crm-header-gradient { background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); border-radius: 12px; color: #fff; padding: 20px 24px; margin-bottom: 24px; }
+  .crm-stat-pill { background: rgba(255,255,255,.18); border-radius: 20px; padding: 4px 14px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .pipeline-card { border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.06); overflow: hidden; transition: box-shadow .2s, transform .15s; }
+  .pipeline-card:hover { box-shadow: 0 8px 24px rgba(124,58,237,.12); transform: translateY(-2px); }
+  .pipeline-card-header { background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); padding: 16px 20px; border-bottom: 1px solid #e5e7eb; }
+  .pipeline-card-title { font-weight: 700; font-size: 16px; color: #111827; }
+  .pipeline-card-desc { font-size: 12px; color: #6b7280; margin-top: 2px; }
+  .pipeline-stat { text-align: center; padding: 16px 12px; }
+  .pipeline-stat-num { font-size: 28px; font-weight: 800; color: var(--crm-purple); line-height: 1; }
+  .pipeline-stat-label { font-size: 11px; color: #9ca3af; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+  .pipeline-divider { border-right: 1px solid #f3f4f6; }
+  .badge-default { background: rgba(16,185,129,.1); color: #059669; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+  .btn-crm { background: var(--crm-purple); color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; padding: 6px 16px; transition: background .15s; }
+  .btn-crm:hover { background: #5b21b6; color: #fff; box-shadow: 0 2px 8px rgba(124,58,237,.3); }
+  .btn-view { background: rgba(124,58,237,.08); color: var(--crm-purple); border: none; border-radius: 8px; font-size: 13px; font-weight: 600; padding: 6px 16px; transition: background .15s; text-decoration: none; }
+  .btn-view:hover { background: rgba(124,58,237,.16); color: var(--crm-purple); }
+  .empty-state { padding: 60px 20px; text-align: center; color: #9ca3af; }
+  .empty-state-icon { font-size: 48px; margin-bottom: 12px; opacity: .4; }
+  .modal-header-crm { background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: #fff; border: none; border-radius: 12px 12px 0 0; }
+  .modal-crm .modal-content { border: none; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.18); }
+  .form-label-crm { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; margin-bottom: 4px; }
+</style>
+
+<div class="crm-page py-4">
+  <!-- Header -->
+  <div class="crm-header-gradient d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <nav aria-label="breadcrumb" class="mb-1">
+        <ol class="breadcrumb mb-0" style="font-size:12px; opacity:.8;">
+          <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-white text-decoration-none">CRM</a></li>
+          <li class="breadcrumb-item active text-white" aria-current="page">Pipelines</li>
+        </ol>
+      </nav>
+      <h1 class="h4 fw-bold mb-1"><i class="bi bi-diagram-3-fill me-2"></i>Sales Pipelines</h1>
+      <div class="d-flex align-items-center gap-2">
+        <span class="crm-stat-pill"><i class="bi bi-funnel"></i> {{ pipelines|length }} Pipeline{{ pipelines|length|pluralize }}</span>
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'crm:deals_kanban' %}" class="btn btn-sm" style="background:rgba(255,255,255,.2);color:#fff;border-radius:8px;border:1px solid rgba(255,255,255,.3);">
+        <i class="bi bi-columns-gap me-1"></i>Kanban View
+      </a>
+      <button class="btn-crm" data-bs-toggle="modal" data-bs-target="#createPipelineModal">
+        <i class="bi bi-plus-circle me-1"></i>New Pipeline
+      </button>
+    </div>
+  </div>
+
+  <!-- Cards Grid -->
+  <div class="row g-4">
+    {% for pipeline in pipelines %}
+    <div class="col-md-6 col-xl-4">
+      <div class="pipeline-card">
+        <div class="pipeline-card-header">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="pipeline-card-title">
+                <i class="bi bi-funnel me-1" style="color:var(--crm-purple);"></i>{{ pipeline.name }}
+                {% if pipeline.is_default %}<span class="badge-default ms-2">Default</span>{% endif %}
+              </div>
+              <div class="pipeline-card-desc">{{ pipeline.description|default:"No description" }}</div>
+            </div>
+            <a href="{% url 'crm:pipeline_detail' pipeline.pk %}" class="btn-view">
+              <i class="bi bi-arrow-right me-1"></i>View
+            </a>
+          </div>
+        </div>
+        <div class="row g-0">
+          <div class="col-6 pipeline-divider">
+            <div class="pipeline-stat">
+              <div class="pipeline-stat-num">{{ pipeline.stage_count }}</div>
+              <div class="pipeline-stat-label">Stages</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="pipeline-stat">
+              <div class="pipeline-stat-num">{{ pipeline.deal_count }}</div>
+              <div class="pipeline-stat-label">Deals</div>
+            </div>
+          </div>
+        </div>
+        <div class="px-4 pb-3 pt-0">
+          <a href="{% url 'crm:deals_kanban' %}?pipeline={{ pipeline.pk }}" class="btn btn-sm w-100" style="background:#f3f4f6;color:#374151;border-radius:8px;font-weight:600;border:none;">
+            <i class="bi bi-columns-gap me-1"></i>Open in Kanban
+          </a>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <div class="empty-state">
+        <div class="empty-state-icon"><i class="bi bi-diagram-3"></i></div>
+        <div class="fw-semibold mb-1" style="color:#374151;">No pipelines yet</div>
+        <p class="small mb-3">Create a pipeline to organize your deals into stages.</p>
+        <button class="btn-crm" data-bs-toggle="modal" data-bs-target="#createPipelineModal">
+          <i class="bi bi-plus-circle me-1"></i>Create First Pipeline
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Create Pipeline Modal -->
+<div class="modal fade modal-crm" id="createPipelineModal" tabindex="-1" aria-label="Create Pipeline">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header modal-header-crm py-3 px-4">
+        <h5 class="modal-title fw-bold"><i class="bi bi-diagram-3 me-2"></i>Create New Pipeline</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="{% url 'crm:crm-pipelines-list' %}">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label-crm">Pipeline Name *</label>
+              <input name="name" class="form-control" placeholder="e.g. Sales Pipeline, Enterprise Deals…" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label-crm">Description</label>
+              <textarea name="description" class="form-control" rows="3" placeholder="What deals belong in this pipeline?"></textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="isDefaultCheck" name="is_default">
+                <label class="form-check-label" for="isDefaultCheck" style="font-size:13px;">
+                  Set as default pipeline
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0 px-4 pb-4 pt-0">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn-crm px-4">
+            <i class="bi bi-check2 me-1"></i>Create Pipeline
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+</div><!-- .ds-page -->
+{% endblock %}

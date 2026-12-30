@@ -44,7 +44,15 @@ def whatsapp_enabled() -> bool:
         return True
 
 
-def send_whatsapp_message(*, to: str, message: str, from_number: str = "", purpose: str = "generic") -> WhatsAppSendResult:
+def send_whatsapp_message(
+    *,
+    to: str,
+    message: str,
+    from_number: str = "",
+    purpose: str = "generic",
+    owner=None,
+    idempotency_key: str | None = None,
+) -> WhatsAppSendResult:
     """
     Provider-agnostic WhatsApp sender.
 
@@ -63,6 +71,33 @@ def send_whatsapp_message(*, to: str, message: str, from_number: str = "", purpo
     if not to or not message:
         return WhatsAppSendResult(ok=False, status_code=400, response_text="Missing to/message", provider=provider)
 
+    # Billing pre-check if owner available
+    resolved_owner = owner
+    if not resolved_owner:
+        try:
+            from django.contrib.auth import get_user_model
+            resolved_owner = get_user_model().objects.filter(is_superuser=True).first()
+        except Exception:
+            resolved_owner = None
+
+    central_tx = None
+    pricing_quote = None
+    if resolved_owner:
+        try:
+            from whatsapp.services.billing import bill_outbound_whatsapp
+            central_tx, pricing_quote = bill_outbound_whatsapp(
+                owner=resolved_owner,
+                provider=provider,
+                message_category=purpose if purpose in ("utility", "marketing", "authentication", "service") else "utility",
+                message_type="text",
+                to=to,
+                idempotency_key=idempotency_key,
+                description=f"WhatsApp {purpose} to {to}",
+            )
+        except Exception as exc:
+            logger.warning("Central Wallet billing blocked send_whatsapp_message: %s", exc)
+            return WhatsAppSendResult(ok=False, status_code=402, response_text=str(exc), provider=provider)
+
     try:
         from core_settings.customer_login_link import maybe_append_customer_login_link
 
@@ -79,14 +114,21 @@ def send_whatsapp_message(*, to: str, message: str, from_number: str = "", purpo
             return WhatsAppSendResult(ok=False, status_code=400, response_text="UltraMsg not configured", provider=provider)
 
         url = f"https://api.ultramsg.com/{instance_id}/messages/chat"
-        payload = {"to": to, "body": message}
+        payload = {"token": token, "to": to, "body": message}
         headers = {
             "Content-Type": "application/x-www-form-urlencoded",
-            "Authorization": f"Bearer {token}",
         }
         try:
             resp = requests.post(url, data=payload, headers=headers, timeout=20)
-            return WhatsAppSendResult(ok=resp.ok, status_code=resp.status_code, response_text=resp.text, provider=provider)
+            ok = resp.ok
+            if ok:
+                try:
+                    data = resp.json()
+                    if isinstance(data, dict) and data.get("error"):
+                        ok = False
+                except Exception:
+                    pass
+            return WhatsAppSendResult(ok=ok, status_code=resp.status_code, response_text=resp.text, provider=provider)
         except Exception as e:
             logger.exception("WhatsApp send failed")
             return WhatsAppSendResult(ok=False, status_code=0, response_text=f"{type(e).__name__}: {e}", provider=provider)

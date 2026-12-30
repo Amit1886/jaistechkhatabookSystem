@@ -1,34 +1,29 @@
-{% extends "accounts/base.html" %}
+{% extends "base.html" %}
 {% load static %}
 
-{% block title %}Add Expense{% endblock %}
-
-{% block pc_badges %}
-  <span class="badge bg-warning text-dark fw-bold">Expenses</span>
-{% endblock %}
-
-{% block pc_actions %}
-  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'accounts:expense_list' %}" accesskey="l" title="Alt+L">Expenses</a>
-  <button type="button" class="btn btn-outline-light btn-lg fw-bold" data-bs-toggle="modal" data-bs-target="#voiceAccountingModal" title="Voice Accounting">
-    <i class="bi bi-mic"></i> Voice
-  </button>
-  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
-{% endblock %}
+{% block title %}Add Expense — Billentra{% endblock %}
 
 {% block content %}
+<div class="container-fluid py-2 ds-page unified-screen">
   {% include "core/includes/messages.html" %}
-  {% include "core/includes/keyboard_help_common.html" %}
 
-  <div class="expense-shell">
-    <div class="expense-hero">
+  <div class="ds-card">
+    <!-- Header & Breadcrumbs -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <div class="expense-eyebrow">Expense Control</div>
-        <h1>Add Business Expense</h1>
-        <p>Capture bills, scan invoices, attach proof, and keep accounting data clean from one place.</p>
+        <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+          <a href="{% url 'accounts:dashboard' %}"><i class="bi bi-house-door me-1"></i>Dashboard</a>
+          <span class="sep"> / </span>
+          <a href="{% url 'accounts:expense_list' %}">Expenses</a>
+          <span class="sep"> / </span>
+          <span class="current">Add Expense</span>
+        </nav>
+        <h3 class="mb-0"><i class="bi bi-plus-circle text-purple me-2"></i>Add Business Expense</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Record payee, category, payment mode, tax, and attach receipt proof.</div>
       </div>
-      <div class="expense-hero-actions">
-        <a href="{% url 'accounts:expense_list' %}" class="btn btn-light fw-bold">
-          <i class="bi bi-list-ul"></i> Expense List
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'accounts:expense_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Back to Expenses
         </a>
       </div>
     </div>
@@ -36,646 +31,251 @@
     <form method="post" enctype="multipart/form-data" action="{% url 'accounts:expense_create' %}" id="expenseCreateForm">
       {% csrf_token %}
 
-      <div class="expense-layout">
-        <section class="expense-panel expense-main-panel">
-          <div class="section-head">
-            <div>
-              <h2>Expense Details</h2>
-              <p>Basic information used for reports, ledgers, and approvals.</p>
-            </div>
-            <span class="soft-pill">Required</span>
-          </div>
+      <div class="p-4">
+        <div class="row g-4">
+          <!-- Main Form Column -->
+          <div class="col-lg-8">
+            <!-- Section 1: Basic Expense Information -->
+            <div class="card border rounded-3 mb-4 shadow-none">
+              <div class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-dark"><i class="bi bi-info-circle me-2 text-primary"></i>Expense Details</span>
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle small">Required Fields *</span>
+              </div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="expense_date" class="form-label fw-semibold small text-muted">
+                      Expense Date <span class="text-danger">*</span>
+                    </label>
+                    <input type="date" id="expense_date" name="expense_date" class="form-control" value="{{ today|date:'Y-m-d'|default:today }}" required autofocus>
+                  </div>
 
-          <div class="expense-grid">
-            <div class="field span-6">
-              <label for="expense_date">Expense Date</label>
-              <input type="date" id="expense_date" name="expense_date" class="form-control form-control-lg" value="{{ today }}" required data-kb-primary="1" autofocus>
-            </div>
+                  <div class="col-md-6">
+                    <label for="amount_paid" class="form-label fw-semibold small text-muted">
+                      Amount Paid (₹) <span class="text-danger">*</span>
+                    </label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-light fw-bold">₹</span>
+                      <input type="number" id="amount_paid" name="amount_paid" step="0.01" min="0.01" class="form-control fw-bold" placeholder="0.00" required>
+                    </div>
+                  </div>
 
-            <div class="field span-6">
-              <label for="amount_paid">Amount Paid</label>
-              <div class="input-group input-group-lg">
-                <span class="input-group-text">Rs</span>
-                <input type="number" id="amount_paid" name="amount_paid" step="0.01" min="0" class="form-control" placeholder="0.00" required>
+                  <div class="col-md-6">
+                    <label for="gst_amount" class="form-label fw-semibold small text-muted">
+                      GST / Tax Included (₹)
+                    </label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-light">₹</span>
+                      <input type="number" id="gst_amount" name="gst_amount" step="0.01" min="0" class="form-control" placeholder="0.00">
+                    </div>
+                    <div class="form-text small text-muted">Optional breakdown if tax was charged.</div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="payment_mode" class="form-label fw-semibold small text-muted">
+                      Payment Mode <span class="text-danger">*</span>
+                    </label>
+                    <select id="payment_mode" name="payment_mode" class="form-select" required>
+                      {% for value, label in payment_modes %}
+                        <option value="{{ value }}" {% if value == 'cash' %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="vendor_name" class="form-label fw-semibold small text-muted">
+                      Vendor / Payee Name
+                    </label>
+                    <div class="input-group">
+                      <input type="text" id="vendor_name" name="vendor_name" class="form-control" placeholder="e.g. Bharat Petroleum, Stationery Hub">
+                      <select id="party_select" name="party_id" class="form-select" style="max-width: 45%;" onchange="if(this.value){ document.getElementById('vendor_name').value = this.options[this.selectedIndex].text.split(' (')[0]; }">
+                        <option value="">-- Or Link Party --</option>
+                        {% for p in parties %}
+                          <option value="{{ p.id }}">{{ p.name }} ({{ p.party_type|title }})</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="form-text small text-muted">Select an existing supplier/party or type a custom payee.</div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="invoice_number" class="form-label fw-semibold small text-muted">
+                      Invoice / Bill Number
+                    </label>
+                    <input type="text" id="invoice_number" name="invoice_number" class="form-control" placeholder="e.g. INV-2026-098">
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="field span-6">
-              <label for="gst_amount">GST / Tax Amount</label>
-              <div class="input-group input-group-lg">
-                <span class="input-group-text">Rs</span>
-                <input type="number" id="gst_amount" name="gst_amount" step="0.01" min="0" class="form-control" placeholder="0.00">
+            <!-- Section 2: Category & Description -->
+            <div class="card border rounded-3 mb-4 shadow-none">
+              <div class="card-header bg-light py-3">
+                <span class="fw-bold text-dark"><i class="bi bi-tag me-2 text-info"></i>Category & Classification</span>
+              </div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="category" class="form-label fw-semibold small text-muted">
+                      Select Existing Category
+                    </label>
+                    <select id="category" name="category" class="form-select">
+                      <option value="">-- Choose Category --</option>
+                      {% for c in categories %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="new_category" class="form-label fw-semibold small text-muted">
+                      Or Create New Category
+                    </label>
+                    <input type="text" id="new_category" name="new_category" class="form-control" placeholder="e.g. Travel, Utilities, Refreshments">
+                  </div>
+
+                  <div class="col-12">
+                    <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                      <span class="small text-muted fw-semibold">Quick Suggestions:</span>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-chip" data-cat="Fuel">Fuel</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-chip" data-cat="Food & Dining">Food</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-chip" data-cat="Travel">Travel</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-chip" data-cat="Office Supplies">Office Supplies</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-chip" data-cat="Maintenance">Maintenance</button>
+                    </div>
+                  </div>
+
+                  <div class="col-12">
+                    <label for="description" class="form-label fw-semibold small text-muted">
+                      Description / Notes <span class="text-danger">*</span>
+                    </label>
+                    <textarea id="description" name="description" rows="3" class="form-control" placeholder="Provide context, purpose, project, or employee reference for this expense..." required></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sidebar / Upload Column -->
+          <div class="col-lg-4">
+            <!-- Receipt Upload Card -->
+            <div class="card border rounded-3 mb-4 shadow-none">
+              <div class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-dark"><i class="bi bi-paperclip me-2 text-warning"></i>Receipt Proof</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle small">OCR Extraction</span>
+              </div>
+              <div class="card-body">
+                <div class="border border-2 border-dashed rounded-3 p-4 text-center bg-light mb-3" id="dropArea">
+                  <i class="bi bi-cloud-arrow-up fs-1 text-muted d-block mb-2"></i>
+                  <label for="receipt_file" class="btn btn-sm btn-brand mb-2 cursor-pointer">
+                    <i class="bi bi-folder2-open me-1"></i>Select Receipt / Bill
+                  </label>
+                  <input type="file" id="receipt_file" name="receipt_file" class="d-none" accept="image/*,.pdf">
+                  <div class="small text-muted">Supports JPG, PNG, PDF up to 10 MB</div>
+                </div>
+
+                <div id="fileInfoBox" class="d-none alert alert-light border d-flex justify-content-between align-items-center mb-3">
+                  <div class="overflow-hidden me-2">
+                    <i class="bi bi-file-earmark-check text-success me-1"></i>
+                    <span id="fileNameSpan" class="small fw-semibold text-truncate d-inline-block" style="max-width: 170px;"></span>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-link text-danger p-0" id="removeFileBtn" title="Remove file">
+                    <i class="bi bi-x-circle"></i>
+                  </button>
+                </div>
+
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="small fw-semibold text-dark mb-1"><i class="bi bi-magic me-1 text-purple"></i>Smart Parsing</div>
+                  <div class="small text-muted">
+                    If an invoice is attached, our backend reader will automatically extract vendor name, invoice #, and amounts.
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="field span-6">
-              <label for="payment_mode">Payment Mode</label>
-              <select id="payment_mode" name="payment_mode" class="form-select form-select-lg">
-                {% for value, label in payment_modes %}
-                  <option value="{{ value }}">{{ label }}</option>
-                {% endfor %}
-              </select>
-            </div>
-
-            <div class="field span-6">
-              <label for="vendor_name">Vendor / Supplier</label>
-              <input type="text" id="vendor_name" name="vendor_name" class="form-control form-control-lg" placeholder="e.g. Bharat Petroleum, Office Depot">
-            </div>
-
-            <div class="field span-6">
-              <label for="invoice_number">Invoice / Bill Number</label>
-              <input type="text" id="invoice_number" name="invoice_number" class="form-control form-control-lg" placeholder="e.g. INV-2048">
-            </div>
-
-            <div class="field span-6">
-              <label for="category">Category</label>
-              <select id="category" name="category" class="form-select form-select-lg">
-                <option value="">Select category</option>
-                {% for c in categories %}
-                  <option value="{{ c.id }}">{{ c.name }}</option>
-                {% endfor %}
-              </select>
-            </div>
-
-            <div class="field span-6">
-              <label for="new_category">New Category</label>
-              <input type="text" id="new_category" name="new_category" class="form-control form-control-lg" placeholder="Fuel, Tea, Stationery">
-            </div>
-
-            <div class="quick-category-row span-12" aria-label="Quick categories">
-              <button type="button" data-category-text="Fuel" class="quick-chip">Fuel</button>
-              <button type="button" data-category-text="Food" class="quick-chip">Food</button>
-              <button type="button" data-category-text="Travel" class="quick-chip">Travel</button>
-              <button type="button" data-category-text="Office" class="quick-chip">Office</button>
-              <button type="button" data-category-text="Maintenance" class="quick-chip">Maintenance</button>
-            </div>
-
-            <div class="field span-12">
-              <label for="description">Description</label>
-              <textarea id="description" name="description" rows="4" class="form-control" placeholder="What was this expense for? Add project, staff, vehicle, or branch details." required></textarea>
+            <!-- Summary KPI Card -->
+            <div class="card border rounded-3 shadow-none bg-light">
+              <div class="card-body p-3">
+                <h6 class="fw-bold mb-3">Expense Summary</h6>
+                <div class="d-flex justify-content-between mb-2 small text-muted">
+                  <span>Base Amount:</span>
+                  <span id="sumBase" class="fw-bold text-dark">₹0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2 small text-muted">
+                  <span>GST / Tax:</span>
+                  <span id="sumGst" class="fw-semibold text-dark">₹0.00</span>
+                </div>
+                <hr class="my-2">
+                <div class="d-flex justify-content-between fw-bold text-dark">
+                  <span>Total Amount:</span>
+                  <span id="sumTotal" class="text-purple fs-5">₹0.00</span>
+                </div>
+              </div>
             </div>
           </div>
-        </section>
-
-        <aside class="expense-panel upload-panel">
-          <div class="section-head">
-            <div>
-              <h2>Scan / Upload Invoice</h2>
-              <p>Attach bill proof. Images and PDFs are supported.</p>
-            </div>
-            <span class="soft-pill success">OCR Ready</span>
-          </div>
-
-          <label class="upload-zone" for="receipt_file" id="uploadZone">
-            <input type="file" id="receipt_file" name="receipt_file" accept="image/*,.pdf" capture="environment">
-            <span class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></span>
-            <strong>Drop invoice here or click to upload</strong>
-            <small>PDF, JPG, PNG up to 10 MB. Mobile camera scan supported.</small>
-          </label>
-
-          <div class="scan-tools">
-            <button type="button" class="tool-btn" id="cameraHintBtn">
-              <i class="bi bi-camera"></i>
-              <span>Camera Scan</span>
-            </button>
-            <button type="button" class="tool-btn" id="clearFileBtn">
-              <i class="bi bi-x-circle"></i>
-              <span>Clear</span>
-            </button>
-          </div>
-
-          <div class="file-preview" id="filePreview" hidden>
-            <div class="file-thumb" id="fileThumb"><i class="bi bi-file-earmark-text"></i></div>
-            <div>
-              <strong id="fileName">No file selected</strong>
-              <div class="small text-muted" id="fileMeta">Ready to attach</div>
-            </div>
-          </div>
-
-          <div class="smart-note">
-            <strong>Smart extraction:</strong>
-            <span>Server will try to read supplier, invoice number, date, and total from the uploaded invoice. If OCR is not configured, file still saves safely as proof.</span>
-          </div>
-
-          <div class="summary-box">
-            <div class="summary-row"><span>Amount</span><strong id="previewAmount">Rs 0.00</strong></div>
-            <div class="summary-row"><span>GST / Tax</span><strong id="previewGst">Rs 0.00</strong></div>
-            <div class="summary-row total"><span>Total Capture</span><strong id="previewTotal">Rs 0.00</strong></div>
-          </div>
-        </aside>
+        </div>
       </div>
 
-      <div class="submit-bar">
-        <div>
-          <strong>Ready to save?</strong>
-          <span>Expense will be saved with proof, category, payment mode, and OCR metadata.</span>
-        </div>
-        <div class="submit-actions">
-          <a id="kbCancel" data-kb-cancel href="{% url 'accounts:expense_list' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
-          <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>
-            <i class="bi bi-check2-circle"></i> Save Expense
+      <!-- Footer Action Bar -->
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2 border-top bg-light px-4 py-3">
+        <a href="{% url 'accounts:expense_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-x-circle me-1"></i>Cancel
+        </a>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-check-circle me-1"></i>Save Expense
           </button>
         </div>
       </div>
     </form>
   </div>
+</div>
 
-  <div class="modal fade" id="voiceAccountingModal" tabindex="-1" aria-labelledby="voiceAccountingLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="voiceAccountingLabel">Voice Accounting</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <div class="small text-muted mb-2">Try: <code>expense diesel 500</code></div>
-          <textarea id="voiceText" class="form-control" rows="3" placeholder="Voice command will appear here..."></textarea>
-          <div id="voiceResult" class="mt-2 small"></div>
-        </div>
-        <div class="modal-footer d-flex justify-content-between">
-          <button id="voiceStartBtn" type="button" class="btn btn-outline-secondary">Start Mic</button>
-          <button id="voiceRunBtn" type="button" class="btn btn-primary">Create Entry</button>
-        </div>
-      </div>
-    </div>
-  </div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const fileInput = document.getElementById("receipt_file");
+  const fileInfoBox = document.getElementById("fileInfoBox");
+  const fileNameSpan = document.getElementById("fileNameSpan");
+  const removeFileBtn = document.getElementById("removeFileBtn");
+  const amountInput = document.getElementById("amount_paid");
+  const gstInput = document.getElementById("gst_amount");
+  const sumBase = document.getElementById("sumBase");
+  const sumGst = document.getElementById("sumGst");
+  const sumTotal = document.getElementById("sumTotal");
 
-  <style>
-    .expense-shell {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 8px 0 24px;
+  function updateSummary() {
+    const amt = parseFloat(amountInput.value) || 0;
+    const gst = parseFloat(gstInput.value) || 0;
+    sumBase.textContent = "₹" + amt.toFixed(2);
+    sumGst.textContent = "₹" + gst.toFixed(2);
+    sumTotal.textContent = "₹" + amt.toFixed(2);
+  }
+
+  amountInput.addEventListener("input", updateSummary);
+  gstInput.addEventListener("input", updateSummary);
+
+  fileInput.addEventListener("change", function () {
+    if (fileInput.files.length > 0) {
+      fileNameSpan.textContent = fileInput.files[0].name;
+      fileInfoBox.classList.remove("d-none");
+    } else {
+      fileInfoBox.classList.add("d-none");
     }
+  });
 
-    .expense-hero {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 20px 22px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #0f766e, #155e75);
-      color: #fff;
-      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
-      margin-bottom: 16px;
-    }
+  removeFileBtn.addEventListener("click", function () {
+    fileInput.value = "";
+    fileInfoBox.classList.add("d-none");
+  });
 
-    .expense-eyebrow {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0;
-      font-weight: 800;
-      opacity: 0.82;
-      margin-bottom: 5px;
-    }
-
-    .expense-hero h1 {
-      margin: 0;
-      font-size: 28px;
-      font-weight: 900;
-      letter-spacing: 0;
-    }
-
-    .expense-hero p {
-      margin: 6px 0 0;
-      max-width: 640px;
-      opacity: 0.92;
-      font-size: 14px;
-    }
-
-    .expense-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 380px;
-      gap: 16px;
-      align-items: start;
-    }
-
-    .expense-panel {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 18px;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
-    }
-
-    .section-head {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      align-items: flex-start;
-      margin-bottom: 16px;
-    }
-
-    .section-head h2 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 900;
-      color: #0f172a;
-    }
-
-    .section-head p {
-      margin: 4px 0 0;
-      color: #64748b;
-      font-size: 13px;
-    }
-
-    .soft-pill {
-      display: inline-flex;
-      align-items: center;
-      white-space: nowrap;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: #eef2ff;
-      color: #3730a3;
-      font-size: 11px;
-      font-weight: 800;
-    }
-
-    .soft-pill.success {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .expense-grid {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .field label {
-      color: #334155;
-      font-weight: 800;
-      font-size: 13px;
-    }
-
-    .span-6 { grid-column: span 6; }
-    .span-12 { grid-column: span 12; }
-
-    .expense-shell .form-control,
-    .expense-shell .form-select,
-    .expense-shell .input-group-text {
-      border-color: #cbd5e1;
-      border-radius: 8px;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .expense-shell .input-group .form-control {
-      border-top-left-radius: 0;
-      border-bottom-left-radius: 0;
-    }
-
-    .expense-shell textarea.form-control {
-      min-height: 118px;
-      resize: vertical;
-    }
-
-    .quick-category-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .quick-chip {
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: #334155;
-      border-radius: 999px;
-      padding: 7px 12px;
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .quick-chip:hover {
-      border-color: #0f766e;
-      color: #0f766e;
-      background: #ecfdf5;
-    }
-
-    .upload-zone {
-      min-height: 220px;
-      border: 2px dashed #94a3b8;
-      border-radius: 8px;
-      background: #f8fafc;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 8px;
-      padding: 18px;
-      cursor: pointer;
-      transition: border-color 0.18s ease, background 0.18s ease;
-    }
-
-    .upload-zone:hover,
-    .upload-zone.dragging {
-      border-color: #0f766e;
-      background: #ecfdf5;
-    }
-
-    .upload-zone input {
-      display: none;
-    }
-
-    .upload-icon {
-      width: 54px;
-      height: 54px;
-      border-radius: 8px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: #0f766e;
-      color: #ffffff;
-      font-size: 28px;
-    }
-
-    .upload-zone strong {
-      color: #0f172a;
-      font-size: 15px;
-    }
-
-    .upload-zone small,
-    .smart-note,
-    .submit-bar span {
-      color: #64748b;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .scan-tools {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    .tool-btn {
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #0f172a;
-      min-height: 42px;
-      border-radius: 8px;
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      gap: 7px;
-      font-weight: 800;
-    }
-
-    .tool-btn:hover {
-      border-color: #0f766e;
-      color: #0f766e;
-    }
-
-    .file-preview {
-      margin-top: 12px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 10px;
-      background: #ffffff;
-    }
-
-    .file-thumb {
-      width: 48px;
-      height: 48px;
-      border-radius: 8px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      flex: 0 0 auto;
-    }
-
-    .file-thumb img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .smart-note {
-      margin-top: 12px;
-      padding: 10px 12px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      display: grid;
-      gap: 4px;
-    }
-
-    .summary-box {
-      margin-top: 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-
-    .summary-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 12px;
-      border-bottom: 1px solid #e2e8f0;
-      color: #475569;
-      font-weight: 700;
-      font-size: 13px;
-    }
-
-    .summary-row:last-child {
-      border-bottom: 0;
-    }
-
-    .summary-row.total {
-      background: #0f172a;
-      color: #ffffff;
-    }
-
-    .submit-bar {
-      margin-top: 16px;
-      padding: 14px 16px;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      background: #ffffff;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .submit-bar strong,
-    .submit-bar span {
-      display: block;
-    }
-
-    .submit-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    @media (max-width: 1000px) {
-      .expense-layout {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 720px) {
-      .expense-hero,
-      .submit-bar,
-      .section-head {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
-      .expense-hero h1 {
-        font-size: 23px;
-      }
-
-      .span-6 {
-        grid-column: span 12;
-      }
-
-      .submit-actions {
-        justify-content: stretch;
-      }
-
-      .submit-actions .btn {
-        flex: 1 1 160px;
-      }
-    }
-  </style>
-
-  <script>
-    (function () {
-      const form = document.getElementById("expenseCreateForm");
-      const newCategory = document.getElementById("new_category");
-      const categorySelect = document.getElementById("category");
-      const fileInput = document.getElementById("receipt_file");
-      const uploadZone = document.getElementById("uploadZone");
-      const filePreview = document.getElementById("filePreview");
-      const fileName = document.getElementById("fileName");
-      const fileMeta = document.getElementById("fileMeta");
-      const fileThumb = document.getElementById("fileThumb");
-      const amountInput = document.getElementById("amount_paid");
-      const gstInput = document.getElementById("gst_amount");
-      const previewAmount = document.getElementById("previewAmount");
-      const previewGst = document.getElementById("previewGst");
-      const previewTotal = document.getElementById("previewTotal");
-
-      function money(value) {
-        const number = Number.parseFloat(value || "0");
-        return `Rs ${Number.isFinite(number) ? number.toFixed(2) : "0.00"}`;
-      }
-
-      function updateSummary() {
-        const amount = Number.parseFloat(amountInput.value || "0") || 0;
-        const gst = Number.parseFloat(gstInput.value || "0") || 0;
-        previewAmount.textContent = money(amount);
-        previewGst.textContent = money(gst);
-        previewTotal.textContent = money(amount + gst);
-      }
-
-      function syncCategory() {
-        const hasNew = (newCategory.value || "").trim().length > 0;
-        categorySelect.required = !hasNew;
-        newCategory.required = false;
-      }
-
-      function setFilePreview(file) {
-        if (!file) {
-          filePreview.hidden = true;
-          fileName.textContent = "No file selected";
-          fileMeta.textContent = "Ready to attach";
-          fileThumb.innerHTML = '<i class="bi bi-file-earmark-text"></i>';
-          return;
-        }
-        filePreview.hidden = false;
-        fileName.textContent = file.name;
-        fileMeta.textContent = `${(file.size / 1024 / 1024).toFixed(2)} MB - ${file.type || "document"}`;
-        fileThumb.innerHTML = '<i class="bi bi-file-earmark-text"></i>';
-        if (file.type && file.type.startsWith("image/")) {
-          const reader = new FileReader();
-          reader.onload = function (event) {
-            fileThumb.innerHTML = `<img src="${event.target.result}" alt="Receipt preview">`;
-          };
-          reader.readAsDataURL(file);
-        }
-      }
-
-      if (newCategory && categorySelect) {
-        newCategory.addEventListener("input", syncCategory);
-        syncCategory();
-      }
-
-      document.querySelectorAll("[data-category-text]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          newCategory.value = button.dataset.categoryText || "";
-          syncCategory();
-          newCategory.focus();
-        });
-      });
-
-      [amountInput, gstInput].forEach(function (input) {
-        input.addEventListener("input", updateSummary);
-      });
-      updateSummary();
-
-      fileInput.addEventListener("change", function () {
-        setFilePreview(fileInput.files && fileInput.files[0]);
-      });
-
-      ["dragenter", "dragover"].forEach(function (eventName) {
-        uploadZone.addEventListener(eventName, function (event) {
-          event.preventDefault();
-          uploadZone.classList.add("dragging");
-        });
-      });
-
-      ["dragleave", "drop"].forEach(function (eventName) {
-        uploadZone.addEventListener(eventName, function (event) {
-          event.preventDefault();
-          uploadZone.classList.remove("dragging");
-        });
-      });
-
-      uploadZone.addEventListener("drop", function (event) {
-        const files = event.dataTransfer && event.dataTransfer.files;
-        if (!files || !files.length) return;
-        fileInput.files = files;
-        setFilePreview(files[0]);
-      });
-
-      document.getElementById("clearFileBtn").addEventListener("click", function () {
-        fileInput.value = "";
-        setFilePreview(null);
-      });
-
-      document.getElementById("cameraHintBtn").addEventListener("click", function () {
-        fileInput.click();
-      });
-
-      form.addEventListener("submit", function () {
-        const submitButton = form.querySelector("[data-kb-submit]");
-        if (submitButton) {
-          submitButton.disabled = true;
-          submitButton.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Saving...';
-        }
-      });
-    })();
-  </script>
-  <script src="{% static 'js/voice_accounting.js' %}?v=20260310a" defer></script>
+  document.querySelectorAll(".quick-chip").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const catText = this.getAttribute("data-cat");
+      const newCatInput = document.getElementById("new_category");
+      newCatInput.value = catText;
+      newCatInput.focus();
+    });
+  });
+});
+</script>
 {% endblock %}

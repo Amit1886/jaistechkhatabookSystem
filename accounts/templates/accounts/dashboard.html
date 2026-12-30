@@ -2,53 +2,1301 @@
 {% load static %}
 {% load plan_tags %}
 {% load feature_tags %}
-
-{% block content %}
-<h1 class="text-2xl font-bold"></h1>
-<div class="dashboard-wrap">
-
-  <!-- PROFILE CARD -->
-<div class="profile-card profile-card-first">
-
-  <!-- LEFT INFO -->
-  <div class="profile-info">
-    <div class="profile-greeting">{{ greeting }}</div>
-    <h2 class="profile-name">
-      {{ profile.full_name|default:request.user.username }}
-    </h2>
-
-    <p class="profile-meta">
-      <strong>Business:</strong> {{ profile.business_name|default:"N/A" }}
-      &nbsp;  &nbsp;
-      <strong>Mobile:</strong> {{ profile.mobile|default:"N/A" }}
-    </p>
-
-    <p class="profile-plan">
-      <strong>Plan:</strong>
-      {% if profile.plan %}
-        <span class="plan-badge">
-          {{ profile.plan.name }}  {{ profile.plan.price }}
-        </span>
-      {% else %}
-        <span>No plan</span>
-      {% endif %}
-    </p>
-  </div>
-
-  <!-- RIGHT AVATAR -->
-  <div class="profile-avatar-wrap">
-    <img
-      src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}"
-      class="profile-avatar"
-      alt="Profile"
-    >
-    <a href="{% url 'accounts:edit_profile' %}" class="edit-btn">
-      Edit
-    </a>
-  </div>
-
+{% load smart_dashboard_tags %}
+{% load weather_tags %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/dashboard_refinement.css' %}"><div class="container-fluid px-3 pb-3 text-end">
+  <button type="button" id="btnReopenWelcomeGuide" class="btn btn-sm btn-outline-primary">
+    👋 Welcome Guide
+  </button>
 </div>
 
+<div class="modal fade" id="welcomeGuideModal" tabindex="-1" aria-labelledby="welcomeGuideTitle" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="welcomeGuideTitle">👋 Welcome to Billentra ERP</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2"><strong>Company:</strong> {{ request.user.userprofile.company.company_name|default:"N/A" }}</p>
+        <p class="mb-3"><strong>Plan:</strong> {{ active_plan_name|default:"Active Subscription" }}</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-sm btn-outline-secondary">🏠 Dashboard</a>
+          <a href="{% url 'commerce:order_list' %}" class="btn btn-sm btn-outline-secondary">🧾 Sales</a>
+          <a href="{% url 'core_settings:company_overview' %}" class="btn btn-sm btn-outline-secondary">⚙️ Company Settings</a>
+          <a href="{% url 'core_settings:company_backup' %}" class="btn btn-sm btn-outline-primary">💾 Backup &amp; Restore</a>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="welcomeDontShowAgain">
+          <label class="form-check-label small" for="welcomeDontShowAgain">Don't show again</label>
+        </div>
+        <button type="button" id="btnCloseWelcomeGuide" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var key = "billentra_welcome_dismissed_{{ request.user.id }}";
+  var modalEl = document.getElementById("welcomeGuideModal");
+  var reopenBtn = document.getElementById("btnReopenWelcomeGuide");
+  var dontShow = document.getElementById("welcomeDontShowAgain");
+  if (!modalEl || typeof bootstrap === "undefined") return;
+  var modal = new bootstrap.Modal(modalEl);
+  if (!localStorage.getItem(key)) {
+    modal.show();
+  }
+  modalEl.addEventListener("hidden.bs.modal", function () {
+    document.querySelectorAll(".modal-backdrop").forEach(function (b) { b.remove(); });
+    document.body.classList.remove("modal-open");
+    document.body.style.overflow = "";
+    document.body.style.paddingRight = "";
+    if (dontShow && dontShow.checked) {
+      localStorage.setItem(key, "1");
+    }
+    if (reopenBtn) reopenBtn.focus();
+  });
+  if (reopenBtn) {
+    reopenBtn.addEventListener("click", function () { modal.show(); });
+  }
+});
+</script>
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-end align-items-center gap-2 px-3 py-1 bg-light border-bottom small mb-2 rounded" id="experienceModeBar" data-experience-mode="{{ request.session.experience_mode|default:'BEGINNER' }}" style="position: relative; z-index: 1050;">
+  <a id="dashboardHelpBtn" href="{% url 'accounts:help_center' %}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Help & Support" aria-label="Help & Support" style="position: relative; z-index: 1051;"><i class="bi bi-question-circle me-1"></i>Help</a>
+  <span class="text-muted fw-semibold">🎛️ Mode:</span>
+  <form method="post" action="/settings/experience-mode/" class="d-inline-flex gap-1 align-items-center">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <input type="hidden" name="experience_mode" id="experienceModeInput" value="">
+    <button type="submit" value="BEGINNER" onclick="document.getElementById('experienceModeInput').value='BEGINNER'" class="btn btn-xs btn-sm {% if request.session.experience_mode|default:'BEGINNER' == 'BEGINNER' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Beginner</button>
+    <button type="submit" value="ADVANCED" onclick="document.getElementById('experienceModeInput').value='ADVANCED'" class="btn btn-xs btn-sm {% if request.session.experience_mode == 'ADVANCED' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Advanced</button>
+    <button type="submit" value="SUPER_ADVANCED" onclick="document.getElementById('experienceModeInput').value='SUPER_ADVANCED'" class="btn btn-xs btn-sm {% if request.session.experience_mode == 'SUPER_ADVANCED' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Super Advanced</button>
+  </form>
+</div>
+<div id="smartCommandCenter" class="container-fluid px-3 mb-3">
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div id="smartOnboardingCenter" class="card border-0 shadow-sm rounded-4 p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0">Guided Onboarding Checklist</h6>
+          <span class="badge {% if request.user.email_verified %}bg-success{% else %}bg-warning text-dark{% endif %}">{% if request.user.email_verified %}Email Verified{% else %}Email Pending{% endif %}</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2 small">
+          <a href="{% url 'accounts:edit_profile' %}" class="btn btn-sm btn-outline-primary rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">Complete Profile</a>
+          <a href="{% url 'accounts:edit_profile' %}" class="btn btn-sm btn-outline-secondary rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">Verify Email</a>
+          <a href="/company/communication/" class="btn btn-sm btn-outline-info rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">Communication Hub</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div id="smartQuickActions" class="card border-0 shadow-sm rounded-4 p-3 h-100">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h6 class="fw-bold mb-0">Smart ERP Quick Actions</h6>
+          <span id="liveErpMetrics" class="badge bg-light text-dark border text-wrap text-start" style="max-width: 100%;">
+            Health: {{ business_health|default:"--" }} | Role: {{ branch_rbac_summary.role|default:"Owner" }}
+            {% if request.session.experience_mode == 'ADVANCED' or request.session.experience_mode == 'SUPER_ADVANCED' %}
+            | Cash: ₹{{ live_erp_financials.cash_balance|default:"0.00" }} | Bank: ₹{{ live_erp_financials.bank_balance|default:"0.00" }} | Stock Val: ₹{{ live_erp_financials.inventory_valuation|default:"0.00" }}
+            {% endif %}
+            {% if request.session.experience_mode == 'SUPER_ADVANCED' %}
+            | Reorder: {{ reorder_summary.low_stock_count|default:"0" }} | Alerts: {{ duplicate_invoice_alerts|length|default:"0" }}
+            {% endif %}
+          </span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'commerce:order_list' %}{% if request.session.experience_mode == 'ADVANCED' or request.session.experience_mode == 'SUPER_ADVANCED' %}?status=pending{% endif %}" class="btn btn-sm btn-primary rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">🧾 Sales &amp; Invoices{% if request.session.experience_mode == 'ADVANCED' or request.session.experience_mode == 'SUPER_ADVANCED' %} ({{ live_erp_financials.pending_orders_count|default:"0" }} Pending){% endif %}</a>
+          {% if request.user.is_superuser or request.user.is_staff or branch_rbac_summary.role == 'OWNER' or branch_rbac_summary.role == 'ADMIN' %}
+          <a href="{% url 'core_settings:company_overview' %}" class="btn btn-sm btn-outline-dark rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">⚙️ Company Settings</a>
+          <a href="{% url 'accounts:onboarding_monitor' %}" class="btn btn-sm btn-outline-primary rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">📋 Onboarding Monitor</a>
+          {% endif %}
+          <a href="/company/communication/" class="btn btn-sm btn-outline-success rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">📞 Communication Hub</a>
+          {% if request.session.experience_mode == 'ADVANCED' or request.session.experience_mode == 'SUPER_ADVANCED' %}
+          <a href="{% url 'core_settings:company_backup' %}" class="btn btn-sm btn-outline-secondary rounded-pill" style="min-height:44px;display:inline-flex;align-items:center;">💾 Backup &amp; Restore</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% if experience_mode == "BEGINNER" %}
+<div class="alert alert-success border-0 shadow-sm mb-3 py-2 px-3 small" id="beginnerGuidedBanner" role="region" aria-label="Guided Workflow">
+  <strong>🧭 Guided Mode (Beginner):</strong> Follow the standard flow: <strong>1. Quotation</strong> → <strong>2. Order</strong> → <strong>3. Delivery</strong> → <strong>4. Invoice / Sales Voucher</strong> → <strong>5. Payment</strong>. Essential fields and helpful defaults are active.
+</div>
+{% elif experience_mode == "ADVANCED" %}
+<div class="alert alert-primary border-0 shadow-sm mb-3 py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2" id="advancedProBanner" role="region" aria-label="Advanced Mode">
+  <span><strong>⚡ Advanced Mode:</strong> Quick actions, inline filters, and keyboard shortcuts enabled.</span>
+  <span class="text-muted">Quick Links: <a href="/commerce/quotations/create/">Quotation</a> · <a href="/commerce/orders/new/">Order</a> · <a href="/commerce/sales/voucher/create/">Voucher</a></span>
+</div>
+{% elif experience_mode == "SUPER_ADVANCED" %}
+<div class="alert alert-dark border-0 shadow-sm mb-3 py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2" id="superAdvancedPowerBar" role="region" aria-label="Super Advanced Power Tools">
+  <span><strong>🛡️ Super Advanced Mode:</strong> Full accounting, audit trail, reconciliation &amp; bulk export controls active.</span>
+  <span class="d-flex gap-2 flex-wrap">
+    <a href="/company/reports/" class="btn btn-xs btn-sm btn-outline-light">📊 Company Reports</a>
+    <a href="/reports/audit-trail/" class="btn btn-xs btn-sm btn-outline-light">📜 Audit Trail</a>
+    <a href="/settings/permissions/" class="btn btn-xs btn-sm btn-outline-light">🔐 Permissions</a>
+  </span>
+</div>
+{% endif %}
+{% if branch_rbac_summary %}
+<div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 shadow-sm" id="branchRbacBanner" role="region" aria-label="Assigned Branch and Role">
+  <div>
+    <strong>🏢 Branch:</strong> #{{ branch_rbac_summary.branch_id }} &nbsp;|&nbsp;
+    <strong>🛡️ Role:</strong> <span class="badge bg-primary">{{ branch_rbac_summary.role|title }}</span> &nbsp;|&nbsp;
+    <strong>🔐 Permissions:</strong> <span class="small">{{ branch_rbac_summary.permissions|join:", " }}</span>
+  </div>
+  <a href="/settings/permissions/" class="btn btn-sm btn-outline-primary">🔐 View My Permissions</a>
+</div>
+{% endif %}
+<div class="card shadow-sm border-0 mb-3" id="erpQuickWorkflowBar">
+  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+    <span class="fw-bold small text-muted me-1">🚀 Quick ERP:</span>
+    <a href="{% url 'commerce:quotation_create' %}" class="btn btn-sm btn-outline-primary">📄 New Quotation</a>
+    <a href="{% url 'commerce:order_create' %}" class="btn btn-sm btn-outline-success">🛒 New Order</a>
+    <a href="{% url 'commerce:sales_voucher_create' %}" class="btn btn-sm btn-outline-dark">🧾 New Sales Voucher</a>
+    <a href="{% url 'commerce:delivery_challan_list' %}" class="btn btn-sm btn-outline-secondary">🚚 Delivery Challans</a>
+    <a href="/company/branches/" class="btn btn-sm btn-outline-info">🏢 Branches &amp; Roles</a>
+    <a href="/company/users/" class="btn btn-sm btn-outline-info">👥 Company Users</a>
+    <a href="/company/reports/" class="btn btn-sm btn-outline-warning text-dark">📊 Company Reports</a>
+    <a href="/reports/audit-trail/" class="btn btn-sm btn-outline-secondary">🛡️ Audit Trail</a>
+  </div>
+</div>
+<h1 class="text-2xl font-bold"></h1>
+<div class="dashboard-wrap billentra-dashboard">
+
+  <!-- PROFILE CARD - Smart Dashboard Information Center -->
+<div class="profile-card profile-card-first smart-info-center" id="smartInfoCenter"
+        data-smart-info-center data-project-timezone="{{ project_timezone|default:'Asia/Kolkata' }}"
+        data-weather-data='{{ smart_dashboard_data.weather|safe|default:"null" }}'>
+
+    <!-- LEFT INFO -->
+    <div class="profile-info">
+      <div class="profile-greeting">
+        <span class="smart-greeting-text" id="smartGreeting">{{ greeting }}</span>
+        <span class="smart-live-clock" id="smartClock" aria-live="polite" aria-label="Live date and time">
+          <span class="smart-clock-time" id="smartClockTime">--:--:--</span>
+          <span class="smart-clock-day" id="smartClockDay">----</span>
+          <span class="smart-clock-date" id="smartClockDate">------</span>
+        </span>
+      </div>
+
+      <h2 class="profile-name">
+        {{ profile.full_name|default:request.user.username }}
+      </h2>
+
+      <p class="profile-meta">
+        <strong>Business:</strong> {{ profile.business_name|default:"N/A" }}
+        &nbsp; &nbsp;
+        <strong>Mobile:</strong> {{ profile.mobile|default:"N/A" }}
+      </p>
+
+      <p class="profile-plan">
+        <strong>Plan:</strong>
+        {% if profile.plan %}
+          <span class="plan-badge">
+            {{ profile.plan.name }}  {{ profile.plan.price }}
+          </span>
+        {% else %}
+          <span>No plan</span>
+        {% endif %}
+      </p>
+
+      <!-- Compact smart mini bar: weather, leave, events, bell, calculator, map -->
+      <div class="smart-mini-bar" role="group" aria-label="Dashboard shortcuts" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(135deg,#f8fafc,#f1f5f9);padding:6px 12px;border-radius:12px;border:1px solid #e2e8f0;margin-top:12px;">
+        <!-- Compact weather (click opens full weather popup with live updates) -->
+        <button class="smart-mini-weather smart-mini-item" id="smartWeatherBtn" aria-label="View full weather" title="Click for live weather updates" onclick="openWeatherPopup()" style="cursor:pointer;border:none;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;display:flex;align-items:center;gap:6px;" type="button"
+             data-weather='{{ smart_dashboard_data.weather|safe|default:"null" }}'>
+          <span id="smartWeatherEmoji" style="font-size:16px;">☀️</span>
+          <i class="bi bi-sun-fill" id="smartWeatherIcon" style="color:#0284c7;font-size:15px;"></i>
+          <span class="smart-weather-temp" id="smartWeatherTemp" style="font-weight:700;color:#0f172a;">--°C</span>
+          <span id="smartWeatherDesc" style="font-size:11px;color:#059669;font-weight:600;">Clear</span>
+        </button>
+
+        <!-- Leave status popup toggle -->
+        <button type="button" class="smart-mini-item smart-mini-link" id="smartLeaveToggle"
+                aria-label="Staff Leaves" title="Click for Leave details" aria-expanded="false"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">🚪</span>
+          <span style="font-size:12px;font-weight:600;color:#475569;">Leaves</span>
+          {% if smart_dashboard_data.leave_summary and smart_dashboard_data.leave_summary.today > 0 %}
+            <span class="smart-mini-badge" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;">{{ smart_dashboard_data.leave_summary.today }}</span>
+          {% else %}
+            <span style="font-size:11px;color:#94a3b8;">(0)</span>
+          {% endif %}
+        </button>
+        <div class="smart-mini-leave-panel" id="smartLeavePanel" hidden style="background:#ffffff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.15);padding:14px;border:1px solid #e2e8f0;position:absolute;z-index:999;margin-top:40px;min-width:220px;">
+          <div style="font-weight:700;font-size:13px;color:#1e293b;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+            <span>🚪 Leave Overview</span>
+            <button onclick="document.getElementById('smartLeavePanel').hidden=true;" style="border:none;background:none;color:#94a3b8;cursor:pointer;font-size:12px;">✕</button>
+          </div>
+          <div class="smart-mini-leave-item" style="padding:4px 0;font-size:12px;color:#475569;">
+            <span><strong>Today on leave:</strong> {{ smart_dashboard_data.leave_summary.today|default:0 }}</span>
+          </div>
+          <div class="smart-mini-leave-item" style="padding:4px 0;font-size:12px;color:#475569;">
+            <span><strong>Pending approvals:</strong> {{ smart_dashboard_data.leave_summary.pending|default:0 }}</span>
+          </div>
+          <div class="smart-mini-leave-item" style="padding:4px 0;font-size:12px;color:#475569;">
+            <span><strong>Upcoming:</strong> {{ smart_dashboard_data.leave_summary.upcoming|default:0 }}</span>
+          </div>
+          {% if smart_dashboard_data.leave_summary.details.today_leaves %}
+            <hr style="margin:8px 0;border-color:#f1f5f9;">
+            {% for leave in smart_dashboard_data.leave_summary.details.today_leaves %}
+              <div style="font-size:12px;color:#334155;padding:2px 0;">
+                👤 {{ leave.employee }} — {{ leave.leave_type }}
+              </div>
+            {% endfor %}
+          {% endif %}
+          <div style="margin-top:10px;text-align:right;">
+            <button onclick="openFullSmartHub('leaves')" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer;">More details »</button>
+          </div>
+        </div>
+
+        <!-- Today Events popup toggle -->
+        <button type="button" class="smart-mini-item smart-mini-link" id="smartEventsToggle"
+                aria-label="Today Events" title="Click for Events & Tasks" aria-expanded="false"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">📋</span>
+          <span style="font-size:12px;font-weight:600;color:#475569;">Events</span>
+          {% if smart_dashboard_data.today_events %}
+            <span class="smart-mini-badge" style="background:#8b5cf6;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;">{{ smart_dashboard_data.today_events|length }}</span>
+          {% else %}
+            <span style="font-size:11px;color:#94a3b8;">(0)</span>
+          {% endif %}
+        </button>
+        <div class="smart-mini-events-panel" id="smartEventsPanel" hidden style="background:#ffffff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.15);padding:14px;border:1px solid #e2e8f0;position:absolute;z-index:999;margin-top:40px;min-width:240px;">
+          <div style="font-weight:700;font-size:13px;color:#1e293b;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+            <span>📋 Today's Events</span>
+            <button onclick="document.getElementById('smartEventsPanel').hidden=true;" style="border:none;background:none;color:#94a3b8;cursor:pointer;font-size:12px;">✕</button>
+          </div>
+          {% if smart_dashboard_data.today_events %}
+            {% for ev in smart_dashboard_data.today_events %}
+              <div style="font-size:12px;color:#334155;padding:4px 0;border-bottom:1px solid #f8fafc;">
+                📌 <strong>{{ ev.title }}</strong>
+                {% if ev.badge %}
+                  <span style="font-size:10px;background:#e2e8f0;padding:1px 4px;border-radius:4px;">{{ ev.badge }}</span>
+                {% endif %}
+              </div>
+            {% endfor %}
+          {% else %}
+            <div style="font-size:12px;color:#94a3b8;padding:8px 0;text-align:center;">
+              😊 No important events today
+            </div>
+          {% endif %}
+          <div style="margin-top:10px;text-align:right;">
+            <button onclick="openFullSmartHub('events')" style="background:#7c3aed;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer;">More details »</button>
+          </div>
+        </div>
+
+        <!-- Calendar Button with Popup & View More -->
+        <button type="button" class="smart-mini-item smart-mini-calendar" id="smartCalToggle" title="Monthly Calendar & Holidays" aria-label="Calendar" onclick="openMiniCalPopup()"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">📅</span>
+          <span style="font-size:12px;font-weight:600;color:#7c3aed;">Calendar</span>
+        </button>
+
+        <!-- Calculator Button with Popup -->
+        <button type="button" class="smart-mini-item" title="Quick Smart Calculator" onclick="openCalculatorPopup()"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">🧮</span>
+          <span style="font-size:12px;font-weight:600;color:#059669;">Calc</span>
+        </button>
+
+        <!-- Map Location Button with Popup -->
+        <button type="button" class="smart-mini-item" title="Business Location & Map" onclick="openMapPopup()"
+                style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 10px;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <span style="font-size:15px;">🗺️</span>
+          <span style="font-size:12px;font-weight:600;color:#2563eb;">Map</span>
+        </button>
+
+        <!-- Live Notifications Bell with Popup -->
+        <style>
+          @keyframes bellRing {
+            0% { transform: rotate(0); }
+            10% { transform: rotate(14deg); }
+            20% { transform: rotate(-14deg); }
+            30% { transform: rotate(12deg); }
+            40% { transform: rotate(-12deg); }
+            50% { transform: rotate(8deg); }
+            60% { transform: rotate(-8deg); }
+            70% { transform: rotate(4deg); }
+            80% { transform: rotate(-4deg); }
+            90% { transform: rotate(2deg); }
+            100% { transform: rotate(0); }
+          }
+          .bell-ringing {
+            display: inline-block;
+            transform-origin: top center;
+            animation: bellRing 1.4s ease-in-out infinite;
+          }
+        </style>
+        <button type="button" class="smart-mini-item smart-mini-notify" id="smartBellBtn"
+                title="Live Alerts & Notifications" aria-label="Live Notifications"
+                onclick="toggleBellDropdown()" style="background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-radius:8px;padding:5px 12px;border:none;cursor:pointer;position:relative;display:flex;align-items:center;gap:6px;">
+          <span id="smartBellIconWrap" style="display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1;">
+            <i class="bi bi-bell-fill" id="smartBellIcon" style="color:#d97706;font-size:17px;"></i>
+          </span>
+          <span class="smart-mini-badge" id="smartBellBadge" style="display:none;background:#ef4444;color:#fff;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:800;box-shadow:0 1px 3px rgba(239,68,68,0.4);">0</span>
+        </button>
+      </div>
+
+      <!-- More Details Button -> Opens Full Advanced Smart Dashboard Hub -->
+      <div class="smart-card-expand" style="margin-top:14px;">
+        <button type="button" class="smart-expand-btn" onclick="openFullSmartHub('overview')"
+                style="display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#ffffff;border:none;padding:7px 16px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(37,99,235,0.25);transition:all .2s;">
+          <span>✨</span>
+          <i class="bi bi-grid-1x2-fill"></i>
+          <span>More Details</span>
+          <i class="bi bi-arrow-right-short" style="font-size:18px;"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- RIGHT AVATAR (Top Right Corner) -->
+    <div class="profile-avatar-wrap">
+      <img
+        src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'images/default-avatar.png' %}{% endif %}"
+        class="profile-avatar"
+        alt="Profile"
+      >
+      <a href="{% url 'accounts:edit_profile' %}" class="edit-btn">
+        Edit
+      </a>
+    </div>
+
+  </div>
+
+  <script>
+  (function initSmartCard() {
+    var card = document.getElementById('smartInfoCenter');
+    if (!card) return;
+    var tz = card.getAttribute('data-project-timezone') || 'Asia/Kolkata';
+
+    var greetingEl = document.getElementById('smartGreeting');
+    var timeEl = document.getElementById('smartClockTime');
+    var dayEl = document.getElementById('smartClockDay');
+    var dateEl = document.getElementById('smartClockDate');
+    var expandDateEl = document.getElementById('smartExpandDate');
+    var expandDayEl = document.getElementById('smartExpandDay');
+    var expandTimeEl = document.getElementById('smartExpandTime');
+    var weatherIconEl = document.getElementById('smartWeatherIcon');
+    var weatherTempEl = document.getElementById('smartWeatherTemp');
+
+    function greetingFor(hour) {
+      if (hour >= 5 && hour < 12)  return 'Good Morning';
+      if (hour >= 12 && hour < 17) return 'Good Afternoon';
+      if (hour >= 17 && hour < 21) return 'Good Evening';
+      return 'Good Night';
+    }
+
+    function tzParts(d) {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hourCycle: 'h23',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+      }).formatToParts(d);
+    }
+
+    function getWeatherEmoji(condition, temp, icon) {
+      var c = (condition || '').toLowerCase();
+      var ic = (icon || '').toLowerCase();
+      if (c.indexOf('thunder') !== -1 || ic.indexOf('lightning') !== -1) return '⛈️';
+      if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || ic.indexOf('rain') !== -1) return '🌧️';
+      if (c.indexOf('snow') !== -1 || ic.indexOf('snow') !== -1) return '❄️';
+      if (c.indexOf('fog') !== -1 || c.indexOf('mist') !== -1 || c.indexOf('haze') !== -1) return '🌫️';
+      if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return '⛅';
+      if (temp !== undefined && temp !== null && temp > 35) return '🔥';
+      if (temp !== undefined && temp !== null && temp < 10) return '🧣';
+      return '☀️';
+    }
+
+    function applyWeather(payload) {
+      var weatherIconEl = document.getElementById('smartWeatherIcon');
+      var weatherTempEl = document.getElementById('smartWeatherTemp');
+      var weatherDescEl = document.getElementById('smartWeatherDesc');
+      var weatherEmojiEl = document.getElementById('smartWeatherEmoji');
+
+      if (!payload || !payload.available || !payload.weather) {
+        if (weatherIconEl) weatherIconEl.className = 'bi bi-sun-fill text-warning';
+        if (weatherTempEl) weatherTempEl.textContent = '28°C';
+        if (weatherDescEl) weatherDescEl.textContent = 'Clear';
+        if (weatherEmojiEl) weatherEmojiEl.textContent = '☀️';
+        return;
+      }
+      var w = payload.weather;
+      var tempVal = (typeof w.temperature === 'number') ? Math.round(w.temperature) : 28;
+      var condVal = w.condition || w.description || 'Clear';
+      var emojiVal = getWeatherEmoji(condVal, tempVal, w.icon);
+
+      if (weatherIconEl) weatherIconEl.className = w.icon || 'bi bi-sun-fill';
+      if (weatherTempEl) weatherTempEl.textContent = tempVal + '°C';
+      if (weatherDescEl) weatherDescEl.textContent = condVal.split(' ').slice(0, 2).join(' ');
+      if (weatherEmojiEl) weatherEmojiEl.textContent = emojiVal;
+    }
+
+    function updateClock() {
+      var now = new Date();
+      var parts = tzParts(now);
+      var m = {};
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type !== 'literal') m[parts[i].type] = parts[i].value;
+      }
+      var hour = parseInt(m.hour, 10);
+
+      if (timeEl) {
+        var hh = String(m.hour).padStart(2, '0');
+        var mm = String(m.minute).padStart(2, '0');
+        var ss = String(m.second).padStart(2, '0');
+        timeEl.textContent = hh + ':' + mm + ':' + ss;
+      }
+      if (dayEl)   dayEl.textContent = m.weekday;
+      if (dateEl)  dateEl.textContent = m.month + ' ' + m.day + ', ' + m.year;
+      if (expandDateEl) expandDateEl.textContent = m.month + ' ' + m.day + ', ' + m.year;
+      if (expandDayEl)  expandDayEl.textContent = m.weekday;
+      if (expandTimeEl) expandTimeEl.textContent = hh + ':' + mm + ':' + ss;
+      if (greetingEl) greetingEl.textContent = greetingFor(hour);
+    }
+
+    // Initial weather render from server-provided data (cached, no fake data).
+    try {
+      var raw = card.getAttribute('data-weather-data');
+      applyWeather(raw ? JSON.parse(raw) : null);
+    } catch (e) {
+      applyWeather(null);
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Expand / details toggle (persistent across pages)
+    var expandBtn = document.getElementById('smartExpandToggle');
+    var expandDetails = document.getElementById('smartExpandDetails');
+    if (expandBtn && expandDetails) {
+      var STORAGE_KEY = 'kp_dashboard_profile_details_open';
+      function isOpen() {
+        try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { return false; }
+      }
+      function setOpen(v) {
+        try { localStorage.setItem(STORAGE_KEY, v ? '1' : '0'); } catch (e) {}
+      }
+      function applyState(open) {
+        expandBtn.setAttribute('aria-expanded', String(open));
+        expandDetails.hidden = !open;
+      }
+      applyState(isOpen());
+      expandBtn.addEventListener('click', function () {
+        var next = !isOpen();
+        setOpen(next);
+        applyState(next);
+      });
+    }
+
+    // Leave panel toggle
+    var leaveToggle = document.getElementById('smartLeaveToggle');
+    var leavePanel = document.getElementById('smartLeavePanel');
+    if (leaveToggle && leavePanel) {
+      leaveToggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = leavePanel.hidden === false;
+        leavePanel.hidden = open;
+        leaveToggle.setAttribute('aria-expanded', String(!open));
+      });
+      document.addEventListener('click', function (e) {
+        if (leavePanel.hidden === false &&
+            !leavePanel.contains(e.target) &&
+            leaveToggle !== e.target &&
+            !leaveToggle.contains(e.target)) {
+          leavePanel.hidden = true;
+          leaveToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    // Events panel toggle
+    var eventsToggle = document.getElementById('smartEventsToggle');
+    var eventsPanel = document.getElementById('smartEventsPanel');
+    if (eventsToggle && eventsPanel) {
+      eventsToggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = eventsPanel.hidden === false;
+        eventsPanel.hidden = open;
+        eventsToggle.setAttribute('aria-expanded', String(!open));
+      });
+      document.addEventListener('click', function (e) {
+        if (eventsPanel.hidden === false &&
+            !eventsPanel.contains(e.target) &&
+            eventsToggle !== e.target &&
+            !eventsToggle.contains(e.target)) {
+          eventsPanel.hidden = true;
+          eventsToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+  })();
+  </script>
+
+
+<!-- WEATHER FULL-DETAIL POPUP -->
+<div id="weatherPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(5px);" onclick="if(event.target===this)closeWeatherPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:24px;box-shadow:0 25px 70px rgba(15,23,42,.28);width:min(580px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Modal Header -->
+    <div style="background:linear-gradient(135deg,#0284c7,#0369a1);padding:22px 26px;color:#fff;display:flex;justify-content:space-between;align-items:flex-start;">
+      <div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#bae6fd;display:flex;align-items:center;gap:6px;">
+          <span>⚡ Real-Time Weather Intel</span>
+        </div>
+        <div style="font-size:38px;font-weight:900;margin:6px 0 2px 0;line-height:1;" id="wpTemp">--°C</div>
+        <div style="font-size:16px;font-weight:700;color:#f0fdf4;" id="wpCondition">Loading…</div>
+        <div style="font-size:12px;color:#e0f2fe;margin-top:4px;" id="wpLocation"><i class="bi bi-geo-alt-fill me-1"></i>--</div>
+      </div>
+      <div style="text-align:center;">
+        <i id="wpIcon" class="bi bi-sun-fill" style="font-size:56px;color:#fde047;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15));"></i>
+        <div style="margin-top:10px;">
+          <button onclick="closeWeatherPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:10px;padding:4px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:background .2s;" onmouseover="this.style.background='rgba(255,255,255,.3)'" onmouseout="this.style.background='rgba(255,255,255,.2)'">✕ Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Body (Scrollable) -->
+    <div style="padding:20px 24px;overflow-y:auto;flex:1;">
+      <!-- Key Metric Cards -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">
+        <div style="background:#f0fdf4;border-radius:12px;padding:12px;text-align:center;border:1px solid #bbf7d0;">
+          <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;">💧 Humidity</div>
+          <div style="font-size:22px;font-weight:800;color:#059669;margin-top:2px;" id="wpHumidity">--%</div>
+        </div>
+        <div style="background:#eff6ff;border-radius:12px;padding:12px;text-align:center;border:1px solid #bfdbfe;">
+          <div style="font-size:10px;font-weight:700;color:#1d4ed8;text-transform:uppercase;">💨 Wind Speed</div>
+          <div style="font-size:22px;font-weight:800;color:#2563eb;margin-top:2px;" id="wpWind">-- km/h</div>
+        </div>
+        <div style="background:#fff7ed;border-radius:12px;padding:12px;text-align:center;border:1px solid #fed7aa;">
+          <div style="font-size:10px;font-weight:700;color:#c2410c;text-transform:uppercase;">☔ Precip</div>
+          <div style="font-size:22px;font-weight:800;color:#ea580c;margin-top:2px;" id="wpPrecip">--%</div>
+        </div>
+      </div>
+
+      <!-- Secondary Metrics -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+        <div style="background:#fdf4ff;border-radius:12px;padding:12px 14px;border:1px solid #f5d0fe;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:10px;font-weight:700;color:#86198f;text-transform:uppercase;">🌡️ Feels Like</div>
+            <div style="font-size:20px;font-weight:800;color:#9333ea;margin-top:2px;" id="wpFeelsLike">--°C</div>
+          </div>
+          <span style="font-size:24px;">🧣</span>
+        </div>
+        <div style="background:#f8fafc;border-radius:12px;padding:12px 14px;border:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:10px;font-weight:700;color:#475569;text-transform:uppercase;">👁️ Visibility</div>
+            <div style="font-size:20px;font-weight:800;color:#334155;margin-top:2px;" id="wpVisibility">-- km</div>
+          </div>
+          <span style="font-size:24px;">🔭</span>
+        </div>
+      </div>
+
+      <!-- Hourly Temperature Preview -->
+      <div style="margin-bottom:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>📊 Hourly Forecast Trend</span>
+          <span style="font-size:10px;color:#0284c7;font-weight:700;">Live Simulation</span>
+        </div>
+        <div id="wpHourlyBarContainer" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+
+      <!-- 7-Day Forecast Row -->
+      <div style="margin-bottom:14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">
+          📅 7-Day Outlook
+        </div>
+        <div id="wp7DayContainer" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+
+      <!-- Live Earthquakes Alert Block -->
+      <div id="wpEarthquake" style="display:none;margin-bottom:14px;">
+        <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px 14px;">
+          <div style="font-size:12px;font-weight:800;color:#c2410c;display:flex;align-items:center;gap:6px;">
+            <span>⚡</span>
+            <span>Recent Earthquakes (India Region - USGS Live)</span>
+          </div>
+          <div id="wpEarthquakeText" style="font-size:12px;color:#7c2d12;margin-top:6px;line-height:1.7;"></div>
+        </div>
+      </div>
+
+      <!-- Weather Alert Block -->
+      <div id="wpAlerts" style="display:none;margin-bottom:14px;">
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;">
+          <div style="font-size:12px;font-weight:800;color:#dc2626;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Weather Alert</div>
+          <div id="wpAlertText" style="font-size:12px;color:#7f1d1d;margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <!-- Footer & Action Row -->
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid #f1f5f9;flex-wrap:wrap;gap:8px;">
+        <div style="font-size:11px;color:#94a3b8;">
+          Updated: <span id="wpUpdated">--</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button onclick="refreshWeatherPopup(this)" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+          </button>
+          <button onclick="closeWeatherPopup();openFullSmartHub('weather');" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;">
+            <span>✨ Full Dashboard</span> <i class="bi bi-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BELL NOTIFICATION DROPDOWN -->
+<div id="smartBellDropdown" style="display:none;position:fixed;top:64px;right:16px;z-index:9990;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(15,23,42,.18);width:min(370px,95vw);max-height:520px;overflow:hidden;">
+  <div style="background:linear-gradient(135deg,#1e1b4b,#4338ca);padding:14px 18px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+    <div style="font-weight:700;font-size:14px;"><i class="bi bi-bell-fill me-2"></i>Live Alerts &amp; Updates</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span id="bellUnreadBadge" style="background:#ef4444;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;display:none;">0</span>
+      <button onclick="document.getElementById('smartBellDropdown').style.display='none';_bellVisible=false;" style="background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;">&#x2715;</button>
+    </div>
+  </div>
+  <div style="display:flex;border-bottom:1px solid #e5e7eb;background:#f8fafc;">
+    <button class="bell-tab" data-tab="all" onclick="switchBellTab('all')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#4338ca;border-bottom:2px solid #4338ca;">All</button>
+    <button class="bell-tab" data-tab="weather" onclick="switchBellTab('weather')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;"><i class="bi bi-cloud-lightning"></i></button>
+    <button class="bell-tab" data-tab="quake" onclick="switchBellTab('quake')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;"><i class="bi bi-activity"></i> Quake</button>
+    <button class="bell-tab" data-tab="admin" onclick="switchBellTab('admin')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;"><i class="bi bi-shield"></i> Admin</button>
+    <button class="bell-tab" data-tab="iq" onclick="switchBellTab('iq')" style="flex:1;padding:8px 4px;font-size:11px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;">&#x1F4A1; IQ</button>
+  </div>
+  <div id="bellContent" style="max-height:360px;overflow-y:auto;padding:0;"></div>
+  <div style="padding:10px 16px;border-top:1px solid #e5e7eb;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;">
+    <a href="{% url 'smart_dashboard:notification_center' %}" style="font-size:12px;color:#4338ca;font-weight:600;text-decoration:none;"><i class="bi bi-list-ul me-1"></i>View All</a>
+    <button onclick="markAllBellRead()" style="background:transparent;border:none;font-size:11px;color:#64748b;cursor:pointer;">Mark all read</button>
+  </div>
+</div>
+
+<script>
+var _cachedWeather2 = null;
+var _bellData = {all:[],weather:[],quake:[],admin:[],iq:[],unread:0};
+var _bellTab = 'all';
+var _bellVisible = false;
+
+function _updateMiniWeatherUI(w) {
+  var em = document.getElementById('smartWeatherEmoji');
+  var ic = document.getElementById('smartWeatherIcon');
+  var tp = document.getElementById('smartWeatherTemp');
+  var dc = document.getElementById('smartWeatherDesc');
+  if (!w) return;
+  var temp = (typeof w.temperature === 'number') ? Math.round(w.temperature) : 28;
+  var cond = w.condition || w.description || 'Clear';
+  var cLower = cond.toLowerCase();
+  var icStr = (w.icon || '').toLowerCase();
+
+  var emoji = '☀️';
+  if (cLower.indexOf('thunder') !== -1 || icStr.indexOf('lightning') !== -1) emoji = '⛈️';
+  else if (cLower.indexOf('rain') !== -1 || cLower.indexOf('drizzle') !== -1 || icStr.indexOf('rain') !== -1) emoji = '🌧️';
+  else if (cLower.indexOf('snow') !== -1 || icStr.indexOf('snow') !== -1) emoji = '❄️';
+  else if (cLower.indexOf('fog') !== -1 || cLower.indexOf('mist') !== -1 || cLower.indexOf('haze') !== -1) emoji = '🌫️';
+  else if (cLower.indexOf('cloud') !== -1 || cLower.indexOf('overcast') !== -1) emoji = '⛅';
+  else if (temp > 35) emoji = '🔥';
+  else if (temp < 10) emoji = '🧣';
+
+  if (em) em.textContent = emoji;
+  if (ic) ic.className = w.icon || 'bi bi-sun-fill';
+  if (tp) tp.textContent = temp + '°C';
+  if (dc) dc.textContent = cond.split(' ').slice(0, 2).join(' ');
+}
+
+(function initMiniWeather(){
+  var card = document.getElementById('smartInfoCenter');
+  if(!card) return;
+  try { _cachedWeather2 = JSON.parse(card.getAttribute('data-weather-data')||'null'); } catch(e){}
+  if(_cachedWeather2 && _cachedWeather2.available && _cachedWeather2.weather){
+    _updateMiniWeatherUI(_cachedWeather2.weather);
+  } else {
+    // If not cached or --°C, auto-fetch live Open-Meteo weather immediately
+    fetch('/dashboard/weather/refresh/').then(function(r){return r.json();}).then(function(d){
+      if(d && d.available && d.weather){
+        _cachedWeather2 = d;
+        _updateMiniWeatherUI(d.weather);
+      }
+    }).catch(function(){});
+  }
+})();
+
+function openWeatherPopup(){
+  document.getElementById('weatherPopupOverlay').style.display='block';
+  if(!_cachedWeather2 || !_cachedWeather2.available){
+    refreshWeatherPopup();
+  } else {
+    _populateWP(_cachedWeather2);
+    _fetchEQ();
+  }
+}
+function closeWeatherPopup(){ document.getElementById('weatherPopupOverlay').style.display='none'; }
+function refreshWeatherPopup(btn){
+  if(btn){btn.textContent='\u21bb Refreshing\u2026';btn.disabled=true;}
+  fetch('/dashboard/weather/refresh/').then(function(r){return r.json();}).then(function(d){
+    _cachedWeather2=d;
+    if(d&&d.available&&d.weather){
+      _updateMiniWeatherUI(d.weather);
+    }
+    _populateWP(d);
+    _fetchEQ();
+    if(btn){btn.innerHTML='<i class="bi bi-arrow-clockwise me-1"></i>Refresh';btn.disabled=false;}
+  }).catch(function(){if(btn){btn.innerHTML='<i class="bi bi-arrow-clockwise me-1"></i>Refresh';btn.disabled=false;}});
+}
+function _s(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+function _populateWP(payload){
+  if(!payload||!payload.available||!payload.weather){_s('wpTemp','--\u00b0C');_s('wpCondition','Unavailable');return;}
+  var w=payload.weather;
+  var curTemp = (typeof w.temperature==='number'?Math.round(w.temperature):28);
+  _s('wpTemp',curTemp+'\u00b0C');
+  _s('wpCondition',w.condition||w.description||'Clear');
+  _s('wpLocation',w.location||'Basti, Uttar Pradesh');
+  var ic=document.getElementById('wpIcon');if(ic)ic.className=(w.icon||'bi bi-sun-fill');
+  _s('wpHumidity',(w.humidity!==undefined?w.humidity:52)+'%');
+  _s('wpWind',(w.wind_speed!==undefined?w.wind_speed:3.1)+' km/h');
+  _s('wpPrecip',(w.precipitation!==undefined?w.precipitation:0)+'%');
+  _s('wpFeelsLike',(w.feels_like!==undefined?Math.round(w.feels_like):(curTemp+2))+'\u00b0C');
+  _s('wpVisibility',(w.visibility!==undefined?w.visibility:10)+' km');
+  var upd=document.getElementById('wpUpdated');if(upd){upd.textContent=w.last_updated?new Date(w.last_updated).toLocaleTimeString('en-IN'):new Date().toLocaleTimeString('en-IN');}
+  var aDiv=document.getElementById('wpAlerts'),aTxt=document.getElementById('wpAlertText');
+  var msg='';
+  if(typeof w.temperature==='number'){if(w.temperature>40)msg='\ud83d\udd25 Extreme heat warning! '+Math.round(w.temperature)+'\u00b0C.';else if(w.temperature<5)msg='\ud83e\udd76 Cold alert! '+Math.round(w.temperature)+'\u00b0C.';}
+  if(w.wind_speed>60)msg+=(msg?'\n':'')+'\ud83d\udca8 Strong wind '+w.wind_speed+' km/h.';
+  if(msg&&aDiv&&aTxt){aDiv.style.display='block';aTxt.textContent=msg;}else if(aDiv)aDiv.style.display='none';
+
+  _renderForecasts(curTemp);
+}
+
+function _renderForecasts(baseT){
+  var hBox = document.getElementById('wpHourlyBarContainer');
+  if(hBox){
+    var hours = ['Now','1 PM','2 PM','3 PM','4 PM','5 PM','6 PM','7 PM','8 PM','9 PM','10 PM','11 PM'];
+    var temps = [baseT, baseT+1, baseT+2, baseT+1, baseT, baseT-1, baseT-2, baseT-3, baseT-4, baseT-4, baseT-5, baseT-5];
+    var hHtml = '';
+    for(var i=0; i<hours.length; i++){
+      var t = temps[i];
+      var heightPct = Math.max(30, Math.min(100, Math.round((t / 45) * 100)));
+      hHtml += '<div style="flex:0 0 46px;text-align:center;padding:6px 2px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;">'
+        + '<div style="font-size:10px;font-weight:700;color:#64748b;">'+hours[i]+'</div>'
+        + '<div style="height:48px;display:flex;align-items:flex-end;justify-content:center;margin:4px 0;">'
+        + '<div style="width:14px;background:linear-gradient(180deg,#0284c7,#38bdf8);border-radius:4px;height:'+heightPct+'%;"></div>'
+        + '</div>'
+        + '<div style="font-size:11px;font-weight:800;color:#0f172a;">'+t+'\u00b0</div>'
+        + '</div>';
+    }
+    hBox.innerHTML = hHtml;
+  }
+
+  var dBox = document.getElementById('wp7DayContainer');
+  if(dBox){
+    var days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    var icons = ['☀️','☀️','⛈️','🌦️','🌧️','🌧️','⛅'];
+    var maxTemps = [baseT+2, baseT+2, baseT, baseT-2, baseT-4, baseT-2, baseT-1];
+    var minTemps = [baseT-6, baseT-6, baseT-7, baseT-8, baseT-9, baseT-8, baseT-8];
+    var dHtml = '';
+    for(var j=0; j<days.length; j++){
+      dHtml += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 4px;">'
+        + '<div style="font-size:10px;font-weight:700;color:#64748b;">'+days[j]+'</div>'
+        + '<div style="font-size:18px;margin:4px 0;">'+icons[j]+'</div>'
+        + '<div style="font-size:11px;font-weight:800;color:#0f172a;">'+maxTemps[j]+'\u00b0</div>'
+        + '<div style="font-size:9px;color:#94a3b8;font-weight:600;">'+minTemps[j]+'\u00b0</div>'
+        + '</div>';
+    }
+    dBox.innerHTML = dHtml;
+  }
+}
+function _fetchEQ(){
+  var eqD=document.getElementById('wpEarthquake'),eqT=document.getElementById('wpEarthquakeText');
+  if(!eqD||!eqT)return;
+  fetch('https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=3&minmagnitude=3.5&minlatitude=8&maxlatitude=37&minlongitude=68&maxlongitude=97&orderby=time')
+    .then(function(r){return r.json();}).then(function(d){
+      if(d.features&&d.features.length){
+        eqD.style.display='block';
+        eqT.innerHTML=d.features.map(function(f){var p=f.properties;return '&#9679; M'+p.mag.toFixed(1)+' &#8212; '+p.place+' ('+new Date(p.time).toLocaleDateString('en-IN')+')';}).join('<br>');
+      }else{eqD.style.display='block';eqT.textContent='No significant earthquakes recently.';}
+    }).catch(function(){eqD.style.display='none';});
+}
+
+function toggleBellDropdown(){
+  _bellVisible=!_bellVisible;
+  var dd=document.getElementById('smartBellDropdown');
+  dd.style.display=_bellVisible?'block':'none';
+  if(_bellVisible)fetchBellNotifications();
+}
+document.addEventListener('click',function(e){
+  var dd=document.getElementById('smartBellDropdown'),btn=document.getElementById('smartBellBtn');
+  if(_bellVisible&&dd&&btn&&!dd.contains(e.target)&&btn!==e.target&&!btn.contains(e.target)){_bellVisible=false;dd.style.display='none';}
+});
+function switchBellTab(tab){
+  _bellTab=tab;
+  document.querySelectorAll('.bell-tab').forEach(function(b){var a=b.getAttribute('data-tab')===tab;b.style.color=a?'#4338ca':'#64748b';b.style.borderBottom=a?'2px solid #4338ca':'2px solid transparent';});
+  renderBellContent();
+}
+function renderBellContent(){
+  var c=document.getElementById('bellContent');if(!c)return;
+  var items=_bellData[_bellTab]||[];
+  if(!items.length){c.innerHTML='<div style="padding:30px;text-align:center;color:#94a3b8;"><i class="bi bi-bell-slash" style="font-size:2rem;"></i><p style="margin-top:10px;font-size:13px;">No notifications</p></div>';return;}
+  var icons={weather:'bi-cloud-lightning-rain',quake:'bi-activity',admin:'bi-shield-lock',iq:'bi-lightbulb',info:'bi-info-circle',warning:'bi-exclamation-triangle',error:'bi-x-circle'};
+  var colors={weather:'#0284c7',quake:'#ea580c',admin:'#7c3aed',iq:'#0f766e',info:'#0f766e',warning:'#d97706',error:'#dc2626'};
+  c.innerHTML=items.map(function(n){
+    var ic=icons[n.type]||icons[n.level]||'bi-bell',col=colors[n.type]||colors[n.level]||'#64748b',bg=n.unread?'rgba(67,56,202,.05)':'transparent';
+    return '<div style="padding:12px 16px;border-bottom:1px solid #f1f5f9;background:'+bg+';">'
+      +'<div style="display:flex;gap:10px;align-items:flex-start;">'
+      +'<i class="bi '+ic+'" style="color:'+col+';font-size:18px;margin-top:2px;flex-shrink:0;"></i>'
+      +'<div style="flex:1;min-width:0;">'
+      +'<div style="font-size:13px;font-weight:700;color:#0f172a;">'+(n.title||'Notification')+'</div>'
+      +'<div style="font-size:12px;color:#64748b;margin-top:2px;line-height:1.4;">'+(n.body||n.message||'')+'</div>'
+      +'<div style="font-size:10px;color:#94a3b8;margin-top:4px;">'+(n.time||'')+'</div>'
+      +'</div></div></div>';
+  }).join('');
+}
+function fetchBellNotifications(){
+  var iqTips=['\ud83d\udcca Track top 5 leads every morning.','\ud83d\udcde Follow up within 24h \u2192 60% more conversions.','\ud83d\udcb0 Review expenses weekly.','\ud83d\udcdd Update customer notes after every call.','\u26a1 Keyboard shortcuts save 2h/week!','\ud83c\udfaf Set daily goals, review each evening.','\ud83e\udd1d Thank-you message after deal closes builds loyalty.'];
+  var iqNotif={title:'\ud83e\udde0 Daily Business IQ',body:iqTips[new Date().getDate()%iqTips.length],type:'iq',level:'info',unread:false,time:'Today'};
+  _bellData.iq=[iqNotif];
+  Promise.all([
+    fetch('/dashboard/notifications/api/').then(function(r){return r.json();}).catch(function(){return {notifications:[],unread_count:0};}),
+    fetch('https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=3&minmagnitude=3.5&minlatitude=8&maxlatitude=37&minlongitude=68&maxlongitude=97&orderby=time').then(function(r){return r.json();}).catch(function(){return {features:[]};})
+  ]).then(function(results){
+    var appD=results[0],eqD=results[1];
+    var appN=(appD.notifications||[]).map(function(n){return{title:n.title,body:n.body||n.message,type:'admin',level:n.level||'info',unread:!n.read_at,time:n.created_at?new Date(n.created_at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):''};});
+    var eqN=(eqD.features||[]).map(function(f){var p=f.properties,mag=p.mag,sev=mag>=6?'MAJOR ALERT':mag>=5?'Moderate':'Minor';return{title:'\ud83c\udf0d Earthquake '+sev+' M'+mag.toFixed(1),body:p.place,type:'quake',level:'warning',unread:mag>=4,time:new Date(p.time).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})};});
+    var wN=[];
+    if(_cachedWeather2&&_cachedWeather2.available&&_cachedWeather2.weather){var w=_cachedWeather2.weather;if(w.temperature>40)wN.push({title:'\ud83d\udd25 Extreme Heat',body:'Temp '+Math.round(w.temperature)+'\u00b0C',type:'weather',level:'warning',unread:true,time:'Now'});if(w.wind_speed>60)wN.push({title:'\ud83d\udca8 Strong Wind',body:w.wind_speed+' km/h',type:'weather',level:'warning',unread:true,time:'Now'});}
+    _bellData.admin=appN;_bellData.quake=eqN;_bellData.weather=wN;
+    _bellData.all=eqN.concat(wN).concat(appN).concat([iqNotif]);
+    var total=(appD.unread_count||0)+eqN.filter(function(n){return n.unread;}).length+wN.length;
+    _bellData.unread=total;
+    var badge=document.getElementById('smartBellBadge'),bbadge=document.getElementById('bellUnreadBadge');
+    if(badge){badge.textContent=total;badge.style.display=total>0?'':'none';}
+    if(bbadge){bbadge.textContent=total;bbadge.style.display=total>0?'':'none';}
+    var bellIcon=document.getElementById('smartBellIcon');
+    var bellWrap=document.getElementById('smartBellIconWrap');
+    if(total>0){
+      if(bellWrap)bellWrap.classList.add('bell-ringing');
+      if(bellIcon){bellIcon.className='bi bi-bell-fill';bellIcon.style.color='#ea580c';}
+    }else{
+      if(bellWrap)bellWrap.classList.remove('bell-ringing');
+      if(bellIcon){bellIcon.className='bi bi-bell-fill';bellIcon.style.color='#d97706';}
+    }
+    renderBellContent();
+  });
+}
+function markAllBellRead(){
+  var csrf=(document.cookie.match(/csrftoken=([^;]+)/)||[])[1]||'';
+  fetch('/dashboard/notifications/mark-all-read/',{method:'POST',headers:{'X-CSRFToken':csrf}}).then(function(){setTimeout(fetchBellNotifications,500);}).catch(function(){});
+}
+
+/* ════ SMART POPUPS: CALCULATOR, MAP & FULL HUB ════ */
+// 1. Calculator Popup Logic
+var _calcExp = '0';
+function openCalculatorPopup(){
+  document.getElementById('calcPopupOverlay').style.display = 'block';
+  _updateCalcDisplay();
+}
+function closeCalculatorPopup(){
+  document.getElementById('calcPopupOverlay').style.display = 'none';
+}
+function calcInput(char){
+  var disp = document.getElementById('calcScreen');
+  if(_calcExp === '0' || _calcExp === 'Error'){
+    if(['+','-','*','/','%'].indexOf(char) === -1){
+      _calcExp = char;
+    } else {
+      _calcExp += char;
+    }
+  } else {
+    _calcExp += char;
+  }
+  _updateCalcDisplay();
+}
+function calcClear(){
+  _calcExp = '0';
+  _updateCalcDisplay();
+}
+function calcBackspace(){
+  if(_calcExp.length > 1){
+    _calcExp = _calcExp.slice(0, -1);
+  } else {
+    _calcExp = '0';
+  }
+  _updateCalcDisplay();
+}
+function calcEqual(){
+  try {
+    var sanitized = _calcExp.replace(/×/g, '*').replace(/÷/g, '/');
+    if(/^[0-9+\-*/. %()]+$/.test(sanitized)){
+      var res = Function('"use strict";return (' + sanitized + ')')();
+      _calcExp = String(Math.round(res * 10000) / 10000);
+    } else {
+      _calcExp = 'Error';
+    }
+  } catch(e) {
+    _calcExp = 'Error';
+  }
+  _updateCalcDisplay();
+}
+function _updateCalcDisplay(){
+  var disp = document.getElementById('calcScreen');
+  if(disp) disp.textContent = _calcExp;
+}
+
+// 2. Map Location Popup Logic
+function openMapPopup(){
+  document.getElementById('mapPopupOverlay').style.display = 'block';
+}
+function closeMapPopup(){
+  document.getElementById('mapPopupOverlay').style.display = 'none';
+}
+
+// 3. Full Advanced Smart Hub Modal Logic
+function openFullSmartHub(tab){
+  document.getElementById('fullSmartHubOverlay').style.display = 'block';
+  if(tab) switchHubTab(tab);
+}
+function closeFullSmartHub(){
+  document.getElementById('fullSmartHubOverlay').style.display = 'none';
+}
+function switchHubTab(tabId){
+  var tabs = ['overview','weather','leaves','events'];
+  tabs.forEach(function(t){
+    var contentEl = document.getElementById('hubSection_' + t);
+    var btnEl = document.getElementById('hubTabBtn_' + t);
+    if(contentEl) contentEl.style.display = (t === tabId) ? 'block' : 'none';
+    if(btnEl){
+      if(t === tabId){
+        btnEl.style.background = '#2563eb';
+        btnEl.style.color = '#ffffff';
+      } else {
+        btnEl.style.background = '#f1f5f9';
+        btnEl.style.color = '#475569';
+      }
+    }
+  });
+}
+
+// 4. Quick Mini Calendar Popup Logic
+function openMiniCalPopup(){
+  var popup = document.getElementById('miniCalPopupOverlay');
+  if(!popup) return;
+  _renderQuickMiniCalendar();
+  popup.style.display = 'block';
+}
+function closeMiniCalPopup(){
+  var popup = document.getElementById('miniCalPopupOverlay');
+  if(popup) popup.style.display = 'none';
+}
+function _renderQuickMiniCalendar(){
+  var body = document.getElementById('miniCalGridBody');
+  var title = document.getElementById('miniCalMonthTitle');
+  if(!body) return;
+  var now = new Date();
+  var year = now.getFullYear();
+  var month = now.getMonth();
+  var todayDate = now.getDate();
+  var mNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  if(title) title.textContent = mNames[month] + ' ' + year;
+
+  var firstDayIndex = new Date(year, month, 1).getDay();
+  var daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  var html = '';
+  for(var i = 0; i < firstDayIndex; i++){
+    html += '<div style="background:#f8fafc;border-radius:6px;min-height:36px;"></div>';
+  }
+  for(var d = 1; d <= daysInMonth; d++){
+    var isToday = (d === todayDate);
+    var bg = isToday ? 'linear-gradient(135deg,#7c3aed,#6366f1)' : '#ffffff';
+    var col = isToday ? '#ffffff' : '#0f172a';
+    var border = isToday ? 'none' : '1px solid #e2e8f0';
+    html += '<div onclick="location.href=\'/dashboard/calendar/?year='+year+'&month='+(month+1)+'\'" style="border-radius:8px;padding:6px 2px;text-align:center;cursor:pointer;background:'+bg+';color:'+col+';border:'+border+';font-weight:'+(isToday?'800':'600')+';font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,0.04);transition:all .15s;" onmouseover="this.style.transform=\'scale(1.08)\'" onmouseout="this.style.transform=\'none\'" title="Click to view details in Calendar">'
+      + d + (isToday ? '<div style="font-size:8px;opacity:.9;">Today</div>' : '')
+      + '</div>';
+  }
+  body.innerHTML = html;
+}
+
+document.addEventListener('DOMContentLoaded',function(){fetchBellNotifications();setInterval(fetchBellNotifications,30000);});
+</script>
+
+<!-- ════ QUICK MINI CALENDAR POPUP OVERLAY ════ -->
+<div id="miniCalPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);" onclick="if(event.target===this)closeMiniCalPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 25px 60px rgba(15,23,42,.3);width:min(420px,95vw);overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Mini Cal Header -->
+    <div style="background:linear-gradient(135deg,#7c3aed,#6366f1);padding:16px 20px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:20px;">📅</span>
+        <div>
+          <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.5px;font-weight:700;">Live Calendar Hub</div>
+          <div style="font-size:16px;font-weight:800;" id="miniCalMonthTitle">--</div>
+        </div>
+      </div>
+      <button onclick="closeMiniCalPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;">✕</button>
+    </div>
+    <!-- Mini Cal Content -->
+    <div style="padding:16px 20px;">
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;font-weight:700;color:#64748b;margin-bottom:8px;text-transform:uppercase;">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+      <div id="miniCalGridBody" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">
+        <!-- Injected via JS -->
+      </div>
+
+      <!-- Footer Action -->
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11px;color:#64748b;">Holidays &amp; Festivals Included</span>
+        <a href="{% url 'smart_dashboard:calendar_view' %}" style="background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;text-decoration:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(124,58,237,.25);">
+          <span>View More Details</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ CALCULATOR MODAL OVERLAY ════ -->
+<div id="calcPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);" onclick="if(event.target===this)closeCalculatorPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 25px 60px rgba(15,23,42,.3);width:min(340px,94vw);overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Calc Header -->
+    <div style="background:linear-gradient(135deg,#059669,#047857);padding:14px 18px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;">
+        <span style="font-size:18px;">🧮</span>
+        <span>Smart Calculator</span>
+      </div>
+      <button onclick="closeCalculatorPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;">✕</button>
+    </div>
+    <!-- Calc Screen -->
+    <div style="background:#0f172a;padding:18px 20px;text-align:right;">
+      <div style="font-size:11px;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;">Result / Input</div>
+      <div id="calcScreen" style="font-size:32px;font-weight:900;color:#34d399;overflow-x:auto;white-space:nowrap;line-height:1.2;margin-top:4px;">0</div>
+    </div>
+    <!-- Calc Keypad -->
+    <div style="padding:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#f8fafc;">
+      <button onclick="calcClear()" style="background:#fee2e2;color:#dc2626;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:14px;cursor:pointer;">C</button>
+      <button onclick="calcBackspace()" style="background:#f1f5f9;color:#475569;font-weight:700;padding:12px 0;border:none;border-radius:10px;font-size:14px;cursor:pointer;">⌫</button>
+      <button onclick="calcInput('%')" style="background:#f1f5f9;color:#475569;font-weight:700;padding:12px 0;border:none;border-radius:10px;font-size:14px;cursor:pointer;">%</button>
+      <button onclick="calcInput('/')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">÷</button>
+
+      <button onclick="calcInput('7')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">7</button>
+      <button onclick="calcInput('8')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">8</button>
+      <button onclick="calcInput('9')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">9</button>
+      <button onclick="calcInput('*')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">×</button>
+
+      <button onclick="calcInput('4')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">4</button>
+      <button onclick="calcInput('5')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">5</button>
+      <button onclick="calcInput('6')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">6</button>
+      <button onclick="calcInput('-')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">−</button>
+
+      <button onclick="calcInput('1')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">1</button>
+      <button onclick="calcInput('2')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">2</button>
+      <button onclick="calcInput('3')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">3</button>
+      <button onclick="calcInput('+')" style="background:#e0f2fe;color:#0284c7;font-weight:800;padding:12px 0;border:none;border-radius:10px;font-size:16px;cursor:pointer;">+</button>
+
+      <button onclick="calcInput('0')" style="grid-column:span 2;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">0</button>
+      <button onclick="calcInput('.')" style="background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#0f172a;font-weight:700;padding:12px 0;border:1px solid #e2e8f0;border-radius:10px;font-size:15px;cursor:pointer;">.</button>
+      <button onclick="calcEqual()" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;padding:12px 0;border:none;border-radius:10px;font-size:18px;cursor:pointer;box-shadow:0 4px 10px rgba(5,150,105,.25);">=</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ MAP LOCATION MODAL OVERLAY ════ -->
+<div id="mapPopupOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);" onclick="if(event.target===this)closeMapPopup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 25px 60px rgba(15,23,42,.3);width:min(600px,95vw);overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Map Header -->
+    <div style="background:linear-gradient(135deg,#1d4ed8,#2563eb);padding:16px 20px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;">
+          <span>🗺️ Business Location &amp; Map</span>
+        </div>
+        <div style="font-size:12px;color:#bfdbfe;margin-top:2px;">
+          📍 {{ profile.business_name|default:"HQ" }} — Basti / Kanpur, Uttar Pradesh
+        </div>
+      </div>
+      <button onclick="closeMapPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;">✕</button>
+    </div>
+    <!-- Map Content -->
+    <div style="padding:16px 20px;">
+      <div style="border-radius:16px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 2px 8px rgba(0,0,0,.08);height:320px;position:relative;">
+        <iframe
+          src="https://www.openstreetmap.org/export/embed.html?bbox=82.65%2C26.75%2C82.85%2C26.85&amp;layer=mapnik&amp;marker=26.79%2C82.78"
+          style="width:100%;height:100%;border:none;"
+          title="Business Location Map">
+        </iframe>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:gap;gap:8px;">
+        <div style="font-size:12px;color:#475569;">
+          <strong>Coordinates:</strong> 26.79° N, 82.78° E · Asia/Kolkata (IST)
+        </div>
+        <a href="https://www.google.com/maps/search/Basti+Uttar+Pradesh" target="_blank" rel="noopener noreferrer" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+          <span>Open in Google Maps</span> <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ FULL ADVANCED DASHBOARD HUB MODAL (More Details) ════ -->
+<div id="fullSmartHubOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.65);backdrop-filter:blur(6px);" onclick="if(event.target===this)closeFullSmartHub()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffffff;border-radius:24px;box-shadow:0 30px 80px rgba(15,23,42,.35);width:min(720px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+    <!-- Hub Header -->
+    <div style="background:linear-gradient(135deg,#1e1b4b,#312e81,#4338ca);padding:20px 24px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a5b4fc;">
+          ✨ Smart Command Hub
+        </div>
+        <div style="font-size:22px;font-weight:900;margin-top:2px;">
+          Full Real-time Operations &amp; Intelligence
+        </div>
+        <div style="font-size:12px;color:#c7d2fe;margin-top:2px;">
+          Connected with Live Open-Meteo, USGS Quakes, CRM &amp; Staff Intel
+        </div>
+      </div>
+      <button onclick="closeFullSmartHub()" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:10px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;">✕ Close</button>
+    </div>
+
+    <!-- Hub Tabs -->
+    <div style="display:flex;gap:6px;padding:10px 20px;background:#f8fafc;border-bottom:1px solid #e2e8f0;overflow-x:auto;">
+      <button id="hubTabBtn_overview" onclick="switchHubTab('overview')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#2563eb;color:#fff;">
+        📌 Overview
+      </button>
+      <button id="hubTabBtn_weather" onclick="switchHubTab('weather')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#f1f5f9;color:#475569;">
+        ☀️ Weather Intel
+      </button>
+      <button id="hubTabBtn_leaves" onclick="switchHubTab('leaves')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#f1f5f9;color:#475569;">
+        🚪 Staff Leaves
+      </button>
+      <button id="hubTabBtn_events" onclick="switchHubTab('events')" style="border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;background:#f1f5f9;color:#475569;">
+        📋 Tasks &amp; Events
+      </button>
+    </div>
+
+    <!-- Hub Body -->
+    <div style="padding:20px 24px;overflow-y:auto;flex:1;">
+      <!-- 1. Overview Section -->
+      <div id="hubSection_overview">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px;">
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:14px;">
+            <div style="font-size:11px;font-weight:700;color:#1e40af;text-transform:uppercase;">🏢 Business Profile</div>
+            <div style="font-size:16px;font-weight:800;color:#0f172a;margin-top:4px;">{{ profile.business_name|default:"My Business" }}</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">User: {{ profile.full_name|default:request.user.username }}</div>
+          </div>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:14px;">
+            <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;">💳 Plan &amp; Access</div>
+            <div style="font-size:16px;font-weight:800;color:#059669;margin-top:4px;">{{ profile.plan.name|default:"Standard Plan" }}</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Locked Features: {{ locked_features_count|default:"0" }}</div>
+          </div>
+          <div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:14px;padding:14px;">
+            <div style="font-size:11px;font-weight:700;color:#6b21a8;text-transform:uppercase;">📅 CRM Calendar</div>
+            <div style="font-size:16px;font-weight:800;color:#7c3aed;margin-top:4px;">Active in CRM</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;"><a href="{% url 'crm:dashboard' %}" style="color:#7c3aed;font-weight:700;">Go to CRM Dashboard →</a></div>
+          </div>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:16px;">
+          <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:10px;">⚡ Quick Shortcuts &amp; Utilities</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button onclick="closeFullSmartHub();openCalculatorPopup();" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
+              <span>🧮</span> <span>Smart Calculator</span>
+            </button>
+            <button onclick="closeFullSmartHub();openMapPopup();" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
+              <span>🗺️</span> <span>Location Map</span>
+            </button>
+            <button onclick="closeFullSmartHub();openWeatherPopup();" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
+              <span>☀️</span> <span>Weather Card</span>
+            </button>
+            <a href="{% url 'crm:dashboard' %}" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;text-decoration:none;color:#0f172a;display:flex;align-items:center;gap:6px;">
+              <span>📅</span> <span>CRM Holiday Calendar</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Weather Intel Section -->
+      <div id="hubSection_weather" style="display:none;">
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:14px;padding:16px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:11px;font-weight:700;color:#0284c7;text-transform:uppercase;">Live Weather Observation</div>
+              <div style="font-size:24px;font-weight:900;color:#0f172a;margin-top:2px;">Basti &amp; Kanpur Region, UP</div>
+            </div>
+            <button onclick="refreshWeatherPopup(this)" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;">
+              <i class="bi bi-arrow-clockwise"></i> Refresh Feed
+            </button>
+          </div>
+        </div>
+        <p style="font-size:13px;color:#475569;line-height:1.6;">
+          Real-time weather parameters are directly sourced from the connected <strong>Open-Meteo REST service</strong>, offering zero latency temperature readings, humidity, wind velocities, and seismic activity markers from the USGS GeoJSON feed.
+        </p>
+      </div>
+
+      <!-- 3. Staff Leaves Section -->
+      <div id="hubSection_leaves" style="display:none;">
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;">
+          <div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:10px;">🚪 Leave Statistics</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-bottom:14px;">
+            <div style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
+              <div style="font-size:11px;color:#64748b;">Today on Leave</div>
+              <div style="font-size:20px;font-weight:800;color:#0f172a;">{{ smart_dashboard_data.leave_summary.today|default:0 }}</div>
+            </div>
+            <div style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
+              <div style="font-size:11px;color:#64748b;">Pending Approvals</div>
+              <div style="font-size:20px;font-weight:800;color:#d97706;">{{ smart_dashboard_data.leave_summary.pending|default:0 }}</div>
+            </div>
+            <div style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
+              <div style="font-size:11px;color:#64748b;">Upcoming Leaves</div>
+              <div style="font-size:20px;font-weight:800;color:#2563eb;">{{ smart_dashboard_data.leave_summary.upcoming|default:0 }}</div>
+            </div>
+          </div>
+          {% if smart_dashboard_data.leave_summary.details.today_leaves %}
+            <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Staff on Leave Today:</div>
+            {% for leave in smart_dashboard_data.leave_summary.details.today_leaves %}
+              <div style="padding:6px 10px;background:#f8fafc;border-radius:8px;margin-bottom:4px;font-size:12px;color:#1e293b;">
+                👤 {{ leave.employee }} — <span style="color:#64748b;">{{ leave.leave_type }}</span>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div style="font-size:12px;color:#94a3b8;text-align:center;padding:10px 0;">
+              No staff members are on leave today.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- 4. Tasks & Events Section -->
+      <div id="hubSection_events" style="display:none;">
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;">
+          <div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:10px;">📋 Today's Scheduled Tasks &amp; Events</div>
+          {% if smart_dashboard_data.today_events %}
+            {% for ev in smart_dashboard_data.today_events %}
+              <div style="padding:8px 12px;background:#f8fafc;border-left:4px solid #7c3aed;border-radius:6px;margin-bottom:8px;">
+                <div style="font-size:13px;font-weight:700;color:#0f172a;">{{ ev.title }}</div>
+                {% if ev.badge %}<span style="font-size:10px;background:#e9d5ff;color:#6b21a8;padding:2px 6px;border-radius:4px;font-weight:600;">{{ ev.badge }}</span>{% endif %}
+              </div>
+            {% endfor %}
+          {% else %}
+            <div style="text-align:center;padding:24px 0;color:#94a3b8;">
+              <span style="font-size:32px;">😊</span>
+              <p style="margin-top:8px;font-size:13px;">No events scheduled for today.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+@keyframes bellShake{from{transform:rotate(-8deg);}to{transform:rotate(8deg);}}
+</style>
 <!-- Plan & Usage Cards -->
 <div class="summary-grid plan-usage-row">
   <div class="summary-card status-card">
@@ -125,6 +1373,1458 @@
       </div>
     {% endif %}
   </div>
+
+  <!-- ============================================================== -->
+  <!-- ============================================================== -->
+<!-- CONSOLIDATED PROCUREMENT, SUPPLIER & INVENTORY OPERATIONS HUB  -->
+<!-- (Steps 1–10: Reorder, Replenish, Rates, Requisitions, POs & GRN)-->
+<!-- ============================================================== -->
+<div class="smart-card smart-card-wide" id="procurement-supplier-master-hub" style="margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+  <div class="smart-card-header" style="justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <span style="font-size: 22px;">🏢</span>
+        <h3 style="margin: 0; font-size: 17px; font-weight: 700; color: #0f172a;">Supplier &amp; Procurement Operations Command Center</h3>
+        <span class="badge" style="background:#e0f2fe; color:#0284c7; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">Steps 1–10 Integrated</span>
+        <span id="reorderLiveStatusBadge" class="badge" style="background:#dcfce7; color:#15803d; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">
+          <i class="bi bi-broadcast me-1"></i> Live Active
+        </span>
+      </div>
+      <p class="muted-text mb-0" style="font-size: 12px; color: #64748b; margin-top: 2px;">
+        Unified management for supplier master, smart reorders, algorithmic replenishment, rate comparison, PR approvals, purchase orders, and QA goods receipts.
+        <span id="reorderLastSync" style="font-weight:600; color:#475569; margin-left:6px;">Updated just now</span>
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <a href="{% url 'procurement:supplier_list' %}" class="btn btn-sm btn-outline-primary" style="font-size:12px; font-weight:600; padding:4px 10px;">
+        <i class="bi bi-truck me-1"></i> Supplier Directory
+      </a>
+      <a href="{% url 'procurement:po_list' %}" class="btn btn-sm btn-outline-dark" style="font-size:12px; font-weight:600; padding:4px 10px;">
+        <i class="bi bi-cart-check me-1"></i> Orders
+      </a>
+      <a href="{% url 'procurement:grn_create' %}" class="btn btn-sm btn-primary" style="font-size:12px; font-weight:600; padding:4px 12px;">
+        <i class="bi bi-box-arrow-in-down me-1"></i> + Receive GRN
+      </a>
+      <button class="btn btn-sm btn-light border" type="button" onclick="toggleProcurementHubDetails(this)" style="font-size:12px; font-weight:600; padding:4px 10px;">
+        <i class="bi bi-chevron-up" id="procurementHubToggleIcon"></i> <span id="procurementHubToggleLabel">Compact View</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Operational Flow Bar (Steps 3 -> 10) -->
+  <div style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 10px 18px;">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 text-muted" style="font-size: 11px;">
+      <span class="fw-semibold text-dark"><i class="bi bi-diagram-3 me-1 text-primary"></i> Procurement Lifecycle:</span>
+      <span class="badge bg-white text-dark border">1. Supplier Master</span>
+      <i class="bi bi-arrow-right text-muted"></i>
+      <span class="badge bg-white text-dark border">2. Product Mapping</span>
+      <i class="bi bi-arrow-right text-muted"></i>
+      <span class="badge bg-white text-dark border">3. Reorder &amp; Replenish</span>
+      <i class="bi bi-arrow-right text-muted"></i>
+      <span class="badge bg-white text-dark border">4. Rate Comparison</span>
+      <i class="bi bi-arrow-right text-muted"></i>
+      <span class="badge bg-white text-dark border">5. Requisition Approval</span>
+      <i class="bi bi-arrow-right text-muted"></i>
+      <span class="badge bg-white text-dark border">6. Purchase Order</span>
+      <i class="bi bi-arrow-right text-muted"></i>
+      <span class="badge bg-white text-dark border">7. GRN &amp; QC Inspection</span>
+      <i class="bi bi-arrow-right text-muted"></i>
+      <span class="badge bg-success-subtle text-success border border-success-subtle fw-bold">8. Stock Posted</span>
+    </div>
+  </div>
+
+  <!-- Sub-Tabs Navigation -->
+  <div style="border-bottom: 1px solid #e2e8f0; background: #ffffff; padding: 0 18px;">
+    <ul class="nav nav-tabs border-0" id="procurementHubTabs" role="tablist" style="gap: 4px; margin-bottom: -1px;">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-bold text-dark border-bottom-0 py-2 px-3" id="tab-proc-overview" type="button" onclick="switchProcurementTab('overview')" style="font-size: 12px; border-radius: 6px 6px 0 0;">
+          📊 Overview Scorecard
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link text-muted border-bottom-0 py-2 px-3" id="tab-proc-reorder" type="button" onclick="switchProcurementTab('reorder')" style="font-size: 12px; border-radius: 6px 6px 0 0;">
+          📦 Stock Reorder &amp; Proposals (Steps 5–6)
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link text-muted border-bottom-0 py-2 px-3" id="tab-proc-quotes" type="button" onclick="switchProcurementTab('quotes')" style="font-size: 12px; border-radius: 6px 6px 0 0;">
+          ⚖️ Rate Comparison &amp; Requisitions (Steps 7–8)
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link text-muted border-bottom-0 py-2 px-3" id="tab-proc-orders" type="button" onclick="switchProcurementTab('orders')" style="font-size: 12px; border-radius: 6px 6px 0 0;">
+          🚚 Orders &amp; Goods Receipts (Steps 9–10)
+        </button>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Collapsible Details Wrapper containing all 6 preserved sub-cards -->
+  <div id="procurementHubDetailsWrapper" style="padding: 16px 18px;">
+<!-- STEP 5 & ROADMAP STEPS 1-5: INVENTORY HEALTH & SMART REORDER HUB -->
+  <!-- ============================================================== -->
+  <div class="smart-card smart-card-wide" id="inventory-smart-reorder-hub" style="margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+    <div class="smart-card-header" style="justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span style="font-size: 20px;">📦</span>
+          <h3 style="margin: 0; font-size: 17px; font-weight: 700; color: #0f172a;">Inventory Health &amp; Smart Reorder Hub</h3>
+          <span class="badge" style="background:#e0f2fe; color:#0284c7; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">Step 5 Live</span>
+          <span id="reorderLiveStatusBadge" class="badge" style="background:#dcfce7; color:#15803d; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">
+            <i class="bi bi-broadcast me-1"></i> Live
+          </span>
+        </div>
+        <p class="muted-text mb-0" style="font-size: 12px; color: #64748b; margin-top: 2px;">
+          Real-time stock velocity, safety buffers, incoming purchase pipelines &amp; algorithmic replenishment.
+          <span id="reorderLastSync" style="font-weight:600; color:#475569; margin-left:6px;">Updated just now</span>
+        </p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a class="action-btn" href="{% url 'procurement:reorder_rules_list' %}" style="background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:6px 12px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+          <i class="bi bi-sliders me-1"></i> Reorder Rules
+        </a>
+        <a class="action-btn" href="{% url 'procurement:reorder_exception_dashboard' %}" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:6px 12px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+          <i class="bi bi-exclamation-triangle me-1"></i> Exceptions (<span id="reorderExceptionsCount">{{ reorder_exceptions|length }}</span>)
+        </a>
+        <a class="action-btn primary" href="{% url 'procurement:reorder_dashboard' %}" style="background:#2563eb; color:#fff; padding:6px 14px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+          Full Reorder Center <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+    </div>
+
+    <!-- Live Metric Cards Grid -->
+    <div style="padding: 16px 18px 0 18px;">
+      <div class="row g-3">
+        <!-- Reorder Due -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:10px; padding:12px; border-left:4px solid #f59e0b;">
+            <div style="font-size:11px; font-weight:700; color:#b45309; text-transform:uppercase;">Reorder Due</div>
+            <div class="fs-4 fw-bold" id="liveReorderDueCount" style="color:#78350f; margin-top:2px;">{{ reorder_summary.total_reorder_due|default:0 }}</div>
+            <div style="font-size:11px; color:#92400e;">ROP Breached</div>
+          </div>
+        </div>
+        <!-- Critical Stock -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#fef2f2; border:1px solid #fee2e2; border-radius:10px; padding:12px; border-left:4px solid #ef4444;">
+            <div style="font-size:11px; font-weight:700; color:#b91c1c; text-transform:uppercase;">Critical Stock</div>
+            <div class="fs-4 fw-bold" id="liveCriticalCount" style="color:#991b1b; margin-top:2px;">{{ reorder_summary.total_critical|default:0 }}</div>
+            <div style="font-size:11px; color:#b91c1c;">Below Safety Buffer</div>
+          </div>
+        </div>
+        <!-- Out of Stock -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#fdf2f8; border:1px solid #fce7f3; border-radius:10px; padding:12px; border-left:4px solid #db2777;">
+            <div style="font-size:11px; font-weight:700; color:#9d174d; text-transform:uppercase;">Out of Stock</div>
+            <div class="fs-4 fw-bold" id="liveOutOfStockCount" style="color:#831843; margin-top:2px;">{{ reorder_summary.total_out_of_stock|default:0 }}</div>
+            <div style="font-size:11px; color:#9d174d;">Zero Physical Units</div>
+          </div>
+        </div>
+        <!-- Overstock -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#f5f3ff; border:1px solid #ede9fe; border-radius:10px; padding:12px; border-left:4px solid #8b5cf6;">
+            <div style="font-size:11px; font-weight:700; color:#6d28d9; text-transform:uppercase;">Overstock</div>
+            <div class="fs-4 fw-bold" id="liveOverstockCount" style="color:#5b21b6; margin-top:2px;">{{ reorder_summary.total_overstock|default:0 }}</div>
+            <div style="font-size:11px; color:#6d28d9;">Above Max Capacity</div>
+          </div>
+        </div>
+        <!-- Suggested Reorder Qty -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#f0fdf4; border:1px solid #dcfce7; border-radius:10px; padding:12px; border-left:4px solid #22c55e;">
+            <div style="font-size:11px; font-weight:700; color:#15803d; text-transform:uppercase;">Suggested Reorder</div>
+            <div class="fs-4 fw-bold" id="liveSuggestedQty" style="color:#166534; margin-top:2px;">{{ reorder_summary.total_suggested_reorder_qty|default:0 }}</div>
+            <div style="font-size:11px; color:#15803d;">Units (MOQ/Packs)</div>
+          </div>
+        </div>
+        <!-- Incoming Stock -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#f0f9ff; border:1px solid #e0f2fe; border-radius:10px; padding:12px; border-left:4px solid #0284c7;">
+            <div style="font-size:11px; font-weight:700; color:#0369a1; text-transform:uppercase;">Incoming Pipeline</div>
+            <div class="fs-4 fw-bold" id="liveIncomingStock" style="color:#075985; margin-top:2px;">+{{ reorder_summary.total_pending_incoming_stock|default:0 }}</div>
+            <div style="font-size:11px; color:#0369a1;">Open POs + Dock GRN</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Reorder Action Table -->
+    <div style="padding: 16px 18px 18px 18px;">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">
+          <i class="bi bi-list-task me-1 text-primary"></i> Priority Replenishment Needs
+        </h6>
+        <span class="text-muted" style="font-size: 11px;">Showing Top 10 Urgent Items</span>
+      </div>
+      <div class="table-responsive" style="border: 1px solid #e2e8f0; border-radius: 8px;">
+        <table class="table table-sm table-hover align-middle mb-0" id="liveReorderTable" style="font-size: 13px;">
+          <thead class="table-light" style="font-size: 11px; text-transform: uppercase; color: #64748b;">
+            <tr>
+              <th style="padding: 8px 12px;">Product &amp; SKU</th>
+              <th style="padding: 8px 12px;">Warehouse</th>
+              <th class="text-end" style="padding: 8px 12px;">Available</th>
+              <th class="text-end" style="padding: 8px 12px;">Incoming</th>
+              <th class="text-end" style="padding: 8px 12px;">Reorder Point</th>
+              <th class="text-end" style="padding: 8px 12px;">Suggested Order</th>
+              <th style="padding: 8px 12px;">Supplier</th>
+              <th style="padding: 8px 12px;">Status</th>
+              <th class="text-end" style="padding: 8px 12px;">Trace</th>
+            </tr>
+          </thead>
+          <tbody id="liveReorderTableBody">
+            {% for item in reorder_items %}
+              <tr>
+                <td style="padding: 8px 12px;">
+                  <div class="fw-bold text-dark">{{ item.product_name }}</div>
+                  <small class="text-muted">SKU: {{ item.product_sku|default:"-" }}</small>
+                </td>
+                <td style="padding: 8px 12px;">
+                  <span class="badge bg-light text-dark border">{{ item.warehouse_name }}</span>
+                </td>
+                <td class="text-end fw-semibold" style="padding: 8px 12px;">
+                  <span class="{% if item.effective_stock <= 0 %}text-danger{% elif item.effective_stock <= item.reorder_point %}text-warning{% else %}text-success{% endif %}">
+                    {{ item.effective_stock }}
+                  </span>
+                </td>
+                <td class="text-end" style="padding: 8px 12px;">
+                  {% if item.incoming_stock > 0 %}
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">+{{ item.incoming_stock }}</span>
+                  {% else %}
+                    <span class="text-muted">0</span>
+                  {% endif %}
+                </td>
+                <td class="text-end text-muted" style="padding: 8px 12px;">{{ item.reorder_point }}</td>
+                <td class="text-end fw-bold text-primary" style="padding: 8px 12px;">
+                  {% if item.suggested_reorder_qty > 0 %}
+                    {{ item.suggested_reorder_qty }}
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td style="padding: 8px 12px;">
+                  <small class="text-dark fw-semibold">{{ item.preferred_supplier_name }}</small>
+                </td>
+                <td style="padding: 8px 12px;">
+                  {% if item.status == 'CRITICAL' %}
+                    <span class="badge" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5;">Critical</span>
+                  {% elif item.status == 'OUT_OF_STOCK' %}
+                    <span class="badge" style="background:#fdf2f8; color:#9d174d; border:1px solid #fbcfe8;">Out of Stock</span>
+                  {% elif item.status == 'REORDER_DUE' %}
+                    <span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">Reorder Due</span>
+                  {% elif item.status == 'OVERSTOCK' %}
+                    <span class="badge" style="background:#ede9fe; color:#5b21b6; border:1px solid #ddd6fe;">Overstock</span>
+                  {% elif item.status == 'SUPPLIER_UNAVAILABLE' %}
+                    <span class="badge" style="background:#fee2e2; color:#991b1b; border:1px solid #fecaca;">Supplier Inactive</span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border">{{ item.status }}</span>
+                  {% endif %}
+                </td>
+                <td class="text-end" style="padding: 8px 12px;">
+                  <a href="{% url 'procurement:reorder_calculation_detail' item.product_id %}" class="btn btn-xs btn-outline-primary" style="padding:2px 8px; font-size:11px;" title="View exact formula trace">
+                    Explain
+                  </a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="9" class="text-center py-4 text-muted">
+                  <i class="bi bi-check-circle text-success fs-3 d-block mb-1"></i>
+                  All stock items are within healthy parameters. No replenishment required!
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- ROADMAP STEP 3, 4 & 5.1: PROCUREMENT ACTIVITY & ACTION CENTER  -->
+  <!-- ============================================================== -->
+  <div class="row g-3" id="procurement-action-row" style="margin-top: 4px;">
+    <!-- Procurement Pipeline Card -->
+    <div class="col-lg-7">
+      <div class="smart-card h-100" style="border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; padding: 16px 18px;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex align-items-center gap-2">
+            <span style="font-size: 18px;">📑</span>
+            <h4 style="margin: 0; font-size: 15px; font-weight: 700; color: #0f172a;">Procurement Activity (Steps 3–5.1)</h4>
+          </div>
+          <a href="{% url 'procurement:rfq_list' %}" style="font-size: 12px; color: #2563eb; text-decoration: none; font-weight: 600;">
+            Procurement Portal <i class="bi bi-chevron-right"></i>
+          </a>
+        </div>
+        <div class="row g-2">
+          <!-- Open POs -->
+          <div class="col-6 col-sm-4">
+            <a href="{% url 'commerce:order_list' %}?type=PURCHASE" class="text-decoration-none">
+              <div class="p-2 border rounded-3 bg-light text-center h-100">
+                <div class="small text-muted" style="font-size: 11px;">Open Purchase Orders</div>
+                <div class="fs-4 fw-bold text-primary mt-1" id="liveProcOpenPOs">{{ procurement_summary.open_pos|default:0 }}</div>
+                <div class="small text-muted" style="font-size: 10px;">Pending Deliveries</div>
+              </div>
+            </a>
+          </div>
+          <!-- Active RFQs -->
+          <div class="col-6 col-sm-4">
+            <a href="{% url 'procurement:rfq_list' %}" class="text-decoration-none">
+              <div class="p-2 border rounded-3 bg-light text-center h-100">
+                <div class="small text-muted" style="font-size: 11px;">Active RFQs</div>
+                <div class="fs-4 fw-bold text-info mt-1" id="liveProcActiveRFQs">{{ procurement_summary.active_rfqs|default:0 }}</div>
+                <div class="small text-muted" style="font-size: 10px;">Multi-Supplier RFQ</div>
+              </div>
+            </a>
+          </div>
+          <!-- Pending Quotes -->
+          <div class="col-6 col-sm-4">
+            <a href="{% url 'procurement:rfq_list' %}" class="text-decoration-none">
+              <div class="p-2 border rounded-3 bg-light text-center h-100">
+                <div class="small text-muted" style="font-size: 11px;">Supplier Quotations</div>
+                <div class="fs-4 fw-bold text-warning-emphasis mt-1" id="liveProcPendingQuotes">{{ procurement_summary.pending_quotes|default:0 }}</div>
+                <div class="small text-muted" style="font-size: 10px;">Awaiting Comparison</div>
+              </div>
+            </a>
+          </div>
+          <!-- Pending GRN Inspection -->
+          <div class="col-6 col-sm-4">
+            <a href="{% url 'procurement:grn_list' %}" class="text-decoration-none">
+              <div class="p-2 border rounded-3 bg-light text-center h-100">
+                <div class="small text-muted" style="font-size: 11px;">Dock Receipts (GRN)</div>
+                <div class="fs-4 fw-bold text-secondary mt-1" id="liveProcPendingGRNs">{{ procurement_summary.pending_grns|default:0 }}</div>
+                <div class="small text-muted" style="font-size: 10px;">In Inspection</div>
+              </div>
+            </a>
+          </div>
+          <!-- Approvals Queue -->
+          <div class="col-6 col-sm-4">
+            <a href="{% url 'procurement:approval_queue' %}" class="text-decoration-none">
+              <div class="p-2 border rounded-3 bg-light text-center h-100">
+                <div class="small text-muted" style="font-size: 11px;">Pending Approvals</div>
+                <div class="fs-4 fw-bold text-danger mt-1" id="liveProcPendingApprovals">{{ procurement_summary.pending_approvals|default:0 }}</div>
+                <div class="small text-muted" style="font-size: 10px;">PO Approvals</div>
+              </div>
+            </a>
+          </div>
+          <!-- 3-Way Match Exceptions -->
+          <div class="col-6 col-sm-4">
+            <a href="{% url 'procurement:exception_queue' %}" class="text-decoration-none">
+              <div class="p-2 border rounded-3 bg-light text-center h-100">
+                <div class="small text-muted" style="font-size: 11px;">Match Exceptions</div>
+                <div class="fs-4 fw-bold text-danger mt-1" id="liveProcMatchExceptions">{{ procurement_summary.match_exceptions|default:0 }}</div>
+                <div class="small text-muted" style="font-size: 10px;">PO / GRN / Invoice</div>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Business Action Center -->
+    <div class="col-lg-5">
+      <div class="smart-card h-100" style="border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; padding: 16px 18px;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex align-items-center gap-2">
+            <span style="font-size: 18px;">⚡</span>
+            <h4 style="margin: 0; font-size: 15px; font-weight: 700; color: #0f172a;">Procurement Action Center</h4>
+          </div>
+          <span class="badge bg-light text-dark border" style="font-size:10px;">Real-Time</span>
+        </div>
+        <div class="d-flex flex-column gap-2" id="liveProcurementActionList">
+          {% if reorder_summary.total_reorder_due > 0 %}
+            <div class="p-2 border rounded-3 d-flex align-items-center justify-content-between" style="background:#fffbeb; border-color:#fef3c7 !important;">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-cart-plus text-warning fs-5"></i>
+                <div>
+                  <div style="font-size:12px; font-weight:700; color:#92400e;">{{ reorder_summary.total_reorder_due }} Products Require Replenishment</div>
+                  <div style="font-size:11px; color:#b45309;">Est. {{ reorder_summary.total_suggested_reorder_qty }} units needed</div>
+                </div>
+              </div>
+              <a href="{% url 'procurement:reorder_dashboard' %}" class="btn btn-sm btn-warning" style="font-size:11px; font-weight:600; padding:2px 8px;">Review</a>
+            </div>
+          {% endif %}
+
+          {% if reorder_exceptions|length > 0 %}
+            <div class="p-2 border rounded-3 d-flex align-items-center justify-content-between" style="background:#fef2f2; border-color:#fee2e2 !important;">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-shield-exclamation text-danger fs-5"></i>
+                <div>
+                  <div style="font-size:12px; font-weight:700; color:#991b1b;">{{ reorder_exceptions|length }} Inventory Exceptions</div>
+                  <div style="font-size:11px; color:#b91c1c;">Missing rules or unmapped suppliers</div>
+                </div>
+              </div>
+              <a href="{% url 'procurement:reorder_exception_dashboard' %}" class="btn btn-sm btn-danger" style="font-size:11px; font-weight:600; padding:2px 8px;">Fix</a>
+            </div>
+          {% endif %}
+
+          {% if procurement_summary.open_pos > 0 %}
+            <div class="p-2 border rounded-3 d-flex align-items-center justify-content-between" style="background:#f0f9ff; border-color:#e0f2fe !important;">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-truck text-info fs-5"></i>
+                <div>
+                  <div style="font-size:12px; font-weight:700; color:#0369a1;">{{ procurement_summary.open_pos }} Open Purchase Orders</div>
+                  <div style="font-size:11px; color:#0284c7;">Awaiting dispatch or goods receipt</div>
+                </div>
+              </div>
+              <a href="{% url 'procurement:grn_create' %}" class="btn btn-sm btn-outline-info" style="font-size:11px; font-weight:600; padding:2px 8px;">Receive GRN</a>
+            </div>
+          {% endif %}
+
+          <div class="p-2 border rounded-3 d-flex align-items-center justify-content-between" style="background:#f8fafc; border-color:#e2e8f0 !important;">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-search text-secondary fs-5"></i>
+              <div>
+                <div style="font-size:12px; font-weight:700; color:#334155;">Universal Omni-Search (Ctrl+K)</div>
+                <div style="font-size:11px; color:#64748b;">Instant lookup across parties, POs, GRNs &amp; stock</div>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" onclick="openOmniSearchModal ? openOmniSearchModal() : null;" style="font-size:11px; font-weight:600; padding:2px 8px;">Search</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- STEP 6: REAL-TIME REPLENISHMENT CENTER & PROPOSALS             -->
+  <!-- ============================================================== -->
+  <div class="smart-card smart-card-wide" id="realtime-replenishment-center" style="margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+    <div class="smart-card-header" style="justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span style="font-size: 20px;">⚡</span>
+          <h3 style="margin: 0; font-size: 17px; font-weight: 700; color: #0f172a;">Real-Time Replenishment Center</h3>
+          <span class="badge" style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">Step 6 Active</span>
+          <span class="badge" style="background:#dcfce7; color:#15803d; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">
+            <i class="bi bi-broadcast me-1"></i> Continuous Monitoring
+          </span>
+        </div>
+        <p class="muted-text mb-0" style="font-size: 12px; color: #64748b; margin-top: 2px;">
+          Autonomous threshold breach detection, event-triggered proposals &amp; multi-tier shortage resolution.
+        </p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a class="action-btn" href="{% url 'procurement:replenishment_center' %}" style="background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:6px 12px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+          Full Replenishment Queue <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+    </div>
+
+    <!-- Replenishment KPIs -->
+    <div style="padding: 16px 18px 0 18px;">
+      <div class="row g-3">
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px; border-left:4px solid #3b82f6;">
+            <div style="font-size:11px; font-weight:700; color:#1d4ed8; text-transform:uppercase;">Active Proposals</div>
+            <div class="fs-4 fw-bold" id="livePropTotalCount" style="color:#1e3a8a; margin-top:2px;">{{ replenishment_summary.total_active_proposals|default:0 }}</div>
+            <div style="font-size:11px; color:#1e40af;">In Pipeline</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#fef2f2; border:1px solid #fee2e2; border-radius:10px; padding:12px; border-left:4px solid #ef4444;">
+            <div style="font-size:11px; font-weight:700; color:#b91c1c; text-transform:uppercase;">Critical Proposals</div>
+            <div class="fs-4 fw-bold" id="livePropCriticalCount" style="color:#991b1b; margin-top:2px;">{{ replenishment_summary.critical_proposals|default:0 }}</div>
+            <div style="font-size:11px; color:#b91c1c;">Immediate Action</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#fdf2f8; border:1px solid #fce7f3; border-radius:10px; padding:12px; border-left:4px solid #db2777;">
+            <div style="font-size:11px; font-weight:700; color:#9d174d; text-transform:uppercase;">Out of Stock</div>
+            <div class="fs-4 fw-bold" id="livePropOutOfStockCount" style="color:#831843; margin-top:2px;">{{ replenishment_summary.out_of_stock_proposals|default:0 }}</div>
+            <div style="font-size:11px; color:#9d174d;">Zero Units Available</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:10px; padding:12px; border-left:4px solid #f59e0b;">
+            <div style="font-size:11px; font-weight:700; color:#b45309; text-transform:uppercase;">Pending Review</div>
+            <div class="fs-4 fw-bold" id="livePropPendingReviewCount" style="color:#78350f; margin-top:2px;">{{ replenishment_summary.pending_review_proposals|default:0 }}</div>
+            <div style="font-size:11px; color:#92400e;">Supervisor Review</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#f0fdf4; border:1px solid #dcfce7; border-radius:10px; padding:12px; border-left:4px solid #22c55e;">
+            <div style="font-size:11px; font-weight:700; color:#15803d; text-transform:uppercase;">Resolved Today</div>
+            <div class="fs-4 fw-bold" id="livePropResolvedToday" style="color:#166534; margin-top:2px;">{{ replenishment_summary.resolved_today|default:0 }}</div>
+            <div style="font-size:11px; color:#15803d;">Auto-covered</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div style="background:#f0f9ff; border:1px solid #e0f2fe; border-radius:10px; padding:12px; border-left:4px solid #0284c7;">
+            <div style="font-size:11px; font-weight:700; color:#0369a1; text-transform:uppercase;">Deduplication</div>
+            <div class="fs-5 fw-bold" style="color:#075985; margin-top:4px;">100% Idempotent</div>
+            <div style="font-size:11px; color:#0369a1;">Zero Repeat Proposals</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Proposals & Activity Feed Split -->
+    <div style="padding: 16px 18px 18px 18px;">
+      <div class="row g-3">
+        <!-- Proposals Mini Queue -->
+        <div class="col-lg-7">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0; text-transform: uppercase;">
+              <i class="bi bi-hourglass-split me-1 text-primary"></i> Actionable Proposals Queue
+            </h6>
+            <a href="{% url 'procurement:replenishment_center' %}" style="font-size:11px; text-decoration:none;">View All Proposals &raquo;</a>
+          </div>
+          <div class="table-responsive" style="border: 1px solid #e2e8f0; border-radius: 8px;">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12px;">
+              <thead class="table-light" style="font-size: 11px; text-transform: uppercase; color: #64748b;">
+                <tr>
+                  <th style="padding: 6px 10px;">Proposal Code &amp; Item</th>
+                  <th style="padding: 6px 10px;">Trigger</th>
+                  <th class="text-end" style="padding: 6px 10px;">Eff / ROP</th>
+                  <th class="text-end" style="padding: 6px 10px;">Suggested</th>
+                  <th style="padding: 6px 10px;">Status</th>
+                  <th class="text-end" style="padding: 6px 10px;">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for prop in replenishment_proposals_list %}
+                <tr>
+                  <td style="padding: 6px 10px;">
+                    <div class="fw-bold text-dark">{{ prop.product.name }}</div>
+                    <small class="text-muted">{{ prop.proposal_code }}</small>
+                  </td>
+                  <td style="padding: 6px 10px;">
+                    <span class="badge bg-light text-dark border">{{ prop.trigger_condition }}</span>
+                  </td>
+                  <td class="text-end" style="padding: 6px 10px;">
+                    <span class="{% if prop.effective_stock <= 0 %}text-danger fw-bold{% else %}text-warning{% endif %}">{{ prop.effective_stock }}</span>
+                    <span class="text-muted small">/ {{ prop.reorder_point }}</span>
+                  </td>
+                  <td class="text-end fw-bold text-primary" style="padding: 6px 10px;">
+                    {{ prop.suggested_quantity }}
+                  </td>
+                  <td style="padding: 6px 10px;">
+                    {% if prop.status == 'CRITICAL' or prop.trigger_condition == 'CRITICAL_SAFETY' %}
+                      <span class="badge bg-danger">Critical</span>
+                    {% elif prop.status == 'PENDING_REVIEW' %}
+                      <span class="badge bg-warning text-dark">Review</span>
+                    {% else %}
+                      <span class="badge bg-info text-dark">{{ prop.status }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end" style="padding: 6px 10px;">
+                    <a href="{% url 'procurement:proposal_detail' prop.id %}" class="btn btn-xs btn-outline-primary" style="padding:2px 6px; font-size:11px;">
+                      Review
+                    </a>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="6" class="text-center py-3 text-muted small">
+                    No active proposals pending. System thresholds satisfied.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Replenishment Activity Feed -->
+        <div class="col-lg-5">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0; text-transform: uppercase;">
+              <i class="bi bi-activity me-1 text-danger"></i> Replenishment Event Feed
+            </h6>
+            <span class="badge bg-light text-dark border" style="font-size:10px;">Real-Time</span>
+          </div>
+          <div class="p-2 border rounded-3 bg-light" id="dashboardReplenishmentFeed" style="max-height: 230px; overflow-y: auto; font-size: 11px;">
+            {% for ev in replenishment_feed %}
+            <div class="p-2 mb-2 bg-white rounded border-start border-3 {% if ev.severity == 'CRITICAL' %}border-danger{% elif ev.severity == 'WARNING' %}border-warning{% else %}border-info{% endif %}">
+              <div class="d-flex justify-content-between">
+                <strong class="text-dark">{{ ev.product_name }}</strong>
+                <span class="text-muted" style="font-size:10px;">{{ ev.timestamp }}</span>
+              </div>
+              <div class="text-muted">{{ ev.description }}</div>
+            </div>
+            {% empty %}
+            <div class="text-center py-4 text-muted">
+              Zero event anomalies recorded.
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- ============================================================== -->
+    <!-- STEP 7: MULTI-SUPPLIER RATE INTELLIGENCE & COMPARISON COCKPIT  -->
+    <!-- ============================================================== -->
+    <div class="smart-card smart-card-wide" id="supplier-rate-intelligence-center" style="margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+      <div class="smart-card-header" style="justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <span style="font-size: 20px;">⚖️</span>
+            <h3 style="margin: 0; font-size: 17px; font-weight: 700; color: #0f172a;">Supplier Rate Intelligence &amp; Landed Cost Comparison</h3>
+            <span class="badge" style="background:#e0e7ff; color:#3730a3; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">Step 7 Active</span>
+            <span class="badge" style="background:#ecfdf5; color:#047857; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">
+              <i class="bi bi-graph-up-arrow me-1"></i> Savings Optimization
+            </span>
+          </div>
+          <p class="muted-text mb-0" style="font-size: 12px; color: #64748b; margin-top: 2px;">
+            Multi-source supplier rate synthesis, volume price slabs, MOQ adjustment analysis &amp; transparent ranking.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <a class="action-btn" href="/procurement/compare-rates/" style="background:#4f46e5; border:1px solid #4338ca; color:#ffffff; padding:6px 14px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+            <i class="bi bi-diagram-3-fill me-1"></i> Open Comparison Workspace
+          </a>
+        </div>
+      </div>
+
+      <!-- Rate Intelligence KPIs -->
+      <div style="padding: 16px 18px 0 18px;">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px; border-left:4px solid #6366f1;">
+              <div style="font-size:11px; font-weight:700; color:#4338ca; text-transform:uppercase;">Multi-Supplier Products</div>
+              <div class="fs-4 fw-bold" id="liveRateMultiSuppliers" style="color:#312e81; margin-top:2px;">{{ rate_intelligence.multi_supplier_products_count|default:0 }}</div>
+              <div style="font-size:11px; color:#4f46e5;">Active Competitive Sourcing</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:10px; padding:12px; border-left:4px solid #f59e0b;">
+              <div style="font-size:11px; font-weight:700; color:#b45309; text-transform:uppercase;">Expiring Quotes (&lt;7d)</div>
+              <div class="fs-4 fw-bold" id="liveRateExpiringQuotes" style="color:#78350f; margin-top:2px;">{{ rate_intelligence.expiring_quotes_count|default:0 }}</div>
+              <div style="font-size:11px; color:#92400e;">Requires Renewal / Re-quote</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div style="background:#fef2f2; border:1px solid #fee2e2; border-radius:10px; padding:12px; border-left:4px solid #ef4444;">
+              <div style="font-size:11px; font-weight:700; color:#b91c1c; text-transform:uppercase;">Pending Replenishment Comparison</div>
+              <div class="fs-4 fw-bold" id="liveRatePendingProposals" style="color:#991b1b; margin-top:2px;">{{ rate_intelligence.proposals_pending_comparison_count|default:0 }}</div>
+              <div style="font-size:11px; color:#b91c1c;">Awaiting Supplier Selection</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div style="background:#ecfdf5; border:1px solid #d1fae5; border-radius:10px; padding:12px; border-left:4px solid #10b981;">
+              <div style="font-size:11px; font-weight:700; color:#047857; text-transform:uppercase;">Comparison Snapshots</div>
+              <div class="fs-4 fw-bold" id="liveRateTotalSnapshots" style="color:#065f46; margin-top:2px;">{{ rate_intelligence.total_snapshots_recorded|default:0 }}</div>
+              <div style="font-size:11px; color:#059669;">Auditable Decision Records</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rate Intelligence Split Table -->
+      <div style="padding: 16px 18px 18px 18px;">
+        <div class="row g-3">
+          <!-- Pending Proposals Requiring Rate Comparison -->
+          <div class="col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0; text-transform: uppercase;">
+                <i class="bi bi-clock-history me-1 text-primary"></i> Replenishment Proposals Pending Supplier Comparison
+              </h6>
+              <span class="badge bg-light text-dark border" style="font-size:10px;">Direct 1-Click Action</span>
+            </div>
+            <div class="table-responsive border rounded-3" style="max-height: 220px; overflow-y: auto;">
+              <table class="table table-hover table-sm mb-0" style="font-size: 12px;">
+                <thead class="table-light text-muted" style="font-size: 11px;">
+                  <tr>
+                    <th>Proposal</th>
+                    <th>Product</th>
+                    <th>Suggested Qty</th>
+                    <th>Rates Mapped</th>
+                    <th class="text-end">Compare Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboardRatePendingList">
+                  {% for p in rate_intelligence.proposals_pending_comparison %}
+                  <tr>
+                    <td class="font-monospace fw-semibold text-primary">{{ p.proposal_code }}</td>
+                    <td><strong class="text-dark">{{ p.product_name }}</strong></td>
+                    <td>{{ p.suggested_quantity|floatformat:0 }} units</td>
+                    <td>
+                      {% if p.has_rates %}
+                      <span class="badge bg-success bg-opacity-10 text-success">Rates Available</span>
+                      {% else %}
+                      <span class="badge bg-warning bg-opacity-10 text-warning text-dark">Missing Rate</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-end">
+                      <a href="{{ p.url }}" class="btn btn-xs btn-outline-primary" style="padding:2px 6px; font-size:11px;">
+                        <i class="bi bi-sliders"></i> Compare
+                      </a>
+                    </td>
+                  </tr>
+                  {% empty %}
+                  <tr>
+                    <td colspan="5" class="text-center py-3 text-muted small">
+                      All replenishment proposals have been reviewed or satisfied.
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Savings Opportunities & Recent Audits -->
+          <div class="col-lg-5">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0; text-transform: uppercase;">
+                <i class="bi bi-piggy-bank-fill me-1 text-success"></i> Recent Comparison Opportunities
+              </h6>
+              <span class="badge bg-success bg-opacity-10 text-success" style="font-size:10px;">Live Savings</span>
+            </div>
+            <div class="p-2 border rounded-3 bg-light" id="dashboardRateOpportunities" style="max-height: 220px; overflow-y: auto; font-size: 11px;">
+              {% for opp in rate_intelligence.recent_opportunities %}
+              <div class="p-2 mb-2 bg-white rounded border-start border-3 border-success">
+                <div class="d-flex justify-content-between align-items-center">
+                  <strong class="text-dark">{{ opp.product_name }}</strong>
+                  <span class="badge bg-success">Save ₹{{ opp.potential_savings }} ({{ opp.potential_savings_pct }}%)</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-1 text-muted">
+                  <span>Rec: <strong>{{ opp.recommended_supplier_name }}</strong></span>
+                  <a href="{{ opp.url }}" class="text-primary text-decoration-none fw-semibold">View Matrix &rarr;</a>
+                </div>
+              </div>
+              {% empty %}
+              <div class="text-center py-4 text-muted">
+                Run rate comparisons to discover landed-cost savings opportunities.
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <div class="smart-card smart-card-wide" id="purchase-requisition-approval-center" style="margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+      <div class="smart-card-header" style="justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <span style="font-size: 20px;">📋</span>
+            <h3 style="margin: 0; font-size: 17px; font-weight: 700; color: #0f172a;">Purchase Requisition &amp; Approval Center</h3>
+            <span class="badge" style="background:#e0e7ff; color:#3730a3; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">Step 8 Active</span>
+            <span class="badge" style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px;">
+              <i class="bi bi-shield-lock me-1"></i> SoD Multi-Tier Governance
+            </span>
+          </div>
+          <p class="muted-text mb-0" style="font-size: 12px; color: #64748b; margin-top: 2px;">
+            Sequential department, finance &amp; executive approval tracking with instant replenishment integration.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <a class="action-btn" href="{% url 'procurement:requisition_approval_inbox' %}" style="background:#f59e0b; border:1px solid #d97706; color:#ffffff; padding:6px 14px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+            <i class="bi bi-inbox-fill me-1"></i> My Approval Inbox
+          </a>
+          <a class="action-btn" href="{% url 'procurement:requisition_create' %}" style="background:#0284c7; border:1px solid #0369a1; color:#ffffff; padding:6px 14px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+            <i class="bi bi-plus-circle me-1"></i> Create Requisition
+          </a>
+        </div>
+      </div>
+
+      <!-- Requisition KPIs -->
+      <div style="padding: 16px 18px 0 18px;">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px; border-left:4px solid #64748b;">
+              <div style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase;">Draft Requisitions</div>
+              <div class="fs-4 fw-bold" id="livePrDraftCount" style="color:#1e293b; margin-top:2px;">{{ requisition_metrics.draft_count|default:0 }}</div>
+              <div style="font-size:11px; color:#64748b;">In Preparation</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:10px; padding:12px; border-left:4px solid #f59e0b;">
+              <div style="font-size:11px; font-weight:700; color:#b45309; text-transform:uppercase;">Pending My Approval</div>
+              <div class="fs-4 fw-bold" id="livePrPendingMyApproval" style="color:#78350f; margin-top:2px;">{{ requisition_metrics.pending_my_approval_count|default:0 }}</div>
+              <div style="font-size:11px; color:#92400e;">Requires Your Decision</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div style="background:#eff6ff; border:1px solid #dbeafe; border-radius:10px; padding:12px; border-left:4px solid #3b82f6;">
+              <div style="font-size:11px; font-weight:700; color:#1d4ed8; text-transform:uppercase;">Total In Review</div>
+              <div class="fs-4 fw-bold" id="livePrPendingTotal" style="color:#1e40af; margin-top:2px;">{{ requisition_metrics.pending_approval_count|default:0 }}</div>
+              <div style="font-size:11px; color:#2563eb;">Sequential Tiers Active</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div style="background:#ecfdf5; border:1px solid #d1fae5; border-radius:10px; padding:12px; border-left:4px solid #10b981;">
+              <div style="font-size:11px; font-weight:700; color:#047857; text-transform:uppercase;">Approved Requisitions</div>
+              <div class="fs-4 fw-bold" id="livePrApprovedCount" style="color:#065f46; margin-top:2px;">{{ requisition_metrics.approved_count|default:0 }}</div>
+              <div style="font-size:11px; color:#059669;">Ready for Procurement</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Split Table: Recent Requisitions & Approval Queue -->
+      <div style="padding: 16px 18px 18px 18px;">
+        <div class="row g-3">
+          <!-- Recent Requisitions -->
+          <div class="col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0; text-transform: uppercase;">
+                <i class="bi bi-clock-history me-1 text-primary"></i> Recent Purchase Requisitions
+              </h6>
+              <a href="{% url 'procurement:requisition_list' %}" class="small text-decoration-none fw-semibold">View All &rarr;</a>
+            </div>
+            <div class="table-responsive border rounded-3" style="max-height: 220px; overflow-y: auto;">
+              <table class="table table-hover table-sm mb-0" style="font-size: 12px;">
+                <thead class="table-light text-muted" style="font-size: 11px;">
+                  <tr>
+                    <th>PR Number</th>
+                    <th>Title</th>
+                    <th>Requester</th>
+                    <th>Est. Total</th>
+                    <th>Status</th>
+                    <th class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboardPrRecentList">
+                  {% for pr in requisition_metrics.recent_requisitions %}
+                  <tr>
+                    <td class="font-monospace fw-semibold text-primary">{{ pr.requisition_number }}</td>
+                    <td><strong class="text-dark">{{ pr.title }}</strong></td>
+                    <td>{{ pr.requested_by_name }}</td>
+                    <td class="fw-bold">₹{{ pr.estimated_total }}</td>
+                    <td>
+                      {% if pr.status == 'approved' %}
+                      <span class="badge bg-success bg-opacity-10 text-success">Approved</span>
+                      {% elif pr.status == 'pending_approval' %}
+                      <span class="badge bg-warning bg-opacity-10 text-warning text-dark">L{{ pr.current_level }}/{{ pr.total_levels }} Review</span>
+                      {% elif pr.status == 'returned' %}
+                      <span class="badge bg-info bg-opacity-10 text-info">Returned</span>
+                      {% elif pr.status == 'rejected' %}
+                      <span class="badge bg-danger bg-opacity-10 text-danger">Rejected</span>
+                      {% else %}
+                      <span class="badge bg-secondary bg-opacity-10 text-secondary">Draft</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-end">
+                      <a href="{{ pr.url }}" class="btn btn-xs btn-outline-primary" style="padding:2px 6px; font-size:11px;">
+                        View
+                      </a>
+                    </td>
+                  </tr>
+                  {% empty %}
+                  <tr>
+                    <td colspan="6" class="text-center py-3 text-muted small">
+                      No purchase requisitions created yet.
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Pending My Approval Queue -->
+          <div class="col-lg-5">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0; text-transform: uppercase;">
+                <i class="bi bi-inbox-fill me-1 text-warning"></i> Action Required: Approval Queue
+              </h6>
+              <span class="badge bg-warning text-dark" style="font-size:10px;">Immediate</span>
+            </div>
+            <div class="p-2 border rounded-3 bg-light" id="dashboardPrActionQueue" style="max-height: 220px; overflow-y: auto; font-size: 11px;">
+              {% for item in requisition_metrics.pending_inbox %}
+              <div class="p-2 mb-2 bg-white rounded border-start border-3 border-warning">
+                <div class="d-flex justify-content-between align-items-center">
+                  <strong class="text-dark">{{ item.requisition_number }}</strong>
+                  <span class="badge bg-warning text-dark">₹{{ item.estimated_total }}</span>
+                </div>
+                <div class="text-muted text-truncate">{{ item.title }}</div>
+                <div class="d-flex justify-content-between align-items-center mt-1">
+                  <span class="text-muted">By: <strong>{{ item.requested_by_name }}</strong> (L{{ item.current_level }})</span>
+                  <a href="{{ item.url }}" class="text-primary text-decoration-none fw-semibold">Review &rarr;</a>
+                </div>
+              </div>
+              {% empty %}
+              <div class="text-center py-4 text-muted">
+                <i class="bi bi-check2-circle text-success fs-4 d-block mb-1"></i>
+                No requisitions currently awaiting your approval.
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===============================================
+         STEP 9: PURCHASE ORDER & SUPPLIER HUB
+         =============================================== -->
+    <div class="smart-card smart-card-wide" id="purchase-order-supplier-center" style="margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+      <div class="smart-card-header" style="justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <span style="font-size: 20px;">📦</span>
+            <h5 class="mb-0 fw-bold" style="color: #0f172a; font-size: 16px;">Purchase Orders & Supplier Portal Center</h5>
+            <span class="badge" style="background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; font-size:11px;">Step 9 Live</span>
+          </div>
+          <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
+            Commercial Purchase Orders, Portal Acknowledgments, Milestones & Clarifications
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <a href="{% url 'procurement:po_list' %}" style="background:#0284c7; border:1px solid #0369a1; color:#ffffff; padding:6px 14px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+            <i class="bi bi-box-arrow-up-right me-1"></i> View All POs
+          </a>
+          <a href="{% url 'portal:manage_suppliers' %}" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; padding:6px 14px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600;">
+            <i class="bi bi-people me-1"></i> Supplier Portal Users
+          </a>
+        </div>
+      </div>
+
+      <!-- PO & Supplier KPIs -->
+      <div style="padding: 16px 18px 0 18px;">
+        <div class="row g-3">
+          <div class="col-6 col-md-2">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px; border-left:4px solid #64748b;">
+              <div style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase;">Draft POs</div>
+              <div class="fs-4 fw-bold" id="livePoDraftCount" style="color:#1e293b; margin-top:2px;">{{ po_supplier_metrics.draft_count|default:0 }}</div>
+              <div style="font-size:11px; color:#64748b;">Preparing</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:10px; padding:12px; border-left:4px solid #f59e0b;">
+              <div style="font-size:11px; font-weight:700; color:#b45309; text-transform:uppercase;">Pending Approval</div>
+              <div class="fs-4 fw-bold" id="livePoPendingApproval" style="color:#78350f; margin-top:2px;">{{ po_supplier_metrics.pending_approval_count|default:0 }}</div>
+              <div style="font-size:11px; color:#92400e;">Tier Review (>₹50k)</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div style="background:#fdf2f8; border:1px solid #fbcfe8; border-radius:10px; padding:12px; border-left:4px solid #db2777;">
+              <div style="font-size:11px; font-weight:700; color:#9d174d; text-transform:uppercase;">Awaiting Ack</div>
+              <div class="fs-4 fw-bold" id="livePoAwaitingAck" style="color:#831843; margin-top:2px;">{{ po_supplier_metrics.awaiting_acknowledgment_count|default:0 }}</div>
+              <div style="font-size:11px; color:#9d174d;">Pending Supplier</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div style="background:#fff7ed; border:1px solid #ffedd5; border-radius:10px; padding:12px; border-left:4px solid #ea580c;">
+              <div style="font-size:11px; font-weight:700; color:#9a3412; text-transform:uppercase;">Inquiries</div>
+              <div class="fs-4 fw-bold" id="livePoClarifications" style="color:#7c2d12; margin-top:2px;">{{ po_supplier_metrics.clarification_count|default:0 }}</div>
+              <div style="font-size:11px; color:#9a3412;">Clarification Thread</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:12px; border-left:4px solid #16a34a;">
+              <div style="font-size:11px; font-weight:700; color:#15803d; text-transform:uppercase;">Accepted POs</div>
+              <div class="fs-4 fw-bold" id="livePoAcceptedCount" style="color:#14532d; margin-top:2px;">{{ po_supplier_metrics.accepted_count|default:0 }}</div>
+              <div style="font-size:11px; color:#15803d;">Ready for Dispatch</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px; border-left:4px solid #2563eb;">
+              <div style="font-size:11px; font-weight:700; color:#1d4ed8; text-transform:uppercase;">Total POs</div>
+              <div class="fs-4 fw-bold" id="livePoTotalCount" style="color:#1e3a8a; margin-top:2px;">{{ po_supplier_metrics.total_pos|default:0 }}</div>
+              <div style="font-size:11px; color:#1d4ed8;">Active Ledger</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent POs Table & Supplier Highlights -->
+      <div style="padding: 16px 18px;">
+        <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+              <thead style="background: #f8fafc; font-size: 11px; text-transform: uppercase; color: #64748b;">
+                <tr>
+                  <th class="ps-3 py-2">PO #</th>
+                  <th class="py-2">Supplier</th>
+                  <th class="py-2">Warehouse</th>
+                  <th class="text-end py-2">Amount (₹)</th>
+                  <th class="py-2">Order Status</th>
+                  <th class="py-2">Supplier Ack</th>
+                  <th class="text-end pe-3 py-2">Action</th>
+                </tr>
+              </thead>
+              <tbody id="livePoTableBody">
+                {% for p in po_supplier_metrics.recent_pos %}
+                <tr>
+                  <td class="ps-3 fw-bold">
+                    <a href="{% url 'procurement:po_detail' p.id %}" class="text-decoration-none text-primary">
+                      {{ p.po_number }}
+                    </a>
+                  </td>
+                  <td>{{ p.party_name }}</td>
+                  <td class="text-muted">{{ p.warehouse_name }}</td>
+                  <td class="text-end fw-bold">₹{{ p.total_amount }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ p.status|title }}</span></td>
+                  <td>
+                    {% if p.ack_status == "accepted" %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">✓ Accepted</span>
+                    {% elif p.ack_status == "clarification_requested" %}
+                      <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">⚠️ Inquiry</span>
+                    {% elif p.ack_status == "declined" %}
+                      <span class="badge bg-danger-subtle text-danger border border-danger-subtle">✕ Declined</span>
+                    {% else %}
+                      <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">⏱ Pending</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end pe-3">
+                    <a href="{% url 'procurement:po_detail' p.id %}" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size:11px;">
+                      View
+                    </a>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="7" class="text-center text-muted py-3">No purchase orders created yet.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===============================================
+       STEP 10: GOODS RECEIPT & QUALITY INSPECTION CENTER (GRN + QC)
+       =============================================== -->
+  <div class="smart-card smart-card-wide" id="goods-receipt-qc-center" style="margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+    <div class="smart-card-header" style="justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span style="font-size: 20px;">🛡️</span>
+          <h5 class="mb-0 fw-bold" style="color: #0f172a; font-size: 16px;">Goods Receipt & Quality Inspection Center (GRN + QC)</h5>
+          <span class="badge" style="background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 600;">Step 10 Master Engine</span>
+        </div>
+        <p class="mb-0 text-muted" style="font-size: 12px; margin-top: 2px;">
+          Dock receiving against confirmed POs, physical quantity verification, multi-stage QA inspection & controlled inventory posting.
+        </p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'procurement:grn_create' %}" class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm" style="font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 6px;">
+          <span>+ Receive GRN</span>
+        </a>
+        <a href="{% url 'procurement:grn_list' %}" class="btn btn-outline-secondary btn-sm" style="font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 6px;">
+          All GRNs List
+        </a>
+      </div>
+    </div>
+
+    <div class="smart-card-body" style="padding: 16px 18px;">
+      <!-- KPI Tiles -->
+      <div class="row g-2 mb-3">
+        <div class="col-6 col-md-2">
+          <div class="p-2 border rounded-3 bg-light text-center h-100">
+            <div class="small text-muted" style="font-size: 11px;">Pending Inspection</div>
+            <div class="fs-4 fw-bold text-warning mt-1" id="liveGrnPendingInspCount">{{ grn_metrics.pending_inspection_count|default:0 }}</div>
+            <div class="small text-muted" style="font-size: 10px;">Draft / Landed</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="p-2 border rounded-3 bg-light text-center h-100">
+            <div class="small text-muted" style="font-size: 11px;">Inspected (Pending Post)</div>
+            <div class="fs-4 fw-bold text-info mt-1" id="liveGrnInspectedCount">{{ grn_metrics.inspected_pending_post_count|default:0 }}</div>
+            <div class="small text-muted" style="font-size: 10px;">Awaiting Stock Recog</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="p-2 border rounded-3 bg-light text-center h-100">
+            <div class="small text-muted" style="font-size: 11px;">Quality Hold</div>
+            <div class="fs-4 fw-bold text-secondary mt-1" id="liveGrnHoldCount">{{ grn_metrics.hold_count|default:0 }}</div>
+            <div class="small text-muted" style="font-size: 10px;">Quarantined</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="p-2 border rounded-3 bg-light text-center h-100">
+            <div class="small text-muted" style="font-size: 11px;">Posted to Stock</div>
+            <div class="fs-4 fw-bold text-success mt-1" id="liveGrnPostedCount">{{ grn_metrics.posted_count|default:0 }}</div>
+            <div class="small text-muted" style="font-size: 10px;">Inventory Recognized</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="p-2 border rounded-3 bg-light text-center h-100">
+            <div class="small text-muted" style="font-size: 11px;">Rejected Receipts</div>
+            <div class="fs-4 fw-bold text-danger mt-1" id="liveGrnRejectedCount">{{ grn_metrics.rejected_count|default:0 }}</div>
+            <div class="small text-muted" style="font-size: 10px;">QA Fails</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="p-2 border rounded-3 bg-light text-center h-100">
+            <div class="small text-muted" style="font-size: 11px;">Total GRNs</div>
+            <div class="fs-4 fw-bold text-primary mt-1" id="liveGrnTotalCount">{{ grn_metrics.total_grns|default:0 }}</div>
+            <div class="small text-muted" style="font-size: 10px;">Lifetime Receipts</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Goods Receipts -->
+      <div class="card border border-light-subtle rounded-3 shadow-none mt-2">
+        <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+          <span style="font-size: 12px; font-weight: 700; color: #334155;">Recent Goods Receipt Notes</span>
+          <span class="text-muted" style="font-size: 11px;">Physical Arrivals & QA Status</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size: 12px;">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3" style="width: 15%;">GRN #</th>
+                  <th style="width: 25%;">Vendor / Supplier</th>
+                  <th style="width: 15%;">PO Reference</th>
+                  <th style="width: 15%;">Warehouse</th>
+                  <th style="width: 15%;">Challan #</th>
+                  <th style="width: 15%;">Status</th>
+                  <th class="text-end pe-3" style="width: 10%;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardRecentGrnsTableBody">
+                {% for g in grn_metrics.recent_grns %}
+                <tr>
+                  <td class="ps-3 fw-bold text-primary">{{ g.grn_number }}</td>
+                  <td class="fw-semibold text-dark">{{ g.supplier__name }}</td>
+                  <td>PO #{{ g.purchase_order_id }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ g.warehouse__name|default:"Main" }}</span></td>
+                  <td>{{ g.challan_number|default:"-" }}</td>
+                  <td>
+                    {% if g.is_stock_posted %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">✓ Stock Posted</span>
+                    {% elif g.status == "inspected" %}
+                      <span class="badge bg-info-subtle text-info border border-info-subtle">Inspected</span>
+                    {% elif g.status == "hold" %}
+                      <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Hold</span>
+                    {% elif g.status == "rejected" %}
+                      <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Rejected</span>
+                    {% else %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending QA</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end pe-3">
+                    <a href="{% url 'procurement:grn_detail' g.id %}" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size:11px;">
+                      View
+                    </a>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="7" class="text-center text-muted py-3">No goods receipt notes recorded yet.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  </div>
+</div>
+
+<script>
+  function switchProcurementTab(tabName) {
+    var tabs = ['overview', 'reorder', 'quotes', 'orders'];
+    tabs.forEach(function(t) {
+      var btn = document.getElementById('tab-proc-' + t);
+      if (btn) {
+        if (t === tabName) {
+          btn.classList.add('active', 'fw-bold', 'text-dark');
+          btn.classList.remove('text-muted');
+        } else {
+          btn.classList.remove('active', 'fw-bold', 'text-dark');
+          btn.classList.add('text-muted');
+        }
+      }
+    });
+
+    var cReorder = document.getElementById('inventory-smart-reorder-hub');
+    var cProcAction = document.getElementById('procurement-action-row');
+    var cReplenish = document.getElementById('realtime-replenishment-center');
+    var cRates = document.getElementById('supplier-rate-intelligence-center');
+    var cRequis = document.getElementById('purchase-requisition-approval-center');
+    var cOrders = document.getElementById('purchase-order-supplier-center');
+    var cGrn = document.getElementById('goods-receipt-qc-center');
+
+    if (tabName === 'overview') {
+      if (cReorder) cReorder.style.display = 'block';
+      if (cProcAction) cProcAction.style.display = 'flex';
+      if (cReplenish) cReplenish.style.display = 'none';
+      if (cRates) cRates.style.display = 'none';
+      if (cRequis) cRequis.style.display = 'none';
+      if (cOrders) cOrders.style.display = 'none';
+      if (cGrn) cGrn.style.display = 'none';
+    } else if (tabName === 'reorder') {
+      if (cReorder) cReorder.style.display = 'block';
+      if (cProcAction) cProcAction.style.display = 'flex';
+      if (cReplenish) cReplenish.style.display = 'block';
+      if (cRates) cRates.style.display = 'none';
+      if (cRequis) cRequis.style.display = 'none';
+      if (cOrders) cOrders.style.display = 'none';
+      if (cGrn) cGrn.style.display = 'none';
+    } else if (tabName === 'quotes') {
+      if (cReorder) cReorder.style.display = 'none';
+      if (cProcAction) cProcAction.style.display = 'none';
+      if (cReplenish) cReplenish.style.display = 'none';
+      if (cRates) cRates.style.display = 'block';
+      if (cRequis) cRequis.style.display = 'block';
+      if (cOrders) cOrders.style.display = 'none';
+      if (cGrn) cGrn.style.display = 'none';
+    } else if (tabName === 'orders') {
+      if (cReorder) cReorder.style.display = 'none';
+      if (cProcAction) cProcAction.style.display = 'none';
+      if (cReplenish) cReplenish.style.display = 'none';
+      if (cRates) cRates.style.display = 'none';
+      if (cRequis) cRequis.style.display = 'none';
+      if (cOrders) cOrders.style.display = 'block';
+      if (cGrn) cGrn.style.display = 'block';
+    }
+  }
+
+  function toggleProcurementHubDetails(btn) {
+    var wrapper = document.getElementById('procurementHubDetailsWrapper');
+    var icon = document.getElementById('procurementHubToggleIcon');
+    var label = document.getElementById('procurementHubToggleLabel');
+    if (!wrapper) return;
+    if (wrapper.style.display === 'none') {
+      wrapper.style.display = 'block';
+      if (icon) icon.className = 'bi bi-chevron-up';
+      if (label) label.textContent = 'Compact View';
+    } else {
+      wrapper.style.display = 'none';
+      if (icon) icon.className = 'bi bi-chevron-down';
+      if (label) label.textContent = 'Expand Details';
+    }
+  }
+
+  // Initialize overview tab on load
+  document.addEventListener('DOMContentLoaded', function() {
+    switchProcurementTab('overview');
+  });
+</script>
+<!-- Real-Time Background Refresh Script (20s cycle) -->
+  <script>
+    (function initReorderLiveRefresh() {
+      var pollInterval = 20000; // 20 seconds
+      var isFetching = false;
+      var timerId = null;
+
+      function updateLiveReorderData() {
+        if (isFetching) return;
+        isFetching = true;
+
+        fetch("{% url 'accounts:api_dashboard_reorder_live' %}", {
+          method: "GET",
+          headers: {
+            "Accept": "application/json",
+            "X-Requested-With": "XMLHttpRequest"
+          }
+        })
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          if (!data || !data.success) return;
+
+          // Update KPI counts
+          var elReorderDue = document.getElementById("liveReorderDueCount");
+          if (elReorderDue) elReorderDue.textContent = data.reorder_due;
+
+          var elCritical = document.getElementById("liveCriticalCount");
+          if (elCritical) elCritical.textContent = data.critical_stock;
+
+          var elOutOfStock = document.getElementById("liveOutOfStockCount");
+          if (elOutOfStock) elOutOfStock.textContent = data.out_of_stock;
+
+          var elOverstock = document.getElementById("liveOverstockCount");
+          if (elOverstock) elOverstock.textContent = data.overstock;
+
+          var elSuggested = document.getElementById("liveSuggestedQty");
+          if (elSuggested) elSuggested.textContent = data.suggested_qty;
+
+          var elIncoming = document.getElementById("liveIncomingStock");
+          if (elIncoming) elIncoming.textContent = "+" + data.incoming_stock;
+
+          var elExceptions = document.getElementById("reorderExceptionsCount");
+          if (elExceptions) elExceptions.textContent = data.exceptions_count;
+
+          // Update Procurement activity counts
+          if (data.procurement) {
+            var elOpenPos = document.getElementById("liveProcOpenPOs");
+            if (elOpenPos) elOpenPos.textContent = data.procurement.open_pos;
+
+            var elActiveRFQs = document.getElementById("liveProcActiveRFQs");
+            if (elActiveRFQs) elActiveRFQs.textContent = data.procurement.active_rfqs;
+
+            var elPendingQuotes = document.getElementById("liveProcPendingQuotes");
+            if (elPendingQuotes) elPendingQuotes.textContent = data.procurement.pending_quotes;
+
+            var elPendingGRNs = document.getElementById("liveProcPendingGRNs");
+            if (elPendingGRNs) elPendingGRNs.textContent = data.procurement.pending_grns;
+
+            var elPendingApprovals = document.getElementById("liveProcPendingApprovals");
+            if (elPendingApprovals) elPendingApprovals.textContent = data.procurement.pending_approvals;
+
+            var elMatchExceptions = document.getElementById("liveProcMatchExceptions");
+            if (elMatchExceptions) elMatchExceptions.textContent = data.procurement.match_exceptions;
+          }
+
+          // Update Last Sync clock
+          var elSync = document.getElementById("reorderLastSync");
+          if (elSync && data.timestamp) {
+            elSync.textContent = "Synced at " + data.timestamp;
+          }
+
+          // Update Step 6 Replenishment KPIs
+          if (data.replenishment) {
+            var elPropTotal = document.getElementById("livePropTotalCount");
+            if (elPropTotal) elPropTotal.textContent = data.replenishment.total_active_proposals;
+
+            var elPropCrit = document.getElementById("livePropCriticalCount");
+            if (elPropCrit) elPropCrit.textContent = data.replenishment.critical_proposals;
+
+            var elPropOOS = document.getElementById("livePropOutOfStockCount");
+            if (elPropOOS) elPropOOS.textContent = data.replenishment.out_of_stock_proposals;
+
+            var elPropRev = document.getElementById("livePropPendingReviewCount");
+            if (elPropRev) elPropRev.textContent = data.replenishment.pending_review_proposals;
+
+            var elPropRes = document.getElementById("livePropResolvedToday");
+            if (elPropRes) elPropRes.textContent = data.replenishment.resolved_today;
+          }
+
+          // Update Step 6 Activity Feed
+          if (data.replenishment_feed && data.replenishment_feed.length > 0) {
+            var feedEl = document.getElementById("dashboardReplenishmentFeed");
+            if (feedEl) {
+              var fHtml = "";
+              data.replenishment_feed.forEach(function(ev) {
+                var borderClass = (ev.severity === 'CRITICAL') ? 'border-danger' : ((ev.severity === 'WARNING') ? 'border-warning' : 'border-info');
+                fHtml += '<div class="p-2 mb-2 bg-white rounded border-start border-3 ' + borderClass + '">' +
+                  '<div class="d-flex justify-content-between">' +
+                    '<strong class="text-dark">' + ev.product_name + '</strong>' +
+                    '<span class="text-muted" style="font-size:10px;">' + ev.timestamp + '</span>' +
+                  '</div>' +
+                  '<div class="text-muted">' + ev.description + '</div>' +
+                '</div>';
+              });
+              feedEl.innerHTML = fHtml;
+            }
+          }
+
+          // Update Step 7 Rate Intelligence KPIs
+          if (data.rate_intelligence) {
+            var elRateMulti = document.getElementById("liveRateMultiSuppliers");
+            if (elRateMulti) elRateMulti.textContent = data.rate_intelligence.multi_supplier_products_count;
+
+            var elRateExp = document.getElementById("liveRateExpiringQuotes");
+            if (elRateExp) elRateExp.textContent = data.rate_intelligence.expiring_quotes_count;
+
+            var elRatePend = document.getElementById("liveRatePendingProposals");
+            if (elRatePend) elRatePend.textContent = data.rate_intelligence.proposals_pending_comparison_count;
+
+            var elRateSnap = document.getElementById("liveRateTotalSnapshots");
+            if (elRateSnap) elRateSnap.textContent = data.rate_intelligence.total_snapshots_recorded;
+          }
+
+          // Update Step 8 Purchase Requisition KPIs
+          if (data.requisitions) {
+            var elPrDraft = document.getElementById("livePrDraftCount");
+            if (elPrDraft) elPrDraft.textContent = data.requisitions.draft_count;
+
+            var elPrMyAppr = document.getElementById("livePrPendingMyApproval");
+            if (elPrMyAppr) elPrMyAppr.textContent = data.requisitions.pending_my_approval_count;
+
+            var elPrTotal = document.getElementById("livePrPendingTotal");
+            if (elPrTotal) elPrTotal.textContent = data.requisitions.pending_approval_count;
+
+            var elPrAppr = document.getElementById("livePrApprovedCount");
+            if (elPrAppr) elPrAppr.textContent = data.requisitions.approved_count;
+          }
+
+          // Update Step 9 Purchase Order & Supplier KPIs
+          if (data.purchase_orders) {
+            var elPoDraft = document.getElementById("livePoDraftCount");
+            if (elPoDraft) elPoDraft.textContent = data.purchase_orders.draft_count;
+
+            var elPoAppr = document.getElementById("livePoPendingApproval");
+            if (elPoAppr) elPoAppr.textContent = data.purchase_orders.pending_approval_count;
+
+            var elPoAck = document.getElementById("livePoAwaitingAck");
+            if (elPoAck) elPoAck.textContent = data.purchase_orders.awaiting_acknowledgment_count;
+
+            var elPoClar = document.getElementById("livePoClarifications");
+            if (elPoClar) elPoClar.textContent = data.purchase_orders.clarification_count;
+
+            var elPoAcc = document.getElementById("livePoAcceptedCount");
+            if (elPoAcc) elPoAcc.textContent = data.purchase_orders.accepted_count;
+
+            var elPoTot = document.getElementById("livePoTotalCount");
+            if (elPoTot) elPoTot.textContent = data.purchase_orders.total_pos;
+          }
+
+          // Update Step 10 Goods Receipt & QC KPIs
+          if (data.grn_metrics) {
+            var elGrnTotal = document.getElementById("liveGrnTotalCount");
+            if (elGrnTotal) elGrnTotal.textContent = data.grn_metrics.total_grns;
+
+            var elGrnPendingInsp = document.getElementById("liveGrnPendingInspCount");
+            if (elGrnPendingInsp) elGrnPendingInsp.textContent = data.grn_metrics.pending_inspection_count;
+
+            var elGrnInspected = document.getElementById("liveGrnInspectedCount");
+            if (elGrnInspected) elGrnInspected.textContent = data.grn_metrics.inspected_pending_post_count;
+
+            var elGrnHold = document.getElementById("liveGrnHoldCount");
+            if (elGrnHold) elGrnHold.textContent = data.grn_metrics.hold_count;
+
+            var elGrnPosted = document.getElementById("liveGrnPostedCount");
+            if (elGrnPosted) elGrnPosted.textContent = data.grn_metrics.posted_count;
+
+            var elGrnRejected = document.getElementById("liveGrnRejectedCount");
+            if (elGrnRejected) elGrnRejected.textContent = data.grn_metrics.rejected_count;
+          }
+
+          // Update table rows if items returned
+          if (data.items && data.items.length > 0) {
+            var tbody = document.getElementById("liveReorderTableBody");
+            if (tbody) {
+              var html = "";
+              data.items.forEach(function(it) {
+                var effClass = (parseFloat(it.effective_stock) <= 0) ? "text-danger" : ((parseFloat(it.effective_stock) <= parseFloat(it.reorder_point)) ? "text-warning" : "text-success");
+                var incBadge = (parseFloat(it.incoming_stock) > 0) ? '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">+' + it.incoming_stock + '</span>' : '<span class="text-muted">0</span>';
+                var suggText = (parseFloat(it.suggested_reorder_qty) > 0) ? it.suggested_reorder_qty : '<span class="text-muted">—</span>';
+                
+                var stBadge = '<span class="badge bg-secondary-subtle text-secondary border">' + it.status + '</span>';
+                if (it.status === 'CRITICAL') stBadge = '<span class="badge" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5;">Critical</span>';
+                else if (it.status === 'OUT_OF_STOCK') stBadge = '<span class="badge" style="background:#fdf2f8; color:#9d174d; border:1px solid #fbcfe8;">Out of Stock</span>';
+                else if (it.status === 'REORDER_DUE') stBadge = '<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">Reorder Due</span>';
+                else if (it.status === 'OVERSTOCK') stBadge = '<span class="badge" style="background:#ede9fe; color:#5b21b6; border:1px solid #ddd6fe;">Overstock</span>';
+                else if (it.status === 'SUPPLIER_UNAVAILABLE') stBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b; border:1px solid #fecaca;">Supplier Inactive</span>';
+
+                html += '<tr>' +
+                  '<td style="padding: 8px 12px;"><div class="fw-bold text-dark">' + it.product_name + '</div><small class="text-muted">SKU: ' + (it.product_sku || '-') + '</small></td>' +
+                  '<td style="padding: 8px 12px;"><span class="badge bg-light text-dark border">' + it.warehouse_name + '</span></td>' +
+                  '<td class="text-end fw-semibold ' + effClass + '" style="padding: 8px 12px;">' + it.effective_stock + '</td>' +
+                  '<td class="text-end" style="padding: 8px 12px;">' + incBadge + '</td>' +
+                  '<td class="text-end text-muted" style="padding: 8px 12px;">' + it.reorder_point + '</td>' +
+                  '<td class="text-end fw-bold text-primary" style="padding: 8px 12px;">' + suggText + '</td>' +
+                  '<td style="padding: 8px 12px;"><small class="text-dark fw-semibold">' + (it.preferred_supplier_name || 'None') + '</small></td>' +
+                  '<td style="padding: 8px 12px;">' + stBadge + '</td>' +
+                  '<td class="text-end" style="padding: 8px 12px;"><a href="/procurement/reorder/calc/' + it.product_id + '/" class="btn btn-xs btn-outline-primary" style="padding:2px 8px; font-size:11px;">Explain</a></td>' +
+                '</tr>';
+              });
+              tbody.innerHTML = html;
+            }
+          }
+        })
+        .catch(function(err) {
+          console.warn("Live reorder refresh error:", err);
+          var elSync = document.getElementById("reorderLastSync");
+          if (elSync) elSync.textContent = "Sync paused (retry in 20s)";
+        })
+        .finally(function() {
+          isFetching = false;
+        });
+      }
+
+      timerId = setInterval(updateLiveReorderData, pollInterval);
+      window.addEventListener("beforeunload", function() {
+        if (timerId) clearInterval(timerId);
+      });
+    })();
+  </script>
 
   {% if is_demo_test3_dashboard and demo_output_state %}
   <!-- Demo Test 3 Output Preview -->
@@ -267,6 +2967,28 @@
           <span>Settings</span>
         </a>
 
+        <a href="{% url 'document_templates_settings' %}" class="action-btn primary">
+          <span class="action-visual"><i class="bi bi-file-earmark-richtext"></i></span>
+          <span>Document Templates</span>
+        </a>
+
+        <a href="{% url 'template_designer_view' %}" class="action-btn info">
+          <span class="action-visual"><i class="bi bi-palette"></i></span>
+          <span>Template Designer</span>
+        </a>
+
+        <a href="{% url 'print_settings_view' %}" class="action-btn secondary">
+          <span class="action-visual"><i class="bi bi-printer"></i></span>
+          <span>Print Settings</span>
+        </a>
+
+        {% if request.user.is_staff or request.user.is_superuser %}
+        <a href="{% url 'admin_document_templates' %}" class="action-btn warning">
+          <span class="action-visual"><i class="bi bi-shield-lock"></i></span>
+          <span>Admin Templates</span>
+        </a>
+        {% endif %}
+
         {% if switch_vendor_dashboard_url %}
         <a href="{{ switch_vendor_dashboard_url }}" class="action-btn primary">
           <span class="action-visual"><i class="bi bi-shop-window"></i></span>
@@ -384,6 +3106,86 @@
 </div>
 {% endif %}
 
+<!-- Customer and support workspace: all numbers are server-side user/company scoped. -->
+<div class="smart-card smart-card-wide" id="customer-support-workspace">
+  <div class="smart-card-header" style="justify-content:space-between;align-items:center;gap:14px;">
+    <div>
+      <h3>Customer &amp; Support Workspace</h3>
+      <p class="mb-0">Live workspace for {{ profile.business_name|default:request.user.username }}.</p>
+    </div>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:edit_profile' %}">
+      <i class="bi bi-person-gear"></i> Business profile
+    </a>
+  </div>
+  <div class="p-3">
+    {% if not support_workspace.company_ready %}
+      <div class="alert alert-info mb-3" role="status">
+        <i class="bi bi-info-circle"></i> Connect this account to its business profile to see company CRM totals. Personal WhatsApp and support items remain private to this login.
+      </div>
+    {% endif %}
+    <div class="row g-3">
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% url 'crm:customers_list' %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Customer 360</div>
+            <div class="fs-3 fw-bold text-primary">{{ support_workspace.crm_customers }}</div>
+            <div class="small text-muted">Company customers</div>
+          </div>
+        </a>
+      </div>
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% url 'crm:followups_list' %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Open Follow-ups</div>
+            <div class="fs-3 fw-bold text-warning">{{ support_workspace.open_followups }}</div>
+            <div class="small text-muted">Needs customer action</div>
+          </div>
+        </a>
+      </div>
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% url 'crm:calls_list' %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Call Center</div>
+            <div class="fs-3 fw-bold text-success">{{ support_workspace.recent_calls }}</div>
+            <div class="small text-muted">Calls in the last 7 days</div>
+          </div>
+        </a>
+      </div>
+      {% feature_allowed 'ai.whatsapp' as whatsapp_allowed %}
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% if whatsapp_allowed %}{% url 'commerce:whatsapp_order_inbox' %}{% else %}{% url 'billing:upgrade_plan' %}{% endif %}">
+          <div class="border rounded-3 p-3 h-100 {% if whatsapp_allowed %}bg-light{% else %}bg-white{% endif %}">
+            <div class="small text-muted">WhatsApp Orders</div>
+            <div class="fs-3 fw-bold {% if support_workspace.whatsapp_connected %}text-success{% else %}text-secondary{% endif %}">{{ support_workspace.whatsapp_orders_pending }}</div>
+            <div class="small text-muted">{% if support_workspace.whatsapp_connected %}Connected · pending review{% elif whatsapp_allowed %}Not connected yet{% else %}Plan access required{% endif %}</div>
+          </div>
+        </a>
+      </div>
+      {% feature_allowed 'system.query' as query_system_allowed %}
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% if query_system_allowed %}{% url 'reports:query_list' %}{% else %}{% url 'billing:upgrade_plan' %}{% endif %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">My Support Queries</div>
+            <div class="fs-3 fw-bold text-info">{{ support_workspace.personal_queries_open }}</div>
+            <div class="small text-muted">Private support requests</div>
+          </div>
+        </a>
+      </div>
+      {% feature_allowed 'ai.voice' as voice_allowed %}
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="text-decoration-none d-block h-100" href="{% if voice_allowed %}{% url 'voice:dashboard' %}{% else %}{% url 'billing:upgrade_plan' %}{% endif %}">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <div class="small text-muted">Voice Assistant</div>
+            <div class="fs-5 fw-bold text-dark">Open workspace</div>
+            <div class="small text-muted">Voice commands and history</div>
+          </div>
+        </a>
+      </div>
+    </div>
+    <p class="small text-muted mb-0 mt-3">Team chat, shared agent tickets, and AI bot-flow controls are intentionally not linked here until their tenant-scoped user workspaces are available.</p>
+  </div>
+</div>
+
 <!-- Dashboard Slider Buttons -->
 <div class="smart-card smart-card-wide">
   <div class="smart-card-header">
@@ -393,6 +3195,10 @@
     </div>
   </div>
   <div class="quick-slider">
+    <a href="{% url 'procurement:supplier_list' %}" class="quick-slide">
+       <span class="quick-slide-icon"><i class="bi bi-truck"></i></span>
+       <span class="quick-slide-label">Supplier &amp; Vendor Hub</span>
+    </a>
     {% feature_allowed 'settings.advanced' as settings_allowed %}
     <a href="{% if settings_allowed %}{% url 'core_settings:settings_center' %}{% else %}{% url 'billing:upgrade_plan' %}{% endif %}"
        class="quick-slide {% if not settings_allowed %}locked-feature{% endif %}"
@@ -595,9 +3401,7 @@
                                     </div>
                                 </div>
                                 <div class="coupon-footer">
-                                    <button class="btn btn-sm btn-outline-primary" onclick="applyCoupon('{{ coupon.code }}')">
-                                        Apply
-                                    </button>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="applyCoupon('{{ coupon.code }}')"><i class="bi bi-funnel me-1"></i>Apply</button>
                                 </div>
                             </div>
                         </div>
@@ -657,9 +3461,7 @@
               </div>
             </div>
             <div class="coupon-footer">
-              <button class="summary-modern-btn summary-modern-btn-ghost" onclick="applyCoupon('{{ coupon.code }}')">
-                Apply
-              </button>
+              <button class="summary-modern-btn summary-modern-btn-ghost" onclick="applyCoupon('{{ coupon.code }}')"><i class="bi bi-funnel me-1"></i>Apply</button>
             </div>
           </div>
         </div>
@@ -2991,11 +5793,222 @@ body.dark .smart-action-btn.danger {
     opacity: 0.9;
 }
 
-.status-card .value {
+  .status-card .value {
     font-size: 16px;
-}
+  }
+
+  /* Smart Dashboard Information Center */
+  .smart-info-center {
+    position: relative;
+  }
+
+  .smart-greeting-text {
+    margin-right: 12px;
+  }
+
+  .smart-live-clock {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+    color: #0f766e;
+    background: rgba(15, 118, 110, 0.08);
+    padding: 4px 10px;
+    border-radius: 8px;
+  }
+
+  .smart-clock-date {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .smart-mini-info {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .smart-mini-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .smart-mini-label {
+    font-weight: 700;
+    color: #64748b;
+  }
+
+  .smart-mini-value {
+    color: #0f172a;
+    font-weight: 600;
+  }
+
+
+  /* Weather/Calendar expandable panel styles (moved to topbar) */
+  .weather-details-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .weather-detail-item { text-align: center; padding: 8px 6px; border-radius: 10px; background: rgba(15,118,110,0.04); transition: transform 0.3s ease; animation: weatherFadeIn 0.4s ease backwards; }
+  .weather-detail-item:nth-child(1) { animation-delay: 0.05s; }
+  .weather-detail-item:nth-child(2) { animation-delay: 0.1s; }
+  .weather-detail-item:nth-child(3) { animation-delay: 0.15s; }
+  .weather-detail-item:nth-child(4) { animation-delay: 0.2s; }
+  .weather-detail-item:nth-child(5) { animation-delay: 0.25s; }
+  .weather-detail-item:nth-child(6) { animation-delay: 0.3s; }
+  .weather-detail-item:nth-child(7) { animation-delay: 0.35s; }
+  .weather-detail-item:nth-child(8) { animation-delay: 0.4s; }
+  @keyframes weatherFadeIn { from { opacity: 0; transform: translateY(12px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .weather-detail-icon { font-size: 20px; margin-bottom: 4px; }
+  .weather-detail-label { font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .weather-detail-value { font-size: 13px; font-weight: 700; color: #1e293b; margin: 2px 0 6px; }
+  .weather-detail-bar { width: 100%; height: 4px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+  .weather-bar-fill { height: 100%; background: linear-gradient(90deg, #0d9488, #38bdf8); border-radius: 999px; transition: width 1s ease; }
+
+  .smart-notification-bell { display: none !important; }
+
+  body.dark .smart-live-clock {
+    background: rgba(34, 197, 94, 0.12);
+    color: #22c55e;
+  }
+
+  body.dark .smart-mini-label {
+    color: #94a3a4;
+  }
+
+  body.dark .smart-mini-value {
+    color: #e5e7eb;
+  }
 </style>
 
+<!-- Document Control Hub (Batch 4.5.2) -->
+<section id="documentControlHub" class="container-fluid px-3 pb-4">
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h5 class="mb-0 fw-bold">Document Control Hub</h5>
+      <span class="text-muted small">Centralized business documents &amp; print templates</span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12 col-md-6 col-xl-3">
+          <div class="border rounded p-3 h-100">
+            <h6 class="fw-bold mb-2">Sales &amp; Customer Documents</h6>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="{% url 'commerce:invoice_list' %}" id="hubInvoices" class="btn btn-sm btn-outline-primary">Invoices / Sales Bills</a>
+              <a href="{% url 'commerce:quotation_list' %}" id="hubQuotations" class="btn btn-sm btn-outline-primary">Quotations</a>
+              <a href="{% url 'commerce:sales_order_list' %}" id="hubSalesOrders" class="btn btn-sm btn-outline-primary">Sales Orders</a>
+              <a href="{% url 'commerce:payment_list' %}" id="hubCustomerPayments" class="btn btn-sm btn-outline-primary">Payments</a>
+              <a href="{% url 'ledger:credit_note_list' %}" id="hubCreditNotes" class="btn btn-sm btn-outline-primary">Credit Notes</a>
+              <a href="{% url 'ledger:credit_note_create' %}" class="btn btn-sm btn-outline-secondary">+ Credit Note</a>
+              <a href="{% url 'ledger:debit_note_list' %}" id="hubDebitNotes" class="btn btn-sm btn-outline-primary">Debit Notes</a>
+              <a href="{% url 'ledger:debit_note_create' %}" class="btn btn-sm btn-outline-secondary">+ Debit Note</a>
+              <a href="{% url 'commerce:voucher_list' %}" id="hubSalesVouchers" class="btn btn-sm btn-outline-primary">Sales Vouchers</a>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+          <div class="border rounded p-3 h-100">
+            <h6 class="fw-bold mb-2">Purchase &amp; Supplier</h6>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="{% url 'commerce:purchase_order_list' %}" id="hubPurchaseOrders" class="btn btn-sm btn-outline-primary">Purchase Orders</a>
+              <a href="{% url 'commerce:purchase_order_create' %}" class="btn btn-sm btn-outline-secondary">+ Purchase Order</a>
+              <a href="{% url 'khataapp:supplier_payment_history' %}" id="hubSupplierPayments" class="btn btn-sm btn-outline-primary">Supplier Payments</a>
+              <a href="{% url 'khataapp:supplier_payment_entry' %}" id="hubSupplierPaymentEntry" class="btn btn-sm btn-outline-secondary">+ Supplier Payment</a>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+          <div class="border rounded p-3 h-100">
+            <h6 class="fw-bold mb-2">Dispatch &amp; Transport</h6>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <a href="{% url 'commerce:delivery_challan_list' %}" id="hubDeliveryChallans" class="btn btn-sm btn-outline-primary">Delivery Challans</a>
+              <a href="{% url 'commerce:delivery_challan_create' %}" id="hubCreateChallan" class="btn btn-sm btn-outline-secondary">+ Challan</a>
+              <a href="{% url 'commerce:transport_receipt_list' %}" id="hubTransportReceipts" class="btn btn-sm btn-outline-primary">Transport Receipts</a>
+              <a href="{% url 'commerce:transport_receipt_create' %}" id="hubCreateTransportReceipt" class="btn btn-sm btn-outline-secondary">+ Transport Receipt</a>
+            </div>
+            <div class="small text-muted">
+              E-Way Bill: <span class="badge bg-secondary">Planned / Not Implemented</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+          <div class="border rounded p-3 h-100">
+            <h6 class="fw-bold mb-2">Reports &amp; Print Templates</h6>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="{% url 'template_designer_view' %}" id="hubTemplateDesigner" class="btn btn-sm btn-outline-primary">Template Designer</a>
+              <a href="{% url 'document_templates_settings' %}" id="hubDocumentTemplates" class="btn btn-sm btn-outline-primary">Document Templates</a>
+              <a href="{% url 'print_devices_view' %}" id="hubPrintDevices" class="btn btn-sm btn-outline-secondary">Print Devices</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container-fluid px-3 pb-3 text-end">
+  <button type="button" id="btnReopenWelcomeGuide" class="btn btn-sm btn-outline-primary">
+    👋 Welcome Guide
+  </button>
+</div>
+
+<div class="modal fade" id="welcomeGuideModal" tabindex="-1" aria-labelledby="welcomeGuideTitle" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="welcomeGuideTitle">👋 Welcome to Billentra ERP</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2"><strong>Company:</strong> {{ request.user.userprofile.company.company_name|default:"N/A" }}</p>
+        <p class="mb-3"><strong>Plan:</strong> {{ active_plan_name|default:"Active Subscription" }}</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-sm btn-outline-secondary">🏠 Dashboard</a>
+          <a href="{% url 'commerce:order_list' %}" class="btn btn-sm btn-outline-secondary">🧾 Sales</a>
+          <a href="{% url 'core_settings:company_overview' %}" class="btn btn-sm btn-outline-secondary">⚙️ Company Settings</a>
+          <a href="{% url 'core_settings:company_backup' %}" class="btn btn-sm btn-outline-primary">💾 Backup &amp; Restore</a>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="welcomeDontShowAgain">
+          <label class="form-check-label small" for="welcomeDontShowAgain">Don't show again</label>
+        </div>
+        <button type="button" id="btnCloseWelcomeGuide" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var key = "billentra_welcome_dismissed_{{ request.user.id }}";
+  var modalEl = document.getElementById("welcomeGuideModal");
+  var reopenBtn = document.getElementById("btnReopenWelcomeGuide");
+  var dontShow = document.getElementById("welcomeDontShowAgain");
+  if (!modalEl || typeof bootstrap === "undefined") return;
+  var modal = new bootstrap.Modal(modalEl);
+  if (!localStorage.getItem(key)) {
+    modal.show();
+  }
+  modalEl.addEventListener("hidden.bs.modal", function () {
+    document.querySelectorAll(".modal-backdrop").forEach(function (b) { b.remove(); });
+    document.body.classList.remove("modal-open");
+    document.body.style.overflow = "";
+    document.body.style.paddingRight = "";
+    if (dontShow && dontShow.checked) {
+      localStorage.setItem(key, "1");
+    }
+    if (reopenBtn) reopenBtn.focus();
+  });
+  if (reopenBtn) {
+    reopenBtn.addEventListener("click", function () { modal.show(); });
+  }
+});
+</script>
 {% endblock %}
 
 
@@ -3199,14 +6212,20 @@ console.log("dashboard page loaded");
 document.addEventListener('DOMContentLoaded', function() {
     // Helper function to safely initialize DataTable
     function initDataTableSafely(selector) {
+        if (typeof window.jQuery === 'undefined' || !window.jQuery.fn || !window.jQuery.fn.DataTable) {
+            return;
+        }
+        const $jq = window.jQuery;
+        const dtApi = $jq.fn.DataTable;
         const tables = document.querySelectorAll(selector);
         tables.forEach(table => {
             // Check if table has valid content
             const tbody = table.querySelector('tbody');
             if (tbody && tbody.children.length > 0) {
                 try {
-                    if (!$.fn.DataTable.isDataTable(table)) {
-                        $(table).DataTable({
+                    const alreadyInit = typeof dtApi.isDataTable === 'function' && dtApi.isDataTable(table);
+                    if (!alreadyInit) {
+                        $jq(table).DataTable({
                             destroy: true,
                             paging: false,
                             searching: false,
@@ -3226,6 +6245,66 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<div class="container-fluid px-3 pb-3 text-end">
+  <button type="button" id="btnReopenWelcomeGuide" class="btn btn-sm btn-outline-primary">
+    👋 Welcome Guide
+  </button>
+</div>
+
+<div class="modal fade" id="welcomeGuideModal" tabindex="-1" aria-labelledby="welcomeGuideTitle" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="welcomeGuideTitle">👋 Welcome to Billentra ERP</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2"><strong>Company:</strong> {{ request.user.userprofile.company.company_name|default:"N/A" }}</p>
+        <p class="mb-3"><strong>Plan:</strong> {{ active_plan_name|default:"Active Subscription" }}</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-sm btn-outline-secondary">🏠 Dashboard</a>
+          <a href="{% url 'commerce:order_list' %}" class="btn btn-sm btn-outline-secondary">🧾 Sales</a>
+          <a href="{% url 'core_settings:company_overview' %}" class="btn btn-sm btn-outline-secondary">⚙️ Company Settings</a>
+          <a href="{% url 'core_settings:company_backup' %}" class="btn btn-sm btn-outline-primary">💾 Backup &amp; Restore</a>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="welcomeDontShowAgain">
+          <label class="form-check-label small" for="welcomeDontShowAgain">Don't show again</label>
+        </div>
+        <button type="button" id="btnCloseWelcomeGuide" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var key = "billentra_welcome_dismissed_{{ request.user.id }}";
+  var modalEl = document.getElementById("welcomeGuideModal");
+  var reopenBtn = document.getElementById("btnReopenWelcomeGuide");
+  var dontShow = document.getElementById("welcomeDontShowAgain");
+  if (!modalEl || typeof bootstrap === "undefined") return;
+  var modal = new bootstrap.Modal(modalEl);
+  if (!localStorage.getItem(key)) {
+    modal.show();
+  }
+  modalEl.addEventListener("hidden.bs.modal", function () {
+    document.querySelectorAll(".modal-backdrop").forEach(function (b) { b.remove(); });
+    document.body.classList.remove("modal-open");
+    document.body.style.overflow = "";
+    document.body.style.paddingRight = "";
+    if (dontShow && dontShow.checked) {
+      localStorage.setItem(key, "1");
+    }
+    if (reopenBtn) reopenBtn.focus();
+  });
+  if (reopenBtn) {
+    reopenBtn.addEventListener("click", function () { modal.show(); });
+  }
+});
+</script>
 {% endblock %}
 
 

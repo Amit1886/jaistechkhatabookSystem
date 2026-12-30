@@ -1,0 +1,846 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}Customer: {{ customer.user.get_full_name|default:customer.user.username }}{% endblock %}
+{% block content %}
+<div class="ds-page">
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .nav-tabs .nav-link.active { border-color: #8b5cf6 #8b5cf6 #dee2e6; color: #8b5cf6; font-weight: 600; }
+  .nav-tabs .nav-link { color: #6c757d; font-weight: 500; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .btn-outline-purple { border-color: #8b5cf6; color: #8b5cf6; }
+  .btn-outline-purple:hover { background-color: #8b5cf6; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+  .bg-purple { background-color: #8b5cf6 !important; }
+  .bg-purple.bg-opacity-10 { background-color: rgba(139, 92, 246, 0.1) !important; }
+  .border-purple { border-color: #8b5cf6 !important; }
+  .social-icon { width: 32px; height: 32px; }
+  .nav-pills .nav-link.active { background-color: #8b5cf6; }
+</style>
+<div class="crm-page py-4">
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:customers_list' %}" class="text-decoration-none">Customers</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ customer.user.get_full_name|default:customer.user.username }}</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex align-items-center gap-3">
+      <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
+      <a href="{% url 'crm:customers_list' %}" class="btn btn-outline-secondary btn-sm ms-2"><i class="bi bi-people me-1"></i>All Customers</a>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{% url 'crm:customer_360' customer.pk %}" class="btn btn-success btn-sm text-white fw-bold">
+        <i class="bi bi-speedometer2 me-1"></i>Open 360° Workspace
+      </a>
+      <button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+    </div>
+  </div>
+
+  <!-- Customer Header Card -->
+  <div class="card crm-metric-card mb-3 border-purple">
+    <div class="card-body p-3">
+      <div class="row align-items-center">
+        <div class="col-auto">
+          <div class="bg-purple bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+            <i class="bi bi-person-fill fs-2 text-purple"></i>
+          </div>
+        </div>
+        <div class="col">
+          <h3 class="fw-bold mb-1">{{ customer.user.get_full_name|default:customer.user.username }}</h3>
+          <div class="d-flex flex-wrap gap-3 text-muted small mb-2">
+            {% if customer.user.email %}
+              <a href="mailto:{{ customer.user.email }}" class="text-decoration-none text-muted"><i class="bi bi-envelope me-1"></i>{{ customer.user.email }}</a>
+            {% endif %}
+            {% if customer.user.mobile %}
+              <a href="tel:+91{{ customer.user.mobile }}" class="text-decoration-none text-muted"><i class="bi bi-telephone me-1"></i>{{ customer.user.mobile }}</a>
+            {% endif %}
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            {% if customer.lifecycle_stage %}
+              <span class="badge crm-badge bg-info bg-opacity-10 text-info">{{ customer.lifecycle_stage }}</span>
+            {% endif %}
+            {% if customer.company %}
+              <span class="badge crm-badge bg-secondary bg-opacity-10">Company: {{ customer.company.name }}</span>
+            {% endif %}
+            {% if customer.last_contacted_at %}
+              <span class="badge crm-badge bg-secondary bg-opacity-10"><i class="bi bi-clock me-1"></i>Last contact: {{ customer.last_contacted_at|date:"M d, Y H:i" }}</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="col-auto text-end">
+          <span class="badge crm-badge bg-purple bg-opacity-10 text-purple fs-6"><i class="bi bi-person-check me-1"></i>Active</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Social Media / Contact Buttons -->
+  <div class="card crm-metric-card mb-3">
+    <div class="card-header bg-white px-3 py-2">
+      <h6 class="mb-0 fw-semibold"><i class="bi bi-share-with me-1 crm-primary"></i>Contact Channels</h6>
+    </div>
+    <div class="card-body">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% if customer.user.email %}
+          <a href="mailto:{{ customer.user.email }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-envelope me-1"></i>Email
+          </a>
+        {% endif %}
+        {% if customer.user.mobile %}
+          <a href="tel:+91{{ customer.user.mobile }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-telephone me-1"></i>SMS / Call
+          </a>
+        {% endif %}
+        {% if party and party.whatsapp_number %}
+          <a href="https://wa.me/{{ party.whatsapp_number }}?text=Hello" target="_blank" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-whatsapp me-1"></i>WhatsApp
+          </a>
+        {% endif %}
+        {% if party and party.upi_id %}
+          <a href="upi://pay?pa={{ party.upi_id }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-qr-code me-1"></i>UPI
+          </a>
+        {% endif %}
+        {% if party and party.sms_number %}
+          <a href="sms:{{ party.sms_number }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-chat-left-text me-1"></i>SMS (Party)
+          </a>
+        {% endif %}
+        {% if social_accounts %}
+          {% for sa in social_accounts %}
+            {% if sa.provider == "google" %}
+              <a href="#" class="btn btn-outline-secondary btn-sm"><i class="bi bi-google me-1"></i>Google</a>
+            {% elif sa.provider == "facebook" %}
+              <a href="#" class="btn btn-outline-secondary btn-sm"><i class="bi bi-facebook me-1"></i>Facebook</a>
+            {% elif sa.provider == "twitter" or sa.provider == "x" %}
+              <a href="#" class="btn btn-outline-secondary btn-sm"><i class="bi bi-twitter-x me-1"></i>X (Twitter)</a>
+            {% elif sa.provider == "linkedin" %}
+              <a href="#" class="btn btn-outline-secondary btn-sm"><i class="bi bi-linkedin me-1"></i>LinkedIn</a>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <span class="text-muted small">No social accounts linked</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Metrics Row -->
+  <div class="row g-3 mb-3">
+    <div class="col-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-2">
+          <div class="display-6 fw-bold mb-0">{{ orders|length }}</div>
+          <div class="small text-muted">Sales Orders</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-2">
+          <div class="display-6 fw-bold crm-primary mb-0">{{ payments|length }}</div>
+          <div class="small text-muted">Payments</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-2">
+          <div class="display-6 fw-bold mb-0">{{ lead_activities|length }}</div>
+          <div class="small text-muted">Lead Activities</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-3">
+      <div class="card crm-metric-card h-100">
+        <div class="card-body text-center p-2">
+          {% if subscription %}
+            <div class="display-6 fw-bold crm-primary mb-0"><i class="bi bi-check-circle-fill"></i></div>
+          {% else %}
+            <div class="display-6 fw-bold text-muted mb-0">—</div>
+          {% endif %}
+          <div class="small text-muted">Subscription</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs for 360 view -->
+  <div class="card crm-metric-card">
+    <div class="card-header bg-white px-3 py-0 border-bottom-0">
+      <ul class="nav nav-tabs" id="customerTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview-panel" type="button">
+            <i class="bi bi-info-circle me-1 crm-primary"></i>Overview
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales-panel" type="button">
+            <i class="bi bi-receipt-cutoff me-1"></i>Sales & Orders ({{ orders|length }})
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="pipeline-tab" data-bs-toggle="tab" data-bs-target="#pipeline-panel" type="button">
+            <i class="bi bi-pipeline-fill me-1"></i>Pipeline Journey
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="deals-tab" data-bs-toggle="tab" data-bs-target="#deals-panel" type="button">
+            <i class="bi bi-briefcase me-1"></i>Deals ({{ deals|length }})
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="credit-tab" data-bs-toggle="tab" data-bs-target="#credit-panel" type="button">
+            <i class="bi bi-credit-card me-1"></i>Credit History ({{ credit_entries|length }})
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="ledger-tab" data-bs-toggle="tab" data-bs-target="#ledger-panel" type="button">
+            <i class="bi bi-journal-ledger me-1"></i>Ledger & Payments ({{ ledger_txns|length }})
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="stock-tab" data-bs-toggle="tab" data-bs-target="#stock-panel" type="button">
+            <i class="bi bi-box-seam me-1"></i>Stock ({{ stock_entries|length }})
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="notes-tab" data-bs-toggle="tab" data-bs-target="#notes-panel" type="button">
+            <i class="bi bi-chat-left-text me-1"></i>Notes ({{ notes_count }})
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="calls-tab" data-bs-toggle="tab" data-bs-target="#calls-panel" type="button">
+            <i class="bi bi-telephone me-1"></i>Calls ({{ calls_count }})
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="followups-tab" data-bs-toggle="tab" data-bs-target="#followups-panel" type="button">
+            <i class="bi bi-calendar-check me-1"></i>Follow-ups ({{ followups_open_count }})
+          </button>
+        </li>
+      </ul>
+    </div>
+    <div class="tab-content p-3">
+      <!-- Overview Tab -->
+      <div class="tab-pane fade show active" id="overview-panel" role="tabpanel">
+        <h6 class="fw-semibold crm-primary mb-3">Customer Details</h6>
+        <table class="table table-borderless table-sm mb-0">
+          <tr><td class="text-muted py-1">Full Name</td><td>{{ customer.user.get_full_name|default:customer.user.username }}</td></tr>
+          <tr><td class="text-muted py-1">Username</td><td>{{ customer.user.username }}</td></tr>
+          <tr><td class="text-muted py-1">Email</td><td>{{ customer.user.email|default:"—" }}</td></tr>
+          <tr><td class="text-muted py-1">Mobile</td><td>{{ customer.user.mobile|default:"—" }}</td></tr>
+          <tr><td class="text-muted py-1">Company</td><td>{{ customer.company.name|default:"—" }}</td></tr>
+          <tr><td class="text-muted py-1">Lifecycle Stage</td><td>{{ customer.lifecycle_stage|default:"Active" }}</td></tr>
+          <tr><td class="text-muted py-1">Last Contacted</td><td>{{ customer.last_contacted_at|date:"M d, Y H:i"|default:"Never" }}</td></tr>
+          <tr><td class="text-muted py-1">Member Since</td><td>{{ customer.user.date_joined|date:"d M Y, H:i"|default:"—" }}</td></tr>
+        </table>
+
+        {% if party %}
+          <hr class="my-3">
+          <h6 class="fw-semibold crm-primary mb-2">Party / Business Info</h6>
+          <table class="table table-borderless table-sm mb-0">
+            <tr><td class="text-muted py-1">Name</td><td>{{ party.name|default:"—" }}</td></tr>
+            <tr><td class="text-muted py-1">Party Type</td><td>
+              <span class="badge crm-badge bg-secondary bg-opacity-10">{{ party.party_type|default:"customer" }}</span>
+            </td></tr>
+            {% if party.gst %}<tr><td class="text-muted py-1">GST</td><td>{{ party.gst }}</td></tr>{% endif %}
+            {% if party.address %}<tr><td class="text-muted py-1">Address</td><td>{{ party.address|linebreaksbr }}</td></tr>{% endif %}
+            {% if party.pincode %}<tr><td class="text-muted py-1">Pincode</td><td>{{ party.pincode }}</td></tr>{% endif %}
+            {% if party.upi_id %}<tr><td class="text-muted py-1">UPI ID</td><td>{{ party.upi_id }}</td></tr>{% endif %}
+            {% if party.whatsapp_number %}<tr><td class="text-muted py-1">WhatsApp</td><td>{{ party.whatsapp_number }}</td></tr>{% endif %}
+            {% if party.sms_number %}<tr><td class="text-muted py-1">SMS Number</td><td>{{ party.sms_number }}</td></tr>{% endif %}
+            <tr><td class="text-muted py-1">Opening Balance</td><td>{{ party.opening_balance|default:"0" }}</td></tr>
+            <tr><td class="text-muted py-1">Total Due</td><td>{{ party.total_due|default:"0" }}</td></tr>
+            <tr><td class="text-muted py-1">Credit Period</td><td>{{ party.credit_period|default:"—" }}</td></tr>
+            <tr><td class="text-muted py-1">Created</td><td>{{ party.created_at|date:"d M Y, H:i"|default:"—" }}</td></tr>
+          </table>
+        {% endif %}
+
+        {% if customer.metadata %}
+          <hr class="my-3">
+          <h6 class="fw-semibold crm-primary mb-2">Metadata</h6>
+          {% for key, value in customer.metadata.items %}
+            <div class="row g-1 mb-1">
+              <div class="col-4 col-md-3 text-muted small">{{ key }}:</div>
+              <div class="col">{{ value|truncatechars:80 }}</div>
+            </div>
+          {% endfor %}
+        {% endif %}
+      </div>
+
+      <!-- Sales & Orders Tab -->
+      <div class="tab-pane fade" id="sales-panel" role="tabpanel">
+        {% if orders %}
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th class="text-end">Due Amount</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for order in orders %}
+                  <tr>
+                    <td class="fw-semibold">{{ order.id|truncatechars:12 }}</td>
+                    <td class="small">{{ order.created_at|date:"M d, Y" }}</td>
+                    <td>
+                      {% if order.status %}
+                        <span class="badge crm-badge bg-warning bg-opacity-10 text-warning">{{ order.status }}</span>
+                      {% else %}
+                        <span class="badge crm-badge bg-secondary bg-opacity-10">—</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-end small">{{ order.due_amount|default:"0" }}</td>
+                    <td class="text-end">
+                      <a href="#" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No sales orders found for this customer.</p>
+        {% endif %}
+      </div>
+
+      <!-- Pipeline Journey Tab -->
+      <div class="tab-pane fade" id="pipeline-panel" role="tabpanel">
+        <!-- Lead Source & Journey Timeline -->
+        <div class="card crm-metric-card mb-3">
+          <div class="card-header bg-white px-3 py-2">
+            <h6 class="mb-0 fw-semibold"><i class="bi bi-pipeline me-1 crm-primary"></i>Customer Journey Pipeline</h6>
+          </div>
+          <div class="card-body">
+            <div class="d-flex flex-column flex-md-row gap-3">
+              <!-- Stage 1: Lead Source -->
+              <div class="flex-fill text-center">
+                <div class="d-inline-flex align-items-center justify-content-center bg-purple bg-opacity-10 rounded-circle mb-2" style="width: 50px; height: 50px;">
+                  <i class="bi bi-geo-alt fs-4 text-purple"></i>
+                </div>
+                <h6 class="fw-semibold">Lead Source</h6>
+                {% if lead %}
+                  <span class="badge crm-badge bg-info bg-opacity-10 text-info">{{ lead.get_source_display|default:lead.source }}</span>
+                  <div class="small text-muted mt-1">{{ lead.created_at|date:"M d, Y H:i" }}</div>
+                {% else %}
+                  <span class="badge crm-badge bg-secondary bg-opacity-10">Direct / Manual</span>
+                {% endif %}
+              </div>
+
+              <!-- Arrow -->
+              <div class="d-none d-md-flex align-items-center text-purple">
+                <i class="bi bi-arrow-right fs-4"></i>
+              </div>
+
+              <!-- Stage 2: Lead Status -->
+              <div class="flex-fill text-center">
+                <div class="d-inline-flex align-items-center justify-content-center bg-purple bg-opacity-10 rounded-circle mb-2" style="width: 50px; height: 50px;">
+                  <i class="bi bi-person-check fs-4 text-purple"></i>
+                </div>
+                <h6 class="fw-semibold">Lead Status</h6>
+                {% if lead %}
+                  <span class="badge crm-badge {% if lead.status == 'won' %}bg-success bg-opacity-10 text-success{% elif lead.status == 'hot' %}bg-danger bg-opacity-10 text-danger{% elif lead.status == 'warm' %}bg-warning bg-opacity-10 text-warning{% elif lead.status == 'qualified' %}bg-info bg-opacity-10 text-info{% else %}bg-secondary bg-opacity-10{% endif %}">
+                    {{ lead.get_status_display|default:lead.status }}
+                  </span>
+                  {% if lead.score %}
+                    <div class="small text-muted mt-1">Score: {{ lead.score }}</div>
+                  {% endif %}
+                {% else %}
+                  <span class="badge crm-badge bg-success bg-opacity-10 text-success">Customer</span>
+                {% endif %}
+              </div>
+
+              <!-- Arrow -->
+              <div class="d-none d-md-flex align-items-center text-purple">
+                <i class="bi bi-arrow-right fs-4"></i>
+              </div>
+
+              <!-- Stage 3: Deal / Orders -->
+              <div class="flex-fill text-center">
+                <div class="d-inline-flex align-items-center justify-content-center bg-purple bg-opacity-10 rounded-circle mb-2" style="width: 50px; height: 50px;">
+                  <i class="bi bi-receipt-cutoff fs-4 text-purple"></i>
+                </div>
+                <h6 class="fw-semibold">Sales / Orders</h6>
+                <span class="badge crm-badge bg-primary bg-opacity-10 text-primary">{{ orders|length }} order{{ orders|length|pluralize:"s" }}</span>
+                {% if orders %}
+                  <div class="small text-muted mt-1">{{ orders.0.created_at|date:"M d, Y" }} - first order</div>
+                {% else %}
+                  <div class="small text-muted mt-1">No orders yet</div>
+                {% endif %}
+              </div>
+
+              <!-- Arrow -->
+              <div class="d-none d-md-flex align-items-center text-purple">
+                <i class="bi bi-arrow-right fs-4"></i>
+              </div>
+
+              <!-- Stage 4: Payment -->
+              <div class="flex-fill text-center">
+                <div class="d-inline-flex align-items-center justify-content-center bg-purple bg-opacity-10 rounded-circle mb-2" style="width: 50px; height: 50px;">
+                  <i class="bi bi-cash-stack fs-4 text-purple"></i>
+                </div>
+                <h6 class="fw-semibold">Payments</h6>
+                <span class="badge crm-badge bg-success bg-opacity-10 text-success">{{ payments|length }} payment{{ payments|length|pluralize:"s" }}</span>
+                {% if payments %}
+                  <div class="small text-muted mt-1">{{ payments.0.created_at|date:"M d, Y" }} - first payment</div>
+                {% else %}
+                  <div class="small text-muted mt-1">No payments yet</div>
+                {% endif %}
+              </div>
+
+              <!-- Arrow -->
+              <div class="d-none d-md-flex align-items-center text-purple">
+                <i class="bi bi-arrow-right fs-4"></i>
+              </div>
+
+              <!-- Stage 5: Subscription -->
+              <div class="flex-fill text-center">
+                <div class="d-inline-flex align-items-center justify-content-center bg-purple bg-opacity-10 rounded-circle mb-2" style="width: 50px; height: 50px;">
+                  <i class="bi bi-subscription fs-4 text-purple"></i>
+                </div>
+                <h6 class="fw-semibold">Subscription</h6>
+                {% if subscription %}
+                  <span class="badge crm-badge bg-success bg-opacity-10 text-success">{{ subscription.status|capfirst }}</span>
+                  <div class="small text-muted mt-1">{{ subscription.plan.name|default:"Plan" }}</div>
+                {% else %}
+                  <span class="badge crm-badge bg-secondary bg-opacity-10">None</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lead Details -->
+        {% if lead %}
+          <div class="card crm-metric-card mb-3">
+            <div class="card-header bg-white px-3 py-2">
+              <h6 class="mb-0 fw-semibold crm-primary"><i class="bi bi-person-vcard me-1"></i>Lead Details</h6>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label class="text-muted small">Lead Name</label>
+                  <div class="fw-semibold">{{ lead.name }}</div>
+                </div>
+                <div class="col-md-4">
+                  <label class="text-muted small">Source</label>
+                  <div>
+                    <span class="badge crm-badge bg-info bg-opacity-10 text-info">{{ lead.get_source_display|default:lead.source }}</span>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <label class="text-muted small">Assigned To</label>
+                  <div class="small">{% if lead.assigned_to %}{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}{% else %}Unassigned{% endif %}</div>
+                </div>
+                <div class="col-md-6">
+                  <label class="text-muted small">Next Follow-up</label>
+                  <div class="small">{{ lead.next_followup_at|date:"M d, Y H:i"|default:"—" }}</div>
+                </div>
+                <div class="col-md-6">
+                  <label class="text-muted small">Last Contacted</label>
+                  <div class="small">{{ lead.last_contacted_at|date:"M d, Y H:i"|default:"—" }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        <!-- Lead Activities Timeline -->
+        {% if lead_activities %}
+          <div class="card crm-metric-card mb-3">
+            <div class="card-header bg-white px-3 py-2">
+              <h6 class="mb-0 fw-semibold crm-primary"><i class="bi bi-clock-history me-1"></i>Lead Activity Timeline</h6>
+            </div>
+            <div class="card-body p-0">
+              <table class="table crm-table table-hover mb-0">
+                <thead>
+                  <tr>
+                    <th>Activity</th>
+                    <th>Actor</th>
+                    <th class="text-end">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for activity in lead_activities %}
+                    <tr>
+                      <td class="small">{{ activity.activity_type|default:"Note" }}</td>
+                      <td class="small text-muted">{% if activity.actor %}{{ activity.actor.get_full_name|default:activity.actor.username }}{% else %}—{% endif %}</td>
+                      <td class="text-end small text-muted">{{ activity.created_at|date:"M d, Y H:i" }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endif %}
+
+        <!-- Subscription History -->
+        {% if subscription_history %}
+          <div class="card crm-metric-card">
+            <div class="card-header bg-white px-3 py-2">
+              <h6 class="mb-0 fw-semibold crm-primary"><i class="bi bi-arrow-up-down me-1"></i>Subscription History</h6>
+            </div>
+            <div class="card-body p-0">
+              <table class="table crm-table table-hover mb-0">
+                <thead>
+                  <tr>
+                    <th>Plan</th>
+                    <th>Event</th>
+                    <th>Details</th>
+                    <th class="text-end">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for hist in subscription_history %}
+                    <tr>
+                      <td class="small">{{ hist.plan.name|default:"—" }}</td>
+                      <td>
+                        {% if hist.event_type == "created" %}
+                          <span class="badge crm-badge bg-primary bg-opacity-10 text-primary">{{ hist.event_type }}</span>
+                        {% elif hist.event_type == "renewed" or hist.event_type == "upgraded" %}
+                          <span class="badge crm-badge bg-success bg-opacity-10 text-success">{{ hist.event_type }}</span>
+                        {% elif hist.event_type == "cancelled" %}
+                          <span class="badge crm-badge bg-danger bg-opacity-10 text-danger">{{ hist.event_type }}</span>
+                        {% else %}
+                          <span class="badge crm-badge bg-secondary bg-opacity-10">{{ hist.event_type }}</span>
+                        {% endif %}
+                      </td>
+                      <td class="small text-muted">{{ hist.details|truncatechars:60|default:"—" }}</td>
+                      <td class="text-end small text-muted">{{ hist.created_at|date:"M d, Y H:i" }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Deals Tab -->
+      <div class="tab-pane fade" id="deals-panel" role="tabpanel">
+        {% if deals %}
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for pipeline in pipelines %}
+            <a href="{% url 'crm:pipeline_detail' pipeline.pk %}?customer={{ customer.pk }}" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-diagram-3 me-1"></i>{{ pipeline.name }}
+            </a>
+            {% endfor %}
+          </div>
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr><th>Deal</th><th>Pipeline</th><th>Stage</th><th class="text-end">Value</th><th>Close Date</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                {% for deal in deals %}
+                <tr>
+                  <td class="fw-semibold">{{ deal.title }}</td>
+                  <td class="small">{{ deal.pipeline.name|default:"—" }}</td>
+                  <td><span class="badge crm-badge" style="background-color:rgba(139,92,246,.1);color:#8b5cf6;">{{ deal.stage.name|default:"—" }}</span></td>
+                  <td class="text-end small deal-value">₹{{ deal.value|floatformat:0 }}</td>
+                  <td class="small text-muted">{{ deal.expected_close_date|date:"M d, Y"|default:"—" }}</td>
+                  <td>
+                    {% if deal.is_won %}<span class="badge crm-badge bg-success bg-opacity-10 text-success">Won</span>{% elif deal.is_lost %}<span class="badge crm-badge bg-danger bg-opacity-10 text-danger">Lost</span>{% else %}<span class="badge crm-badge bg-secondary bg-opacity-10">Active</span>{% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No deals found for this customer.</p>
+        {% endif %}
+      </div>
+
+      <!-- Credit History Tab -->
+      <div class="tab-pane fade" id="credit-panel" role="tabpanel">
+        {% if credit_account %}
+          <div class="row g-3 mb-3">
+            <div class="col-4">
+              <div class="card crm-metric-card h-100 text-center p-3">
+                <div class="text-muted small">Credit Limit</div>
+                <div class="h4 fw-bold mb-0">{{ credit_account.credit_limit|default:"0" }}</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="card crm-metric-card h-100 text-center p-3">
+                <div class="text-muted small">Outstanding</div>
+                <div class="h4 fw-bold crm-primary mb-0">{{ credit_account.outstanding|default:"0" }}</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="card crm-metric-card h-100 text-center p-3">
+                <div class="text-muted small">Updated</div>
+                <div class="h4 fw-bold mb-0 small">{{ credit_account.updated_at|date:"M d, Y" }}</div>
+              </div>
+            </div>
+          </div>
+
+          {% if credit_entries %}
+            <h6 class="fw-semibold crm-primary mb-2">Credit Transactions</h6>
+            <div class="table-responsive">
+              <table class="table crm-table table-hover mb-0">
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Remaining</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for entry in credit_entries %}
+                    <tr>
+                      <td class="small">{{ entry.txn_type|default:"—" }}</td>
+                      <td class="text-end small">{{ entry.amount|default:"0" }}</td>
+                      <td class="text-end small">{{ entry.remaining|default:"0" }}</td>
+                      <td class="small">{{ entry.due_date|date:"M d, Y"|default:"—" }}</td>
+                      <td>
+                        {% if entry.status %}
+                          <span class="badge crm-badge bg-info bg-opacity-10 text-info">{{ entry.status }}</span>
+                        {% else %}
+                          <span class="badge crm-badge bg-secondary bg-opacity-10">—</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        {% else %}
+          <p class="text-muted mb-0">No credit account found for this customer.</p>
+        {% endif %}
+
+        {% if credit_risk %}
+          <hr class="my-3">
+          <h6 class="fw-semibold crm-primary mb-2">Credit Risk Assessment</h6>
+          <div class="row g-3">
+            <div class="col-4">
+              <div class="card crm-metric-card text-center p-3">
+                <div class="text-muted small">Risk Score</div>
+                <div class="display-6 fw-bold mb-0">{{ credit_risk.score }}</div>
+              </div>
+            </div>
+            <div class="col-8">
+              <div class="card crm-metric-card h-100">
+                <div class="card-body p-2">
+                  <div class="small text-muted">Reason</div>
+                  <div class="small">{{ credit_risk.reason|truncatechars:200 }}</div>
+                  <div class="small text-muted mt-1">Generated: {{ credit_risk.generated_at|date:"M d, Y H:i" }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Ledger & Payments Tab -->
+      <div class="tab-pane fade" id="ledger-panel" role="tabpanel">
+        {% if ledger_txns %}
+          <h6 class="fw-semibold crm-primary mb-2">Ledger Transactions</h6>
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Voucher Type</th>
+                  <th>Reference</th>
+                  <th class="text-end">Debit</th>
+                  <th class="text-end">Credit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for txn in ledger_txns %}
+                  <tr>
+                    <td class="small">{{ txn.date|date:"M d, Y" }}</td>
+                    <td class="small">{{ txn.voucher_type|default:"—" }}</td>
+                    <td class="small">{{ txn.reference_no|default:"—" }}</td>
+                    <td class="text-end small">{{ txn.total_debit|default:"0" }}</td>
+                    <td class="text-end small">{{ txn.total_credit|default:"0" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-3">No ledger transactions found.</p>
+        {% endif %}
+
+        {% if receipts %}
+          <h6 class="fw-semibold crm-primary mb-2 mt-3">Recent Receipts</h6>
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Receipt #</th>
+                  <th>Type</th>
+                  <th class="text-end">Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for receipt in receipts %}
+                  <tr>
+                    <td class="small">{{ receipt.receipt_no|default:"—" }}</td>
+                    <td class="small">{{ receipt.voucher_type|default:"—" }}</td>
+                    <td class="text-end small">{{ receipt.created_at|date:"M d, Y H:i" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Stock Tab -->
+      <div class="tab-pane fade" id="stock-panel" role="tabpanel">
+        {% if stock_entries %}
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th class="text-end">Amount</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for entry in stock_entries %}
+                  <tr>
+                    <td class="small">{{ entry.description|default:"—" }}</td>
+                    <td class="text-end small">{{ entry.debit|default:"0" }}</td>
+                    <td class="small">{{ entry.created_at|date:"M d, Y H:i" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No stock movements found for this customer.</p>
+        {% endif %}
+      </div>
+
+      <!-- Notes Tab -->
+      <div class="tab-pane fade" id="notes-panel" role="tabpanel">
+        {% if notes %}
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Note</th>
+                  <th>Author</th>
+                  <th class="text-end">Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for note in notes %}
+                  <tr>
+                    <td>{{ note.note|linebreaksbr }}</td>
+                    <td class="small text-muted">{{ note.author.get_full_name|default:note.author.username|default:"—" }}</td>
+                    <td class="text-end small text-muted">{{ note.created_at|date:"M d, Y H:i" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No notes recorded for this customer.</p>
+        {% endif %}
+      </div>
+
+      <!-- Call Logs Tab -->
+      <div class="tab-pane fade" id="calls-panel" role="tabpanel">
+        {% if calls %}
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Direction</th>
+                  <th>Duration</th>
+                  <th>Outcome</th>
+                  <th>Agent</th>
+                  <th class="text-end">Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for call in calls %}
+                  <tr>
+                    <td>
+                      {% if call.direction == "outbound" %}
+                        <span class="badge crm-badge bg-primary bg-opacity-10 text-primary">Outbound</span>
+                      {% else %}
+                        <span class="badge crm-badge bg-info bg-opacity-10 text-info">Inbound</span>
+                      {% endif %}
+                    </td>
+                    <td class="small">{{ call.duration_seconds }}s</td>
+                    <td class="small">{{ call.outcome|default:"—" }}</td>
+                    <td class="small text-muted">{{ call.agent.get_full_name|default:call.agent.username|default:"—" }}</td>
+                    <td class="text-end small text-muted">{{ call.created_at|date:"M d, Y H:i" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No call logs recorded.</p>
+        {% endif %}
+      </div>
+
+      <!-- Follow-ups Tab -->
+      <div class="tab-pane fade" id="followups-panel" role="tabpanel">
+        {% if followups %}
+          <div class="table-responsive">
+            <table class="table crm-table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Follow-up</th>
+                  <th>Owner</th>
+                  <th>Due</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for fu in followups %}
+                  <tr>
+                    <td>{{ fu.title }}</td>
+                    <td class="small text-muted">{{ fu.owner.get_full_name|default:fu.owner.username|default:"Unassigned" }}</td>
+                    <td class="small text-muted">{{ fu.due_at|date:"M d, Y H:i" }}</td>
+                    <td>
+                      {% if fu.completed_at %}
+                        <span class="badge crm-badge bg-success bg-opacity-10 text-success">Completed</span>
+                        <div class="small text-muted">{{ fu.completed_at|date:"M d, Y H:i" }}</div>
+                      {% else %}
+                        <span class="badge crm-badge bg-warning bg-opacity-10 text-warning">Open</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No follow-ups scheduled.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+</div><!-- .ds-page -->
+{% endblock %}

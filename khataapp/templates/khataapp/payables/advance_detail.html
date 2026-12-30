@@ -1,0 +1,617 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_advances_dashboard' %}">Supplier Advances</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Advance #{{ advance.id }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <div class="d-flex align-items-center gap-2">
+      <h2 class="mb-0 fw-bold">Advance #{{ advance.id }}</h2>
+      {% if advance.status == 'completed' %}
+      <span class="badge bg-success">Active Advance</span>
+      {% elif advance.status == 'cancelled' %}
+      <span class="badge bg-secondary">Cancelled</span>
+      {% else %}
+      <span class="badge bg-warning text-dark">{{ advance.status|title }}</span>
+      {% endif %}
+      
+      {% if advance.payment_mode == 'cheque' %}
+        {% if advance.cheque_clearing_status == 'cleared' %}
+        <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i>Cheque Cleared</span>
+        {% elif advance.cheque_clearing_status == 'bounced' %}
+        <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-circle me-1"></i>Cheque Bounced</span>
+        {% else %}
+        <span class="badge bg-warning-subtle text-warning"><i class="bi bi-hourglass-split me-1"></i>Cheque Pending Clearance</span>
+        {% endif %}
+      {% endif %}
+    </div>
+    <p class="text-muted small mb-0 mt-1">
+      Supplier: <strong class="text-dark">{{ advance.supplier.name }}</strong> | Disbursed on {{ advance.payment_date|date:"d M Y" }} via {{ advance.payment_mode|upper }}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'khataapp:supplier_advances_dashboard' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>All Advances
+    </a>
+    {% if advance.advance_balance > 0 and advance.status == 'completed' %}
+      {% if advance.payment_mode != 'cheque' or advance.cheque_clearing_status == 'cleared' %}
+        {% if can_adjust %}
+        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#adjustModal">
+          <i class="bi bi-check2-circle me-1"></i>Adjust Against Bill
+        </button>
+        {% endif %}
+        {% if can_refund %}
+        <button type="button" class="btn btn-warning text-dark" data-bs-toggle="modal" data-bs-target="#refundModal">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Record Refund
+        </button>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+{% include "core/includes/messages.html" %}
+<!-- Advance Financial Status Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm border-start border-primary border-4 h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-semibold">Original Advance Amount</span>
+        <h3 class="mb-0 fw-bold text-primary mt-1">₹{{ advance.amount|floatformat:2 }}</h3>
+        <span class="text-muted small font-monospace">Batch: {{ advance.batch_id|default:"—" }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm border-start border-success border-4 h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-semibold">Available Unadjusted Balance</span>
+        <h3 class="mb-0 fw-bold text-success mt-1">₹{{ advance.advance_balance|floatformat:2 }}</h3>
+        {% if is_reconciled %}
+        <span class="badge bg-success-subtle text-success mt-1"><i class="bi bi-patch-check me-1"></i>100% Reconciled</span>
+        {% else %}
+        <span class="badge bg-danger-subtle text-danger mt-1"><i class="bi bi-exclamation-triangle me-1"></i>Balance Discrepancy</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm border-start border-info border-4 h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-semibold">Total Adjusted on Bills</span>
+        <h3 class="mb-0 fw-bold text-info mt-1">₹{{ total_adjusted|floatformat:2 }}</h3>
+        <span class="text-muted small">{{ adjustments.count }} adjustment event(s)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm border-start border-warning border-4 h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-semibold">Total Refunded Amount</span>
+        <h3 class="mb-0 fw-bold text-warning mt-1">₹{{ total_refunded|floatformat:2 }}</h3>
+        <span class="text-muted small">{{ refunds.count }} refund event(s)</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Metadata & Transaction Card -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 border-0">
+    <h5 class="mb-0 fw-bold"><i class="bi bi-info-circle me-2 text-primary"></i>Advance Metadata & Audit Details</h5>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-3">
+        <div class="text-muted small">Disbursement Mode</div>
+        <div class="fw-semibold mt-1">
+          <span class="badge bg-light text-dark border">{{ advance.payment_mode|upper }}</span>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="text-muted small">Reference / Cheque Number</div>
+        <div class="fw-semibold mt-1 font-monospace">{{ advance.reference|default:"None" }}</div>
+      </div>
+      <div class="col-md-3">
+        <div class="text-muted small">UTR / Transaction Ref</div>
+        <div class="fw-semibold mt-1 font-monospace">{{ advance.utr_number|default:"None" }}</div>
+      </div>
+      <div class="col-md-3">
+        <div class="text-muted small">Bank Account</div>
+        <div class="fw-semibold mt-1">
+          {% if advance.bank_account %}
+          {{ advance.bank_account.connection.bank.name }} ({{ advance.bank_account.account_number_masked }})
+          {% else %}
+          Cash Register / Unlinked
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="text-muted small">Internal Notes & Narration</div>
+        <div class="mt-1 text-dark">{{ advance.notes|default:"No notes recorded." }}</div>
+      </div>
+      <div class="col-md-3">
+        <div class="text-muted small">Created Timestamp</div>
+        <div class="mt-1 text-dark">{{ advance.created_at|date:"d M Y, H:i" }}</div>
+      </div>
+      <div class="col-md-3">
+        <div class="text-muted small">Approval / Creator</div>
+        <div class="mt-1 text-dark">
+          {% if advance.approved_by %}
+          <i class="bi bi-person-check text-success me-1"></i>Approved by {{ advance.approved_by.username }}
+          {% else %}
+          <i class="bi bi-person text-muted me-1"></i>Auto-cleared
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabs: Adjustments / Refunds / Audit History -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white border-0 pt-3">
+    <ul class="nav nav-tabs card-header-tabs" id="advanceTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-bold" id="adjustments-tab" data-bs-toggle="tab" data-bs-target="#adjustments-pane" type="button" role="tab">
+          <i class="bi bi-receipt-cutoff me-1"></i>Tab A — Adjustments Against Bills ({{ adjustments.count }})
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link fw-bold" id="refunds-tab" data-bs-toggle="tab" data-bs-target="#refunds-pane" type="button" role="tab">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Tab B — Advance Refunds ({{ refunds.count }})
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link fw-bold" id="audit-tab" data-bs-toggle="tab" data-bs-target="#audit-pane" type="button" role="tab">
+          <i class="bi bi-clock-history me-1"></i>Tab C — Complete Audit Log
+        </button>
+      </li>
+    </ul>
+  </div>
+
+  <div class="card-body p-0">
+    <div class="tab-content" id="advanceTabsContent">
+      <!-- TAB A: ADJUSTMENTS -->
+      <div class="tab-pane fade show active p-3" id="adjustments-pane" role="tabpanel">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Adjustment ID</th>
+                <th>Date</th>
+                <th>Purchase Order / Bill</th>
+                <th class="text-end">Adjusted Amount</th>
+                <th>Status</th>
+                <th>Notes / Reversal Audit</th>
+                <th class="text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for adj in adjustments %}
+              <tr class="{% if adj.status == 'reversed' %}table-light opacity-75{% endif %}">
+                <td>
+                  <span class="fw-bold font-monospace">#{{ adj.id }}</span>
+                </td>
+                <td>{{ adj.adjusted_date|date:"d M Y" }}</td>
+                <td>
+                  <a href="{% url 'khataapp:supplier_bill_detail' order_id=adj.order.id %}" class="fw-semibold text-decoration-none">
+                    PO #{{ adj.order.id }}
+                  </a>
+                  <div class="small text-muted">Bill Due: ₹{{ adj.order.due_amount|floatformat:2 }} | Status: {{ adj.order.status }}</div>
+                </td>
+                <td class="text-end fw-bold text-success">
+                  ₹{{ adj.adjusted_amount|floatformat:2 }}
+                </td>
+                <td>
+                  {% if adj.status == 'active' %}
+                  <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i>Active</span>
+                  {% elif adj.status == 'reversed' %}
+                  <span class="badge bg-danger-subtle text-danger"><i class="bi bi-arrow-counterclockwise me-1"></i>Reversed</span>
+                  {% else %}
+                  <span class="badge bg-secondary">{{ adj.status }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div>{{ adj.notes|default:"—" }}</div>
+                  {% if adj.status == 'reversed' %}
+                  <div class="small text-danger mt-1">
+                    <i class="bi bi-info-circle me-1"></i>Reason: {{ adj.reversal_reason }}
+                    <span class="text-muted">(by {{ adj.reversed_by.username }} on {{ adj.reversed_at|date:"d M Y H:i" }})</span>
+                  </div>
+                  {% endif %}
+                </td>
+                <td class="text-center">
+                  {% if can_reverse and adj.status == 'active' and advance.status == 'completed' %}
+                  <button type="button" class="btn btn-sm btn-outline-danger" onclick="openReverseModal('{{ adj.id }}', '{{ adj.adjusted_amount }}', 'PO #{{ adj.order.id }}')">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reverse
+                  </button>
+                  {% else %}
+                  <span class="text-muted small">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="7" class="text-center py-4 text-muted">
+                  No adjustments have been knocked off against purchase bills yet.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB B: REFUNDS -->
+      <div class="tab-pane fade p-3" id="refunds-pane" role="tabpanel">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Refund ID</th>
+                <th>Refund Date</th>
+                <th>Refund Mode</th>
+                <th class="text-end">Refund Amount</th>
+                <th>Reference / UTR</th>
+                <th>GL Receipt Voucher</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ref in refunds %}
+              <tr>
+                <td><span class="fw-bold font-monospace">#{{ ref.id }}</span></td>
+                <td>{{ ref.refund_date|date:"d M Y" }}</td>
+                <td><span class="badge bg-light text-dark border">{{ ref.refund_mode|upper }}</span></td>
+                <td class="text-end fw-bold text-warning">₹{{ ref.amount|floatformat:2 }}</td>
+                <td>
+                  <div>Ref: {{ ref.reference|default:"—" }}</div>
+                  {% if ref.utr_number %}<small class="text-muted font-monospace">UTR: {{ ref.utr_number }}</small>{% endif %}
+                </td>
+                <td>
+                  {% if ref.gl_voucher %}
+                  <span class="badge bg-primary-subtle text-primary">Voucher #{{ ref.gl_voucher.id }} ({{ ref.gl_voucher.voucher_type }})</span>
+                  <div class="small text-muted">{{ ref.gl_voucher.reference_no }}</div>
+                  {% else %}
+                  <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="badge bg-success"><i class="bi bi-check2 me-1"></i>{{ ref.status|title }}</span>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="7" class="text-center py-4 text-muted">
+                  No refunds have been recorded from this advance.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB C: COMPLETE AUDIT LOG -->
+      <div class="tab-pane fade p-3" id="audit-pane" role="tabpanel">
+        <div class="timeline p-3">
+          <ul class="list-group list-group-flush">
+            <li class="list-group-item d-flex justify-content-between align-items-start">
+              <div>
+                <div class="fw-bold text-primary"><i class="bi bi-plus-circle me-2"></i>Advance Disbursed</div>
+                <p class="mb-1 text-muted">Advance #{{ advance.id }} recorded for ₹{{ advance.amount|floatformat:2 }} to {{ advance.supplier.name }}.</p>
+                <small class="text-muted font-monospace">Batch: {{ advance.batch_id }} | Mode: {{ advance.payment_mode|upper }}</small>
+              </div>
+              <span class="badge bg-light text-muted">{{ advance.created_at|date:"d M Y H:i" }}</span>
+            </li>
+
+            {% for adj in adjustments %}
+            <li class="list-group-item d-flex justify-content-between align-items-start">
+              <div>
+                <div class="fw-bold text-info"><i class="bi bi-receipt me-2"></i>Adjustment #{{ adj.id }} Created</div>
+                <p class="mb-1 text-muted">₹{{ adj.adjusted_amount|floatformat:2 }} knocked off against Purchase Order #{{ adj.order.id }}.</p>
+                <small class="text-muted">{{ adj.notes }}</small>
+              </div>
+              <span class="badge bg-light text-muted">{{ adj.created_at|date:"d M Y H:i" }}</span>
+            </li>
+            {% if adj.status == 'reversed' %}
+            <li class="list-group-item d-flex justify-content-between align-items-start list-group-item-danger">
+              <div>
+                <div class="fw-bold text-danger"><i class="bi bi-arrow-counterclockwise me-2"></i>Adjustment #{{ adj.id }} Reversed</div>
+                <p class="mb-1 text-danger">Reversed ₹{{ adj.adjusted_amount|floatformat:2 }} back to advance balance and restored PO #{{ adj.order.id }} due balance.</p>
+                <small class="text-danger">Reason: {{ adj.reversal_reason }} (Actor: {{ adj.reversed_by.username }})</small>
+              </div>
+              <span class="badge bg-light text-muted">{{ adj.reversed_at|date:"d M Y H:i" }}</span>
+            </li>
+            {% endif %}
+            {% endfor %}
+
+            {% for ref in refunds %}
+            <li class="list-group-item d-flex justify-content-between align-items-start">
+              <div>
+                <div class="fw-bold text-warning"><i class="bi bi-cash me-2"></i>Refund #{{ ref.id }} Recorded</div>
+                <p class="mb-1 text-muted">₹{{ ref.amount|floatformat:2 }} returned by supplier via {{ ref.refund_mode|upper }}. Posted to GL Voucher #{{ ref.gl_voucher_id }}.</p>
+                <small class="text-muted">{{ ref.notes }}</small>
+              </div>
+              <span class="badge bg-light text-muted">{{ ref.created_at|date:"d M Y H:i" }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODALS ================= -->
+
+<!-- 1. ADJUST ADVANCE MODAL -->
+<div class="modal fade" id="adjustModal" tabindex="-1" aria-labelledby="adjustModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="adjustModalLabel"><i class="bi bi-check2-circle text-success me-2"></i>Knock off Advance Against Purchase Bill</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="{% url 'khataapp:supplier_advance_adjust' advance_id=advance.id %}" id="adjustForm" onsubmit="return validateAdjustSubmit()">
+        {% csrf_token %}
+        <input type="hidden" name="idempotency_key" id="adjust_idempotency_key" value="">
+
+        <div class="modal-body p-4">
+          <div class="alert alert-info py-2">
+            <i class="bi bi-shield-check me-1"></i> Available Advance Balance to Adjust: <strong>₹<span id="availAdvBal">{{ advance.advance_balance|floatformat:2 }}</span></strong>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Select Eligible Purchase Bill <span class="text-danger">*</span></label>
+            <select name="order_id" class="form-select select2" required id="adjustOrderSelect" onchange="handleAdjustOrderChange(this)">
+              <option value="">-- Choose Unpaid Purchase Order --</option>
+              {% for o in unpaid_orders %}
+              <option value="{{ o.id }}" data-due="{{ o.due_amount }}" data-bill="{{ o.total_amount }}">
+                PO #{{ o.id }} — Bill Date: {{ o.created_at|date:"d M Y" }} | Due: ₹{{ o.due_amount|floatformat:2 }}
+              </option>
+              {% empty %}
+              <option value="" disabled>No outstanding purchase orders found for {{ advance.supplier.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Bill Due Amount</label>
+              <div class="input-group">
+                <span class="input-group-text">₹</span>
+                <input type="text" id="billDueInput" class="form-control" readonly value="0.00">
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Adjustment Amount (₹) <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text fw-bold">₹</span>
+                <input type="number" step="0.01" name="amount" id="adjustAmount" class="form-control fw-bold text-success" required placeholder="0.00" min="0.01" max="{{ advance.advance_balance }}">
+              </div>
+              <small class="text-muted" id="maxAdjustNotice"></small>
+            </div>
+            <div class="col-md-12">
+              <label class="form-label fw-bold">Notes / Reference</label>
+              <input type="text" name="notes" class="form-control" placeholder="e.g. Knock off against invoice #INV-4401">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success" id="adjustSubmitBtn">
+            <i class="bi bi-check2-circle me-1"></i>Confirm Knock-off
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 2. REFUND MODAL -->
+<div class="modal fade" id="refundModal" tabindex="-1" aria-labelledby="refundModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="refundModalLabel"><i class="bi bi-arrow-counterclockwise text-warning me-2"></i>Record Advance Refund</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="{% url 'khataapp:supplier_advance_refund' advance_id=advance.id %}" id="refundForm" onsubmit="return validateRefundSubmit()">
+        {% csrf_token %}
+        <input type="hidden" name="idempotency_key" id="refund_idempotency_key" value="">
+
+        <div class="modal-body p-4">
+          <div class="alert alert-warning py-2">
+            <i class="bi bi-info-circle me-1"></i> Refundable Advance Balance: <strong>₹{{ advance.advance_balance|floatformat:2 }}</strong>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Refund Amount (₹) <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <span class="input-group-text fw-bold">₹</span>
+              <input type="number" step="0.01" name="amount" id="refundAmount" class="form-control form-control-lg fw-bold text-warning" required placeholder="0.00" min="0.01" max="{{ advance.advance_balance }}">
+            </div>
+            <div class="form-text">Cannot exceed available balance ₹{{ advance.advance_balance|floatformat:2 }}.</div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Refund Date <span class="text-danger">*</span></label>
+              <input type="date" name="refund_date" class="form-control" value="{% now 'Y-m-d' %}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Refund Mode <span class="text-danger">*</span></label>
+              <select name="refund_mode" class="form-select" required>
+                <option value="bank">Bank Account</option>
+                <option value="upi">UPI / Online</option>
+                <option value="cash">Cash Register</option>
+              </select>
+            </div>
+            <div class="col-md-12">
+              <label class="form-label fw-bold">Credited Bank Account</label>
+              <select name="bank_account" class="form-select">
+                <option value="">-- Cash / Default Bank Account --</option>
+                {% for acc in bank_accounts %}
+                <option value="{{ acc.id }}">{{ acc.connection.bank.name }} ({{ acc.account_number_masked }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Reference / Voucher No.</label>
+              <input type="text" name="reference" class="form-control" placeholder="e.g. REF-10928">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Bank UTR Number</label>
+              <input type="text" name="utr_number" class="form-control" placeholder="e.g. UTR-0928374">
+            </div>
+            <div class="col-md-12">
+              <label class="form-label fw-bold">Refund Narration</label>
+              <input type="text" name="notes" class="form-control" placeholder="e.g. Advance returned due to order cancellation">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-warning text-dark fw-bold" id="refundSubmitBtn">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Confirm Refund
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 3. REVERSE ADJUSTMENT MODAL -->
+<div class="modal fade" id="reverseModal" tabindex="-1" aria-labelledby="reverseModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title fw-bold" id="reverseModalLabel"><i class="bi bi-exclamation-triangle-fill me-2"></i>Reverse Advance Adjustment</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" id="reverseAdjustmentForm" action="">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <p class="mb-3">Are you sure you want to reverse this advance adjustment? This action will:</p>
+          <ul class="text-danger small mb-3">
+            <li>Restore ₹<span id="revAmountText" class="fw-bold">0.00</span> back to the supplier advance balance.</li>
+            <li>Restore due balance on <span id="revOrderText" class="fw-bold">Purchase Bill</span>.</li>
+            <li>Mark adjustment record permanently as <strong>REVERSED</strong> with your audit trail.</li>
+          </ul>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Mandatory Reason for Reversal <span class="text-danger">*</span></label>
+            <textarea name="reason" class="form-control" rows="3" required placeholder="e.g. Adjustment applied to wrong bill by error"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger fw-bold" id="reverseSubmitBtn">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Confirm Reversal
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  var adjKey = document.getElementById("adjust_idempotency_key");
+  if (adjKey) adjKey.value = "ADJ-" + generateUUID();
+
+  var refKey = document.getElementById("refund_idempotency_key");
+  if (refKey) refKey.value = "REF-" + generateUUID();
+});
+
+var maxAvailAdvance = parseFloat("{{ advance.advance_balance }}") || 0;
+
+function handleAdjustOrderChange(selectElem) {
+  var selected = selectElem.options[selectElem.selectedIndex];
+  var due = parseFloat(selected.getAttribute("data-due")) || 0;
+  document.getElementById("billDueInput").value = due.toFixed(2);
+
+  var maxPossible = Math.min(maxAvailAdvance, due);
+  var amountInput = document.getElementById("adjustAmount");
+  amountInput.value = maxPossible.toFixed(2);
+  amountInput.max = maxPossible.toFixed(2);
+  document.getElementById("maxAdjustNotice").innerText = "Max allowed adjustment: ₹" + maxPossible.toFixed(2);
+}
+
+function validateAdjustSubmit() {
+  var amt = parseFloat(document.getElementById("adjustAmount").value) || 0;
+  var due = parseFloat(document.getElementById("billDueInput").value) || 0;
+
+  if (amt <= 0) {
+    alert("Adjustment amount must be greater than ₹0.00.");
+    return false;
+  }
+  if (amt > maxAvailAdvance) {
+    alert("Adjustment amount cannot exceed available advance balance (₹" + maxAvailAdvance.toFixed(2) + ").");
+    return false;
+  }
+  if (amt > due) {
+    alert("Adjustment amount cannot exceed purchase bill due amount (₹" + due.toFixed(2) + ").");
+    return false;
+  }
+
+  var btn = document.getElementById("adjustSubmitBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Applying Knock-off...';
+  return true;
+}
+
+function validateRefundSubmit() {
+  var amt = parseFloat(document.getElementById("refundAmount").value) || 0;
+  if (amt <= 0) {
+    alert("Refund amount must be greater than ₹0.00.");
+    return false;
+  }
+  if (amt > maxAvailAdvance) {
+    alert("Refund amount cannot exceed available advance balance (₹" + maxAvailAdvance.toFixed(2) + ").");
+    return false;
+  }
+
+  var btn = document.getElementById("refundSubmitBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing Refund...';
+  return true;
+}
+
+function openReverseModal(adjId, amount, orderName) {
+  var form = document.getElementById("reverseAdjustmentForm");
+  form.action = "/app/suppliers/advances/adjustments/" + adjId + "/reverse/";
+  document.getElementById("revAmountText").innerText = parseFloat(amount).toFixed(2);
+  document.getElementById("revOrderText").innerText = orderName;
+  var modal = new bootstrap.Modal(document.getElementById("reverseModal"));
+  modal.show();
+}
+</script>
+{% endblock %}

@@ -32,19 +32,24 @@ from vendors.shopify_views import shopify_oauth_callback
 from apps.platform.workforce.interfaces.public_views import public_workforce_apply
 from distribution import views as distribution_views
 from enterprise_control import views as enterprise_views
+from content_studio.views import LegacyStudioProjectEditorRedirectView
 
 # Import billing and commerce views for specific routes
 from billing import views as billing_views
 from commerce import views as commerce_views
 from pos.views import POSView
+from bank_import import views as bank_import_views
 from core_settings.health import healthcheck
 from core_settings.admin_realtime import admin_dashboard_realtime
 from django.contrib.staticfiles.views import serve as staticfiles_serve
 from django.urls import reverse
 from django.urls import path, include
 from whatsapp import setup_views as whatsapp_setup_views
+from digital_card.views import NFCTapRedirectView
 import json
 import re
+
+from django.views.i18n import JavaScriptCatalog
 
 # Auto discount engine (billing protection + ajax pricing)
 
@@ -263,7 +268,7 @@ def landing(request):
 
             pricing_compare_rows = [
                 {
-                    "label": "Access Duration ⏳",
+                    "label": "Access Duration ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚ÂÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³",
                     "cells": [
                         _cell_text(
                             f"{max(int(getattr(p, 'trial_days', 0) or 0), 7)} Days Trial" if _is_free(p) else "1 Year Subscription"
@@ -271,19 +276,19 @@ def landing(request):
                         for p in plans
                     ],
                 },
-                {"label": "Supported Devices 💻📱", "cells": _text("Free - Only 1 Single Desktop or Mobile", "Unlimited Desktop + Mobile")},
-                {"label": "Sales Entries 🧾", "cells": _text("10 / Per Day Only", "Unlimited")},
-                {"label": "Expense Entries 💸", "cells": _text("5 / Per Day Only", "Unlimited")},
-                {"label": "Customers 👥", "cells": _text("5 / Per Day Only", "Unlimited")},
-                {"label": "Products 📦", "cells": _text("10 total product till free", "Unlimited")},
-                {"label": "Categories 🗂️", "cells": _text("5 categories product till free", "Unlimited")},
-                {"label": "Staff 👤", "cells": _text("1 staff till free", "Unlimited")},
-                {"label": "Reports & Analytics 📊", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=False)},
-                {"label": "Quick Invoicing ⚡", "cells": _ok_for_paid(trial_for_free=True, ok_for_free=False)},
-                {"label": "Invoice Printing (A4 / Thermal) 🖨️", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=True)},
-                {"label": "Custom Invoice Branding 🎨", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=False)},
-                {"label": "GST Billing & Reporting 🧾", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=False)},
-                {"label": "Restaurant POS (Order, Table, KOT) 🍽️", "cells": _ok_for_paid(trial_for_free=True, ok_for_free=False)},
+                {"label": "Supported Devices ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â»ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±", "cells": _text("Free - Only 1 Single Desktop or Mobile", "Unlimited Desktop + Mobile")},
+                {"label": "Sales Entries ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¾", "cells": _text("10 / Per Day Only", "Unlimited")},
+                {"label": "Expense Entries ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸", "cells": _text("5 / Per Day Only", "Unlimited")},
+                {"label": "Customers ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¹ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¥", "cells": _text("5 / Per Day Only", "Unlimited")},
+                {"label": "Products ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦", "cells": _text("10 total product till free", "Unlimited")},
+                {"label": "Categories ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚ÂÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¯ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â", "cells": _text("5 categories product till free", "Unlimited")},
+                {"label": "Staff ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¹ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¤", "cells": _text("1 staff till free", "Unlimited")},
+                {"label": "Reports & Analytics ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â ", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=False)},
+                {"label": "Quick Invoicing ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡", "cells": _ok_for_paid(trial_for_free=True, ok_for_free=False)},
+                {"label": "Invoice Printing (A4 / Thermal) ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¨ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¯ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=True)},
+                {"label": "Custom Invoice Branding ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â½ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¨", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=False)},
+                {"label": "GST Billing & Reporting ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¾", "cells": _ok_for_paid(trial_for_free=False, ok_for_free=False)},
+                {"label": "Restaurant POS (Order, Table, KOT) ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚ÂÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â½ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¯ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â", "cells": _ok_for_paid(trial_for_free=True, ok_for_free=False)},
             ]
     except Exception:
         pricing_cards = []
@@ -549,6 +554,8 @@ def apps_public(request):
     )
 
 urlpatterns = [
+    path("i18n/", include("django.conf.urls.i18n")),
+    path("jsi18n/", JavaScriptCatalog.as_view(), name="javascript-catalog"),
     path("health/", healthcheck, name="healthcheck"),
     # JaisTech ERP production APIs. These are backend-driven and used by Flutter, POS, kiosk, and admin shells.
     path("api/", include("jaistech_erp.urls")),
@@ -568,6 +575,8 @@ urlpatterns = [
     path("api/analytics/", enterprise_views.analytics_api, name="enterprise-analytics-root"),
     path("api/notifications/", enterprise_views.notifications_api, name="enterprise-notifications-root"),
     # ---------------- Specific API routes (MUST be before generic api/ includes) ----------------
+    path("api/leads/webhook/", include("crm_webhooks.urls")),
+    path("api/leads/webhook/facebook/", include("crm_webhooks.urls")),
     path("api/orders/live-feed/", commerce_views.api_orders_live_feed, name="api_orders_live_feed"),
     path("api/whatsapp/order-inbox/", commerce_views.api_whatsapp_order_inbox, name="api_whatsapp_order_inbox"),
     path("api/whatsapp/accounting/webhook/", whatsapp_views.whatsapp_accounting_webhook, name="whatsapp_accounting_webhook"),
@@ -604,28 +613,34 @@ urlpatterns = [
     path("api/v1/location/", include("location.urls")),
     path("api/v1/hierarchy/", include("hierarchy.urls")),
     path("api/v1/leads/", include("leads.urls")),
-    path("api/v1/marketing/", include("marketing.urls")),
+    path("api/v1/marketing/", include("marketing.api_urls")),
     path("api/v1/notifications/", include("notifications.urls")),
     path("api/v1/fraud/", include("fraud_detection.urls")),
     path("api/v1/integrations/", include("api_integrations.urls")),
     path("api/v1/wallet/", include("wallet.urls")),
-    path("api/v1/crm/", include("crm.urls")),
+    path("api/v1/crm/", include(("crm.urls", "crm"), namespace="crm_api")),
     path("api/v1/subscription/", include("subscription.urls")),
     path("api/v1/performance/", include("performance.urls")),
     path("api/v1/super-app/", include("superapp.urls")),
     path("api/v1/distribution/", include("distribution.urls")),
     path("api/v1/pos/", include("pos.urls")),
+    path("pos/", include(("pos.urls", "pos"), namespace="pos")),
     path("api/v1/printers/", include("printer_config.urls")),
+    path("", include("printer_config.ui_urls")),
     path("api/v1/scanners/", include("scanner_config.urls")),
     path("api/v1/warehouses/", include("warehouse.urls")),
     path("api/v1/products/", include("products.urls")),
     path("api/v1/whatsapp/", include("whatsapp.api_urls")),
+    path("api/v1/whatsapp/hub/", include("whatsapp.hub.urls")),
+    path("api/v1/whatsapp/hub/", include(("whatsapp.hub.urls", "whatsapp_hub"), namespace="whatsapp_hub")),
     path("api/v1/orders/", include("orders.urls")),
     path("api/v1/commission/", include("commission.urls")),
     path("api/v1/delivery/", include("delivery.urls")),
     path("api/v1/payments/", include("payments.urls")),
-    path("api/v1/analytics/", include("analytics.urls")),
+    path("api/v1/analytics/", include(("analytics.urls", "analytics_api"), namespace="analytics_api")),
     path("api/v1/ai/", include("ai_engine.urls")),
+    path("api/v1/web-intelligence/", include("web_intelligence.urls")),
+    path("web-intelligence/", include("web_intelligence.web_urls")),
     path("api/v1/realtime/", include("realtime.urls")),
     path("api/v1/retail-os/", include("retail_os.urls")),
     path("addons/demo_center/", include(("addons.demo_center.urls", "demo_center"), namespace="demo_center")),
@@ -648,13 +663,14 @@ urlpatterns = [
     # ---------------- Sales (aliases for required flow URLs) ----------------
     path("sales/order/create/", commerce_views.add_order, name="sales_order_create_root"),
     # ---------------- Admin Addons (must come before admin.site.urls) ----------------
-    path("superadmin/chatbot/", include("chatbot.urls")),
-    # Public chatbot endpoint used by landing page widget
+    # Dashboard route is deliberately registered first so sidebar reverse URLs
+    # never send ordinary users into the superadmin namespace.
     path("chatbot/", include("chatbot.urls")),
+    path("superadmin/chatbot/", include("chatbot.urls")),
     # ---------------- Admin ----------------
     path("superadmin/api/contact-leads-count/", admin_contact_leads_count, name="admin_contact_leads_count"),
     path("superadmin/api/dashboard-realtime/", admin_dashboard_realtime, name="admin_dashboard_realtime"),
-    path('superadmin/', admin.site.urls),  # ✅ New admin URL
+    path('superadmin/', admin.site.urls),  
 
     # ---------------- KhataApp (homepage, parties, transactions, reports) ----------------
     path("app/khata/", include(("smart_khata.urls", "smart_khata"), namespace="smart_khata")),
@@ -667,7 +683,7 @@ urlpatterns = [
     path("apps/", apps_public, name="apps-public"),
     path("downloads/", distribution_views.download_center, name="download-center"),
     path("downloads/file/<slug:slug>/", distribution_views.public_build_download, name="distribution-public-build-download"),
-    path("", landing, name="landing"),   # 👈 HOME PAGE
+    path("", landing, name="landing"),  
     path("privacy-policy/", privacy),
     path("terms/", terms),
     
@@ -679,12 +695,18 @@ urlpatterns = [
     # ---------------- Smart BI ----------------
     path("smart-bi/", include(("smart_bi.urls", "smart_bi"), namespace="smart_bi")),
 
+    # ---------------- Business Analytics ----------------
+    path("analytics/", include(("analytics.urls", "analytics"), namespace="analytics")),
+
     # ---------------- Ledger / Receipts ----------------
     path("ledger/", include(("ledger.urls", "ledger"), namespace="ledger")),
 
 
     # ---------------- Accounts (login, signup, dashboard, OTP, etc.) ----------------
     path('accounts/', include('accounts.urls', namespace='accounts')),
+
+    # ---------------- Smart Dashboard (notifications, calendar, holidays) ----------------
+    path("dashboard/", include(("smart_dashboard.urls", "smart_dashboard"), namespace="smart_dashboard")),
 
     # ---------------- Billing / Subscription Plans ----------------
     path("billing/", include(("billing.urls", "billing"), namespace="billing")),
@@ -733,7 +755,9 @@ urlpatterns = [
 
     # ---------------- Core Settings (Dashboard, Permissions, Plan Management) ----------------
     path("settings/sms/", include(("sms_center.urls", "sms_center"), namespace="sms_center")),
+    path("messaging/rcs/", include(("rcs_messaging.urls", "rcs_messaging"), namespace="rcs_messaging")),
     path("settings/", include(("core_settings.urls", "core_settings"), namespace="core_settings")),
+    path("company/", include(("core_settings.company_urls", "company"), namespace="company")),
 
     # ---------------- AI Tools & Automation ----------------
     path("ai-tools/insights/", include(("ai_insights.urls", "ai_insights"), namespace="ai_insights")),
@@ -742,8 +766,26 @@ urlpatterns = [
     path("ai-tools/whatsapp/", include(("whatsapp.urls", "whatsapp"), namespace="whatsapp")),
     path("ai-tools/alerts/", include(("validation.urls", "validation"), namespace="validation")),
     path("automation/bank-import/", include(("bank_import.urls", "bank_import"), namespace="bank_import")),
+    path("transactions/<int:transaction_id>/360/", bank_import_views.transaction_360_view, name="universal_transaction_360"),
+    path("transactions/mapping-center/", bank_import_views.transaction_mapping_center_view, name="universal_mapping_center"),
+    path("api/transactions/<str:ref_type>/<int:ref_id>/source-explanation/", __import__("core.services.clickable_service", fromlist=["transaction_source_explanation_api"]).transaction_source_explanation_api, name="transaction_source_explanation_api"),
+    path("banking/", RedirectView.as_view(url="/automation/bank-import/", permanent=False), name="banking_root"),
+    path("finance/financial-close/", RedirectView.as_view(url="/ledger/financial-close/", permanent=False), name="financial_close_root"),
+    path("enterprise_control_center/", RedirectView.as_view(url="/enterprise/enterprise-dashboard-hub", permanent=True)),
+    path("products/", RedirectView.as_view(url="/commerce/products/", permanent=True)),
+    path("warehouses/", RedirectView.as_view(url="/commerce/warehouses/", permanent=True)),
+    path("enterprise/", include(("enterprise_control_center.urls", "enterprise_control_center"), namespace="enterprise_control_center")),
     path("studio/", include(("content_studio.urls", "content_studio"), namespace="content_studio")),
+    path("content-studio/", include(("content_studio.urls", "content_studio"), namespace="content_studio_legacy")),
+    path("video-studio/", include(("video_studio.urls", "video_studio"), namespace="video_studio")),
+    path("video-studio/projects/<int:pk>/", LegacyStudioProjectEditorRedirectView.as_view(), name="video_studio_project_compat"),
+    path("video-studio/projects/<int:pk>/-", LegacyStudioProjectEditorRedirectView.as_view(), name="video_studio_project_compat_dash"),
+    path("crm/", include(("crm.urls", "crm"), namespace="crm")),
+    path("marketing/", include(("marketing.urls", "marketing"), namespace="marketing")),
     path("api/v1/studio/", include("content_studio.api_urls")),
+    path("card/", include("digital_card.public_urls", namespace="public_card")),
+    path("digital-cards/", include("digital_card.urls", namespace="digital_card")),
+    path("nfc/<str:card_uid>/", NFCTapRedirectView.as_view(), name="nfc_tap_redirect"),
 
     # Short alias requested: WhatsApp Setup Wizard in Django dashboard
     path("whatsapp/setup/", whatsapp_setup_views.whatsapp_setup_wizard, name="whatsapp_setup_wizard_alias"),
@@ -752,6 +794,13 @@ urlpatterns = [
 
 # Optional (non-subdomain) storefront browsing, helpful for local/dev:
 urlpatterns += [
+    path("api/v1/search/", __import__("core.views_omni_search", fromlist=["omni_search_api"]).omni_search_api, name="api_omni_search"),
+    path("api/inspect/preview/<str:entity_type>/<str:entity_id>/", __import__("core.views_inspect", fromlist=["inspect_preview_api"]).inspect_preview_api, name="api_inspect_preview"),
+    path("api/inspect/history/<str:entity_type>/<str:entity_id>/", __import__("core.views_inspect", fromlist=["inspect_history_api"]).inspect_history_api, name="api_inspect_history"),
+    path("api/inspect/detail/<str:entity_type>/<str:entity_id>/", __import__("core.views_inspect", fromlist=["inspect_detail_api"]).inspect_detail_api, name="api_inspect_detail"),
+    path("api/v1/identity/relationships/", include([
+        path("", __import__("core.views_identity", fromlist=["document_relationship_api"]).document_relationship_api, name="api_identity_relationships"),
+    ])),
     path("store/", include("storefront.urls")),
     # Auto Discount Engine (adds: /auto-discount/billing/ and /ajax/calculate-discount/)
     path("", include(("auto_discount.urls", "auto_discount"), namespace="auto_discount")),
@@ -762,6 +811,13 @@ urlpatterns += [
 # - `django.conf.urls.static.static()` only returns patterns when `DEBUG=True`.
 # - For Desktop Mode / offline-first builds (DEBUG=False), we still want media previews
 #   to work (product images/videos, invoice PDFs, etc.) on localhost.
+from printer_config.ui_views import template_designer_view, print_devices_view, print_operations_view
+urlpatterns += [
+    path("settings/template-designer/", template_designer_view, name="template_designer_view"),
+    path("settings/print-devices/", print_devices_view, name="print_devices_view"),
+    path("settings/print-operations/", print_operations_view, name="print_operations_view"),
+]
+
 if settings.DEBUG or getattr(settings, "SERVE_STATICFILES", False):
     urlpatterns += [
         re_path(r"^media/(?P<path>.*)$", media_serve, {"document_root": str(settings.MEDIA_ROOT)}),
@@ -772,4 +828,6 @@ if getattr(settings, "SERVE_STATICFILES", False):
     urlpatterns += [
         re_path(r"^static/(?P<path>.*)$", staticfiles_serve, {"insecure": True}),
     ]
+
+
 

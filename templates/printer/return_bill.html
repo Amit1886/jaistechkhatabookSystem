@@ -1,21 +1,22 @@
 {% extends "printer/_base_print.html" %}
+{% load i18n %}
 {% block print_body %}
 <div class="meta-grid">
   <div class="meta-card">
-    <div class="meta-label">Return Against</div>
+    <div class="meta-label">{% trans "Return Against" %}</div>
     <div class="meta-value">{{ return_against|default:order_number|default:'-' }}</div>
   </div>
   <div class="meta-card">
-    <div class="meta-label">Refund Mode</div>
+    <div class="meta-label">{% trans "Refund Mode" %}</div>
     <div class="meta-value">{{ refund_mode|default:'-' }}</div>
   </div>
 </div>
 <table>
   <thead>
     <tr>
-      <th>Item</th>
-      <th>Qty</th>
-      <th>Refund</th>
+      <th>{% trans "Item" %}</th>
+      <th>{% trans "Qty" %}</th>
+      <th>{% trans "Refund" %}</th>
     </tr>
   </thead>
   <tbody>
@@ -26,7 +27,7 @@
       <td>{{ item.amount|default:'0.00' }}</td>
     </tr>
     {% empty %}
-    <tr><td colspan="3">No return items.</td></tr>
+    <tr><td colspan="3">{% trans "No return items." %}</td></tr>
     {% endfor %}
   </tbody>
 </table>

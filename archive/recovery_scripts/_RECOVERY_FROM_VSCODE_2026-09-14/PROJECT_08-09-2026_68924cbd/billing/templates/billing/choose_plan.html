@@ -1,0 +1,38 @@
+{% extends "billing/base.html" %}
+{% load static %}
+
+{% block billing_content %}
+
+<h2 class="billing-title">Choose Your Subscription Plan</h2>
+<p class="current-plan">Current Plan: <strong>{{ current_plan.name }}</strong></p>
+
+<div class="plan-container">
+    {% for plan in plans %}
+    <div class="plan-card">
+
+        <h3 class="plan-name">{{ plan.name }}</h3>
+        <p class="plan-description">{{ plan.description }}</p>
+
+        <div class="plan-price">
+            {{ plan.price }} <span>/ month</span>
+        </div>
+
+        <div class="plan-actions">
+            {% if current_plan.id == plan.id %}
+                <button class="btn-active" disabled>Active</button>
+            {% else %}
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-select" name="plan_id" value="{{ plan.id }}">
+                        Choose {{ plan.name }}
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<script src="{% static 'billing/billing.js' %}"></script>
+
+{% endblock %}

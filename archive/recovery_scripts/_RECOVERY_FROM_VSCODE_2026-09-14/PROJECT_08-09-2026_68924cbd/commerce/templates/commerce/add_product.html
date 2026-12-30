@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Add Product{% endblock %}
+
+{% block pc_badges %}
+  <span class="badge bg-warning text-dark fw-bold">Inventory</span>
+{% endblock %}
+
+{% block pc_actions %}
+  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'commerce:add_category' %}" accesskey="c" title="Alt+C">Add Category</a>
+  <a class="btn btn-outline-light btn-lg fw-bold" href="{% url 'commerce:product_list' %}" accesskey="l" title="Alt+L">Products</a>
+  <button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showKeyboardHelp()" title="F1">Shortcuts</button>
+{% endblock %}
+
+{% block content %}
+  {% include "core/includes/messages.html" %}
+  {% include "core/includes/keyboard_help_common.html" %}
+
+  <form method="post" enctype="multipart/form-data" class="row g-3" id="productForm" action="{% url 'commerce:add_product' %}">
+    {% csrf_token %}
+
+    <div class="col-lg-6">
+      <div class="card border-primary">
+        <div class="card-body">
+          <label for="name" class="form-label fw-bold">Product Name</label>
+          <input type="text" name="name" id="name" required class="form-control form-control-lg fw-bold" placeholder="e.g. Sugar 1kg" data-kb-primary="1" autofocus>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card border-info">
+        <div class="card-body">
+          <label for="category" class="form-label fw-bold">Category</label>
+          <select name="category" id="category" class="form-select form-select-lg fw-bold">
+            <option value="">-- Select Category --</option>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+          <small class="text-muted">No category? Use “Add Category” in the header (Alt+C).</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="card border-success">
+        <div class="card-body">
+          <label for="price" class="form-label fw-bold">Price (&#8377;)</label>
+          <input type="number" name="price" id="price" step="0.01" min="0" required class="form-control form-control-lg fw-bold" placeholder="0.00">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="card">
+        <div class="card-body">
+          <label for="stock" class="form-label fw-bold">Opening Stock</label>
+          <input type="number" name="stock" id="stock" min="0" class="form-control form-control-lg fw-bold" placeholder="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="card">
+        <div class="card-body">
+          <label for="min_stock" class="form-label fw-bold">Low Stock Alert</label>
+          <input type="number" name="min_stock" id="min_stock" min="0" class="form-control form-control-lg fw-bold" placeholder="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="card border-warning">
+        <div class="card-body">
+          <label for="sku" class="form-label fw-bold">SKU (Optional)</label>
+          <input type="text" name="sku" id="sku" class="form-control form-control-lg fw-bold" placeholder="Leave blank to auto-generate">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body">
+          <label for="unit" class="form-label fw-bold">Unit</label>
+          <input type="text" name="unit" id="unit" value="pcs" class="form-control form-control-lg fw-bold" placeholder="pcs/kg/ltr">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body">
+          <label for="hsn_code" class="form-label fw-bold">HSN Code (Optional)</label>
+          <input type="text" name="hsn_code" id="hsn_code" class="form-control form-control-lg fw-bold" placeholder="HSN">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body">
+          <label for="gst_rate" class="form-label fw-bold">GST Rate (%)</label>
+          <input type="number" name="gst_rate" id="gst_rate" step="0.01" min="0" value="0.0" class="form-control form-control-lg fw-bold" placeholder="0.0">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-secondary">
+        <div class="card-body">
+          <label for="image" class="form-label fw-bold">Product Image (Optional)</label>
+          <input type="file" name="image" id="image" class="form-control form-control-lg fw-bold" accept="image/*">
+          <small class="text-muted">This image appears in Customer Portal catalog.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-secondary">
+        <div class="card-body">
+          <label for="description" class="form-label fw-bold">Description (Optional)</label>
+          <textarea name="description" id="description" rows="3" class="form-control fw-bold" placeholder="Notes"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 d-flex justify-content-end gap-2">
+      <a id="kbCancel" data-kb-cancel href="{% url 'commerce:product_list' %}" class="btn btn-outline-secondary btn-lg fw-bold">Back</a>
+      <button type="submit" class="btn btn-success btn-lg fw-bold" data-kb-submit>Save</button>
+    </div>
+  </form>
+{% endblock %}

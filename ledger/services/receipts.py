@@ -118,19 +118,29 @@ def build_receipt_context(
         except Exception:
             return None
 
-    qs = LedgerTransaction.objects.filter(
-        owner=owner,
-        reference_type=reference_type,
-        reference_id=reference_id,
-    )
-    if voucher_type:
-        qs = qs.filter(voucher_type=voucher_type)
+    if reference_type in ["ledger.LedgerTransaction", "LedgerTransaction"]:
+        txn = (
+            LedgerTransaction.objects.filter(
+                owner=owner,
+                id=reference_id,
+            )
+            .prefetch_related("entries", "entries__account", "entries__party")
+            .first()
+        )
+    else:
+        qs = LedgerTransaction.objects.filter(
+            owner=owner,
+            reference_type=reference_type,
+            reference_id=reference_id,
+        )
+        if voucher_type:
+            qs = qs.filter(voucher_type=voucher_type)
 
-    txn = (
-        qs.order_by("-date", "-id")
-        .prefetch_related("entries", "entries__account", "entries__party")
-        .first()
-    )
+        txn = (
+            qs.order_by("-date", "-id")
+            .prefetch_related("entries", "entries__account", "entries__party")
+            .first()
+        )
     if not txn:
         return None
 

@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Smart Setup Wizard — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="text-decoration-none"><i class="bi bi-robot me-1"></i>Reconciliation</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-magic me-1"></i>Setup Wizard</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="card border-0 shadow-sm mx-auto" style="max-width: 900px;">
+    <div class="card-header bg-primary text-white py-3">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <h4 class="mb-0"><i class="bi bi-magic me-2"></i>Smart Setup Wizard</h4>
+          <small class="text-white-50">Configure automated multi-channel reporting &amp; financial reconciliation in 9 easy steps</small>
+        </div>
+        <span class="badge bg-white text-primary fw-bold">Step 55</span>
+      </div>
+    </div>
+
+    <div class="card-body p-4">
+      <form method="post" id="wizardForm">
+        {% csrf_token %}
+
+        <!-- Preset Selection Banner -->
+        <div class="mb-4">
+          <label class="form-label fw-bold">Choose Setup Preset</label>
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="card p-3 border text-start h-100 cursor-pointer hover-shadow">
+                <div class="d-flex align-items-center mb-1">
+                  <input type="radio" name="preset_type" value="basic" checked class="form-check-input me-2">
+                  <span class="fw-bold">Basic</span>
+                </div>
+                <small class="text-muted">Daily Executive summary via Email &amp; WhatsApp</small>
+              </label>
+            </div>
+            <div class="col-md-4">
+              <label class="card p-3 border text-start h-100 cursor-pointer hover-shadow">
+                <div class="d-flex align-items-center mb-1">
+                  <input type="radio" name="preset_type" value="advanced" class="form-check-input me-2">
+                  <span class="fw-bold">Advanced</span>
+                </div>
+                <small class="text-muted">Multi-Book Excel &amp; PDF + Trial Balance</small>
+              </label>
+            </div>
+            <div class="col-md-4">
+              <label class="card p-3 border text-start h-100 cursor-pointer hover-shadow">
+                <div class="d-flex align-items-center mb-1">
+                  <input type="radio" name="preset_type" value="enterprise" class="form-check-input me-2">
+                  <span class="fw-bold text-danger">Enterprise</span>
+                </div>
+                <small class="text-muted">Mandatory Policy, Multi-Branch &amp; Zero-Variance</small>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 1 & 2: Schedule Name & Frequency -->
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Step 1: Schedule Name</label>
+            <input type="text" name="name" class="form-control" value="Executive Financial Reconciliation" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Step 2: Frequency</label>
+            <select name="frequency" class="form-select">
+              {% for val, label in frequencies %}
+                <option value="{{ val }}" {% if val == 'daily' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 3 & 4: Time, Timezone & Channels -->
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Step 3: Execution Time</label>
+            <input type="time" name="execution_time" class="form-control" value="08:00">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Timezone</label>
+            <input type="text" name="timezone_name" class="form-control" value="Asia/Kolkata">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Step 4: Delivery Channel</label>
+            <select name="channel" class="form-select">
+              {% for val, label in channels %}
+                <option value="{{ val }}" {% if val == 'both' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 5: Recipient Configuration -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Step 5: Multichannel Recipients</label>
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="small text-muted">Email Addresses (comma-separated)</label>
+              <input type="text" name="recipient_emails" class="form-control" placeholder="finance@company.com, cfo@company.com">
+            </div>
+            <div class="col-md-4">
+              <label class="small text-muted">WhatsApp E.164 (comma-separated)</label>
+              <input type="text" name="recipient_whatsapps" class="form-control" placeholder="+919876543210">
+            </div>
+            <div class="col-md-4">
+              <label class="small text-muted">SMS Mobile Numbers (comma-separated)</label>
+              <input type="text" name="recipient_sms" class="form-control" placeholder="+919876543210">
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 6: Policy & Role Enforcement -->
+        <div class="card p-3 bg-light mb-3 border">
+          <div class="fw-bold mb-2"><i class="bi bi-shield-check me-1"></i>Step 6: Policy Enforcement Mode</div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="small text-muted">Policy Mode</label>
+              <select name="policy_mode" class="form-select" {% if not is_admin %}disabled{% endif %}>
+                <option value="optional" selected>Optional (User Managed)</option>
+                <option value="mandatory" {% if not is_admin %}disabled{% endif %}>Mandatory (Company Policy Enforced)</option>
+              </select>
+              {% if not is_admin %}
+                <small class="text-muted d-block mt-1">Mandatory policies require Company Admin permissions.</small>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="small text-muted">Enforced Roles (if Mandatory)</label>
+              <input type="text" name="enforced_roles" class="form-control" placeholder="COMPANY_ADMIN,ACCOUNTANT" {% if not is_admin %}disabled{% endif %}>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 7: Integrity Checks -->
+        <div class="mb-3">
+          <div class="fw-bold mb-2">Step 7: Reconciliation &amp; Attachment Rules</div>
+          <div class="row g-2">
+            <div class="col-md-4">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="require_zero_variance" id="chkVariance" checked>
+                <label class="form-check-label" for="chkVariance">Require Zero-Variance</label>
+              </div>
+              <small class="text-muted">Halt delivery and log exception if variance exists</small>
+            </div>
+            <div class="col-md-4">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="attach_pdf" id="chkPdf" checked>
+                <label class="form-check-label" for="chkPdf">Attach PDF Report</label>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="attach_excel" id="chkXlsx" checked>
+                <label class="form-check-label" for="chkXlsx">Attach Excel Workbook</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 8 & 9: Activation & Confirmation -->
+        <div class="border-top pt-3 mt-3">
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="is_active" id="chkActive">
+            <label class="form-check-label fw-bold" for="chkActive">Step 8: Activate Schedule Immediately</label>
+            <div class="text-muted small">If unchecked, the schedule is saved as Paused (safe default).</div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center">
+            <a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="btn btn-outline-secondary">
+              <i class="bi bi-arrow-left me-1"></i>Cancel
+            </a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-check2-circle me-1"></i>Step 9: Complete &amp; Save Schedule
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

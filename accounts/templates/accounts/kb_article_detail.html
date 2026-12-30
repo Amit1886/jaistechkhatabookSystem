@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }} — Knowledge Base{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 900px;">
+  <div class="mb-3">
+    <a href="{% url 'accounts:help_center' %}" class="btn btn-sm btn-outline-secondary">⬅️ Back to Help Center</a>
+  </div>
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <span class="badge bg-primary mb-2">{{ article.category|upper }}</span>
+      <h1 class="h3 mb-2">{{ article.title }}</h1>
+      {% if article.summary %}
+      <p class="text-muted mb-3">{{ article.summary }}</p>
+      {% endif %}
+      <hr>
+      <div class="kb-article-body mb-4">{{ article.body|linebreaks }}</div>
+      <hr>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="fw-semibold me-2">Was this article helpful?</span>
+        <form method="post" action="{% url 'accounts:kb_article_feedback' article.slug %}" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="is_helpful" value="true">
+          <button type="submit" id="btnHelpful" class="btn btn-sm {% if user_feedback and user_feedback.is_helpful %}btn-success{% else %}btn-outline-success{% endif %}">
+            👍 Helpful (<span id="helpfulCount">{{ article.helpful_count }}</span>)
+          </button>
+        </form>
+        <form method="post" action="{% url 'accounts:kb_article_feedback' article.slug %}" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="is_helpful" value="false">
+          <button type="submit" id="btnNotHelpful" class="btn btn-sm {% if user_feedback and not user_feedback.is_helpful %}btn-danger{% else %}btn-outline-danger{% endif %}">
+            👎 Not Helpful (<span id="notHelpfulCount">{{ article.not_helpful_count }}</span>)
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {% if related_articles %}
+  <div class="mt-4">
+    <h2 class="h5 mb-3">📚 Related Articles</h2>
+    <div class="row g-3">
+      {% for rel in related_articles %}
+      <div class="col-md-6">
+        <a href="{% url 'accounts:kb_article_detail' rel.slug %}" class="card h-100 text-decoration-none text-dark shadow-sm border-0">
+          <div class="card-body">
+            <span class="badge bg-light text-dark mb-1">{{ rel.category|upper }}</span>
+            <h3 class="h6 mb-1">{{ rel.title }}</h3>
+            <p class="small text-muted mb-0">{{ rel.summary|truncatechars:100 }}</p>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

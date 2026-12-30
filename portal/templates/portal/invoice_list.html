@@ -1,45 +1,74 @@
 {% extends "portal/base_portal.html" %}
 {% load static %}
 {% load core_filters %}
+{% load i18n %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-screen">
-  <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3 class="mb-0">Invoices</h3>
-        <div class="unified-subtitle">Last 100 invoices</div>
+        <h3 class="mb-0">{% trans "Invoices" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Your account billing history and payment vouchers" %}</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'portal:customer_dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-house me-1"></i>{% trans "Dashboard" %}
+        </a>
       </div>
     </div>
 
-    <div class="unified-body">
-      <div class="unified-table-wrap">
-        <table class="table unified-table">
+    <div class="ds-card-body p-0">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle">
           <thead>
             <tr>
-              <th>Invoice</th>
-              <th>Status</th>
-              <th class="text-end">Amount</th>
-              <th>Date</th>
-              <th class="text-end">Action</th>
+              <th>{% trans "Invoice" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th class="text-end">{% trans "Amount" %}</th>
+              <th>{% trans "Date" %}</th>
+              <th class="text-end">{% trans "Action" %}</th>
             </tr>
           </thead>
           <tbody>
             {% for inv in invoices %}
               <tr>
-                <td><a href="{% url 'portal:invoice_detail' inv.id %}">{{ inv.number }}</a></td>
-                <td><span class="badge bg-light text-dark">{{ inv.status }}</span></td>
+                <td>
+                  <a href="{% url 'portal:invoice_detail' inv.id %}" class="fw-bold text-decoration-none text-primary">
+                    {{ inv.number }}
+                  </a>
+                </td>
+                <td>
+                  {% if inv.status == 'paid' %}
+                    <span class="badge bg-success">{% trans "Paid" %}</span>
+                  {% elif inv.status == 'unpaid' %}
+                    <span class="badge bg-warning text-dark">{% trans "Unpaid" %}</span>
+                  {% else %}
+                    <span class="badge bg-secondary">{{ inv.status|title }}</span>
+                  {% endif %}
+                </td>
                 <td class="text-end fw-bold">{{ inv.amount }}</td>
                 <td>{{ inv.created_at|date:"d M Y" }}</td>
                 <td class="text-end">
-                  <a href="{% url 'portal:invoice_detail' inv.id %}" class="btn unified-btn-outline btn-sm">View</a>
-                  {% if portal_perms|get_item:'view_reports' != False %}
-                    <a href="{% url 'portal:invoice_pdf' inv.id %}" class="btn unified-btn-outline btn-sm">PDF</a>
-                  {% endif %}
+                  <div class="d-flex gap-1 justify-content-end align-items-center">
+                    <a href="{% url 'portal:invoice_detail' inv.id %}" class="btn btn-outline-primary btn-sm" title="{% trans 'View Invoice' %}" aria-label="{% trans 'View Invoice' %}">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                    {% if portal_perms|get_item:'view_reports' != False %}
+                      <a href="{% url 'portal:invoice_pdf' inv.id %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Download PDF' %}" aria-label="{% trans 'Download PDF' %}">
+                        <i class="bi bi-file-earmark-pdf"></i>
+                      </a>
+                    {% endif %}
+                  </div>
                 </td>
               </tr>
             {% empty %}
-              <tr><td colspan="5" class="text-center text-muted">No invoices found.</td></tr>
+              <tr>
+                <td colspan="5" class="text-center text-muted py-5">
+                  <i class="bi bi-receipt fs-1 text-secondary d-block mb-2"></i>
+                  {% trans "No invoices found for your account." %}
+                </td>
+              </tr>
             {% endfor %}
           </tbody>
         </table>

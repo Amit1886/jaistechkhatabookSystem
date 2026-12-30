@@ -76,3 +76,96 @@ export const enterpriseApi = {
       body: JSON.stringify({ policy_type: policyType, context }),
     }),
 };
+
+// ─── CRM API ────────────────────────────────────────────────────────────────
+const DJANGO_BASE = (
+  import.meta.env.VITE_DJANGO_URL ||
+  (typeof window !== "undefined" && window.location.port === "8080" ? "http://127.0.0.1:8080" : "http://127.0.0.1:8080")
+).replace(/\/$/, "");
+
+async function djangoRequest(path, options = {}) {
+  const url = `${DJANGO_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+  const headers = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    "X-CSRFToken": (() => {
+      const match = document.cookie.match(/csrftoken=([^;]+)/);
+      return match ? match[1] : "";
+    })(),
+    ...(options.headers || {}),
+  };
+  const response = await fetch(url, {
+    credentials: "include",
+    headers,
+    ...options,
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || `CRM request failed: ${response.status}`);
+  }
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+export const crmApi = {
+  // Customers
+  customers: (params = "") => djangoRequest(`/crm/api/customers/?${params}`),
+  customer: (id) => djangoRequest(`/crm/api/customers/${id}/`),
+  createCustomer: (data) =>
+    djangoRequest("/crm/api/customers/", { method: "POST", body: JSON.stringify(data) }),
+  updateCustomer: (id, data) =>
+    djangoRequest(`/crm/api/customers/${id}/`, { method: "PATCH", body: JSON.stringify(data) }),
+
+  // Leads (via leads API router, mounted at /api/leads/)
+  leads: (params = "") => djangoRequest(`/api/leads/leads/?${params}`),
+  lead: (id) => djangoRequest(`/api/leads/leads/${id}/`),
+  createLead: (data) =>
+    djangoRequest("/api/leads/leads/", { method: "POST", body: JSON.stringify(data) }),
+  updateLead: (id, data) =>
+    djangoRequest(`/api/leads/leads/${id}/`, { method: "PATCH", body: JSON.stringify(data) }),
+  archiveLead: (id) =>
+    djangoRequest(`/api/leads/leads/${id}/`, { method: "PATCH", body: JSON.stringify({ is_archived: true }) }),
+  convertLead: (id) =>
+    djangoRequest(`/crm/leads/${id}/action/`, { method: "POST", body: new URLSearchParams({ action: "convert" }).toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } }),
+
+  // Deals
+  deals: (params = "") => djangoRequest(`/crm/api/deals/?${params}`),
+  deal: (id) => djangoRequest(`/crm/api/deals/${id}/`),
+  createDeal: (data) =>
+    djangoRequest("/crm/api/deals/", { method: "POST", body: JSON.stringify(data) }),
+  updateDeal: (id, data) =>
+    djangoRequest(`/crm/api/deals/${id}/`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteDeal: (id) =>
+    djangoRequest(`/crm/api/deals/${id}/`, { method: "DELETE" }),
+
+  // Pipelines
+  pipelines: () => djangoRequest("/crm/api/pipelines/"),
+  pipelineStages: (pipelineId = "") =>
+    djangoRequest(`/crm/api/pipeline-stages/${pipelineId ? `?pipeline=${pipelineId}` : ""}`),
+
+  // Interactions
+  interactions: (customerId = "") =>
+    djangoRequest(`/crm/api/interactions/${customerId ? `?customer=${customerId}` : ""}`),
+  createInteraction: (data) =>
+    djangoRequest("/crm/api/interactions/", { method: "POST", body: JSON.stringify(data) }),
+  completeInteraction: (id) =>
+    djangoRequest(`/crm/api/interactions/${id}/complete/`, { method: "POST" }),
+
+  // Follow-ups
+  followups: (params = "") => djangoRequest(`/crm/api/followups/?${params}`),
+  createFollowup: (data) =>
+    djangoRequest("/crm/api/followups/", { method: "POST", body: JSON.stringify(data) }),
+  completeFollowup: (id) =>
+    djangoRequest(`/crm/api/followups/${id}/complete/`, { method: "POST" }),
+
+  // Notes
+  notes: (customerId = "") =>
+    djangoRequest(`/crm/api/notes/${customerId ? `?customer=${customerId}` : ""}`),
+  createNote: (data) =>
+    djangoRequest("/crm/api/notes/", { method: "POST", body: JSON.stringify(data) }),
+
+  // Calls
+  calls: (customerId = "") =>
+    djangoRequest(`/crm/api/calls/${customerId ? `?customer=${customerId}` : ""}`),
+};
+

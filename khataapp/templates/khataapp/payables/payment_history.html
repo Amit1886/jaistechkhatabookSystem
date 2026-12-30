@@ -1,0 +1,176 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Disbursement History</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Supplier Disbursement History</h2>
+    <p class="text-muted small mb-0">Complete historical audit trail of payments to suppliers with mode, UTR, and receipt inspection</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'khataapp:export_supplier_reports' %}?type=payments" class="btn btn-outline-dark">
+      <i class="bi bi-download me-1"></i>Export History CSV
+    </a>
+    <a href="{% url 'khataapp:supplier_payment_entry' %}" class="btn btn-success">
+      <i class="bi bi-plus-circle me-1"></i>Record New Payment
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+{% include "core/includes/messages.html" %}
+<!-- Search & Filter Bar -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body py-3">
+    <form method="get" class="row g-2 align-items-center">
+      <div class="col-md-3">
+        <input type="text" name="q" class="form-control" placeholder="Search Supplier / UTR / PO..." value="{{ search }}">
+      </div>
+      <div class="col-md-3">
+        <select name="supplier_id" class="form-select">
+          <option value="">-- All Suppliers --</option>
+          {% for s in suppliers %}
+          <option value="{{ s.id }}" {% if selected_supplier_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select name="mode" class="form-select">
+          <option value="">-- All Modes --</option>
+          <option value="bank" {% if selected_mode == 'bank' %}selected{% endif %}>Bank Transfer</option>
+          <option value="upi" {% if selected_mode == 'upi' %}selected{% endif %}>UPI</option>
+          <option value="cash" {% if selected_mode == 'cash' %}selected{% endif %}>Cash</option>
+          <option value="cheque" {% if selected_mode == 'cheque' %}selected{% endif %}>Cheque</option>
+          <option value="card" {% if selected_mode == 'card' %}selected{% endif %}>Card</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-1">
+        <input type="date" name="start_date" class="form-control" value="{{ start_date }}" placeholder="From">
+        <input type="date" name="end_date" class="form-control" value="{{ end_date }}" placeholder="To">
+      </div>
+      <div class="col-md-1 d-grid">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- History Table -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Payment ID</th>
+            <th>Date</th>
+            <th>Supplier</th>
+            <th>Purchase Order</th>
+            <th>Mode</th>
+            <th>Reference / UTR</th>
+            <th>Disbursed Bank Account</th>
+            <th class="text-end">Amount</th>
+            <th class="text-center">Status</th>
+            <th class="text-center pe-3">Receipt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in page_obj %}
+          <tr>
+            <td class="ps-3 fw-bold">#{{ p.id }}</td>
+            <td>{{ p.payment_date|date:"d M Y" }}</td>
+            <td>
+              <a href="{% url 'khataapp:supplier_outstanding_ledger' p.supplier.id %}" class="fw-semibold text-decoration-none text-dark">
+                {{ p.supplier.name }}
+              </a>
+            </td>
+            <td>
+              {% if p.order %}
+              <a href="{% url 'khataapp:supplier_bill_detail' p.order.id %}" class="badge bg-light text-dark border text-decoration-none">
+                PO #{{ p.order.id }}
+              </a>
+              {% elif p.is_advance %}
+              <a href="{% url 'khataapp:supplier_advance_detail' p.id %}" class="badge bg-primary-subtle text-primary border text-decoration-none">
+                <i class="bi bi-cash-stack me-1"></i>Advance #{{ p.id }}
+              </a>
+              {% else %}
+              <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+            <td><span class="badge bg-secondary text-uppercase">{{ p.payment_mode }}</span></td>
+            <td>
+              <div>{{ p.reference|default:"-" }}</div>
+              {% if p.utr_number %}<small class="text-muted">UTR: {{ p.utr_number }}</small>{% endif %}
+            </td>
+            <td>
+              {% if p.bank_account %}
+                {{ p.bank_account.connection.bank.name }} ({{ p.bank_account.account_number_masked }})
+              {% else %}
+                <span class="text-muted small">Cash / External</span>
+              {% endif %}
+            </td>
+            <td class="text-end fw-bold text-success">&#8377;{{ p.amount|floatformat:2 }}</td>
+            <td class="text-center">
+              <span class="badge {% if p.status == 'completed' %}bg-success{% elif p.status == 'pending_approval' %}bg-warning text-dark{% elif p.status == 'rejected' %}bg-danger{% else %}bg-secondary{% endif %}">
+                {{ p.get_status_display }}
+              </span>
+            </td>
+            <td class="text-center pe-3">
+              <div class="d-inline-flex gap-1">
+                {% if p.status == 'pending_approval' %}
+                <form method="post" action="{% url 'khataapp:supplier_payment_approve' p.id %}" class="d-inline" onsubmit="var b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.innerText='Approving...';}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn btn-sm btn-success" title="Approve karne par Payment Completed hoga, Bill due kam hoga, aur GL Voucher ek hi baar post hoga">
+                    <i class="bi bi-check2-circle"></i> Approve
+                  </button>
+                </form>
+                {% endif %}
+                <a href="{% url 'khataapp:supplier_payment_receipt' p.id %}" target="_blank" class="btn btn-sm btn-outline-dark" title="Print / View Receipt">
+                  <i class="bi bi-printer"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="10" class="text-center py-5 text-muted">
+              <i class="bi bi-clock-history fs-2 d-block mb-2 text-secondary"></i>
+              No disbursement records matched your filter criteria.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  {% if page_obj.has_other_pages %}
+  <div class="card-footer bg-white d-flex justify-content-between align-items-center py-3 border-0">
+    <small class="text-muted">Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} disbursements</small>
+    <ul class="pagination pagination-sm mb-0">
+      {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo;</a></li>
+      {% endif %}
+      <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+      {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">&raquo;</a></li>
+      {% endif %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

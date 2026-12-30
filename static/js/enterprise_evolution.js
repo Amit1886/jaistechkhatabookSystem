@@ -235,6 +235,10 @@
       const key = event.key.toLowerCase();
       const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement && document.activeElement.tagName);
       if ((event.ctrlKey || event.metaKey) && key === "k") {
+        // Defer to canonical BillentraOmniSearch if loaded so Ctrl+K never opens two search boxes
+        if (window.BillentraOmniSearch) {
+          return;
+        }
         event.preventDefault();
         openCommandPalette();
       }

@@ -1,0 +1,308 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Supplier Advances</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-cash-stack text-primary me-2"></i>Supplier Advances Dashboard</h2>
+    <p class="text-muted small mb-0">Manage supplier advance disbursements, track unadjusted balances, knock off purchase bills, and process refunds</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'khataapp:supplier_payables_dashboard' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-wallet2 me-1"></i>Payables Hub
+    </a>
+    {% if can_create %}
+    <a href="{% url 'khataapp:supplier_advance_create' %}" class="btn btn-primary shadow-sm">
+      <i class="bi bi-plus-circle me-1"></i>Issue New Advance
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="card border-0 shadow-sm border-start border-primary border-4 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small text-uppercase fw-semibold">Total Advances Disbursed</span>
+            <h3 class="mb-0 fw-bold text-primary mt-1">₹{{ total_advances|floatformat:2 }}</h3>
+            <span class="badge bg-primary-subtle text-primary mt-1">All Recorded Advances</span>
+          </div>
+          <div class="bg-primary-subtle p-3 rounded-circle text-primary">
+            <i class="bi bi-cash-stack fs-3"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
+    <div class="card border-0 shadow-sm border-start border-success border-4 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small text-uppercase fw-semibold">Available Advance Balance</span>
+            <h3 class="mb-0 fw-bold text-success mt-1">₹{{ total_available|floatformat:2 }}</h3>
+            <span class="badge bg-success-subtle text-success mt-1">{{ active_advances_count }} Active Advance(s) Ready</span>
+          </div>
+          <div class="bg-success-subtle p-3 rounded-circle text-success">
+            <i class="bi bi-shield-check fs-3"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
+    <div class="card border-0 shadow-sm border-start border-info border-4 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small text-uppercase fw-semibold">Adjusted Against Bills</span>
+            <h3 class="mb-0 fw-bold text-info mt-1">₹{{ total_adjusted|floatformat:2 }}</h3>
+            <span class="badge bg-info-subtle text-info mt-1">Knocked-off on POs</span>
+          </div>
+          <div class="bg-info-subtle p-3 rounded-circle text-info">
+            <i class="bi bi-check-all fs-3"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
+    <div class="card border-0 shadow-sm border-start border-warning border-4 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small text-uppercase fw-semibold">Total Refunded</span>
+            <h3 class="mb-0 fw-bold text-warning mt-1">₹{{ total_refunded|floatformat:2 }}</h3>
+            <span class="badge bg-warning-subtle text-warning mt-1">Returned by Suppliers</span>
+          </div>
+          <div class="bg-warning-subtle p-3 rounded-circle text-warning">
+            <i class="bi bi-arrow-counterclockwise fs-3"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Search & Filter Card -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold text-muted mb-1">Search Reference / Supplier / UTR</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search keywords...">
+        </div>
+      </div>
+
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted mb-1">Supplier</label>
+        <select name="supplier_id" class="form-select form-select-sm">
+          <option value="">All Suppliers</option>
+          {% for s in suppliers %}
+          <option value="{{ s.id }}" {% if supplier_id == s.id|stringformat:"i" %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted mb-1">Payment Mode</label>
+        <select name="mode" class="form-select form-select-sm">
+          <option value="">All Modes</option>
+          <option value="bank" {% if mode_filter == "bank" %}selected{% endif %}>Bank Transfer</option>
+          <option value="upi" {% if mode_filter == "upi" %}selected{% endif %}>UPI / QR</option>
+          <option value="cash" {% if mode_filter == "cash" %}selected{% endif %}>Cash</option>
+          <option value="cheque" {% if mode_filter == "cheque" %}selected{% endif %}>Cheque</option>
+          <option value="card" {% if mode_filter == "card" %}selected{% endif %}>Card</option>
+        </select>
+      </div>
+
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted mb-1">Advance Balance</label>
+        <select name="balance" class="form-select form-select-sm">
+          <option value="">All Balances</option>
+          <option value="has_balance" {% if balance_filter == "has_balance" %}selected{% endif %}>Available Balance (&gt; 0)</option>
+          <option value="exhausted" {% if balance_filter == "exhausted" %}selected{% endif %}>Fully Exhausted (0)</option>
+        </select>
+      </div>
+
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-primary w-100">
+          <i class="bi bi-funnel me-1"></i>Apply Filters
+        </button>
+        <a href="{% url 'khataapp:supplier_advances_dashboard' %}" class="btn btn-sm btn-outline-secondary" title="Reset Filters">
+          <i class="bi bi-arrow-clockwise"></i>
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Advance Records Table -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+    <h5 class="mb-0 fw-bold"><i class="bi bi-list-ul me-2 text-primary"></i>Advance Register ({{ page_obj.paginator.count }} Records)</h5>
+    <span class="text-muted small">Tenant-isolated audited records</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="ps-3">Advance ID</th>
+          <th>Date</th>
+          <th>Supplier</th>
+          <th>Mode</th>
+          <th class="text-end">Original Amount</th>
+          <th class="text-end">Available Balance</th>
+          <th>Cheque / Clearing</th>
+          <th>Status</th>
+          <th class="text-center pe-3">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for adv in page_obj %}
+        <tr>
+          <td class="ps-3">
+            <a href="{% url 'khataapp:supplier_advance_detail' advance_id=adv.id %}" class="fw-bold text-decoration-none text-primary">
+              #{{ adv.id }}
+            </a>
+            {% if adv.batch_id %}
+            <div class="small text-muted font-monospace" style="font-size: 0.75rem;">{{ adv.batch_id }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <div>{{ adv.payment_date|date:"d M Y" }}</div>
+            <small class="text-muted">{{ adv.payment_date|timesince }} ago</small>
+          </td>
+          <td>
+            <div class="fw-semibold text-dark">{{ adv.supplier.name }}</div>
+            {% if adv.supplier.phone %}
+            <small class="text-muted"><i class="bi bi-telephone me-1"></i>{{ adv.supplier.phone }}</small>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge bg-light text-dark border">
+              {% if adv.payment_mode == 'bank' %}<i class="bi bi-bank me-1 text-primary"></i>Bank Transfer
+              {% elif adv.payment_mode == 'upi' %}<i class="bi bi-qr-code me-1 text-info"></i>UPI
+              {% elif adv.payment_mode == 'cash' %}<i class="bi bi-cash me-1 text-success"></i>Cash
+              {% elif adv.payment_mode == 'cheque' %}<i class="bi bi-check2-square me-1 text-warning"></i>Cheque
+              {% elif adv.payment_mode == 'card' %}<i class="bi bi-credit-card me-1 text-secondary"></i>Card
+              {% else %}{{ adv.payment_mode|upper }}{% endif %}
+            </span>
+            {% if adv.reference %}
+            <div class="small text-muted mt-1">Ref: {{ adv.reference }}</div>
+            {% endif %}
+          </td>
+          <td class="text-end fw-bold">
+            ₹{{ adv.amount|floatformat:2 }}
+          </td>
+          <td class="text-end">
+            {% if adv.advance_balance > 0 %}
+            <span class="fw-bold text-success fs-6">₹{{ adv.advance_balance|floatformat:2 }}</span>
+            {% else %}
+            <span class="text-muted fw-semibold">₹0.00 (Exhausted)</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if adv.payment_mode == 'cheque' %}
+              {% if adv.cheque_clearing_status == 'cleared' %}
+              <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i>Cleared</span>
+              {% elif adv.cheque_clearing_status == 'bounced' %}
+              <span class="badge bg-danger-subtle text-danger"><i class="bi bi-x-circle me-1"></i>Bounced</span>
+              {% else %}
+              <span class="badge bg-warning-subtle text-warning"><i class="bi bi-hourglass-split me-1"></i>Pending Clear</span>
+              {% endif %}
+              {% if adv.cheque_date %}
+              <div class="small text-muted mt-1">{{ adv.cheque_date|date:"d M Y" }}</div>
+              {% endif %}
+            {% else %}
+              <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if adv.status == 'completed' %}
+            <span class="badge bg-success">Active</span>
+            {% elif adv.status == 'cancelled' %}
+            <span class="badge bg-secondary">Cancelled</span>
+            {% elif adv.status == 'pending_approval' %}
+            <span class="badge bg-warning text-dark">Pending</span>
+            {% else %}
+            <span class="badge bg-light text-dark">{{ adv.status|title }}</span>
+            {% endif %}
+          </td>
+          <td class="text-center pe-3">
+            <div class="btn-group btn-group-sm">
+              <a href="{% url 'khataapp:supplier_advance_detail' advance_id=adv.id %}" class="btn btn-outline-primary" title="View Detail & Actions">
+                <i class="bi bi-eye"></i> View
+              </a>
+              {% if can_adjust and adv.advance_balance > 0 and adv.status == 'completed' %}
+                {% if adv.payment_mode != 'cheque' or adv.cheque_clearing_status == 'cleared' %}
+                <a href="{% url 'khataapp:supplier_advance_detail' advance_id=adv.id %}#adjust-tab" class="btn btn-outline-success" title="Knock off against Purchase Bill">
+                  <i class="bi bi-check2-circle"></i> Adjust
+                </a>
+                {% endif %}
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="9" class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+            No supplier advance disbursements found matching the criteria.
+            <div class="mt-2">
+              <a href="{% url 'khataapp:supplier_advance_create' %}" class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-circle me-1"></i>Issue First Supplier Advance
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if page_obj.has_other_pages %}
+  <div class="card-footer bg-white py-3 border-0">
+    <nav aria-label="Page navigation">
+      <ul class="pagination pagination-sm justify-content-center mb-0">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if supplier_id %}&supplier_id={{ supplier_id }}{% endif %}{% if mode_filter %}&mode={{ mode_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if balance_filter %}&balance={{ balance_filter }}{% endif %}">Previous</a>
+        </li>
+        {% endif %}
+        <li class="page-item active">
+          <span class="page-link">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if supplier_id %}&supplier_id={{ supplier_id }}{% endif %}{% if mode_filter %}&mode={{ mode_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}{% if balance_filter %}&balance={{ balance_filter }}{% endif %}">Next</a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

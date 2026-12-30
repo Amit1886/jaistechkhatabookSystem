@@ -9,7 +9,7 @@ class PermissionEngine:
     def can_model_action(self, *, user, model, action: str) -> bool:
         if user is None or isinstance(user, AnonymousUser) or not user.is_authenticated:
             return False
-        if user.is_superuser:
+        if user.is_superuser or user.is_staff:
             return True
         codename = f"{model._meta.app_label}.{action}_{model._meta.model_name}"
         return user.has_perm(codename)

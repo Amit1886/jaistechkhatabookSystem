@@ -1,0 +1,783 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Document Design Studio" %}{% endblock %}
+
+{% block content %}
+<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" id="unifiedStudioBanner">
+  <div><strong>Template Studio</strong> — Use the visual Template Studio to create, edit, and preview designs.</div>
+  <div class="d-flex gap-2">
+    <a href="/studio/templates/?type=designs" class="btn btn-sm btn-primary">Open Template Studio</a>
+    {% if selected_template.design_project_id %}
+    <a href="/studio/designs/{{ selected_template.design_project_id }}/editor/" class="btn btn-sm btn-outline-primary">Edit Design</a>
+    {% endif %}
+  </div>
+</div>
+<style>
+  .studio-shell { display: flex; flex-direction: column; height: calc(100vh - 90px); min-height: 640px; background: #f1f5f9; }
+  .studio-topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: #0f172a; color: #f8fafc; gap: 12px; flex-wrap: wrap; }
+  .studio-workspace { display: grid; grid-template-columns: 280px 1fr 300px; flex: 1; overflow: hidden; }
+  .studio-panel { background: #ffffff; border-right: 1px solid #e2e8f0; overflow-y: auto; padding: 12px; }
+  .studio-panel-right { border-right: 0; border-left: 1px solid #e2e8f0; }
+  .studio-canvas-area { position: relative; overflow: auto; background: #cbd5e1; display: flex; flex-direction: column; align-items: center; padding: 24px; }
+  .studio-ruler-x { width: 100%; height: 18px; background: #e2e8f0; border-bottom: 1px solid #94a3b8; font-size: 10px; color: #475569; display: flex; align-items: center; padding-left: 12px; margin-bottom: 8px; }
+  .studio-page { position: relative; background: #ffffff; box-shadow: 0 10px 30px rgba(15,23,42,0.18); transform-origin: top center; transition: transform 0.15s ease; overflow: hidden; }
+  .studio-page.grid-on { background-image: linear-gradient(to right, rgba(148,163,184,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.18) 1px, transparent 1px); background-size: 20px 20px; }
+  .studio-el { position: absolute; border: 1px dashed transparent; cursor: move; user-select: none; box-sizing: border-box; padding: 4px; }
+  .studio-el:hover { border-color: #93c5fd; }
+  .studio-el.selected { border: 1.5px solid #2563eb; background: rgba(37,99,235,0.03); }
+  .studio-el.locked { cursor: not-allowed; opacity: 0.85; }
+  .studio-resize-handle { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: #2563eb; border: 1px solid #fff; cursor: nwse-resize; display: none; }
+  .studio-el.selected .studio-resize-handle { display: block; }
+  .el-palette-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 6px; font-size: 12px; cursor: grab; background: #f8fafc; }
+  .el-palette-item:hover { background: #eff6ff; border-color: #93c5fd; }
+  .field-chip { display: inline-block; padding: 2px 6px; margin: 2px; font-size: 11px; background: #e0f2fe; color: #0369a1; border-radius: 4px; cursor: pointer; border: 1px solid #bae6fd; }
+  .field-chip:hover { background: #bae6fd; }
+  @media (max-width: 1100px) { .studio-workspace { grid-template-columns: 240px 1fr 260px; } }
+  @media (max-width: 820px) { .studio-workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; height: auto; } .studio-shell { height: auto; } }
+</style>
+
+<div class="studio-shell" id="documentDesignStudio" data-testid="document-design-studio">
+  {% csrf_token %}
+  <!-- Top Toolbar -->
+  <div class="studio-topbar">
+    <div class="d-flex align-items-center gap-2">
+      <a href="{% url 'document_templates_settings' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-left"></i> {% trans "Gallery" %}</a>
+      <span class="fw-bold">{% trans "Billentra Document Design Studio" %}</span>
+      <select id="studioCategory" class="form-select form-select-sm bg-dark text-white border-secondary" style="width: 160px;">
+        {% for code, label in doc_types %}
+          <option value="{{ code }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select id="studioPaperSize" class="form-select form-select-sm bg-dark text-white border-secondary" style="width: 130px;">
+        <option value="a4">A4 (210x297mm)</option>
+        <option value="a5">A5 (148x210mm)</option>
+        <option value="a3">A3 (297x420mm)</option>
+        <option value="letter">Letter</option>
+        <option value="legal">Legal</option>
+        <option value="pos_80">Thermal 80mm</option>
+        <option value="pos_58">Thermal 58mm</option>
+      </select>
+      <button type="button" id="btnOrientation" class="btn btn-outline-light btn-sm" onclick="toggleOrientation()">{% trans "Portrait" %}</button>
+    </div>
+
+    <div class="d-flex align-items-center gap-1 flex-wrap">
+      <button type="button" id="btnUndo" class="btn btn-outline-light btn-sm" onclick="studioUndo()" title="Undo"><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
+      <button type="button" id="btnRedo" class="btn btn-outline-light btn-sm" onclick="studioRedo()" title="Redo"><i class="bi bi-arrow-clockwise"></i> Redo</button>
+      <button type="button" id="btnDuplicate" class="btn btn-outline-light btn-sm" onclick="duplicateSelected()">Duplicate</button>
+      <button type="button" id="btnDelete" class="btn btn-outline-danger btn-sm" onclick="deleteSelected()">Delete</button>
+      <button type="button" id="btnGrid" class="btn btn-outline-info btn-sm active" onclick="toggleGrid()">Grid</button>
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="setZoom(-0.1)">-</button>
+      <span id="zoomLabel" class="small px-1">100%</span>
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="setZoom(0.1)">+</button>
+      <button type="button" id="btnPreviewMode" class="btn btn-outline-warning btn-sm" onclick="togglePreviewMode()">Print Preview</button>
+      <button type="button" id="btnFocusMode" class="btn btn-outline-info btn-sm" onclick="toggleFocusMode()">Focus Mode</button>
+      <button type="button" id="btnResetLayout" class="btn btn-outline-secondary btn-sm" onclick="resetLayout()">Reset</button>
+      <select id="designerModeSelect" class="form-select form-select-sm bg-secondary text-light border-0" style="width:auto;" onchange="setDesignerMode(this.value)">
+        <option value="beginner">Beginner</option>
+        <option value="advanced" selected>Advanced</option>
+        <option value="super_advanced">Super Advanced</option>
+      </select>
+      <button type="button" id="btnSaveDesign" class="btn btn-success btn-sm fw-bold" onclick="saveStudioDesign()">Save Design</button>
+    </div>
+  </div>
+
+  <!-- AI-Assisted Design Bar (Presentation Only) -->
+  <div class="d-flex align-items-center gap-2 px-3 py-1 bg-dark border-bottom border-secondary text-light" style="font-size:12px;">
+    <span class="badge bg-primary">AI Design</span>
+    <input type="text" id="aiDesignPrompt" class="form-control form-control-sm bg-secondary text-light border-0" style="max-width:420px;" placeholder="e.g. Blue corporate theme, prominent totals, center heading..." />
+    <button type="button" id="btnApplyAiDesign" class="btn btn-primary btn-sm" onclick="applyAiDesignInstruction()">Apply Style</button>
+    <span id="aiDesignStatus" class="text-info small"></span>
+  </div>
+
+  <!-- 3-Panel Workspace -->
+  <div class="studio-workspace">
+    <!-- Left Panel: Elements & Dynamic Fields -->
+    <div class="studio-panel">
+      <ul class="nav nav-tabs nav-fill mb-2 small" role="tablist">
+        <li class="nav-item"><button class="nav-link active py-1" data-bs-toggle="tab" data-bs-target="#tabLibrary" type="button">Templates</button></li>
+        <li class="nav-item"><button class="nav-link py-1" data-bs-toggle="tab" data-bs-target="#tabElements" type="button">Elements</button></li>
+        <li class="nav-item"><button class="nav-link py-1" data-bs-toggle="tab" data-bs-target="#tabFields" type="button">Fields</button></li>
+        <li class="nav-item"><button class="nav-link py-1" data-bs-toggle="tab" data-bs-target="#tabVisualCanvas" type="button" id="btnTabVisualCanvas">Visual Canvas (Drag &amp; Drop)</button></li>
+      </ul>
+      <div class="tab-content">
+        <div class="tab-pane fade" id="tabVisualCanvas">
+          <div class="p-2 border rounded bg-light mb-2">
+            <label class="form-label small fw-semibold mb-1">Linked Content Studio DesignProject</label>
+            <select id="vcDesignProjectSelect" class="form-select form-select-sm mb-2">
+              <option value="">-- None (Legacy HTML) --</option>
+            </select>
+            <div class="d-flex gap-1 flex-wrap">
+              <button type="button" id="vcLinkProjectBtn" class="btn btn-primary btn-sm">Link to Template</button>
+              <a id="vcOpenStudioBtn" href="/studio/dashboard" target="_blank" class="btn btn-outline-secondary btn-sm">Open Visual Editor</a>
+              <a id="vcCreateDesignBtn" href="{% url 'content_studio:design_create' %}" target="_blank" class="btn btn-outline-success btn-sm">+ Create New Design</a>
+            </div>
+            <div id="vcLinkStatus" class="small mt-1 text-muted"></div>
+          </div>
+          <div class="p-2 border rounded bg-light">
+            <div class="small fw-semibold mb-1">ERP Placeholder Chips (Click to Copy/Insert)</div>
+            <div id="vcPlaceholderChips" class="d-flex flex-wrap gap-1"></div>
+          </div>
+          <script>
+            (function() {
+              const sel = document.getElementById('vcDesignProjectSelect');
+              const openBtn = document.getElementById('vcOpenStudioBtn');
+              const statusEl = document.getElementById('vcLinkStatus');
+              const chipsEl = document.getElementById('vcPlaceholderChips');
+              const tplId = "{{ selected_template.id|default:'' }}";
+              const linkedId = "{{ selected_template.design_project_id|default:'' }}";
+
+              function syncStudioBtnHref() {
+                if (!openBtn) return;
+                const pid = (sel && sel.value || "").trim();
+                openBtn.href = pid ? ("/studio/designs/" + encodeURIComponent(pid) + "/edit/") : "/studio/dashboard";
+              }
+              sel?.addEventListener('change', syncStudioBtnHref);
+
+              fetch("?design_projects=1", { credentials: "same-origin" })
+                .then(r => r.json())
+                .then(data => {
+                  if (!data.ok || !Array.isArray(data.projects)) return;
+                  data.projects.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.title + " (" + p.status + ")";
+                    if (String(p.id) === String(linkedId)) opt.selected = true;
+                    sel.appendChild(opt);
+                  });
+                  syncStudioBtnHref();
+                }).catch(() => {});
+
+              document.getElementById('vcLinkProjectBtn')?.addEventListener('click', function() {
+                if (!tplId) { statusEl.textContent = "Select a PrintTemplate first."; return; }
+                const form = new FormData();
+                form.append("action", "link_design_project");
+                form.append("template_id", tplId);
+                form.append("design_project_id", sel.value);
+                const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value || "";
+                fetch("", { method: "POST", body: form, headers: { "X-CSRFToken": csrf }, credentials: "same-origin" })
+                  .then(r => r.json())
+                  .then(d => {
+                    statusEl.textContent = d.ok ? "Saved link." : (d.error || "Failed.");
+                  }).catch(() => { statusEl.textContent = "Request failed."; });
+              });
+
+              fetch("/api/v1/printers/placeholders/", { credentials: "same-origin" })
+                .then(r => r.json())
+                .then(data => {
+                  const list = data.placeholders || data.results || [];
+                  list.slice(0, 30).forEach(ph => {
+                    const key = typeof ph === "string" ? ph : (ph.key || ph.name || "");
+                    if (!key) return;
+                    const btn = document.createElement('button');
+                    btn.type = "button";
+                    btn.className = "btn btn-outline-dark btn-sm py-0 px-1";
+                    btn.style.fontSize = "11px";
+                    btn.textContent = "{{" + key + "}}";
+                    btn.onclick = () => { navigator.clipboard?.writeText("{{" + key + "}}"); statusEl.textContent = "Copied {{" + key + "}}"; };
+                    chipsEl.appendChild(btn);
+                  });
+                }).catch(() => {});
+            })();
+          </script>
+        </div>
+        <div class="tab-pane fade show active" id="tabLibrary">
+          <input type="text" id="designerLibSearch" class="form-control form-control-sm mb-2" placeholder="{% trans 'Search templates...' %}" aria-label="{% trans 'Search templates' %}" oninput="document.querySelectorAll('#designerLibList .lib-item').forEach(el => { el.style.display = el.dataset.name.includes(this.value.toLowerCase()) ? '' : 'none'; })">
+          <div id="designerLibList" class="d-flex flex-column gap-1">
+            {% for tpl in available_templates %}
+              <a href="?category={{ selected_category|urlencode }}&template_id={{ tpl.id }}" class="lib-item text-decoration-none border rounded p-2 {% if selected_template and selected_template.id == tpl.id %}border-primary bg-primary-subtle{% else %}bg-light{% endif %}" data-name="{{ tpl.name|lower }}">
+                <div class="fw-semibold small text-dark text-truncate">{{ tpl.name }}</div>
+                <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 10px;">
+                  <span class="text-muted">{{ tpl.document_type }}</span>
+                  {% if tpl.created_by_id %}<span class="badge bg-info-subtle text-info-emphasis">My Copy</span>{% else %}<span class="badge bg-secondary-subtle text-secondary-emphasis">Global</span>{% endif %}
+                </div>
+              </a>
+            {% empty %}
+              <div class="text-muted small py-2">No templates in this category.</div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="tab-pane fade" id="tabElements">
+          <div id="elementsPalette"></div>
+        </div>
+        <div class="tab-pane fade" id="tabFields">
+          <p class="text-muted small mb-2">Click a field to insert into selected element or add to canvas:</p>
+          <div id="dynamicFieldsPanel"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Panel: Visual Page Canvas -->
+    <div class="studio-canvas-area" id="canvasArea">
+      <div class="studio-ruler-x">Ruler (px) &bull; Snap: 10px &bull; <span id="pageDimsLabel">794 x 1123 px</span></div>
+      <div class="studio-page grid-on" id="studioPage" style="width: 794px; height: 1123px;"></div>
+    </div>
+
+    <!-- Right Panel: Properties Inspector -->
+    <div class="studio-panel studio-panel-right">
+      <h6 class="fw-bold border-bottom pb-2 mb-2">Properties Inspector</h6>
+      <div id="inspectorEmpty" class="text-muted small">Select an element on the canvas to edit its properties.</div>
+      <div id="inspectorForm" style="display:none;" class="small">
+        <div class="mb-2">
+          <label class="form-label mb-0 fw-semibold">Content / Binding</label>
+          <textarea id="propText" class="form-control form-control-sm" rows="2" oninput="updateSelectedProp('text', this.value)"></textarea>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="form-label mb-0">X</label><input type="number" id="propX" class="form-control form-control-sm" oninput="updateSelectedProp('x', +this.value)"></div>
+          <div class="col-6"><label class="form-label mb-0">Y</label><input type="number" id="propY" class="form-control form-control-sm" oninput="updateSelectedProp('y', +this.value)"></div>
+          <div class="col-6"><label class="form-label mb-0">Width</label><input type="number" id="propW" class="form-control form-control-sm" oninput="updateSelectedProp('w', +this.value)"></div>
+          <div class="col-6"><label class="form-label mb-0">Height</label><input type="number" id="propH" class="form-control form-control-sm" oninput="updateSelectedProp('h', +this.value)"></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="form-label mb-0">Font Size</label><input type="number" id="propFontSize" class="form-control form-control-sm" oninput="updateSelectedProp('fontSize', +this.value)"></div>
+          <div class="col-6">
+            <label class="form-label mb-0">Align</label>
+            <select id="propAlign" class="form-select form-select-sm" onchange="updateSelectedProp('align', this.value)">
+              <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+            </select>
+          </div>
+          <div class="col-6"><label class="form-label mb-0">Color</label><input type="color" id="propColor" class="form-control form-control-sm form-control-color w-100" oninput="updateSelectedProp('color', this.value)"></div>
+          <div class="col-6"><label class="form-label mb-0">Background</label><input type="color" id="propBg" class="form-control form-control-sm form-control-color w-100" oninput="updateSelectedProp('bg', this.value)"></div>
+        </div>
+        <div class="d-flex gap-2 mb-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" onclick="zOrder(1)">Bring Forward</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" onclick="zOrder(-1)">Send Backward</button>
+        </div>
+        <div class="d-flex gap-1 mb-2">
+          <button type="button" class="btn btn-outline-primary btn-sm flex-fill" onclick="nudgeSelected(0,-10)" title="Move Up">↑</button>
+          <button type="button" class="btn btn-outline-primary btn-sm flex-fill" onclick="nudgeSelected(0,10)" title="Move Down">↓</button>
+          <button type="button" class="btn btn-outline-primary btn-sm flex-fill" onclick="nudgeSelected(-10,0)" title="Move Left">←</button>
+          <button type="button" class="btn btn-outline-primary btn-sm flex-fill" onclick="nudgeSelected(10,0)" title="Move Right">→</button>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" id="propLocked" onchange="updateSelectedProp('locked', this.checked)">
+          <label class="form-check-label" for="propLocked">Lock Element</label>
+        </div>
+        <div id="saveStatusMsg" class="alert alert-success py-1 px-2 mt-2 small" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PALETTE_ITEMS = [
+  { type: "heading", label: "Heading", w: 320, h: 40, text: "TAX INVOICE", fontSize: 22 },
+  { type: "text", label: "Text", w: 240, h: 32, text: "Sample Text", fontSize: 13 },
+  { type: "paragraph", label: "Paragraph", w: 360, h: 64, text: "Terms and conditions apply.", fontSize: 12 },
+  { type: "logo", label: "Company Logo", w: 120, h: 60, text: "[COMPANY LOGO]", fontSize: 11 },
+  { type: "party", label: "Party Info", w: 280, h: 80, text: "Bill To: {{ party.name }}", fontSize: 12 },
+  { type: "meta", label: "Document Metadata", w: 220, h: 70, text: "No: {{ document.number }}\nDate: {{ document.date }}", fontSize: 12 },
+  { type: "table", label: "Product/Item Table", w: 720, h: 180, text: "[ITEMS TABLE: Item | Qty | Rate | Amount]", fontSize: 12 },
+  { type: "tax", label: "Tax Summary", w: 300, h: 80, text: "CGST + SGST: {{ tax.total }}", fontSize: 12 },
+  { type: "totals", label: "Totals", w: 280, h: 70, text: "Grand Total: {{ totals.grand_total }}", fontSize: 14 },
+  { type: "payment", label: "Payment Info", w: 260, h: 50, text: "Paid via UPI / Cash", fontSize: 12 },
+  { type: "bank", label: "Bank Details", w: 300, h: 65, text: "Bank: {{ bank.name }} | A/C: {{ bank.account }}", fontSize: 11 },
+  { type: "qr", label: "QR Code", w: 90, h: 90, text: "[QR CODE]", fontSize: 11 },
+  { type: "barcode", label: "Barcode", w: 180, h: 50, text: "|| |||| ||| ||||", fontSize: 11 },
+  { type: "signature", label: "Signature", w: 180, h: 60, text: "Authorized Signatory", fontSize: 12 },
+  { type: "stamp", label: "Stamp", w: 100, h: 100, text: "[STAMP]", fontSize: 11 },
+  { type: "declaration", label: "Declaration", w: 420, h: 50, text: "We declare that this invoice shows the actual price.", fontSize: 11 },
+  { type: "footer", label: "Header / Footer", w: 720, h: 36, text: "Thank you for your business!", fontSize: 11 },
+  { type: "pagenum", label: "Page Number", w: 120, h: 28, text: "Page 1 of 1", fontSize: 11 },
+];
+
+const FIELD_GROUPS = {
+  "Company": ["{{ company.name }}", "{{ company.gstin }}", "{{ company.address }}"],
+  "Customer/Supplier": ["{{ party.name }}", "{{ party.phone }}", "{{ party.gstin }}"],
+  "Document": ["{{ document.number }}", "{{ document.date }}", "{{ document.status }}"],
+  "Items": ["{{ item.name }}", "{{ item.qty }}", "{{ item.rate }}", "{{ item.amount }}"],
+  "Tax": ["{{ tax.cgst }}", "{{ tax.sgst }}", "{{ tax.igst }}", "{{ tax.total }}"],
+  "Payment": ["{{ payment.mode }}", "{{ payment.paid }}", "{{ payment.balance }}"],
+  "Banking": ["{{ bank.name }}", "{{ bank.account }}", "{{ bank.ifsc }}"],
+  "Signature": ["{{ signature.label }}"],
+};
+
+const PAPER_DIMS = {
+  a4: [794, 1123], a5: [559, 794], a3: [1123, 1587],
+  letter: [816, 1056], legal: [816, 1344], pos_80: [302, 700], pos_58: [219, 600],
+};
+
+let elements = [
+  { id: "el_1", type: "logo", x: 30, y: 20, w: 120, h: 60, text: "[COMPANY LOGO]", fontSize: 11, align: "center", color: "#0f172a", bg: "#f8fafc", locked: false, z: 1 },
+  { id: "el_2", type: "heading", x: 220, y: 25, w: 320, h: 45, text: "TAX INVOICE", fontSize: 22, align: "center", color: "#0f172a", bg: "#ffffff", locked: false, z: 2 },
+  { id: "el_3", type: "party", x: 30, y: 100, w: 320, h: 80, text: "Bill To: {{ party.name }}", fontSize: 12, align: "left", color: "#0f172a", bg: "#ffffff", locked: false, z: 3 },
+  { id: "el_4", type: "table", x: 30, y: 200, w: 720, h: 180, text: "[ITEMS TABLE: Item | Qty | Rate | Amount]", fontSize: 12, align: "left", color: "#0f172a", bg: "#f8fafc", locked: false, z: 4 },
+  { id: "el_5", type: "totals", x: 470, y: 400, w: 280, h: 70, text: "Grand Total: {{ totals.grand_total }}", fontSize: 14, align: "right", color: "#0f172a", bg: "#ffffff", locked: false, z: 5 },
+];
+let selectedId = null;
+let history = [JSON.stringify(elements)];
+let historyIdx = 0;
+let zoom = 1.0;
+let isLandscape = false;
+let previewMode = false;
+
+function pushHistory() {
+  history = history.slice(0, historyIdx + 1);
+  history.push(JSON.stringify(elements));
+  historyIdx = history.length - 1;
+}
+
+function studioUndo() {
+  if (historyIdx > 0) { historyIdx--; elements = JSON.parse(history[historyIdx]); renderCanvas(); }
+}
+
+function setDesignerMode(mode) {
+  const aiBar = document.getElementById("aiDesignPrompt")?.parentElement;
+  if (aiBar) aiBar.style.display = mode === "beginner" ? "none" : "flex";
+}
+
+function studioRedo() {
+  if (historyIdx < history.length - 1) { historyIdx++; elements = JSON.parse(history[historyIdx]); renderCanvas(); }
+}
+
+function applyAiDesignInstruction() {
+  const input = document.getElementById("aiDesignPrompt");
+  const statusEl = document.getElementById("aiDesignStatus");
+  const prompt = (input ? input.value : "").trim().toLowerCase();
+  if (!prompt || !Array.isArray(elements)) {
+    if (statusEl) statusEl.textContent = "Enter a design instruction first.";
+    return;
+  }
+  const ops = [];
+  if (prompt.includes("navy") || prompt.includes("blue") || prompt.includes("corporate")) ops.push("corporate_blue");
+  if (prompt.includes("larger") || prompt.includes("prominent") && prompt.includes("heading")) ops.push("larger_heading");
+  if (prompt.includes("highlight") || (prompt.includes("total") && !prompt.includes("heading"))) ops.push("highlight_totals");
+  if (prompt.includes("center") && prompt.includes("heading")) ops.push("center_heading");
+  if (prompt.includes("premium")) ops.push("premium_theme");
+  if (prompt.includes("logo") && (prompt.includes("upper-left") || prompt.includes("upper left") || prompt.includes("top left"))) ops.push("logo_upper_left");
+  if (prompt.includes("table") && (prompt.includes("readability") || prompt.includes("alternating") || prompt.includes("striped"))) ops.push("table_readability");
+  if (prompt.includes("spacing")) ops.push("increase_spacing");
+  if (prompt.includes("footer") && prompt.includes("compact")) ops.push("compact_footer");
+  if (prompt.includes("a4")) ops.push("optimize_a4");
+  if (ops.length === 0) {
+    if (statusEl) {
+      statusEl.className = "text-warning small";
+      statusEl.textContent = "Unsupported instruction: no design changes applied.";
+    }
+    return;
+  }
+  const changed = [];
+  elements.forEach((el) => {
+    if (!el || typeof el !== "object" || el.locked) return;
+    if (ops.includes("corporate_blue") && (el.type === "heading" || el.type === "totals" || el.type === "text")) {
+      el.color = "#1e3a8a";
+      el.bg = "#ffffff";
+      changed.push(`${el.type}.color=#1e3a8a`);
+    }
+    if (ops.includes("larger_heading") && el.type === "heading") {
+      el.fontSize = Math.min(48, Math.max(20, (parseInt(el.fontSize, 10) || 14) + 4));
+      changed.push(`heading.fontSize=${el.fontSize}`);
+    }
+    if (ops.includes("highlight_totals") && el.type === "totals") {
+      el.fontSize = 16;
+      el.color = "#1e3a8a";
+      el.align = "right";
+      changed.push("totals(fontSize=16,color=#1e3a8a,align=right)");
+    }
+    if (ops.includes("center_heading") && el.type === "heading") {
+      el.align = "center";
+      changed.push("heading.align=center");
+    }
+    if (ops.includes("premium_theme") && el.type === "heading") {
+      el.color = "#0f172a";
+      el.fontSize = Math.max(18, parseInt(el.fontSize, 10) || 14);
+      changed.push(`heading.premium(${el.fontSize})`);
+    }
+    if (ops.includes("logo_upper_left") && el.type === "logo") {
+      el.x = 24;
+      el.y = 20;
+      el.align = "left";
+      changed.push("logo(x=24,y=20,align=left)");
+    }
+    if (ops.includes("table_readability") && el.type === "table") {
+      el.striped = true;
+      el.rowPadding = 6;
+      el.borderColor = "#cbd5e1";
+      changed.push("table(striped=true,rowPadding=6)");
+    }
+    if (ops.includes("increase_spacing")) {
+      el.marginBottom = (parseInt(el.marginBottom, 10) || 4) + 6;
+      changed.push(`${el.type}.marginBottom=${el.marginBottom}`);
+    }
+    if (ops.includes("compact_footer") && el.type === "footer") {
+      el.fontSize = 10;
+      el.padding = 4;
+      changed.push("footer(fontSize=10,padding=4)");
+    }
+    if (ops.includes("optimize_a4")) {
+      el.pageSize = "a4";
+      changed.push(`${el.type}.pageSize=a4`);
+    }
+  });
+  if (changed.length === 0) {
+    if (statusEl) {
+      statusEl.className = "text-warning small";
+      statusEl.textContent = "No matching elements on canvas to update.";
+    }
+    return;
+  }
+  pushHistory();
+  renderCanvas();
+  if (statusEl) {
+    statusEl.className = "text-info small";
+    statusEl.textContent = `Applied: ${changed.slice(0, 4).join(", ")} (unsaved)`;
+  }
+}
+
+function addElement(item, x = 40, y = 40) {
+  const id = "el_" + Date.now() + "_" + Math.floor(Math.random() * 100);
+  elements.push({ id, type: item.type, x, y, w: item.w, h: item.h, text: item.text, fontSize: item.fontSize, align: "left", color: "#0f172a", bg: "#ffffff", locked: false, z: elements.length + 1 });
+  selectedId = id;
+  pushHistory();
+  renderCanvas();
+}
+
+function duplicateSelected() {
+  const el = elements.find(e => e.id === selectedId);
+  if (!el) return;
+  const copy = { ...el, id: "el_" + Date.now(), x: el.x + 20, y: el.y + 20, z: elements.length + 1 };
+  elements.push(copy);
+  selectedId = copy.id;
+  pushHistory();
+  renderCanvas();
+}
+
+function deleteSelected() {
+  if (!selectedId) return;
+  elements = elements.filter(e => e.id !== selectedId);
+  selectedId = null;
+  pushHistory();
+  renderCanvas();
+}
+
+function zOrder(delta) {
+  const el = elements.find(e => e.id === selectedId);
+  if (!el) return;
+  el.z = Math.max(1, (el.z || 1) + delta);
+  pushHistory();
+  renderCanvas();
+}
+
+function nudgeSelected(dx, dy) {
+  const el = elements.find(e => e.id === selectedId);
+  if (!el || el.locked) return;
+  el.x = Math.max(0, (el.x || 0) + dx);
+  el.y = Math.max(0, (el.y || 0) + dy);
+  pushHistory();
+  renderCanvas();
+}
+
+function updateSelectedProp(key, val) {
+  const el = elements.find(e => e.id === selectedId);
+  if (!el) return;
+  el[key] = val;
+  renderCanvas(false);
+}
+
+function toggleGrid() {
+  document.getElementById("studioPage").classList.toggle("grid-on");
+  document.getElementById("btnGrid").classList.toggle("active");
+}
+
+function setZoom(delta) {
+  zoom = Math.min(1.5, Math.max(0.5, +(zoom + delta).toFixed(1)));
+  document.getElementById("studioPage").style.transform = `scale(${zoom})`;
+  document.getElementById("zoomLabel").textContent = Math.round(zoom * 100) + "%";
+}
+
+function toggleOrientation() {
+  isLandscape = !isLandscape;
+  document.getElementById("btnOrientation").textContent = isLandscape ? "Landscape" : "Portrait";
+  updatePaperDims();
+}
+
+function updatePaperDims() {
+  const ps = document.getElementById("studioPaperSize").value;
+  const [pw, ph] = PAPER_DIMS[ps] || [794, 1123];
+  const w = isLandscape ? ph : pw;
+  const h = isLandscape ? pw : ph;
+  const page = document.getElementById("studioPage");
+  page.style.width = w + "px";
+  page.style.height = h + "px";
+  document.getElementById("pageDimsLabel").textContent = `${w} x ${h} px`;
+}
+
+async function togglePreviewMode() {
+  previewMode = !previewMode;
+  selectedId = null;
+  document.getElementById("btnPreviewMode").textContent = previewMode ? "Edit Mode" : "Print Preview";
+  if (!previewMode) {
+    renderCanvas();
+    return;
+  }
+  const page = document.getElementById("studioPage");
+  const cat = document.getElementById("studioCategory")?.value || "invoice";
+  const tid = (typeof SELECTED_TEMPLATE_ID !== "undefined" && SELECTED_TEMPLATE_ID) ? SELECTED_TEMPLATE_ID : "";
+  page.innerHTML = "<div style='padding:24px;color:#475569;font-size:13px;'>Loading real document preview...</div>";
+  try {
+    const resp = await fetch(`/settings/template-designer/?preview_render=1&category=${encodeURIComponent(cat)}&template_id=${encodeURIComponent(tid)}`, { credentials: "same-origin" });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok || !data.html) {
+      page.innerHTML = `<div style='padding:24px;color:#b91c1c;font-size:13px;'>Preview error: ${(data && data.error) || resp.status}</div>`;
+      return;
+    }
+    const iframe = document.createElement("iframe");
+    iframe.style.width = "100%";
+    iframe.style.minHeight = "760px";
+    iframe.style.border = "0";
+    iframe.style.background = "#ffffff";
+    iframe.srcdoc = data.html;
+    page.innerHTML = "";
+    page.appendChild(iframe);
+  } catch (err) {
+    page.innerHTML = `<div style='padding:24px;color:#b91c1c;font-size:13px;'>Preview failed: ${err}</div>`;
+  }
+}
+
+let focusMode = false;
+function toggleFocusMode() {
+  focusMode = !focusMode;
+  const ws = document.querySelector(".studio-workspace");
+  const panels = document.querySelectorAll(".studio-panel");
+  panels.forEach(p => { p.style.display = focusMode ? "none" : "block"; });
+  ws.style.gridTemplateColumns = focusMode ? "1fr" : "";
+  document.getElementById("btnFocusMode").textContent = focusMode ? "Exit Focus" : "Focus Mode";
+}
+
+function resetLayout() {
+  elements = JSON.parse(history[0]);
+  selectedId = null;
+  pushHistory();
+  renderCanvas();
+}
+
+function getCsrfToken() {
+  const input = document.querySelector("[name=csrfmiddlewaretoken]");
+  if (input && input.value) return input.value;
+  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+async function saveStudioDesign() {
+  const category = document.getElementById("studioCategory").value;
+  const paper_size = document.getElementById("studioPaperSize").value;
+  const csrf = getCsrfToken();
+  const msg = document.getElementById("saveStatusMsg");
+  try {
+    const resp = await fetch(window.location.pathname, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+      body: JSON.stringify({ category, paper_size, is_landscape: isLandscape, elements }),
+    });
+    const data = await resp.json();
+    if (resp.ok && data.ok) {
+      SAVED_DESIGNS[category] = { paper_size, is_landscape: isLandscape, elements: JSON.parse(JSON.stringify(elements)) };
+      msg.className = "alert alert-success py-1 px-2 mt-2 small";
+      msg.textContent = "Saved to DB for " + category + " (Template #" + data.template_id + ")";
+    } else {
+      msg.className = "alert alert-danger py-1 px-2 mt-2 small";
+      msg.textContent = data.error || "Save failed";
+    }
+  } catch (err) {
+    msg.className = "alert alert-danger py-1 px-2 mt-2 small";
+    msg.textContent = "Network error saving design";
+  }
+  msg.style.display = "block";
+  setTimeout(() => { msg.style.display = "none"; }, 3000);
+}
+
+let SAVED_DESIGNS = {};
+let SELECTED_TEMPLATE_CONFIG = {};
+const SELECTED_TEMPLATE_ID = {{ selected_template_id|default:"null" }};
+try {
+  SAVED_DESIGNS = JSON.parse("{{ saved_designs_json|default:'{}'|escapejs }}");
+} catch (e) {
+  SAVED_DESIGNS = {};
+}
+try {
+  SELECTED_TEMPLATE_CONFIG = JSON.parse("{{ selected_template_config_json|default:'{}'|escapejs }}");
+} catch (e) {
+  SELECTED_TEMPLATE_CONFIG = {};
+}
+const DEFAULT_ELEMENTS = JSON.parse(JSON.stringify(elements));
+
+function buildElementsFromThemeConfig(cfg) {
+  const base = JSON.parse(JSON.stringify(DEFAULT_ELEMENTS));
+  const studio = (cfg && cfg.studio) || {};
+  const primary = studio.primary_color || "#1e3a8a";
+  const family = (cfg && cfg.design_family) || "Default";
+  const isBW = family.toLowerCase().includes("black") || family.toLowerCase().includes("minimal");
+  const isBanner = family.toLowerCase().includes("banner") || family.toLowerCase().includes("bold");
+  return base.map(el => {
+    const copy = Object.assign({}, el);
+    if (copy.type === "heading" || copy.type === "header") {
+      copy.color = isBW ? "#0f172a" : (isBanner ? "#ffffff" : primary);
+      if (isBanner) copy.bg = isBW ? "#0f172a" : primary;
+    } else if (copy.type === "table") {
+      copy.headerBg = isBW ? "#0f172a" : primary;
+    } else if (copy.type === "divider") {
+      copy.color = isBW ? "#0f172a" : primary;
+    }
+    return copy;
+  });
+}
+
+function loadCategoryDesign(cat, useSelectedConfig = false) {
+  const hasSelectedElements = useSelectedConfig && SELECTED_TEMPLATE_CONFIG && Array.isArray(SELECTED_TEMPLATE_CONFIG.elements);
+  const hasSelectedTheme = useSelectedConfig && SELECTED_TEMPLATE_CONFIG && (SELECTED_TEMPLATE_CONFIG.design_family || SELECTED_TEMPLATE_CONFIG.studio);
+  const saved = hasSelectedElements ? SELECTED_TEMPLATE_CONFIG : (hasSelectedTheme ? null : SAVED_DESIGNS[cat]);
+  if (saved && Array.isArray(saved.elements)) {
+    elements = JSON.parse(JSON.stringify(saved.elements));
+    if (saved.paper_size) document.getElementById("studioPaperSize").value = saved.paper_size;
+    isLandscape = !!saved.is_landscape;
+    document.getElementById("btnOrientation").textContent = isLandscape ? "Landscape" : "Portrait";
+  } else if (hasSelectedTheme) {
+    elements = buildElementsFromThemeConfig(SELECTED_TEMPLATE_CONFIG);
+  } else {
+    elements = JSON.parse(JSON.stringify(DEFAULT_ELEMENTS));
+  }
+  selectedId = null;
+  history = [JSON.stringify(elements)];
+  historyIdx = 0;
+  updatePaperDims();
+  renderCanvas();
+}
+
+function renderCanvas(syncInspector = true) {
+  const page = document.getElementById("studioPage");
+  page.innerHTML = "";
+  elements.sort((a, b) => (a.z || 1) - (b.z || 1)).forEach(el => {
+    const div = document.createElement("div");
+    div.className = "studio-el" + (el.id === selectedId && !previewMode ? " selected" : "") + (el.locked ? " locked" : "");
+    div.dataset.id = el.id;
+    div.style.left = el.x + "px";
+    div.style.top = el.y + "px";
+    div.style.width = el.w + "px";
+    div.style.height = el.h + "px";
+    div.style.fontSize = el.fontSize + "px";
+    div.style.textAlign = el.align;
+    div.style.color = el.color;
+    div.style.background = el.bg;
+    div.style.zIndex = el.z || 1;
+    div.textContent = el.text;
+
+    if (!previewMode) {
+      const handle = document.createElement("div");
+      handle.className = "studio-resize-handle";
+      div.appendChild(handle);
+
+      div.addEventListener("mousedown", (e) => {
+        if (e.target === handle) return;
+        selectedId = el.id;
+        renderCanvas();
+        if (el.locked) return;
+        const startX = e.clientX, startY = e.clientY, origX = el.x, origY = el.y;
+        const onMove = (me) => {
+          el.x = Math.round((origX + (me.clientX - startX) / zoom) / 10) * 10;
+          el.y = Math.round((origY + (me.clientY - startY) / zoom) / 10) * 10;
+          div.style.left = el.x + "px";
+          div.style.top = el.y + "px";
+        };
+        const onUp = () => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          pushHistory();
+          renderCanvas();
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      handle.addEventListener("mousedown", (e) => {
+        e.stopPropagation();
+        if (el.locked) return;
+        const startX = e.clientX, startY = e.clientY, origW = el.w, origH = el.h;
+        const onMove = (me) => {
+          el.w = Math.max(40, Math.round((origW + (me.clientX - startX) / zoom) / 10) * 10);
+          el.h = Math.max(24, Math.round((origH + (me.clientY - startY) / zoom) / 10) * 10);
+          div.style.width = el.w + "px";
+          div.style.height = el.h + "px";
+        };
+        const onUp = () => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          pushHistory();
+          renderCanvas();
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+    }
+    page.appendChild(div);
+  });
+
+  if (syncInspector) {
+    const sel = elements.find(e => e.id === selectedId);
+    document.getElementById("inspectorEmpty").style.display = sel ? "none" : "block";
+    document.getElementById("inspectorForm").style.display = sel ? "block" : "none";
+    if (sel) {
+      document.getElementById("propText").value = sel.text;
+      document.getElementById("propX").value = sel.x;
+      document.getElementById("propY").value = sel.y;
+      document.getElementById("propW").value = sel.w;
+      document.getElementById("propH").value = sel.h;
+      document.getElementById("propFontSize").value = sel.fontSize;
+      document.getElementById("propAlign").value = sel.align;
+      document.getElementById("propColor").value = sel.color;
+      document.getElementById("propBg").value = sel.bg;
+      document.getElementById("propLocked").checked = !!sel.locked;
+    }
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const pal = document.getElementById("elementsPalette");
+  PALETTE_ITEMS.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "el-palette-item";
+    row.draggable = true;
+    row.tabIndex = 0;
+    row.innerHTML = `<span>${item.label}</span><button type="button" class="btn btn-outline-primary btn-sm py-0 px-1">+</button>`;
+    row.querySelector("button").addEventListener("click", () => addElement(item));
+    row.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", JSON.stringify(item)));
+    pal.appendChild(row);
+  });
+
+  const page = document.getElementById("studioPage");
+  page.addEventListener("dragover", (e) => e.preventDefault());
+  page.addEventListener("drop", (e) => {
+    e.preventDefault();
+    try {
+      const item = JSON.parse(e.dataTransfer.getData("text/plain"));
+      const rect = page.getBoundingClientRect();
+      const x = Math.max(0, Math.round((e.clientX - rect.left) / zoom / 10) * 10);
+      const y = Math.max(0, Math.round((e.clientY - rect.top) / zoom / 10) * 10);
+      addElement(item, x, y);
+    } catch (_) {}
+  });
+
+  const fp = document.getElementById("dynamicFieldsPanel");
+  Object.entries(FIELD_GROUPS).forEach(([grp, fields]) => {
+    const h = document.createElement("div");
+    h.className = "fw-bold small mt-2 mb-1";
+    h.textContent = grp;
+    fp.appendChild(h);
+    fields.forEach(f => {
+      const chip = document.createElement("span");
+      chip.className = "field-chip";
+      chip.textContent = f;
+      chip.addEventListener("click", () => {
+        const sel = elements.find(e => e.id === selectedId);
+        if (sel) { sel.text = (sel.text ? sel.text + " " : "") + f; pushHistory(); renderCanvas(); }
+        else { addElement({ type: "text", label: "Field", w: 220, h: 32, text: f, fontSize: 12 }); }
+      });
+      fp.appendChild(chip);
+    });
+  });
+
+  document.getElementById("studioPaperSize").addEventListener("change", updatePaperDims);
+  document.getElementById("studioCategory").addEventListener("change", (e) => loadCategoryDesign(e.target.value));
+  loadCategoryDesign(document.getElementById("studioCategory").value, true);
+});
+</script>
+{% endblock %}

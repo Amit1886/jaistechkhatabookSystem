@@ -2,19 +2,19 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Reminder Activity Report</h3>
-        <div class="unified-subtitle">Last 30 days ({{ start|date:"d M Y" }} to {{ today|date:"d M Y" }})</div>
+        <div class="ds-toolbar-subtitle text-muted small">Last 30 days ({{ start|date:"d M Y" }} to {{ today|date:"d M Y" }})</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'smart_khata:reminder_logs' %}" class="btn unified-btn-outline">Open Logs</a>
+        <a href="{% url 'smart_khata:reminder_logs' %}" class="btn btn-brand-outline">Open Logs</a>
       </div>
     </div>
     <div class="unified-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
         <div style="min-width:180px;">
-          <label class="unified-label" for="raStatus">Status</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="raStatus">Status</label>
           <select id="raStatus" name="status" class="form-select">
             <option value="">All</option>
             <option value="scheduled" {% if status == 'scheduled' %}selected{% endif %}>Scheduled</option>
@@ -24,7 +24,7 @@
           </select>
         </div>
         <div style="min-width:180px;">
-          <label class="unified-label" for="raChannel">Channel</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="raChannel">Channel</label>
           <select id="raChannel" name="channel" class="form-select">
             <option value="">All</option>
             <option value="whatsapp" {% if channel == 'whatsapp' %}selected{% endif %}>WhatsApp</option>
@@ -33,8 +33,8 @@
           </select>
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <a href="{% url 'smart_khata:report_reminder_activity' %}" class="btn unified-btn-outline">Reset</a>
+          <button type="submit" class="btn btn-brand">Apply</button>
+          <a href="{% url 'smart_khata:report_reminder_activity' %}" class="btn btn-brand-outline">Reset</a>
         </div>
       </form>
 
@@ -71,8 +71,8 @@
 
       <div class="unified-section mt-2">
         <h5 class="mb-2">Recent Reminders</h5>
-        <div class="unified-table-wrap">
-          <table class="table unified-table">
+        <div class="ds-table-wrap">
+          <table class="table ds-table">
             <thead>
               <tr>
                 <th>Date</th>

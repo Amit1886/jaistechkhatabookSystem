@@ -1,43 +1,257 @@
-{% extends "accounts/base.html" %}
-{% block content %}
+{% extends "base.html" %}
+{% load static %}
 
-<div class="container mt-4">
-  <div class="card shadow-sm border-0">
-    <div class="card-header bg-white">
-      <h5 class="mb-0 fw-bold"> Expenses</h5>
+{% block title %}Expense Register — Billentra{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2 ds-page unified-list-screen">
+  <div class="ds-card">
+    <!-- CRM Header & Toolbar -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+          <a href="{% url 'accounts:dashboard' %}"><i class="bi bi-house-door me-1"></i>Dashboard</a>
+          <span class="sep"> / </span>
+          <span class="current">Expenses</span>
+        </nav>
+        <h3 class="mb-0"><i class="bi bi-wallet2 text-purple me-2"></i>Expense Register</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Vendor, payment and approval tracking</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'accounts:expense_create' %}" class="btn btn-brand">
+          <i class="bi bi-plus-circle me-1"></i>Add Expense
+        </a>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Back
+        </a>
+        <button type="button" class="btn btn-brand-outline" onclick="window.print()">
+          <i class="bi bi-printer me-1"></i>Print
+        </button>
+        <a href="{% url 'accounts:expense_list' %}?q={{ q|urlencode }}&category={{ category_id }}&status={{ status }}&from={{ date_from }}&to={{ date_to }}&export=csv" class="btn btn-brand-outline">
+          <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+        </a>
+      </div>
     </div>
 
-    <div class="card-body p-0">
-      <table class="table mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>Date</th>
-            <th>Category</th>
-            <th>Description</th>
-            <th class="text-end">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for e in expenses %}
-          <tr>
-            <td>{{ e.expense_date }}</td>
-            <td>{{ e.category }}</td>
-            <td>{{ e.description|default:"" }}</td>
-            <td class="text-end text-danger fw-bold">
-               {{ e.amount_paid }}
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="4" class="text-center text-muted py-3">
-              No expenses found
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="ds-card-body p-0">
+      <!-- Filter Bar -->
+      <form method="get" class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="expenseQ">Search</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+            <input id="expenseQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Expense #, vendor, invoice, notes">
+          </div>
+        </div>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="expenseCategory">Category</label>
+          <select id="expenseCategory" name="category" class="form-select">
+            <option value="">All categories</option>
+            {% for category in categories %}
+              <option value="{{ category.id }}" {% if category.id|stringformat:"s" == category_id %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="expenseStatus">Status</label>
+          <select id="expenseStatus" name="status" class="form-select">
+            <option value="">All statuses</option>
+            <option value="submitted" {% if status == 'submitted' %}selected{% endif %}>Submitted</option>
+            <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
+            <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>Rejected</option>
+            <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
+          </select>
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
+          <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from }}">
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
+          <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to }}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-funnel me-1"></i>Apply
+          </button>
+          <a href="{% url 'accounts:expense_list' %}" class="btn btn-brand-outline">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+          </a>
+        </div>
+      </form>
+
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid px-3 py-3">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Expenditure</span>
+            <i class="bi bi-wallet2 ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">₹{{ total_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Filtered Period Outflow</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Approved Expenses</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">₹{{ approved_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Verified & Cleared</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--warning">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Pending Approval</span>
+            <i class="bi bi-hourglass-split ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-warning">{{ pending_count }}</div>
+          <div class="ds-kpi-description">Awaiting Audit Verification</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Records</span>
+            <i class="bi bi-receipt ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ page_obj.paginator.count }}</div>
+          <div class="ds-kpi-description">{{ page_obj.number }} of {{ page_obj.paginator.num_pages|default:1 }} Pages</div>
+        </div>
+      </div>
+
+      <!-- Responsive Table -->
+      <div class="ds-table-wrap">
+        <table class="table ds-table align-middle" id="expenseTable">
+          <thead>
+            <tr>
+              <th style="min-width: 140px;">Expense #</th>
+              <th style="min-width: 110px;">Date</th>
+              <th style="min-width: 160px;">Vendor / Payee</th>
+              <th style="min-width: 130px;">Category</th>
+              <th style="min-width: 110px;">Payment Mode</th>
+              <th style="min-width: 100px;">Status</th>
+              <th class="text-end" style="min-width: 110px;">Amount</th>
+              <th class="text-end" style="min-width: 110px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for expense in expenses %}
+              <tr>
+                <td>
+                  <a href="{% url 'accounts:expense_detail' expense.id %}" class="fw-semibold text-decoration-none text-brand" title="Click to view Expense details">
+                    {{ expense.expense_number }}
+                  </a>
+                  <a href="/transactions/{{ expense.id }}/360/?type=expense" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+                    360
+                  </a>
+                  {% if expense.invoice_number %}
+                    <div class="small text-muted"><i class="bi bi-receipt me-1"></i>Inv: {{ expense.invoice_number }}</div>
+                  {% endif %}
+                  {% if expense.receipt_file %}
+                    <div class="small text-muted"><i class="bi bi-paperclip me-1"></i>Proof attached</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <a href="/transactions/{{ expense.id }}/360/?type=expense" class="text-decoration-none text-dark fw-bold" title="Click to view Expense Kundali">
+                    <i class="bi bi-calendar-event me-1 text-primary"></i>{{ expense.expense_date|date:"d M Y" }}
+                  </a>
+                </td>
+                <td>
+                  {% if expense.vendor_name %}
+                    <span class="fw-medium text-dark">{{ expense.vendor_name }}</span>
+                  {% else %}
+                    <button type="button" class="badge bg-warning-subtle text-warning border border-warning-subtle small clickable-source-btn btn btn-sm py-0 px-2" data-ref-type="expense" data-ref-id="{{ expense.id }}" title="Click to inspect unassigned payee exception">
+                      <i class="bi bi-exclamation-triangle me-1"></i>Payee Not Assigned
+                    </button>
+                  {% endif %}
+                </td>
+                <td>
+                  <a href="{% url 'accounts:expense_detail' expense.id %}" class="badge bg-light text-dark border text-decoration-none" title="Click to view Category details">
+                    {{ expense.category.name|default:"Uncategorized" }}
+                  </a>
+                </td>
+                <td>
+                  <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold py-0 px-2 clickable-source-btn" data-ref-type="expense" data-ref-id="{{ expense.id }}" title="Click to inspect Payment Mode provenance">
+                    {{ expense.get_payment_mode_display }}
+                  </button>
+                </td>
+                <td>
+                  <button type="button" class="badge rounded-pill {% if expense.approval_status == 'approved' %}bg-success-subtle text-success border border-success-subtle{% elif expense.approval_status == 'rejected' %}bg-danger-subtle text-danger border border-danger-subtle{% elif expense.approval_status == 'draft' %}bg-secondary-subtle text-secondary border border-secondary-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %} clickable-source-btn btn btn-sm py-0 px-2" data-ref-type="expense" data-ref-id="{{ expense.id }}" title="Click to inspect approval provenance">
+                    {{ expense.get_approval_status_display }}
+                  </button>
+                </td>
+                <td class="text-end fw-bold text-danger">
+                  <button type="button" class="btn btn-sm btn-outline-danger fw-bold font-monospace clickable-source-btn py-0 px-2" data-ref-type="expense" data-ref-id="{{ expense.id }}" title="Click to view Debit/Outflow provenance">
+                    <i class="bi bi-arrow-up-right me-1"></i>-₹{{ expense.amount_paid|floatformat:2 }}
+                  </button>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1 justify-content-end">
+                    <a href="{% url 'accounts:expense_detail' expense.id %}" class="btn btn-sm btn-brand-outline" title="View details">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                    <a href="/transactions/{{ expense.id }}/360/?type=expense" class="btn btn-sm btn-outline-secondary" title="Transaction 360">
+                      <i class="bi bi-search"></i>
+                    </a>
+                    <form method="post" action="{% url 'accounts:expense_delete' expense.id %}" onsubmit="return confirm('Delete expense {{ expense.expense_number }}? This cannot be undone.')" class="d-inline m-0">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete expense">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="8" class="text-center text-muted py-5">
+                  <i class="bi bi-inbox fs-2 d-block mb-2 text-muted"></i>
+                  No expense records found for the current filters.
+                  <div class="mt-2">
+                    <a href="{% url 'accounts:expense_create' %}" class="btn btn-sm btn-brand">
+                      <i class="bi bi-plus-circle me-1"></i>Add First Expense
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      {% if page_obj.paginator.num_pages > 1 %}
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3 border-top">
+          <div class="small text-muted">
+            Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} expenses
+          </div>
+          <nav aria-label="Expense pagination">
+            <ul class="pagination pagination-sm mb-0">
+              {% if page_obj.has_previous %}
+                <li class="page-item">
+                  <a class="page-link" href="?q={{ q|urlencode }}&category={{ category_id }}&status={{ status }}&from={{ date_from }}&to={{ date_to }}&page={{ page_obj.previous_page_number }}">
+                    <i class="bi bi-chevron-left me-1"></i>Prev
+                  </a>
+                </li>
+              {% else %}
+                <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left me-1"></i>Prev</span></li>
+              {% endif %}
+
+              <li class="page-item active">
+                <span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+              </li>
+
+              {% if page_obj.has_next %}
+                <li class="page-item">
+                  <a class="page-link" href="?q={{ q|urlencode }}&category={{ category_id }}&status={{ status }}&from={{ date_from }}&to={{ date_to }}&page={{ page_obj.next_page_number }}">
+                    Next<i class="bi bi-chevron-right ms-1"></i>
+                  </a>
+                </li>
+              {% else %}
+                <li class="page-item disabled"><span class="page-link">Next<i class="bi bi-chevron-right ms-1"></i></span></li>
+              {% endif %}
+            </ul>
+          </nav>
+        </div>
+      {% endif %}
     </div>
   </div>
 </div>
-
 {% endblock %}

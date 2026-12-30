@@ -1,4 +1,14 @@
 (function () {
+  function _tr(text) {
+    if (window.django && typeof window.django.gettext === "function") {
+      return window.django.gettext(text);
+    }
+    if (typeof gettext === "function") {
+      return gettext(text);
+    }
+    return text;
+  }
+
   const REPORT_PATH_RE = /\/reports\//;
   const LIVE_MS = 12000;
   const ROOT_SELECTOR = ".unified-report-card,.unified-list-card,.pc-universal-shell > .card,.card";
@@ -198,9 +208,9 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
-      notify("Report link copied.", "success");
+      notify(_tr("Report link copied."), "success");
     } else {
-      window.prompt("Copy report link:", text);
+      window.prompt(_tr("Copy report link:"), text);
     }
   }
 

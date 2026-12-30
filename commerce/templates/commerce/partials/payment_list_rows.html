@@ -1,35 +1,88 @@
+{% load i18n %}
 {% for payment in payments %}
 <tr>
-  <td>{{ forloop.counter }}</td>
-  <td>{{ payment.invoice.number }}</td>
-  <td>#{{ payment.invoice.order.id }}</td>
-  <td>{{ payment.invoice.order.party.name }}</td>
-  <td><span class="badge bg-light text-dark">{{ payment.method|default:'-' }}</span></td>
-  <td class="text-end fw-bold">{{ payment.amount }}</td>
-  <td>{{ payment.reference|default:'-' }}</td>
-  <td>{{ payment.created_at|date:"d M Y" }}</td>
+  <td>
+    <a href="{% url 'commerce:payment_view' payment.id %}" class="fw-bold text-decoration-none text-primary" title="Click to view Payment details">
+      #{{ payment.id }}
+    </a>
+    <a href="/transactions/{{ payment.id }}/360/?type=payment" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+      360
+    </a>
+  </td>
+  <td>
+    {% if payment.invoice %}
+      <a href="{% url 'commerce:invoice_view' payment.invoice.id %}" class="fw-semibold text-decoration-none text-brand" title="Click to view Sales Invoice">
+        <i class="bi bi-receipt me-1"></i>{{ payment.invoice.number }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
+  </td>
+  <td>
+    {% if payment.invoice.order %}
+      <a href="{% url 'commerce:order_detail' payment.invoice.order.id %}" class="text-decoration-none fw-semibold text-primary" title="Click to view Commercial Order">
+        <i class="bi bi-cart me-1"></i>#{{ payment.invoice.order.id }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
+  </td>
+  <td>
+    {% if payment.invoice.order.party %}
+      <a href="{% url 'khataapp:party_view' payment.invoice.order.party.id %}" class="text-decoration-none text-dark fw-semibold" title="Click to view Party ledger">
+        <i class="bi bi-person me-1 text-muted"></i>{{ payment.invoice.order.party.name }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
+  </td>
+  <td>
+    <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold py-0 px-2 clickable-source-btn" data-ref-type="payment" data-ref-id="{{ payment.id }}" title="Click to inspect Payment Mode details">
+      <i class="bi bi-credit-card me-1"></i>{{ payment.method|default:'Online' }}
+    </button>
+  </td>
+  <td class="text-end fw-bold">
+    <button type="button" class="btn btn-sm btn-outline-success fw-bold font-monospace clickable-source-btn py-0 px-2" data-ref-type="payment" data-ref-id="{{ payment.id }}" title="Click to view Credit/Inflow provenance">
+      <i class="bi bi-arrow-down-left me-1"></i>+₹{{ payment.amount|floatformat:2 }}
+    </button>
+  </td>
+  <td>
+    <a href="{% url 'commerce:payment_view' payment.id %}" class="font-monospace text-decoration-none text-dark fw-semibold" title="Click to view payment reference">
+      {{ payment.reference|default:'PAY-REF' }}
+    </a>
+  </td>
+  <td>
+    <a href="/transactions/{{ payment.id }}/360/?type=payment" class="text-decoration-none text-dark" title="Click to view full payment timeline">
+      <i class="bi bi-calendar-event me-1 text-primary"></i>{{ payment.created_at|date:"d M Y" }}
+    </a>
+  </td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:payment_view' payment.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'ledger:receipt' %}?reference_type=commerce.Payment&reference_id={{ payment.id }}" target="_blank" rel="noopener">Receipt</a></li>
-        {% if erp_can_edit %}
-          <li><a class="dropdown-item" href="{% url 'commerce:payment_edit' payment.id %}">Edit</a></li>
-        {% endif %}
-        {% if erp_can_delete %}
-          <li><hr class="dropdown-divider"></li>
-          <li>
-            <form method="post" action="{% url 'commerce:payment_delete' payment.id %}" data-confirm data-confirm-title="Delete Payment" data-confirm-message="Delete this payment? This will also remove its accounting entry." data-confirm-ok-text="Delete" style="margin:0;">
-              {% csrf_token %}
-              <button type="submit" class="dropdown-item text-danger">Delete</button>
-            </form>
-          </li>
-        {% endif %}
-      </ul>
+    <div class="action-icon-group">
+      <a href="{% url 'commerce:payment_view' payment.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'View Payment' %}" aria-label="{% trans 'View Payment' %}">
+        <i class="bi bi-eye"></i>
+      </a>
+      <a href="/transactions/{{ payment.id }}/360/?type=payment" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Transaction 360' %}" aria-label="{% trans 'Transaction 360' %}">
+        <i class="bi bi-search"></i>
+      </a>
+      <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Payment&reference_id={{ payment.id }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Print Receipt' %}" aria-label="{% trans 'Print Receipt' %}">
+        <i class="bi bi-printer"></i>
+      </a>
+      {% if erp_can_edit %}
+        <a href="{% url 'commerce:payment_edit' payment.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Edit Payment' %}" aria-label="{% trans 'Edit Payment' %}">
+          <i class="bi bi-pencil"></i>
+        </a>
+      {% endif %}
+      {% if erp_can_delete %}
+        <form method="post" action="{% url 'commerce:payment_delete' payment.id %}" data-confirm data-confirm-title="{% trans 'Delete Payment' %}" data-confirm-message="{% trans 'Delete this payment? This will also remove its accounting entry.' %}" data-confirm-ok-text="{% trans 'Delete' %}" class="d-inline m-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="{% trans 'Delete Payment' %}" aria-label="{% trans 'Delete Payment' %}">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      {% endif %}
     </div>
   </td>
 </tr>
 {% empty %}
-<tr><td colspan="9" class="text-center text-muted py-4">No payments found.</td></tr>
+<tr><td colspan="9" class="text-center text-muted py-4">{% trans "No payments found." %}</td></tr>
 {% endfor %}

@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block content %}
+<div class="container-fluid py-2 ds-page unified-list-screen" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>{% trans "Unit Master" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Standard units of measurement (UOM) for inventory items" %}</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'commerce:unit_conversion_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left-right me-1"></i>{% trans "Unit Conversions" %}
+        </a>
+        {% if erp_can_edit %}
+          <a href="{% url 'commerce:unit_conversion_create' %}" class="btn btn-brand">
+            <i class="bi bi-plus-lg me-1"></i>{% trans "Add Conversion" %}
+          </a>
+        {% endif %}
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#unitMasterTable" data-export-name="unit_masters">
+          <i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#unitMasterTable" data-export-name="unit_masters">
+          <i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#unitMasterTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
+      </div>
+    </div>
+
+    <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Active UOMs" %}</span>
+          <i class="bi bi-rulers ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_units|default:units|length }}</div>
+        <div class="ds-kpi-description">{% trans "Distinct Base Measurement Units" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Assigned Items" %}</span>
+          <i class="bi bi-boxes ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.assigned_products|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Catalog Products Using Units" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--info">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Conversion Rules" %}</span>
+          <i class="bi bi-arrow-left-right ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.conversions_count|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Multi-UOM Factor Mappings" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Aggregate Stock" %}</span>
+          <i class="bi bi-stack ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.total_stock|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Total Quantities on Hand" %}</div>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="unitQ">{% trans "Search Units" %}</label>
+          <input id="unitQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Search unit name or symbol...' %}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <a href="{% url 'commerce:unit_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</a>
+        </div>
+      </form>
+
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="unitMasterTable">
+          <thead>
+            <tr>
+              <th style="width: 70px;">#</th>
+              <th>{% trans "Unit Name / Symbol" %}</th>
+              <th>{% trans "Classification" %}</th>
+              <th class="text-center">{% trans "Assigned Items" %}</th>
+              <th class="text-end">{% trans "Total Physical Stock" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in units %}
+            <tr>
+              <td>{{ u.id }}</td>
+              <td class="fw-semibold">
+                <a href="{% url 'commerce:product_list' %}?q={{ u.name|urlencode }}" class="text-decoration-none text-dark">
+                  <span class="badge bg-light text-primary border px-2 py-1 fs-6 font-monospace me-2">{{ u.name }}</span>
+                </a>
+              </td>
+              <td>
+                <span class="badge bg-secondary-subtle text-secondary border">{% trans u.type %}</span>
+              </td>
+              <td class="text-center">
+                <span class="badge bg-info-subtle text-info border rounded-pill">{{ u.item_count }}</span>
+              </td>
+              <td class="text-end fw-semibold">{{ u.total_stock }} {{ u.name }}</td>
+              <td class="text-end">
+                <div class="action-icon-group">
+                  <a href="{% url 'commerce:product_list' %}?q={{ u.name|urlencode }}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'View Items' %}" aria-label="{% trans 'View Items' %}">
+                    <i class="bi bi-boxes"></i>
+                  </a>
+                  <a href="{% url 'commerce:unit_conversion_list' %}?q={{ u.name|urlencode }}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Unit Conversions' %}" aria-label="{% trans 'Unit Conversions' %}">
+                    <i class="bi bi-arrow-left-right"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">{% trans "No units found in catalog." %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end mt-2 p-2">
+        {% include "core/includes/ajax_pagination.html" with page_obj=page_obj %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

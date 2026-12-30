@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Branches & Locations — Billentra ERP<div class="card shadow-sm border-0 mt-4" id="branchRoleAssignmentsCard">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 fw-bold">👥 Branch User &amp; Role Assignments</h6>
+  </div>
+  <div class="card-body">
+    {% if is_authorized %}
+    <form method="post" class="row g-2 align-items-end mb-3" id="assignBranchUserForm">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="assign_branch_user">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">User</label>
+        <select name="user_id" class="form-select form-select-sm" required>
+          {% for u in assignable_users %}
+          <option value="{{ u.id }}">{{ u.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Branch</label>
+        <select name="branch_id" class="form-select form-select-sm" required>
+          {% for b in branches %}
+          <option value="{{ b.id }}">{{ b.name }}</option>
+          {% empty %}
+          <option value="1">Default Branch (#1)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Role</label>
+        <select name="role" class="form-select form-select-sm" required>
+          {% for r in rbac_roles %}
+          <option value="{{ r }}">{{ r|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100" id="btnAssignBranchUser" title="Assign or update branch user role">✅ Assign Role</button>
+      </div>
+    </form>
+    {% endif %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>User</th><th>Branch ID</th><th>Role</th><th>Effective Permissions</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for ba in branch_assignments %}
+          <tr>
+            <td>{{ ba.user.username }}</td>
+            <td>#{{ ba.branch_id }}</td>
+            <td><span class="badge bg-info text-dark">{{ ba.role|title }}</span></td>
+            <td class="small text-muted">{{ ba.effective_perms|join:", " }}</td>
+            <td>
+              {% if is_authorized %}
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="revoke_branch_user">
+                <input type="hidden" name="assignment_id" value="{{ ba.id }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm" title="Revoke assignment">🗑️ Revoke</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-muted small">No branch role assignments recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% include "company/includes/company_nav.html" %}
+<div class="ds-page">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'company:overview' %}"><i class="bi bi-buildings"></i> Company</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Branches & Locations</li>
+      </ol>
+    </nav>
+    <div class="ds-header-actions d-flex gap-2">
+      <a href="{% url 'company:overview' %}{% if company %}?company_id={{ company.id }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Overview</a>
+      {% if is_authorized %}
+      <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#newBranchModal">
+        <i class="bi bi-plus-circle"></i> Add Branch
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Active Company Scope Bar -->
+  <div class="ds-card p-3 border rounded bg-white mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <div class="rounded-circle p-2 bg-primary-subtle text-primary fs-4">
+          <i class="bi bi-geo-alt"></i>
+        </div>
+        <div>
+          <h5 class="fw-bold mb-0">Branch Management for {{ company.name }}</h5>
+          <span class="text-muted small">Configure physical outlets, warehouses, retail shops, and operational units.</span>
+        </div>
+      </div>
+      <div>
+        {% if allowed_companies|length > 1 %}
+        <form method="GET" action="{% url 'company:branches' %}" class="d-flex align-items-center gap-2">
+          <label for="companySelectBranch" class="small fw-semibold text-nowrap mb-0">Company:</label>
+          <select id="companySelectBranch" name="company_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for c in allowed_companies %}
+            <option value="{{ c.id }}" {% if c.id == company.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Total Branches</span>
+        <i class="bi bi-geo-alt-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_branches|default:branches|length }}</div>
+      <div class="ds-kpi-description">Configured Locations & Operating Units</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Active Outlets</span>
+        <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">{{ kpis.active_branches|default:0 }}</div>
+      <div class="ds-kpi-description">Operational POS / Warehouse Locations</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--warning">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Inactive</span>
+        <i class="bi bi-pause-circle-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-warning">{{ kpis.inactive_branches|default:0 }}</div>
+      <div class="ds-kpi-description">Suspended or Dormant Facilities</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Assigned Personnel</span>
+        <i class="bi bi-people-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ kpis.users_assigned|default:0 }}</div>
+      <div class="ds-kpi-description">Staff Members Mapped to Locations</div>
+    </div>
+  </div>
+
+  <!-- Branch List Table -->
+  <div class="ds-card p-4 border rounded bg-white shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Branch Name</th>
+            <th>Branch Code</th>
+            <th>Address / Physical Location</th>
+            <th>Created</th>
+            <th>Status</th>
+            {% if is_authorized %}<th class="text-end">Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in branches %}
+          <tr>
+            <td class="fw-bold text-dark">
+              <i class="bi bi-building me-1 text-primary"></i> {{ b.name }}
+            </td>
+            <td><span class="badge bg-light text-dark border font-monospace">{{ b.code }}</span></td>
+            <td class="text-muted small">{{ b.address|default:"Corporate Head Office" }}</td>
+            <td class="text-muted small">{{ b.created_at|date:"M d, Y" }}</td>
+            <td>
+              {% if b.is_active %}
+              <span class="badge bg-success-subtle text-success">Active</span>
+              {% else %}
+              <span class="badge bg-danger-subtle text-danger">Inactive</span>
+              {% endif %}
+            </td>
+            {% if is_authorized %}
+            <td class="text-end">
+              <form method="POST" action="{% url 'company:branches' %}?company_id={{ company.id }}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_status">
+                <input type="hidden" name="branch_id" value="{{ b.id }}">
+                <button type="submit" class="btn btn-sm {% if b.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                  {% if b.is_active %}<i class="bi bi-pause-circle"></i> Deactivate{% else %}<i class="bi bi-play-circle"></i> Activate{% endif %}
+                </button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              <i class="bi bi-geo-alt fs-1 d-block mb-2 text-muted"></i>
+              No branches found for this company. Click <strong>Add Branch</strong> above to create one.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Branch -->
+{% if is_authorized %}
+<div class="modal fade" id="newBranchModal" tabindex="-1" aria-labelledby="newBranchModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{% url 'company:branches' %}?company_id={{ company.id }}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="newBranchModalLabel"><i class="bi bi-plus-circle text-primary"></i> Add New Branch</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="modalBranchName" class="form-label fw-semibold">Branch Name <span class="text-danger">*</span></label>
+            <input type="text" id="modalBranchName" name="name" class="form-control" placeholder="e.g. North Zone Branch" required>
+          </div>
+          <div class="mb-3">
+            <label for="modalBranchCode" class="form-label fw-semibold">Branch Code</label>
+            <input type="text" id="modalBranchCode" name="code" class="form-control text-uppercase font-monospace" placeholder="e.g. NZ-01">
+            <div class="form-text">Short unique code used in invoice serials and inventory vouchers.</div>
+          </div>
+          <div class="mb-3">
+            <label for="modalBranchAddress" class="form-label fw-semibold">Address / Location Details</label>
+            <textarea id="modalBranchAddress" name="address" class="form-control" rows="3" placeholder="Street address, city, pin code..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-check2-circle"></i> Create Branch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+<div class="card shadow-sm border-0 mt-4" id="branchRoleAssignmentsCard">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 fw-bold">👥 Branch User &amp; Role Assignments</h6>
+  </div>
+  <div class="card-body">
+    {% if is_authorized %}
+    <form method="post" class="row g-2 align-items-end mb-3" id="assignBranchUserForm">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="assign_branch_user">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">User</label>
+        <select name="user_id" class="form-select form-select-sm" required>
+          {% for u in assignable_users %}
+          <option value="{{ u.id }}">{{ u.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Branch</label>
+        <select name="branch_id" class="form-select form-select-sm" required>
+          {% for b in branches %}
+          <option value="{{ b.id }}">{{ b.name }}</option>
+          {% empty %}
+          <option value="1">Default Branch (#1)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Role</label>
+        <select name="role" class="form-select form-select-sm" required>
+          {% for r in rbac_roles %}
+          <option value="{{ r }}">{{ r|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100" id="btnAssignBranchUser" title="Assign or update branch user role">✅ Assign Role</button>
+      </div>
+    </form>
+    {% endif %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>User</th><th>Branch ID</th><th>Role</th><th>Effective Permissions</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for ba in branch_assignments %}
+          <tr>
+            <td>{{ ba.user.username }}</td>
+            <td>#{{ ba.branch_id }}</td>
+            <td><span class="badge bg-info text-dark">{{ ba.role|title }}</span></td>
+            <td class="small text-muted">{{ ba.effective_perms|join:", " }}</td>
+            <td>
+              {% if is_authorized %}
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="revoke_branch_user">
+                <input type="hidden" name="assignment_id" value="{{ ba.id }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm" title="Revoke assignment">🗑️ Revoke</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-muted small">No branch role assignments recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

@@ -8,20 +8,20 @@
 
   <div class="container-fluid py-2 unified-screen">
     <div class="unified-card">
-      <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <h3 class="mb-0">WhatsApp Control Center</h3>
-          <div class="unified-subtitle">Connect your own WhatsApp number and run your own bot + commerce automation.</div>
+          <div class="ds-toolbar-subtitle text-muted small">Connect your own WhatsApp number and run your own bot + commerce automation.</div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-          <a class="btn unified-btn-primary" href="{% url 'whatsapp:setup_wizard' %}">Setup Wizard</a>
-          <a class="btn unified-btn-outline" href="{% url 'whatsapp:dashboard' %}">Modern Dashboard</a>
-          <a class="btn unified-btn-outline" href="{% url 'whatsapp:accounting_dashboard' %}">Accounting (Legacy)</a>
-          <a class="btn unified-btn-outline" href="{% url 'commerce:whatsapp_order_inbox' %}">Commerce Inbox</a>
+          <a class="btn btn-brand" href="{% url 'whatsapp:setup_wizard' %}">Setup Wizard</a>
+          <a class="btn btn-brand-outline" href="{% url 'whatsapp:dashboard' %}">Modern Dashboard</a>
+          <a class="btn btn-brand-outline" href="{% url 'whatsapp:accounting_dashboard' %}">Accounting (Legacy)</a>
+          <a class="btn btn-brand-outline" href="{% url 'commerce:whatsapp_order_inbox' %}">Commerce Inbox</a>
           {% if selected %}
-            <a class="btn unified-btn-outline" target="_blank" href="{% url 'whatsapp:mini_site' account_id=selected.id %}">Open Mini Site (PWA)</a>
+            <a class="btn btn-brand-outline" target="_blank" href="{% url 'whatsapp:mini_site' account_id=selected.id %}">Open Mini Site (PWA)</a>
           {% else %}
-            <button class="btn unified-btn-outline" disabled>Open Mini Site (PWA)</button>
+            <button class="btn btn-brand-outline" disabled>Open Mini Site (PWA)</button>
           {% endif %}
         </div>
       </div>
@@ -147,14 +147,14 @@
                     <form method="post">
                       {% csrf_token %}
                       <input type="hidden" name="action" value="toggle_bot">
-                      <button class="btn unified-btn-outline" type="submit">
+                      <button class="btn btn-brand-outline" type="submit">
                         {% if selected.bot and selected.bot.is_enabled %}Disable Bot{% else %}Enable Bot{% endif %}
                       </button>
                     </form>
                     <form method="post">
                       {% csrf_token %}
                       <input type="hidden" name="action" value="toggle_auto_reply">
-                      <button class="btn unified-btn-outline" type="submit">
+                      <button class="btn btn-brand-outline" type="submit">
                         {% if selected.bot and selected.bot.auto_reply_enabled %}Disable Auto Reply{% else %}Enable Auto Reply{% endif %}
                       </button>
                     </form>
@@ -162,7 +162,7 @@
                       <form method="post">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="request_qr">
-                        <button class="btn unified-btn-outline" type="submit">Request QR</button>
+                        <button class="btn btn-brand-outline" type="submit">Request QR</button>
                       </form>
                     {% endif %}
                   </div>
@@ -202,7 +202,7 @@
                       </select>
                     </div>
                     <div class="col-12 d-flex justify-content-end">
-                      <button class="btn unified-btn-outline" type="submit">Save Quick Settings</button>
+                      <button class="btn btn-brand-outline" type="submit">Save Quick Settings</button>
                     </div>
                     <div class="col-12 small text-muted">
                       Tip: Set <code>BASE_URL</code> to your public domain so invoice/payment links work from WhatsApp.
@@ -277,7 +277,7 @@
                   </div>
 
                   <div class="col-12 d-flex justify-content-end">
-                    <button class="btn unified-btn-primary" type="submit">Add Account</button>
+                    <button class="btn btn-brand" type="submit">Add Account</button>
                   </div>
                 </form>
               </div>
@@ -319,7 +319,7 @@
                     </div>
                   {% endif %}
                   <div class="unified-table-wrap">
-                    <table class="table unified-table">
+                    <table class="table ds-table">
                       <thead>
                         <tr>
                           <th>Customer</th>
@@ -371,7 +371,7 @@
                       <input class="form-control" name="message_text" placeholder="Type your message">
                     </div>
                     <div class="col-12 d-flex justify-content-end">
-                      <button class="btn unified-btn-outline" type="submit">Send</button>
+                      <button class="btn btn-brand-outline" type="submit">Send</button>
                     </div>
                   </form>
                 {% else %}
@@ -412,13 +412,13 @@
                       <textarea class="form-control" name="broadcast_text" rows="2" placeholder="Your offer / reminder message"></textarea>
                     </div>
                     <div class="col-12 d-flex justify-content-end">
-                      <button class="btn unified-btn-primary" type="submit">Create Broadcast</button>
+                      <button class="btn btn-brand" type="submit">Create Broadcast</button>
                     </div>
                   </form>
 
                   <hr class="my-3">
                   <div class="unified-table-wrap">
-                    <table class="table unified-table">
+                    <table class="table ds-table">
                       <thead>
                         <tr>
                           <th>Name</th>
@@ -436,12 +436,38 @@
                             <td>{% if b.scheduled_at %}{{ b.scheduled_at|date:"d M Y, H:i" }}{% else %}-{% endif %}</td>
                             <td>{{ b.updated_at|date:"d M Y, H:i" }}</td>
                             <td class="text-end">
-                              <form method="post" style="display:inline;">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="start_broadcast">
-                                <input type="hidden" name="campaign_id" value="{{ b.id }}">
-                                <button class="btn btn-sm unified-btn-outline" type="submit">Start</button>
-                              </form>
+                              {% if b.status == 'draft' or b.status == 'scheduled' %}
+                                <form method="post" style="display:inline;">
+                                  {% csrf_token %}
+                                  <input type="hidden" name="action" value="start_broadcast">
+                                  <input type="hidden" name="campaign_id" value="{{ b.id }}">
+                                  <button class="btn btn-sm unified-btn-primary" type="submit">Start</button>
+                                </form>
+                              {% endif %}
+                              {% if b.status == 'running' %}
+                                <form method="post" style="display:inline;">
+                                  {% csrf_token %}
+                                  <input type="hidden" name="action" value="pause_broadcast">
+                                  <input type="hidden" name="campaign_id" value="{{ b.id }}">
+                                  <button class="btn btn-sm btn-outline-warning" type="submit">Pause</button>
+                                </form>
+                              {% endif %}
+                              {% if b.status == 'paused' %}
+                                <form method="post" style="display:inline;">
+                                  {% csrf_token %}
+                                  <input type="hidden" name="action" value="resume_broadcast">
+                                  <input type="hidden" name="campaign_id" value="{{ b.id }}">
+                                  <button class="btn btn-sm btn-outline-success" type="submit">Resume</button>
+                                </form>
+                              {% endif %}
+                              {% if b.status != 'completed' and b.status != 'cancelled' %}
+                                <form method="post" style="display:inline;">
+                                  {% csrf_token %}
+                                  <input type="hidden" name="action" value="cancel_broadcast">
+                                  <input type="hidden" name="campaign_id" value="{{ b.id }}">
+                                  <button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button>
+                                </form>
+                              {% endif %}
                             </td>
                           </tr>
                         {% empty %}
@@ -514,7 +540,7 @@
                             </select>
                           </div>
                           <div class="col-4 d-grid">
-                            <button class="btn unified-btn-primary" type="submit">Apply</button>
+                            <button class="btn btn-brand" type="submit">Apply</button>
                           </div>
                           <div class="col-12 small text-muted">
                             Applying a template creates/updates flows + message keys for this bot.
@@ -550,7 +576,7 @@
                             <input class="form-control" name="template_description" placeholder="Short note for your team">
                           </div>
                           <div class="col-12 d-flex justify-content-end">
-                            <button class="btn unified-btn-outline" type="submit">Save Current Bot as Template</button>
+                            <button class="btn btn-brand-outline" type="submit">Save Current Bot as Template</button>
                           </div>
                           <div class="col-12 small text-muted">
                             This saves the current bot messages + flows into your reusable library.
@@ -576,12 +602,12 @@
                               <input class="form-control" name="template_name" placeholder="Leave blank to keep name">
                             </div>
                             <div class="col-12 d-flex justify-content-end">
-                              <button class="btn unified-btn-outline" type="submit">Overwrite with Current Bot</button>
+                              <button class="btn btn-brand-outline" type="submit">Overwrite with Current Bot</button>
                             </div>
                           </form>
 
                           <div class="unified-table-wrap mt-2">
-                            <table class="table unified-table">
+                            <table class="table ds-table">
                               <thead>
                                 <tr>
                                   <th>My Templates</th>
@@ -615,7 +641,7 @@
                       <div class="border rounded p-2 mt-3">
                         <div class="fw-semibold mb-2">Bot Messages</div>
                         <div class="unified-table-wrap">
-                          <table class="table unified-table">
+                          <table class="table ds-table">
                             <thead>
                               <tr>
                                 <th>Key</th>
@@ -674,7 +700,7 @@
                             <input class="form-control" name="media_url" placeholder="https://...">
                           </div>
                           <div class="col-12 d-flex justify-content-end">
-                            <button class="btn unified-btn-outline" type="submit">Save Message</button>
+                            <button class="btn btn-brand-outline" type="submit">Save Message</button>
                           </div>
                         </form>
                       </div>
@@ -684,7 +710,7 @@
                       <div class="border rounded p-2">
                         <div class="fw-semibold mb-2">Bot Flows</div>
                         <div class="unified-table-wrap">
-                          <table class="table unified-table">
+                          <table class="table ds-table">
                             <thead>
                               <tr>
                                 <th>Name</th>
@@ -799,7 +825,7 @@
                             </details>
                           </div>
                           <div class="col-12 d-flex justify-content-end">
-                            <button class="btn unified-btn-outline" type="submit">Save Flow</button>
+                            <button class="btn btn-brand-outline" type="submit">Save Flow</button>
                           </div>
                         </form>
                       </div>
@@ -815,7 +841,7 @@
               <div class="card-body">
                 <h6 class="mb-2">Message Logs{% if selected %} &middot; {{ selected.label|default:selected.phone_number }}{% endif %}</h6>
                 <div class="unified-table-wrap">
-                  <table class="table unified-table">
+                  <table class="table ds-table">
                     <thead>
                       <tr>
                         <th>#</th>

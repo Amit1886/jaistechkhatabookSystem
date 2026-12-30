@@ -1,0 +1,179 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}Supplier Ledger - {{ supplier.name }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Ledger: {{ supplier.name }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+<div class="smart-page-shell p-0" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Supplier Ledger" page_subtitle="View supplier bills, payments, advances, debit notes, and outstanding balance." record_badge=supplier.name %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> Yahan supplier ke sabhi bills aur payments ka hisaab dikhta hai. Kisi bhi entry par click karke uski detail dekh sakte hain.
+  </div>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-journal-text text-primary me-2"></i>Accounts Payable Statement & Ledger</h2>
+    <p class="text-muted small mb-0">Supplier: <strong>{{ supplier.name }}</strong> | GST: {{ supplier.gst|default:"Unregistered" }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'khataapp:supplier_payment_entry' %}?supplier_id={{ supplier.id }}" class="btn btn-success">
+      <i class="bi bi-cash me-1"></i>Pay Supplier
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-secondary">
+      <i class="bi bi-printer me-1"></i>Print Statement
+    </button>
+  </div>
+
+<!-- Advanced Tier: Accounting Detail -->
+<div class="card border-0 shadow-sm mt-4 p-3" data-smart-tier="advanced">
+  <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-journal-bookmark text-secondary me-2"></i>Advanced: Ledger Accounting Details</h6>
+  <div class="row g-3 small text-muted">
+    <div class="col-md-4"><strong class="d-block text-dark">Supplier ID</strong>#{{ supplier.id }}</div>
+    <div class="col-md-4"><strong class="d-block text-dark">GST Registration</strong>{{ supplier.gst|default:"Unregistered" }}</div>
+    <div class="col-md-4"><strong class="d-block text-dark">Entry Types in Ledger</strong>Bill (DR) | Payment (CR) | Debit Note (DR)</div>
+  </div>
+  <div class="mt-2 small"><strong class="text-dark">Note:</strong> Closing Balance = Opening + Total Bills (Credit) - Total Payments (Debit)</div>
+</div>
+
+<!-- Super Advanced Tier: Raw Balances -->
+<div class="card border-warning border-2 shadow-sm mt-3 p-3" data-smart-tier="super_advanced">
+  <h6 class="fw-bold text-warning border-bottom pb-2 mb-3"><i class="bi bi-terminal text-warning me-2"></i>Super Advanced: Raw Statement Figures</h6>
+  <table class="table table-sm table-bordered small mb-0">
+    <tbody>
+      <tr><td class="text-muted">Opening Balance</td><td>&#8377;{{ statement.opening_balance|floatformat:2 }}</td></tr>
+      <tr><td class="text-muted">Total Bills (Credits)</td><td>&#8377;{{ statement.total_bills|floatformat:2 }}</td></tr>
+      <tr><td class="text-muted">Total Payments (Debits)</td><td>&#8377;{{ statement.total_payments|floatformat:2 }}</td></tr>
+      <tr><td class="text-muted fw-bold text-dark">Closing Balance</td><td class="fw-bold text-danger">&#8377;{{ statement.closing_balance|floatformat:2 }}</td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+<!-- Supplier Details & Balance Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm bg-light h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-bold">Opening Balance</span>
+        <h4 class="fw-bold mt-1">&#8377;{{ statement.opening_balance|floatformat:2 }}</h4>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm bg-light h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-bold">Total Purchases (Credits)</span>
+        <h4 class="fw-bold text-dark mt-1">&#8377;{{ statement.total_bills|floatformat:2 }}</h4>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm bg-light h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-bold">Total Paid (Debits)</span>
+        <h4 class="fw-bold text-success mt-1">&#8377;{{ statement.total_disbursed|floatformat:2 }}</h4>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm bg-light h-100">
+      <div class="card-body">
+        <span class="text-muted small text-uppercase fw-bold">Net Closing Payable Due</span>
+        <h4 class="fw-bold {% if statement.closing_balance > 0 %}text-danger{% else %}text-success{% endif %} mt-1">
+          &#8377;{{ statement.closing_balance|floatformat:2 }}
+        </h4>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Running Statement Table -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 border-0">
+    <h5 class="fw-bold mb-0"><i class="bi bi-list-columns-reverse me-2 text-primary"></i>Chronological Running Balance Statement</h5>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Date</th>
+            <th>Type</th>
+            <th>Voucher / Particulars</th>
+            <th class="text-end text-success">Debit (Disbursed)</th>
+            <th class="text-end text-dark">Credit (Purchased)</th>
+            <th class="text-end pe-3">Running Balance Due</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in statement.entries %}
+          <tr>
+            <td class="ps-3">{{ e.date|date:"d M Y" }}</td>
+            <td>
+              {% if e.type == 'PURCHASE_BILL' %}
+                <span class="badge bg-primary-subtle text-primary">Bill</span>
+              {% elif e.type == 'PAYMENT' %}
+                <span class="badge bg-success-subtle text-success">Disbursement</span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary">Opening</span>
+              {% endif %}
+            </td>
+            <td>{{ e.reference }}</td>
+            <td class="text-end fw-semibold text-success">
+              {% if e.debit > 0 %}&#8377;{{ e.debit|floatformat:2 }}{% else %}-{% endif %}
+            </td>
+            <td class="text-end fw-semibold text-dark">
+              {% if e.credit > 0 %}&#8377;{{ e.credit|floatformat:2 }}{% else %}-{% endif %}
+            </td>
+            <td class="text-end pe-3 fw-bold text-danger">&#8377;{{ e.running_balance|floatformat:2 }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">No accounting transactions recorded for this supplier.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<!-- Advanced Tier: Accounting Detail -->
+<div class="card border-0 shadow-sm mt-4 p-3" data-smart-tier="advanced">
+  <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-journal-bookmark text-secondary me-2"></i>Advanced: Ledger Accounting Details</h6>
+  <div class="row g-3 small text-muted">
+    <div class="col-md-4"><strong class="d-block text-dark">Supplier ID</strong>#{{ supplier.id }}</div>
+    <div class="col-md-4"><strong class="d-block text-dark">GST Registration</strong>{{ supplier.gst|default:"Unregistered" }}</div>
+    <div class="col-md-4"><strong class="d-block text-dark">Entry Types in Ledger</strong>Bill (DR) | Payment (CR) | Debit Note (DR)</div>
+  </div>
+  <div class="mt-2 small"><strong class="text-dark">Note:</strong> Closing Balance = Opening + Total Bills (Credit) - Total Payments (Debit)</div>
+</div>
+
+<!-- Super Advanced Tier: Raw Balances -->
+<div class="card border-warning border-2 shadow-sm mt-3 p-3" data-smart-tier="super_advanced">
+  <h6 class="fw-bold text-warning border-bottom pb-2 mb-3"><i class="bi bi-terminal text-warning me-2"></i>Super Advanced: Raw Statement Figures</h6>
+  <table class="table table-sm table-bordered small mb-0">
+    <tbody>
+      <tr><td class="text-muted">Opening Balance</td><td>&#8377;{{ statement.opening_balance|floatformat:2 }}</td></tr>
+      <tr><td class="text-muted">Total Bills (Credits)</td><td>&#8377;{{ statement.total_bills|floatformat:2 }}</td></tr>
+      <tr><td class="text-muted">Total Payments (Debits)</td><td>&#8377;{{ statement.total_payments|floatformat:2 }}</td></tr>
+      <tr><td class="text-muted fw-bold text-dark">Closing Balance</td><td class="fw-bold text-danger">&#8377;{{ statement.closing_balance|floatformat:2 }}</td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+{% endblock %}

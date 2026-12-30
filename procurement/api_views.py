@@ -6,6 +6,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.db.utils import OperationalError
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -94,7 +95,7 @@ class SupplierRetrieveUpdateDestroyAPI(generics.RetrieveUpdateDestroyAPIView):
         if self.request.user.is_staff or self.request.user.is_superuser:
             return obj
         if obj.owner_id != self.request.user.id:
-            raise permissions.PermissionDenied("Not allowed.")
+            raise PermissionDenied("Not allowed.")
         return obj
 
 
@@ -128,7 +129,7 @@ class SupplierProductListCreateAPI(generics.ListCreateAPIView):
 
         if not (self.request.user.is_staff or self.request.user.is_superuser):
             if supplier.owner_id != owner.id or product.owner_id != owner.id:
-                raise permissions.PermissionDenied("Supplier/Product not in your account.")
+                raise PermissionDenied("Supplier/Product not in your account.")
         else:
             # Staff: honor owner_id if present; else default to current user.
             owner_id_raw = (self.request.data.get("owner") or self.request.data.get("owner_id") or "").strip()
@@ -151,14 +152,14 @@ class SupplierProductRetrieveUpdateDestroyAPI(generics.RetrieveUpdateDestroyAPIV
         if self.request.user.is_staff or self.request.user.is_superuser:
             return obj
         if obj.owner_id != self.request.user.id:
-            raise permissions.PermissionDenied("Not allowed.")
+            raise PermissionDenied("Not allowed.")
         return obj
 
     @transaction.atomic
     def perform_update(self, serializer):
         obj = self.get_object()
         if not (self.request.user.is_staff or self.request.user.is_superuser) and obj.owner_id != self.request.user.id:
-            raise permissions.PermissionDenied("Not allowed.")
+            raise PermissionDenied("Not allowed.")
         serializer.instance._updated_by = self.request.user
         serializer.save()
 

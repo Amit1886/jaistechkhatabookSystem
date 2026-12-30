@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load static %}
+{% load crud_tags %}
+{% block pc_title %}CRM Pipeline Kanban{% endblock %}
+{% block content %}
+<style>
+  :root { --crm-purple: #7c3aed; }
+  .crm-page { min-height: calc(100vh - 140px); }
+  .crm-header-gradient { background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); border-radius: 12px; color: #fff; padding: 18px 24px; margin-bottom: 24px; }
+  .crm-stat-pill { background: rgba(255,255,255,.18); border-radius: 20px; padding: 4px 14px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .kanban-board { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 16px; }
+  .kanban-col { min-width: 260px; max-width: 300px; flex: 1; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+  .kanban-col-header { padding: 12px 14px; font-size: 13px; font-weight: 700; border-bottom: 2px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+  .kanban-col-body { padding: 10px; min-height: 300px; }
+  .kanban-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.06); cursor: pointer; transition: box-shadow .15s, transform .1s; position: relative; }
+  .kanban-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.1); transform: translateY(-2px); }
+  .kanban-card-title { font-size: 13px; font-weight: 700; color: #111827; margin-bottom: 4px; line-height: 1.4; }
+  .kanban-card-customer { font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+  .kanban-value { font-size: 14px; font-weight: 800; color: #059669; }
+  .kanban-meta { font-size: 11px; color: #9ca3af; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .kanban-stage-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .kanban-count { background: #e5e7eb; color: #374151; border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+  .kanban-won-badge { position: absolute; top: 8px; right: 8px; background: rgba(16,185,129,.12); color: #059669; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 7px; }
+  .kanban-lost-badge { position: absolute; top: 8px; right: 8px; background: rgba(239,68,68,.12); color: #dc2626; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 7px; }
+  .kanban-empty { text-align: center; padding: 28px 10px; color: #d1d5db; font-size: 12px; }
+  .pipeline-filter { border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 6px 12px; font-size: 13px; transition: border-color .15s; }
+  .pipeline-filter:focus { border-color: var(--crm-purple); outline: none; box-shadow: 0 0 0 3px rgba(124,58,237,.1); }
+  .btn-crm { background: var(--crm-purple); color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; padding: 6px 16px; cursor: pointer; }
+  .btn-crm:hover { background: #5b21b6; color: #fff; }
+</style>
+
+<div class="crm-page py-4">
+  <!-- Header -->
+  <div class="crm-header-gradient d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <nav aria-label="breadcrumb" class="mb-1">
+        <ol class="breadcrumb mb-0" style="font-size:12px; opacity:.8;">
+          <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-white text-decoration-none">CRM</a></li>
+          <li class="breadcrumb-item"><a href="{% url 'crm:deals_list' %}" class="text-white text-decoration-none">Deals</a></li>
+          <li class="breadcrumb-item active text-white">Kanban</li>
+        </ol>
+      </nav>
+      <h1 class="h4 fw-bold mb-1"><i class="bi bi-columns-gap me-2"></i>Pipeline Kanban</h1>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="crm-stat-pill"><i class="bi bi-kanban"></i> {{ deals|length }} Deal{{ deals|length|pluralize }}</span>
+        <span class="crm-stat-pill"><i class="bi bi-layout-three-columns"></i> {{ stages|length }} Stage{{ stages|length|pluralize }}</span>
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+      <a href="{% url 'crm:deals_list' %}" class="btn btn-sm" style="background:rgba(255,255,255,.2);color:#fff;border-radius:8px;border:1px solid rgba(255,255,255,.3);">
+        <i class="bi bi-list-ul me-1"></i>List View
+      </a>
+      <a href="{% url 'crm:pipeline_list' %}" class="btn btn-sm" style="background:rgba(255,255,255,.2);color:#fff;border-radius:8px;border:1px solid rgba(255,255,255,.3);">
+        <i class="bi bi-diagram-3 me-1"></i>Pipelines
+      </a>
+    </div>
+  </div>
+
+  <!-- Pipeline Filter -->
+  <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+    <select class="pipeline-filter" onchange="location.href='?pipeline='+this.value" style="width:220px;">
+      <option value="">🔀 All Pipelines</option>
+      {% for p in pipelines %}
+      <option value="{{ p.pk }}" {% if pipeline_id|default:"" == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+    {% if pipeline_id %}
+    <a href="{% url 'crm:deals_kanban' %}" class="btn btn-sm btn-outline-secondary" style="border-radius:8px;">
+      <i class="bi bi-x-circle me-1"></i>Clear Filter
+    </a>
+    {% endif %}
+  </div>
+
+  <!-- Kanban Board -->
+  {% if stages %}
+  <div class="kanban-board">
+    {% for stage in stages %}
+    {% if not pipeline_id or stage.pipeline_id|stringformat:"s" == pipeline_id %}
+    <div class="kanban-col">
+      <div class="kanban-col-header" style="border-top: 4px solid {{ stage.color }};">
+        <span class="d-flex align-items-center gap-2">
+          <span class="kanban-stage-dot" style="background:{{ stage.color }};"></span>
+          {{ stage.name }}
+        </span>
+        <span class="kanban-count">{{ deals_by_stage|get_item:stage.pk|length }}</span>
+      </div>
+      <div class="kanban-col-body">
+        {% for deal in deals_by_stage|get_item:stage.pk %}
+        <div class="kanban-card">
+          {% if deal.is_won %}<span class="kanban-won-badge"><i class="bi bi-trophy-fill me-1"></i>Won</span>{% endif %}
+          {% if deal.is_lost %}<span class="kanban-lost-badge"><i class="bi bi-x-circle-fill me-1"></i>Lost</span>{% endif %}
+          <a href="{% url 'crm:customer_detail' deal.customer.pk %}" class="text-decoration-none">
+            <div class="kanban-card-title">{{ deal.title }}</div>
+          </a>
+          <div class="kanban-card-customer">
+            <i class="bi bi-person me-1"></i>{{ deal.customer.user.get_full_name|default:deal.customer.user.username }}
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="kanban-value">₹{{ deal.value|floatformat:0 }}</span>
+            <a href="{% url 'crm:customer_360' deal.customer.pk %}" class="btn btn-sm" style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(124,58,237,.08);color:#7c3aed;border:none;" title="360° View">
+              <i class="bi bi-eye"></i>
+            </a>
+          </div>
+          {% if deal.expected_close_date %}
+          <div class="kanban-meta">
+            <span><i class="bi bi-calendar3 me-1"></i>{{ deal.expected_close_date|date:"M d, Y" }}</span>
+            <span>{{ stage.probability }}% win</span>
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="kanban-empty">
+          <i class="bi bi-inbox" style="font-size:24px;"></i><br>No deals
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted">
+    <i class="bi bi-columns-gap" style="font-size:48px;opacity:.3;"></i>
+    <div class="fw-semibold mt-3 mb-1">No pipeline stages configured</div>
+    <p class="small">Create a pipeline and add stages to use the Kanban view.</p>
+    <a href="{% url 'crm:pipeline_list' %}" class="btn-crm">
+      <i class="bi bi-plus-circle me-1"></i>Set up Pipelines
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -436,3 +436,163 @@ class AppFeatureMapping(models.Model):
 
     def __str__(self) -> str:
         return self.feature_name
+
+
+# ---------------------------------------------------------------------------
+# STEP 2C-A: Attribute-Based Access Control (ABAC) rule model.
+#
+# ABAC is a *constraint layer* on top of the existing RBAC/APGS system.  It can
+# only further restrict a permission that RBAC has already granted -- it can
+# never grant a permission that RBAC did not grant.  See
+# ``enterprise_control.abac_service`` for the evaluator and write service.
+# ---------------------------------------------------------------------------
+EFFECT_ALLOW = "allow"
+EFFECT_DENY = "deny"
+EFFECT_CHOICES = (
+    (EFFECT_ALLOW, "Allow"),
+    (EFFECT_DENY, "Deny"),
+)
+
+LOGIC_ALL = "all"
+LOGIC_ANY = "any"
+LOGIC_CHOICES = (
+    (LOGIC_ALL, "All conditions must pass"),
+    (LOGIC_ANY, "At least one condition must pass"),
+)
+
+
+class ABACRule(models.Model):
+    EFFECT_ALLOW = "allow"
+    EFFECT_DENY = "deny"
+    EFFECT_CHOICES = (
+        (EFFECT_ALLOW, "Allow"),
+        (EFFECT_DENY, "Deny"),
+    )
+    LOGIC_ALL = "all"
+    LOGIC_ANY = "any"
+    LOGIC_CHOICES = (
+        (LOGIC_ALL, "All conditions must pass"),
+        (LOGIC_ANY, "At least one condition must pass"),
+    )
+
+    """
+    Attribute-Based Access Control rule.
+
+    A rule is identified by a target scope:
+
+      * ``permission_node`` (required) -- the canonical ``PermissionNode`` this
+        rule constrains.  The 86 active nodes remain the only permission
+        identity.  No duplicate node identity is created.
+      * ``user`` (optional) -- restricts the rule to a single user.
+      * ``role_template`` (optional) -- restricts the rule to users whose active
+        ``UserPermissionGraph`` references this role template (or whose
+        ``primary_role`` matches).
+      * ``seller`` (optional) -- restricts the rule to a single
+        ``vendors.Vendor`` scope.  ``seller is None`` means *global* (applies
+        to every seller scope, including no-seller).
+
+    Exactly one of ``user`` / ``role_template`` may be set.  A rule with
+    neither is a *global* rule (applies to every user).
+
+    ``conditions`` is a JSONField that is *never* executed as Python.  It is
+    validated by ``enterprise_control.abac_service`` against a strict
+    whitelist before persistence, and evaluated by a dedicated,
+    expression-free evaluator.
+    """
+
+    permission_node = models.ForeignKey(
+        "saas.PermissionNode",
+        on_delete=models.CASCADE,
+        related_name="abac_rules",
+        help_text="Canonical PermissionNode this rule constrains.",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="abac_rules",
+        help_text="Optional: restrict this rule to a single user.",
+    )
+    role_template = models.ForeignKey(
+        "saas.RoleTemplate",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="abac_rules",
+        help_text="Optional: restrict this rule to users with this role template.",
+    )
+    seller = models.ForeignKey(
+        "vendors.Vendor",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="abac_rules",
+        help_text="Optional: restrict this rule to a single seller scope. NULL = global.",
+    )
+    effect = models.CharField(
+        max_length=10,
+        choices=EFFECT_CHOICES,
+        default=EFFECT_ALLOW,
+        db_index=True,
+        help_text="Whether the rule grants (allow) or revokes (deny) when conditions pass.",
+    )
+    logic = models.CharField(
+        max_length=10,
+        choices=LOGIC_CHOICES,
+        default=LOGIC_ALL,
+        db_index=True,
+        help_text="How the conditions list is combined: all = every condition must pass; any = at least one must pass.",
+    )
+    priority = models.IntegerField(
+        default=100,
+        db_index=True,
+        help_text="Deterministic precedence. Higher priority wins on conflict. Deny always beats allow regardless of priority.",
+    )
+    conditions = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Validated ABAC condition structures. NEVER executed as Python.",
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="abac_rules_created",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="abac_rules_updated",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-priority", "id"]
+        indexes = [
+            models.Index(fields=["permission_node", "is_active"]),
+            models.Index(fields=["user", "is_active"]),
+            models.Index(fields=["role_template", "is_active"]),
+            models.Index(fields=["seller", "is_active"]),
+            models.Index(fields=["is_active", "priority"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(user__isnull=False, role_template__isnull=True)
+                    | models.Q(user__isnull=True, role_template__isnull=False)
+                    | models.Q(user__isnull=True, role_template__isnull=True)
+                ),
+                name="abac_rule_target_consistency",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        target = self.user_id or self.role_template_id or "global"
+        seller = f":s{self.seller_id}" if self.seller_id else ""
+        return f"ABACRule({self.permission_node.key} {self.effect} {target}{seller} p={self.priority})"

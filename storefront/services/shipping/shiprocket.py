@@ -96,9 +96,21 @@ def create_shiprocket_shipment(*, order, config: Dict[str, Any]) -> Dict[str, An
     Optional:
     - api_base (default: https://apiv2.shiprocket.in)
     """
-    api_base = str((config or {}).get("api_base") or "https://apiv2.shiprocket.in").strip()
-    email = str((config or {}).get("email") or "").strip()
-    password = str((config or {}).get("password") or "").strip()
+    
+    config = config or {}
+    sandbox_mode = str(config.get("sandbox_mode") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+    if sandbox_mode:
+       api_base = str(
+           config.get("sandbox_api_base") or "https://api-sandbox.shiprocket.in"
+    ).strip()
+    else:
+        api_base = str(
+            config.get("api_base") or "https://apiv2.shiprocket.in"
+    ).strip()
+
+    email = str(config.get("email") or "").strip()
+    password = str(config.get("password") or "").strip()
 
     mode = str((config or {}).get("mode") or "").strip().lower()
     demo_mode = mode == "demo" or password == DEMO_PASSWORD

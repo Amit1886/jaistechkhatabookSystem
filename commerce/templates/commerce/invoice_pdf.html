@@ -1,8 +1,8 @@
-<!doctype html>
+{% load i18n %}<!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Invoice - {{ invoice.number|default:invoice.id }}</title>
+    <title>{% trans "Invoice" %} - {{ invoice.number|default:invoice.id }}</title>
     <style>
       /* xhtml2pdf-safe professional invoice */
       @page {
@@ -64,6 +64,7 @@
 
       #footer_content { font-size: 9pt; color: #6b7280; }
     </style>
+    {{ pdf_page_css|safe }}
   </head>
   <body>
     <div class="header">
@@ -75,9 +76,9 @@
             {% if issuer.gst_number %}<div class="sub"><span class="muted">GSTIN:</span> <b>{{ issuer.gst_number }}</b></div>{% endif %}
           </td>
           <td class="col" style="width:35%; text-align:right;">
-            <div class="title" style="font-size:14pt;">TAX INVOICE</div>
-            <div class="sub muted">Invoice No: <b style="color:#111827;">{{ invoice.number|default:invoice.id }}</b></div>
-            <div class="sub muted">Date: <b style="color:#111827;">{{ invoice.created_at|date:"d M Y" }}</b></div>
+            <div class="title" style="font-size:14pt;">{% trans "TAX INVOICE" %}</div>
+            <div class="sub muted">{% trans "Invoice No" %}: <b style="color:#111827;">{{ invoice.number|default:invoice.id }}</b></div>
+            <div class="sub muted">{% trans "Date" %}: <b style="color:#111827;">{{ invoice.created_at|date:"d M Y" }}</b></div>
             <div class="sub">
               <span class="badge">{% if is_gst %}GST{% else %}NON-GST{% endif %}</span>
             </div>
@@ -87,26 +88,26 @@
 
       <table class="meta">
         <tr>
-          <td class="k">Bill To</td>
+          <td class="k">{% trans "Bill To" %}</td>
           <td class="v"><b>{{ party.name }}</b></td>
-          <td class="k">Order</td>
+          <td class="k">{% trans "Order" %}</td>
           <td class="v"><b>#{{ order.id }}</b></td>
         </tr>
         <tr>
-          <td class="k">Mobile</td>
+          <td class="k">{% trans "Mobile" %}</td>
           <td class="v">{{ party.mobile|default:"-" }}</td>
-          <td class="k">Status</td>
+          <td class="k">{% trans "Status" %}</td>
           <td class="v">{{ invoice.status|default:"-"|title }}</td>
         </tr>
         {% if party.address %}
         <tr>
-          <td class="k">Address</td>
+          <td class="k">{% trans "Address" %}</td>
           <td colspan="3">{{ party.address }}</td>
         </tr>
         {% endif %}
         {% if party.gst %}
         <tr>
-          <td class="k">Party GSTIN</td>
+          <td class="k">{% trans "Party GSTIN" %}</td>
           <td colspan="3"><b>{{ party.gst }}</b></td>
         </tr>
         {% endif %}
@@ -117,10 +118,10 @@
       <thead>
         <tr>
           <th style="width:5%;">#</th>
-          <th>Description</th>
-          <th style="width:10%;" class="num">Qty</th>
-          <th style="width:12%;" class="num">Rate</th>
-          <th style="width:14%;" class="num">Amount</th>
+          <th>{% trans "Description" %}</th>
+          <th style="width:10%;" class="num">{% trans "Qty" %}</th>
+          <th style="width:12%;" class="num">{% trans "Rate" %}</th>
+          <th style="width:14%;" class="num">{% trans "Amount" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -139,7 +140,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="5" class="muted" style="text-align:center; padding:12pt;">No items.</td>
+            <td colspan="5" class="muted" style="text-align:center; padding:12pt;">{% trans "No items." %}</td>
           </tr>
         {% endfor %}
       </tbody>
@@ -147,9 +148,9 @@
 
     <table class="totals">
       <tr>
-        <td class="k2">Subtotal</td><td class="v2">{{ subtotal }}</td>
-        <td class="k2">Discount</td><td class="v2">{{ discount }}</td>
-        <td class="k2">Sundry</td><td class="v2">{{ sundry }}</td>
+        <td class="k2">{% trans "Subtotal" %}</td><td class="v2">{{ subtotal }}</td>
+        <td class="k2">{% trans "Discount" %}</td><td class="v2">{{ discount }}</td>
+        <td class="k2">{% trans "Sundry" %}</td><td class="v2">{{ sundry }}</td>
       </tr>
       {% if is_gst %}
       <tr>
@@ -159,13 +160,13 @@
       </tr>
       {% else %}
       <tr>
-        <td class="k2">Tax</td><td class="v2">0.00</td>
+        <td class="k2">{% trans "Tax" %}</td><td class="v2">0.00</td>
         <td class="k2"></td><td class="v2"></td>
         <td class="k2"></td><td class="v2"></td>
       </tr>
       {% endif %}
       <tr>
-        <td class="k2"><b>Grand Total</b></td><td class="v2"><b>{{ total }}</b></td>
+        <td class="k2"><b>{% trans "Grand Total" %}</b></td><td class="v2"><b>{{ total }}</b></td>
         <td class="k2"></td><td class="v2"></td>
         <td class="k2"></td><td class="v2"></td>
       </tr>
@@ -174,8 +175,8 @@
     <div id="footer_content">
       <table style="width:100%; border-collapse:collapse;">
         <tr>
-          <td>This is a computer-generated invoice.</td>
-          <td style="text-align:right;">Page <pdf:pagenumber /> of <pdf:pagecount /></td>
+          <td>{% trans "This is a computer-generated invoice." %}</td>
+          <td style="text-align:right;">{% trans "Page" %} <pdf:pagenumber /> {% trans "of" %} <pdf:pagecount /></td>
         </tr>
       </table>
     </div>

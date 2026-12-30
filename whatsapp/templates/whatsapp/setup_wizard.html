@@ -1,314 +1,529 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}WhatsApp Setup (QR or Cloud){% endblock %}
+{% block title %}WhatsApp Connection Setup — Billentra{% endblock %}
 
 {% block content %}
   {% include "core/includes/messages.html" %}
 
   <style>
-    body { background:#f5f3ef; }
-    .wa-shell { max-width: 1080px; margin: 0 auto; }
-    .wa-card { background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; box-shadow:0 20px 40px rgba(0,0,0,0.05); }
-    .wa-hero { background: linear-gradient(135deg,#e3f2ff,#e8f8f0); border-radius:16px; padding:18px; border:1px solid #dbeafe; }
-    .wa-steps li { margin-bottom:6px; }
-    .wa-qr-box { border:1px solid #d1d5db; border-radius:16px; background:#fff; padding:18px; }
-    .wa-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; text-transform:uppercase; }
-    .wa-pill-green { background:#22c55e33; color:#16a34a; }
-    .wa-pill-blue { background:#3b82f633; color:#2563eb; }
+    .wa-shell { max-width: 1040px; margin: 0 auto; }
+    .wa-card { background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; box-shadow:0 10px 25px rgba(0,0,0,0.03); }
+    .wa-hero { background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; border-radius:16px; padding:22px; }
+    .wa-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700; text-transform:uppercase; }
+    .wa-pill-green { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .wa-pill-blue { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+    .wa-mode-tab { border:2px solid transparent; border-radius:12px; padding:12px 18px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:8px; transition:all 0.2s ease; }
+    .wa-mode-tab.active { background:#ffffff; color:#0f172a; border-color:#cbd5e1; box-shadow:0 4px 12px rgba(0,0,0,0.06); }
+    .wa-mode-tab:not(.active) { background:rgba(255,255,255,0.08); color:#cbd5e1; }
+    .wa-mode-tab:not(.active):hover { background:rgba(255,255,255,0.15); color:#ffffff; }
+    .wa-qr-container { border:2px dashed #cbd5e1; border-radius:16px; background:#f8fafc; padding:24px; text-align:center; min-height:320px; display:flex; flex-direction:column; justify-content:center; align-items:center; }
+    .wa-step-number { width:28px; height:28px; border-radius:50%; background:#0f172a; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:bold; }
   </style>
 
   <div class="container py-3 wa-shell">
-    <div class="wa-card p-3 mb-3">
-      <div class="wa-hero d-flex flex-wrap justify-content-between gap-3">
+    <!-- Top Header -->
+    <div class="wa-hero mb-3">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-          <div class="wa-pill wa-pill-blue mb-2">WhatsApp Login</div>
-          <h3 class="mb-1">Scan QR to log in (like web.whatsapp.com)</h3>
-          <div class="text-muted">Open WhatsApp → Linked devices → Link a device → Scan this QR.</div>
-          <ul class="wa-steps mt-2 text-muted">
-            <li>1) Open WhatsApp on your phone</li>
-            <li>2) Menu ▸ Linked devices ▸ Link a device</li>
-            <li>3) Scan the QR shown on the right</li>
-          </ul>
-          <div class="small text-muted">If gateway is offline, click Refresh QR or use Cloud API below.</div>
+          <a href="{% url 'whatsapp:dashboard' %}" class="btn btn-outline-light btn-sm mb-2">
+            <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+          </a>
+          <h3 class="mb-1 fw-bold">WhatsApp Connection Setup</h3>
+          <div class="text-slate-300 small">Select your preferred WhatsApp connection mode to start automated messaging and billing.</div>
         </div>
-        <form method="post" class="d-flex flex-column gap-2 align-self-start">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="quick_demo_setup">
-          <label class="form-label mb-0">WhatsApp number</label>
-          <div class="input-group">
-            <input class="form-control" name="quick_phone_number" placeholder="e.g. 9555733478" value="{{ quick_demo_default_number }}">
-            <button class="btn btn-primary" type="submit">Refresh QR</button>
-          </div>
-          <small class="text-muted">10-digit numbers auto add your country code.</small>
-        </form>
+        <div class="d-flex align-items-center gap-2">
+          {% if gw_available %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+              <i class="bi bi-circle-fill me-1" style="font-size:8px;"></i> Gateway Online
+            </span>
+          {% else %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+              <i class="bi bi-circle-fill me-1" style="font-size:8px;"></i> Gateway Offline
+            </span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'whatsapp:setup_wizard' %}?mode=personal{% if selected %}&account={{ selected.id }}{% endif %}"
+           class="wa-mode-tab {% if mode == 'personal' %}active{% endif %}">
+          <i class="bi bi-phone"></i> Personal WhatsApp (QR Code)
+        </a>
+        <a href="{% url 'whatsapp:setup_wizard' %}?mode=business{% if selected %}&account={{ selected.id }}{% endif %}"
+           class="wa-mode-tab {% if mode == 'business' %}active{% endif %}">
+          <i class="bi bi-building"></i> WhatsApp Business API (Meta Cloud / UltraMsg)
+        </a>
       </div>
     </div>
 
-    <div class="wa-card p-3">
-      <div class="row g-3 align-items-start">
+    {% if mode == 'personal' %}
+      <!-- ══════════════════════════════════════════════════════════════════════════ -->
+      <!-- MODE A: PERSONAL WHATSAPP (QR CODE)                                       -->
+      <!-- ══════════════════════════════════════════════════════════════════════════ -->
+
+      <!-- Gateway Status Banner -->
+      {% if not gw_available %}
+        <div class="alert alert-warning border-0 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 p-3 mb-3" style="border-radius:12px;">
+          <div>
+            <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-2 text-warning"></i>Local WhatsApp Gateway is Offline</div>
+            <div class="small text-muted mt-1">
+              The local gateway background service (port 3100) is currently not running. Personal QR login requires this service.
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <form method="post" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="check_gateway">
+              <button class="btn btn-outline-dark btn-sm" type="submit">
+                <i class="bi bi-arrow-clockwise me-1"></i>Check Availability
+              </button>
+            </form>
+            <form method="post" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="start_local_gateway">
+              <button class="btn btn-dark btn-sm" type="submit">
+                <i class="bi bi-play-circle me-1"></i>Start Gateway
+              </button>
+            </form>
+            <a href="{% url 'whatsapp:setup_wizard' %}?mode=business" class="btn btn-primary btn-sm">
+              Use Business API Instead
+            </a>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="row g-3">
+        <!-- Instructions & Actions -->
         <div class="col-lg-6">
-          <div class="wa-qr-box">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <div class="fw-semibold">Scan to log in</div>
-              <span id="waLiveBadge" class="badge bg-secondary">CHECKING...</span>
+          <div class="wa-card p-4 h-100 d-flex flex-column">
+            <div class="wa-pill wa-pill-blue mb-2">Step-by-step</div>
+            <h5 class="fw-bold mb-2">Scan QR Code from WhatsApp</h5>
+            <p class="text-muted small">
+              Link your personal or shop WhatsApp number directly from your phone, just like WhatsApp Web.
+            </p>
+
+            <div class="vstack gap-3 my-3">
+              <div class="d-flex gap-3 align-items-start">
+                <span class="wa-step-number">1</span>
+                <div>
+                  <div class="fw-semibold small">Open WhatsApp</div>
+                  <div class="text-muted small">Open WhatsApp on your Android or iPhone device.</div>
+                </div>
+              </div>
+
+              <div class="d-flex gap-3 align-items-start">
+                <span class="wa-step-number">2</span>
+                <div>
+                  <div class="fw-semibold small">Go to Linked Devices</div>
+                  <div class="text-muted small">Tap <strong>Menu (⋮)</strong> on Android or <strong>Settings (⚙️)</strong> on iOS, then select <strong>Linked Devices</strong>.</div>
+                </div>
+              </div>
+
+              <div class="d-flex gap-3 align-items-start">
+                <span class="wa-step-number">3</span>
+                <div>
+                  <div class="fw-semibold small">Tap "Link a Device"</div>
+                  <div class="text-muted small">Unlock your phone using fingerprint or Face ID if prompted.</div>
+                </div>
+              </div>
+
+              <div class="d-flex gap-3 align-items-start">
+                <span class="wa-step-number">4</span>
+                <div>
+                  <div class="fw-semibold small">Scan the QR Code</div>
+                  <div class="text-muted small">Point your phone's camera at the QR code shown on the right.</div>
+                </div>
+              </div>
             </div>
-            <div class="text-center">
-              <div style="max-width:320px;margin:auto;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#fff;display:flex;justify-content:center;align-items:center;">
-                <img id="waLiveQrImage" src="{% if latest_qr_payload and latest_qr_payload|slice:'0:10' == 'data:image' %}{{ latest_qr_payload }}{% else %}{% static 'img/qr_placeholder.svg' %}{% endif %}" alt="WhatsApp QR" style="max-width:280px;">
+
+            <hr class="my-3">
+
+            <!-- Phone Number & Refresh Form -->
+            <form method="post" class="mt-auto">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="quick_demo_setup">
+              <label class="form-label small fw-semibold">WhatsApp Mobile Number</label>
+              <div class="input-group mb-2">
+                <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                <input class="form-control" name="quick_phone_number" placeholder="e.g. 9555733478" value="{{ quick_demo_default_number }}" required>
+                <button class="btn btn-primary" type="submit" id="btnRequestQr">
+                  <i class="bi bi-qr-code me-1"></i> Refresh QR
+                </button>
               </div>
-              <div id="waLiveQrTextWrap" style="{% if latest_qr_payload and latest_qr_payload|slice:'0:10' != 'data:image' %}display:block{% else %}display:none{% endif %}" class="mt-2">
-                <div class="small text-muted">Gateway says:</div>
-                <code id="waLiveQrText" style="word-break:break-all;">{% if latest_qr_payload and latest_qr_payload|slice:'0:10' != 'data:image' %}{{ latest_qr_payload }}{% endif %}</code>
+              <div class="d-flex justify-content-between align-items-center">
+                <small class="text-muted">10-digit mobile number automatically normalizes.</small>
               </div>
-              <div class="small text-muted mt-2" id="waLiveStatus">Loading...</div>
-              <div class="small text-muted" id="waLiveQrAt"></div>
-              <div class="text-danger small" id="waLiveError"></div>
-              <div class="d-flex justify-content-center gap-2 mt-2 flex-wrap">
-                <form method="post">
+            </form>
+
+            {% if selected and selected.provider == 'web_gateway' %}
+              <div class="d-flex gap-2 mt-3 pt-2 border-top flex-wrap">
+                <form method="post" class="d-inline">
                   {% csrf_token %}
-                  <input type="hidden" name="action" value="quick_demo_setup">
-                  <input type="hidden" name="quick_phone_number" value="{{ quick_demo_default_number }}">
-                  <button class="btn btn-sm btn-outline-secondary" type="submit">Refresh QR</button>
+                  <input type="hidden" name="action" value="reconnect">
+                  <button class="btn btn-outline-secondary btn-sm" type="submit">
+                    <i class="bi bi-arrow-repeat me-1"></i> Reconnect
+                  </button>
                 </form>
-                <form method="post">
+
+                <form method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to disconnect this WhatsApp session?');">
                   {% csrf_token %}
-                  <input type="hidden" name="action" value="start_local_gateway">
-                  <button class="btn btn-sm btn-outline-secondary" type="submit">Start Local Gateway</button>
+                  <input type="hidden" name="action" value="disconnect">
+                  <button class="btn btn-outline-danger btn-sm" type="submit">
+                    <i class="bi bi-power me-1"></i> Disconnect
+                  </button>
                 </form>
-                <button id="waLiveRetry" type="button" class="btn btn-sm btn-outline-secondary" style="display:none;">Retry</button>
+
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="check_gateway">
+                  <button class="btn btn-outline-info btn-sm" type="submit">
+                    <i class="bi bi-activity me-1"></i> Check Status
+                  </button>
+                </form>
               </div>
-            </div>
+            {% endif %}
           </div>
         </div>
 
+        <!-- QR Display & Live Polling Box -->
         <div class="col-lg-6">
-          <div class="wa-card p-3" style="border:1px solid #e2e8f0;">
-            <div class="wa-pill wa-pill-green mb-2">Cloud (no QR)</div>
-            <h6 class="mb-1">Official Cloud API</h6>
-            <div class="small text-muted mb-2">Paste credentials and start without any gateway.</div>
-            <form method="post" class="row g-2">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="create_account">
-              <input type="hidden" name="provider" value="meta_cloud_api">
-              <div class="col-12">
-                <label class="form-label">Phone Number ID</label>
-                <input class="form-control" name="meta_phone_number_id" placeholder="e.g. 123456789012345" required>
-              </div>
-              <div class="col-12">
-                <label class="form-label">Access Token</label>
-                <input class="form-control" name="meta_access_token" placeholder="Permanent token" required>
-              </div>
-              <div class="col-6">
-                <label class="form-label">Graph Version</label>
-                <input class="form-control" name="meta_graph_version" value="v20.0">
-              </div>
-              <div class="col-6">
-                <label class="form-label">Label</label>
-                <input class="form-control" name="label" placeholder="e.g. Main Number">
-              </div>
-              <div class="col-12 d-grid">
-                <button class="btn btn-success" type="submit">Connect Cloud API</button>
-              </div>
-            </form>
-          </div>
+          <div class="wa-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div class="fw-bold">Connection State</div>
+              <span id="waLiveBadge" class="badge {% if selected and selected.status == 'connected' %}bg-success{% elif selected and selected.status == 'connecting' %}bg-primary{% elif not gw_available %}bg-secondary{% else %}bg-warning text-dark{% endif %} px-3 py-2">
+                {% if selected and selected.status == 'connected' %}
+                  CONNECTED
+                {% elif selected and selected.status == 'connecting' %}
+                  SCAN QR
+                {% elif not gw_available %}
+                  OFFLINE
+                {% else %}
+                  NOT CONNECTED
+                {% endif %}
+              </span>
+            </div>
 
-          <div class="mt-3">
-            <h6 class="mb-1">Manual (advanced)</h6>
-            <div class="small text-muted mb-2">Switch between Cloud / QR, add labels, custom gateway URL/key.</div>
-            <form method="post" class="row g-2">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="create_account">
-              <div class="col-12">
-                <label class="form-label">Connection Method</label>
-                <select class="form-select" name="provider" id="providerSelect">
-                  <option value="meta_cloud_api" selected>Cloud API (Official)</option>
-                  <option value="web_gateway">QR Login (Web Gateway)</option>
-                </select>
-              </div>
-              <div class="col-12">
-                <label class="form-label">Label</label>
-                <input class="form-control" name="label" placeholder="e.g. Main Number">
-              </div>
-              <div class="col-12">
-                <label class="form-label">WhatsApp Number</label>
-                <input class="form-control" name="phone_number" placeholder="e.g. 9199xxxxxxx" value="{{ quick_demo_default_number }}">
-              </div>
+            <!-- QR Container -->
+            <div id="waQrBox" class="wa-qr-container mb-3">
+              {% if selected and selected.status == 'connected' %}
+                <div class="text-center py-4">
+                  <div class="display-4 text-success mb-2"><i class="bi bi-check-circle-fill"></i></div>
+                  <h5 class="fw-bold text-dark">WhatsApp is Connected!</h5>
+                  <p class="text-muted small mb-3">
+                    Your number <strong>+{{ selected.phone_number }}</strong> is active and listening for billing &amp; bot messages.
+                  </p>
+                  <form method="post" class="d-inline" onsubmit="return confirm('Disconnect this WhatsApp session?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="disconnect">
+                    <button class="btn btn-outline-danger btn-sm" type="submit">Disconnect Session</button>
+                  </form>
+                </div>
+              {% elif latest_qr_payload and latest_qr_payload|slice:'0:10' == 'data:image' %}
+                <div class="bg-white p-3 rounded shadow-sm border mb-2" style="max-width:280px;">
+                  <img id="waLiveQrImage" src="{{ latest_qr_payload }}" alt="WhatsApp QR Code" class="img-fluid" style="width:240px; height:240px; object-fit:contain;">
+                </div>
+                <div class="small text-muted"><i class="bi bi-camera me-1"></i> Scan this code with WhatsApp</div>
+              {% elif not gw_available %}
+                <div class="text-center py-3">
+                  <div class="display-6 text-muted mb-2"><i class="bi bi-hdd-network"></i></div>
+                  <h6 class="fw-bold text-secondary">Gateway Service Offline</h6>
+                  <p class="text-muted small px-3">
+                    Start the local WhatsApp gateway on port 3100 to view your connection QR code.
+                  </p>
+                  <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="start_local_gateway">
+                    <button class="btn btn-sm btn-dark" type="submit">Start Local Gateway</button>
+                  </form>
+                </div>
+              {% else %}
+                <div class="text-center py-4">
+                  <div class="display-6 text-primary mb-2"><i class="bi bi-qr-code-scan"></i></div>
+                  <h6 class="fw-bold">Ready to Connect</h6>
+                  <p class="text-muted small px-3">
+                    Enter your mobile number and tap <strong>Refresh QR</strong> to generate your secure login code.
+                  </p>
+                </div>
+              {% endif %}
+            </div>
 
-              <div id="gatewayFields" class="col-12">
-                <div class="border rounded p-2">
-                  <div class="fw-semibold mb-2">QR Gateway</div>
-                  <div class="alert alert-info py-2 px-2 mb-2">
-                    Local dev uses <code>{{ default_gateway_base_url|default:'http://127.0.0.1:3100' }}</code>. If QR fails, start gateway or switch to Cloud.
+            <!-- Polling Status -->
+            <div class="p-2 rounded bg-light border small">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="text-muted">Status:</span>
+                <span id="waLiveStatus" class="fw-semibold text-dark">
+                  {% if selected and selected.status == 'connected' %}Active and ready
+                  {% elif not gw_available %}Gateway offline
+                  {% elif latest_qr_payload %}Waiting for scan
+                  {% else %}Ready for QR request{% endif %}
+                </span>
+              </div>
+              <div id="waLiveError" class="text-danger small mt-1" style="word-break:break-word;">
+                {% if latest_session and latest_session.last_error and not gw_available %}
+                  Gateway unreachable at 127.0.0.1:3100.
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Test Message Accordion (if connected) -->
+            {% if selected and selected.status == 'connected' %}
+              <div class="card border-0 bg-light p-3 mt-3">
+                <h6 class="fw-bold mb-2">Send Test Message</h6>
+                <form method="post" class="row g-2">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="send_test">
+                  <div class="col-12">
+                    <input class="form-control form-control-sm" name="test_to_number" placeholder="Recipient WhatsApp number (e.g. 919876543210)" required>
                   </div>
-                  <label class="form-label mb-1">Gateway Base URL</label>
-                  <input class="form-control mb-2" name="gateway_base_url" placeholder="https://gateway.yourdomain.com" value="{{ default_gateway_base_url }}">
-                  <label class="form-label mb-1">Gateway API Key</label>
-                  <input class="form-control mb-2" name="gateway_api_key" placeholder="Gateway key" value="{{ default_gateway_api_key }}">
-                  <label class="form-label mb-1">Session ID (optional)</label>
-                  <input class="form-control" name="gateway_session_id" placeholder="Leave blank to auto-generate">
-                </div>
+                  <div class="col-12">
+                    <input class="form-control form-control-sm" name="test_message_text" placeholder="Message text" value="Hello from Billentra WhatsApp automation!">
+                  </div>
+                  <div class="col-12 d-flex justify-content-end">
+                    <button class="btn btn-success btn-sm" type="submit">Send Test</button>
+                  </div>
+                </form>
               </div>
-
-              <div id="metaFields" class="col-12" style="display:none;">
-                <div class="border rounded p-2">
-                  <div class="fw-semibold mb-2">Cloud API Settings</div>
-                  <label class="form-label mb-1">Phone Number ID</label>
-                  <input class="form-control mb-2" name="meta_phone_number_id" placeholder="Meta phone_number_id">
-                  <label class="form-label mb-1">WABA ID (optional)</label>
-                  <input class="form-control mb-2" name="meta_waba_id" placeholder="Meta WABA ID">
-                  <label class="form-label mb-1">Graph Version</label>
-                  <input class="form-control mb-2" name="meta_graph_version" value="v20.0">
-                  <label class="form-label mb-1">Access Token</label>
-                  <input class="form-control mb-2" name="meta_access_token" placeholder="Permanent token">
-                  <label class="form-label mb-1">App Secret (optional)</label>
-                  <input class="form-control" name="meta_app_secret" placeholder="For signature verification">
-                </div>
-              </div>
-
-              <div class="col-12 d-grid">
-                <button class="btn unified-btn-primary" type="submit">Add &amp; Continue</button>
-              </div>
-            </form>
+            {% endif %}
           </div>
         </div>
       </div>
-    </div>
+
+    {% else %}
+      <!-- ══════════════════════════════════════════════════════════════════════════ -->
+      <!-- MODE B: WHATSAPP BUSINESS API (META CLOUD API & ULTRAMSG)                 -->
+      <!-- ══════════════════════════════════════════════════════════════════════════ -->
+
+      <div class="row g-3">
+        <!-- Meta Cloud API Form -->
+        <div class="col-lg-6">
+          <div class="wa-card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="wa-pill wa-pill-blue">Official Cloud API</div>
+              {% if selected and selected.provider == 'meta_cloud_api' and selected.status == 'connected' %}
+                <span class="badge bg-success"><i class="bi bi-shield-check me-1"></i>Connected</span>
+              {% endif %}
+            </div>
+            <h5 class="fw-bold mb-1">Meta WhatsApp Cloud API</h5>
+            <p class="text-muted small mb-3">
+              Official WhatsApp Business Platform via Meta Graph API. No local gateway required.
+            </p>
+
+            <form method="post" class="vstack gap-2">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="connect_meta_api">
+
+              <div>
+                <label class="form-label small fw-semibold">Phone Number ID <span class="text-danger">*</span></label>
+                <input class="form-control form-control-sm" name="meta_phone_number_id"
+                       placeholder="e.g. 104829103948291"
+                       value="{% if selected and selected.provider == 'meta_cloud_api' %}{{ selected.meta_phone_number_id }}{% endif %}" required>
+              </div>
+
+              <div>
+                <label class="form-label small fw-semibold">Access Token (Permanent or System User) <span class="text-danger">*</span></label>
+                <input class="form-control form-control-sm" type="password" name="meta_access_token"
+                       placeholder="{% if masked_meta_access_token %}{{ masked_meta_access_token }} (leave blank to keep){% else %}EAA...{% endif %}"
+                       {% if not masked_meta_access_token %}required{% endif %}>
+              </div>
+
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">WABA ID (Optional)</label>
+                  <input class="form-control form-control-sm" name="meta_waba_id"
+                         placeholder="WhatsApp Business Account ID"
+                         value="{% if selected and selected.provider == 'meta_cloud_api' %}{{ selected.meta_waba_id }}{% endif %}">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Graph Version</label>
+                  <input class="form-control form-control-sm" name="meta_graph_version"
+                         value="{% if selected and selected.provider == 'meta_cloud_api' %}{{ selected.meta_graph_version|default:'v20.0' }}{% else %}v20.0{% endif %}">
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label small fw-semibold">App Secret (For Webhook Verification)</label>
+                <input class="form-control form-control-sm" type="password" name="meta_app_secret" placeholder="App Secret (optional)">
+              </div>
+
+              <div>
+                <label class="form-label small fw-semibold">Account Label</label>
+                <input class="form-control form-control-sm" name="label"
+                       placeholder="e.g. Main Business Number"
+                       value="{% if selected and selected.provider == 'meta_cloud_api' %}{{ selected.label }}{% endif %}">
+              </div>
+
+              <div class="pt-2 d-flex gap-2">
+                <button class="btn btn-primary btn-sm flex-grow-1" type="submit">
+                  <i class="bi bi-shield-check me-1"></i> Verify &amp; Connect Meta API
+                </button>
+                {% if selected and selected.provider == 'meta_cloud_api' and selected.status == 'connected' %}
+                  <button class="btn btn-outline-danger btn-sm" type="submit" name="action" value="disconnect_business_api">
+                    Disconnect
+                  </button>
+                {% endif %}
+              </div>
+            </form>
+
+            {% if meta_webhook_url %}
+              <div class="mt-3 p-2 rounded bg-light border small">
+                <div class="fw-semibold text-muted">Meta Webhook Callback URL:</div>
+                <code class="d-block text-truncate mt-1" style="font-size:11px;">{{ meta_webhook_url }}</code>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- UltraMsg API Form -->
+        <div class="col-lg-6">
+          <div class="wa-card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="wa-pill wa-pill-green">UltraMsg Gateway</div>
+              {% if ultramsg_configured %}
+                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Configured</span>
+              {% endif %}
+            </div>
+            <h5 class="fw-bold mb-1">UltraMsg WhatsApp Gateway</h5>
+            <p class="text-muted small mb-3">
+              Connect through an active UltraMsg cloud instance for managed WhatsApp messaging.
+            </p>
+
+            <form method="post" class="vstack gap-2">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="connect_ultramsg">
+
+              <div>
+                <label class="form-label small fw-semibold">Instance ID <span class="text-danger">*</span></label>
+                <input class="form-control form-control-sm" name="ultramsg_instance_id"
+                       placeholder="e.g. instance136750"
+                       value="{{ ultramsg_instance_id }}" required>
+              </div>
+
+              <div>
+                <label class="form-label small fw-semibold">UltraMsg Token <span class="text-danger">*</span></label>
+                <input class="form-control form-control-sm" type="password" name="ultramsg_token"
+                       placeholder="{% if masked_ultramsg_token %}{{ masked_ultramsg_token }} (leave blank to keep){% else %}Paste token here{% endif %}"
+                       {% if not masked_ultramsg_token %}required{% endif %}>
+              </div>
+
+              <div class="pt-2 d-flex gap-2">
+                <button class="btn btn-success btn-sm flex-grow-1" type="submit">
+                  <i class="bi bi-plug me-1"></i> Verify &amp; Save UltraMsg
+                </button>
+                {% if ultramsg_configured %}
+                  <button class="btn btn-outline-danger btn-sm" type="submit" name="action" value="disconnect_business_api">
+                    Disconnect
+                  </button>
+                {% endif %}
+              </div>
+            </form>
+
+            <div class="mt-auto pt-3">
+              <div class="alert alert-info py-2 px-3 small mb-0">
+                <i class="bi bi-info-circle me-1"></i>
+                UltraMsg credentials are authenticated directly with the UltraMsg instance endpoint before saving.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
   </div>
 
-  <script>
-    (function () {
-      var sel = document.getElementById("providerSelect");
-      var meta = document.getElementById("metaFields");
-      var gw = document.getElementById("gatewayFields");
-      function toggle() {
-        var v = sel ? sel.value : "web_gateway";
-        if (meta) meta.style.display = v === "meta_cloud_api" ? "block" : "none";
-        if (gw) gw.style.display = v === "web_gateway" ? "block" : "none";
-      }
-      if (sel) sel.addEventListener("change", toggle);
-      toggle();
+  <!-- Polling Script for Personal Mode -->
+  {% if mode == 'personal' and selected and selected.provider == 'web_gateway' %}
+    <script>
+      (function () {
+        var accountId = "{{ selected.id }}";
+        var pollUrl = "{% url 'whatsapp:setup_poll' %}?account=" + encodeURIComponent(accountId);
+        var badge = document.getElementById("waLiveBadge");
+        var st = document.getElementById("waLiveStatus");
+        var errBox = document.getElementById("waLiveError");
+        var qrBox = document.getElementById("waQrBox");
+        var pollTimer = null;
+        var inFlight = false;
+        var consecutiveErrors = 0;
 
-      try {
-        var liveBlock = document.getElementById("waLiveBlock") || document;
-        var accountId = liveBlock ? liveBlock.getAttribute("data-account") : "{{ selected.id|default:'' }}";
-        var provider = "{{ selected.provider|default:'' }}";
-        if (accountId && provider === "web_gateway") {
-          var pollUrl = "{% url 'whatsapp:setup_poll' %}?account=" + encodeURIComponent(accountId);
-          var badge = document.getElementById("waLiveBadge");
-          var st = document.getElementById("waLiveStatus");
-          var qrAt = document.getElementById("waLiveQrAt");
-          var err = document.getElementById("waLiveError");
-          var qrImg = document.getElementById("waLiveQrImage");
-          var qrTextWrap = document.getElementById("waLiveQrTextWrap");
-          var qrText = document.getElementById("waLiveQrText");
-          var retryBtn = document.getElementById("waLiveRetry");
-          var inFlight = false;
-          var pollTimer = null;
-          var offlineStreak = 0;
+        function setBadge(kind, text) {
+          if (!badge) return;
+          badge.className = "badge px-3 py-2 bg-" + kind;
+          badge.textContent = text;
+        }
 
-          function setBadge(kind, text) {
-            if (!badge) return;
-            badge.className = "badge bg-" + kind;
-            badge.textContent = text;
-          }
-
-          function stopPolling(msg) {
-            if (pollTimer) {
-              window.clearInterval(pollTimer);
-              pollTimer = null;
-            }
-            if (retryBtn) retryBtn.style.display = "inline-flex";
-            if (st && msg) st.textContent = msg;
-            if (err && msg) err.textContent = msg;
-          }
-
-          function resumePolling() {
-            if (pollTimer) window.clearInterval(pollTimer);
-            pollTimer = window.setInterval(poll, 5000);
-          }
-
-          if (retryBtn) {
-            retryBtn.addEventListener("click", function () {
-              offlineStreak = 0;
-              retryBtn.style.display = "none";
-              setBadge("secondary", "CHECKING...");
-              if (st) st.textContent = "Checking local gateway...";
-              poll();
-              resumePolling();
+        async function poll() {
+          if (inFlight) return;
+          inFlight = true;
+          try {
+            var r = await fetch(pollUrl + "&_t=" + Date.now(), {
+              headers: { "X-Requested-With": "XMLHttpRequest" }
             });
-          }
+            var d = await r.json();
 
-          function showQrPayload(payload) {
-            payload = payload || "";
-            // If JSON with qr field, extract it
-            if (payload.trim().startsWith("{")) {
-              try {
-                var j = JSON.parse(payload);
-                if (j && j.qr && String(j.qr).indexOf("data:image") === 0) {
-                  payload = j.qr;
-                }
-              } catch (e) {}
-            }
-            if (payload && payload.indexOf("data:image") === 0) {
-              if (qrImg) qrImg.src = payload;
-              if (qrTextWrap) qrTextWrap.style.display = "none";
+            if (!d || d.gateway_available === false || d.ok === false) {
+              consecutiveErrors++;
+              setBadge("secondary", "OFFLINE");
+              if (st) st.textContent = "Gateway offline";
+              if (errBox) errBox.textContent = (d && d.error) ? d.error : "WhatsApp local gateway is not running.";
+              if (consecutiveErrors >= 3 && pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+              }
+              inFlight = false;
               return;
             }
-            if (payload && qrText) {
-              qrText.textContent = payload;
-              if (qrTextWrap) qrTextWrap.style.display = "block";
-            } else if (qrTextWrap) {
-              qrTextWrap.style.display = "none";
-            }
-          }
 
-          async function poll() {
-            if (inFlight) return;
-            inFlight = true;
-            try {
-              var r = await fetch(pollUrl + "&_t=" + Date.now(), { headers: { "X-Requested-With": "XMLHttpRequest" } });
-              var d = await r.json();
-              if (!d || d.ok === false) {
-                offlineStreak += 1;
-                setBadge("secondary", "OFFLINE");
-                var friendly = "Gateway offline. Start gateway or use Cloud API.";
-                if (st) st.textContent = friendly;
-                if (err) err.textContent = (d && (d.last_error || d.error)) ? ("Error: " + String(d.last_error || d.error)) : friendly;
-                showQrPayload("");
-                if (offlineStreak >= 2) stopPolling(friendly);
-                inFlight = false;
-                return;
+            consecutiveErrors = 0;
+            if (errBox) errBox.textContent = d.last_error || "";
+
+            if (d.is_connected) {
+              setBadge("success", "CONNECTED");
+              if (st) st.textContent = "Connected & Active";
+              if (qrBox) {
+                qrBox.innerHTML = '<div class="text-center py-4">' +
+                  '<div class="display-4 text-success mb-2"><i class="bi bi-check-circle-fill"></i></div>' +
+                  '<h5 class="fw-bold text-dark">WhatsApp is Connected!</h5>' +
+                  '<p class="text-muted small">Your account is ready for automated billing and bot messages.</p>' +
+                  '<a href="{% url "whatsapp:dashboard" %}" class="btn btn-outline-success btn-sm">Go to Dashboard</a>' +
+                  '</div>';
               }
-
-              offlineStreak = 0;
-              if (retryBtn) retryBtn.style.display = "none";
-
-              if (d.is_connected) setBadge("success", "CONNECTED");
-              else if (d.session_status === "error") setBadge("danger", "ERROR");
-              else if (d.session_status === "disconnected") setBadge("warning", "DISCONNECTED");
-              else setBadge("primary", "CONNECTING");
-
-              if (st) st.textContent = "Gateway: " + (d.gateway_status || "-") + " · Session: " + (d.session_status || "-");
-              if (err) err.textContent = d.last_error ? ("Error: " + d.last_error) : "";
-              if (qrAt) qrAt.textContent = d.last_qr_at ? ("QR Updated: " + d.last_qr_at) : "";
-              showQrPayload(d.qr_payload || "");
-            } catch (e) {
-              offlineStreak += 1;
-              setBadge("secondary", "OFFLINE");
-              var fallbackMsg = "Gateway offline. Start gateway or use Cloud API.";
-              if (st) st.textContent = fallbackMsg;
-              if (err) err.textContent = fallbackMsg;
-              if (offlineStreak >= 2) stopPolling(fallbackMsg);
-            } finally {
-              inFlight = false;
+              if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+              }
+            } else if (d.qr_payload && d.qr_payload.indexOf("data:image") === 0) {
+              setBadge("primary", "SCAN QR");
+              if (st) st.textContent = "Scan QR with WhatsApp on your phone";
+              var img = document.getElementById("waLiveQrImage");
+              if (img) {
+                img.src = d.qr_payload;
+              } else if (qrBox) {
+                qrBox.innerHTML = '<div class="bg-white p-3 rounded shadow-sm border mb-2" style="max-width:280px;">' +
+                  '<img id="waLiveQrImage" src="' + d.qr_payload + '" alt="WhatsApp QR Code" class="img-fluid" style="width:240px;height:240px;object-fit:contain;">' +
+                  '</div><div class="small text-muted"><i class="bi bi-camera me-1"></i> Scan this code with WhatsApp</div>';
+              }
+            } else if (d.session_status === "disconnected") {
+              setBadge("warning text-dark", "DISCONNECTED");
+              if (st) st.textContent = "Session disconnected";
+            } else if (d.session_status === "error") {
+              setBadge("danger", "ERROR");
+              if (st) st.textContent = "Connection error";
+            } else {
+              setBadge("primary", "CHECKING...");
+              if (st) st.textContent = "Checking gateway status...";
             }
+          } catch (e) {
+            consecutiveErrors++;
+            setBadge("secondary", "OFFLINE");
+            if (st) st.textContent = "Network check failed";
+          } finally {
+            inFlight = false;
           }
-
-          poll();
-          resumePolling();
         }
-      } catch (e) {}
-    })();
-  </script>
+
+        poll();
+        pollTimer = setInterval(poll, 4000);
+      })();
+    </script>
+  {% endif %}
 {% endblock %}

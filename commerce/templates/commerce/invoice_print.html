@@ -1,16 +1,24 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
-{% block title %}Invoice Print{% endblock %}
+{% block title %}{% trans "TAX INVOICE" %}{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2" style="max-width: 960px;">
+{% if resolved_template and resolved_template.json_config.elements %}
+<style data-studio-template="{{ resolved_template.id }}">
+  {% for el in resolved_template.json_config.elements %}
+    {% if el.type == "heading" %}
+      .invoice-print-heading { font-size: {{ el.fontSize|default:20 }}px !important; color: {{ el.color|default:"#0f172a" }} !important; text-align: {{ el.align|default:"left" }} !important; }
+    {% elif el.type == "totals" %}
+      .invoice-print-totals { font-size: {{ el.fontSize|default:14 }}px !important; text-align: {{ el.align|default:"right" }} !important; }
+    {% endif %}
+  {% endfor %}
+</style>
+{% endif %}
+<div class="container-fluid py-2" style="max-width: 960px;" data-resolved-template="{{ resolved_template.id|default:'' }}" data-layout-mode="{{ resolved_template.json_config.layout_mode|default:'split_header' }}" data-paper-size="{{ paper_size|default:'a4' }}">
   {% if not hide_actions %}
-    <div class="d-print-none d-flex justify-content-end gap-2 mb-2">
-      <a class="btn unified-btn-outline btn-sm fw-bold" href="{% url 'commerce:invoice_view' invoice.id %}">Back</a>
-      <a class="btn unified-btn-outline btn-sm fw-bold" href="{% url 'commerce:invoice_print' invoice.id %}?format=pdf">PDF</a>
-      <button type="button" class="btn unified-btn-primary btn-sm fw-bold" onclick="window.print()">Print</button>
-    </div>
+    {% include "core/components/universal_print_bar.html" with pdf_url=invoice_pdf_url %}
   {% endif %}
 
   <div class="card shadow-sm border-0">
@@ -18,8 +26,11 @@
       <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
         <div>
           <div class="d-flex align-items-center gap-2">
-            {% if company.logo %}
+            {% if company.logo and include_logo %}
               <img src="{{ company.logo.url }}" alt="Logo" style="height:34px; width:auto;">
+            {% endif %}
+            {% if include_qr and qr_svg_data_uri %}
+              <img src="{{ qr_svg_data_uri }}" alt="Invoice QR" class="invoice-print-qr" style="height:56px; width:56px;">
             {% endif %}
             <div class="fw-bold" style="font-size:20px;">
               {{ issuer.business_name|default:company.company_name|default:"KhataPro" }}
@@ -31,10 +42,10 @@
           {% endif %}
         </div>
         <div class="text-end">
-          <div class="fw-bold" style="font-size:18px;">TAX INVOICE</div>
-          <div class="small text-muted">Invoice No: <span class="fw-bold text-dark">{{ invoice.number|default:invoice.id }}</span></div>
-          <div class="small text-muted">Date: <span class="fw-bold text-dark">{{ invoice.created_at|date:"d M Y" }}</span></div>
-          <div class="small text-muted">Type: <span class="fw-bold text-dark">{% if is_gst %}GST{% else %}NON-GST{% endif %}</span></div>
+          <div class="fw-bold" style="font-size:18px;">{% trans "TAX INVOICE" %}</div>
+          <div class="small text-muted">{% trans "Invoice No" %}: <span class="fw-bold text-dark">{{ invoice.number|default:invoice.id }}</span></div>
+          <div class="small text-muted">{% trans "Date" %}: <span class="fw-bold text-dark">{{ invoice.created_at|date:"d M Y" }}</span></div>
+          <div class="small text-muted">{% trans "Type" %}: <span class="fw-bold text-dark">{% if is_gst %}GST{% else %}NON-GST{% endif %}</span></div>
         </div>
       </div>
 
@@ -64,10 +75,10 @@
           <thead style="background:#f8fafc;">
             <tr>
               <th style="width:5%;">#</th>
-              <th>Description</th>
-              <th style="width:10%;" class="text-end">Qty</th>
-              <th style="width:12%;" class="text-end">Rate</th>
-              <th style="width:12%;" class="text-end">Amount</th>
+              <th>{% trans "Description" %}</th>
+              <th style="width:10%;" class="text-end">{% trans "Qty" %}</th>
+              <th style="width:12%;" class="text-end">{% trans "Rate" %}</th>
+              <th style="width:12%;" class="text-end">{% trans "Amount" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -82,11 +93,11 @@
                   </div>
                 </td>
                 <td class="text-end">{{ it.qty }}</td>
-                <td class="text-end">{{ it.price }}</td>
-                <td class="text-end fw-bold">{{ it.line_total|floatformat:2 }}</td>
+                <td class="text-end">&#8377; {{ it.price }}</td>
+                <td class="text-end fw-bold">&#8377; {{ it.line_total|floatformat:2 }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="5" class="text-center text-muted py-4">No items.</td></tr>
+              <tr><td colspan="5" class="text-center text-muted py-4">{% trans "No items." %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -94,23 +105,23 @@
 
       <div class="row g-3 mt-2">
         <div class="col-md-6">
-          <div class="small text-muted">Notes</div>
+          <div class="small text-muted">{% trans "Notes" %}</div>
           <div class="small">{{ order.notes|default:"-" }}</div>
         </div>
         <div class="col-md-6">
           <div class="border rounded-3 p-3" style="background:#f8fafc;">
-            <div class="d-flex justify-content-between"><div class="text-muted">Subtotal</div><div class="fw-bold">{{ subtotal }}</div></div>
-            <div class="d-flex justify-content-between"><div class="text-muted">Discount</div><div class="fw-bold">{{ discount }}</div></div>
-            <div class="d-flex justify-content-between"><div class="text-muted">Sundry</div><div class="fw-bold">{{ sundry }}</div></div>
+            <div class="d-flex justify-content-between"><div class="text-muted">{% trans "Subtotal" %}</div><div class="fw-bold">&#8377; {{ subtotal }}</div></div>
+            <div class="d-flex justify-content-between"><div class="text-muted">{% trans "Discount" %}</div><div class="fw-bold">&#8377; {{ discount }}</div></div>
+            <div class="d-flex justify-content-between"><div class="text-muted">{% trans "Sundry" %}</div><div class="fw-bold">&#8377; {{ sundry }}</div></div>
             {% if is_gst %}
-              <div class="d-flex justify-content-between"><div class="text-muted">CGST</div><div class="fw-bold">{{ cgst }}</div></div>
-              <div class="d-flex justify-content-between"><div class="text-muted">SGST</div><div class="fw-bold">{{ sgst }}</div></div>
-              <div class="d-flex justify-content-between"><div class="text-muted">IGST</div><div class="fw-bold">{{ igst }}</div></div>
+              <div class="d-flex justify-content-between"><div class="text-muted">CGST</div><div class="fw-bold">&#8377; {{ cgst }}</div></div>
+              <div class="d-flex justify-content-between"><div class="text-muted">SGST</div><div class="fw-bold">&#8377; {{ sgst }}</div></div>
+              <div class="d-flex justify-content-between"><div class="text-muted">IGST</div><div class="fw-bold">&#8377; {{ igst }}</div></div>
             {% else %}
-              <div class="d-flex justify-content-between"><div class="text-muted">Tax</div><div class="fw-bold">0.00</div></div>
+              <div class="d-flex justify-content-between"><div class="text-muted">{% trans "Tax" %}</div><div class="fw-bold">&#8377; 0.00</div></div>
             {% endif %}
             <hr class="my-2">
-            <div class="d-flex justify-content-between"><div class="fw-bold">Grand Total</div><div class="fw-bold" style="font-size:18px;">{{ total }}</div></div>
+            <div class="d-flex justify-content-between"><div class="fw-bold">{% trans "Grand Total" %}</div><div class="fw-bold" style="font-size:18px; color:#4f46e5;">&#8377; {{ total }}</div></div>
           </div>
         </div>
       </div>

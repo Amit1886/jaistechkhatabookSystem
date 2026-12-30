@@ -19,6 +19,22 @@ def publish_wallet_txn(sender, instance: WalletTransaction, created: bool, **kwa
         "created_at": instance.created_at.isoformat(),
     }
     publish_event("earnings_live", "wallet.transaction", payload)
+    try:
+        from realtime.services.publisher import publish_tenant_erp_event
+        publish_tenant_erp_event(
+            tenant_id=instance.wallet.user_id,
+            event_type="wallet.transaction_created",
+            entity_type="wallet",
+            entity_id=instance.id,
+            action=instance.entry_type,
+            payload={
+                "amount": float(instance.amount),
+                "source": str(instance.source or ""),
+                "balance_after": float(instance.balance_after_paise / 100.0) if hasattr(instance, "balance_after_paise") else 0.0,
+            }
+        )
+    except Exception:
+        pass
 
 
 @receiver(post_save, sender=WithdrawRequest)

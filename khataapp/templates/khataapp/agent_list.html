@@ -1,51 +1,116 @@
-{% extends "accounts/base.html" %}
+{% extends "base.html" %}
+{% load static %}
 
-{% block title %}Field Agents{% endblock %}
+{% block pc_title %}Field Agents{% endblock %}
 
 {% block content %}
-<div class="p-6 space-y-6">
-  <div class="flex items-center justify-between">
-    <div>
-      <h1 class="text-2xl font-semibold">Field Agents</h1>
-      <p class="text-sm text-gray-500">Create agents and assign parties for collection visits.</p>
+<div class="ds-page container-fluid py-2">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 small text-muted">
+            <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}">Home</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Field Agents</li>
+          </ol>
+        </nav>
+        <h3 class="mb-0">Field Agents</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Manage agents and party assignments for collection visits</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'khataapp:field_agent_create' %}" class="btn btn-brand">
+          <i class="bi bi-person-plus me-1"></i>Add Agent
+        </a>
+      </div>
     </div>
-    <a href="{% url 'khataapp:field_agent_create' %}" class="summary-modern-btn">Add Agent</a>
-  </div>
 
-  <div class="bg-white border rounded-lg overflow-hidden">
-    <table class="w-full text-sm">
-      <thead class="bg-gray-50 text-left">
-        <tr>
-          <th class="px-4 py-2">Agent</th>
-          <th class="px-4 py-2">Role</th>
-          <th class="px-4 py-2">Mobile</th>
-          <th class="px-4 py-2">Assigned Parties</th>
-          <th class="px-4 py-2">Status</th>
-          <th class="px-4 py-2">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for agent in agents %}
-        <tr class="border-t">
-          <td class="px-4 py-2">{{ agent.user.get_full_name|default:agent.user.email }}</td>
-          <td class="px-4 py-2">{{ agent.get_role_display }}</td>
-          <td class="px-4 py-2">{{ agent.mobile|default:agent.user.mobile|default:"-" }}</td>
-          <td class="px-4 py-2">{{ agent.assigned_parties.count }}</td>
-          <td class="px-4 py-2">
-            {% if agent.is_active %}Active{% else %}Inactive{% endif %}
-          </td>
-          <td class="px-4 py-2 space-x-2">
-            <a class="summary-modern-btn summary-modern-btn-ghost" href="{% url 'khataapp:field_agent_edit' agent.id %}">Edit</a>
-            <a class="summary-modern-btn summary-modern-btn-ghost" href="{% url 'khataapp:field_agent_login_link' agent.id %}">Login Link</a>
-          </td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td class="px-4 py-4 text-gray-500" colspan="6">No agents found.</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Total Field Agents</span>
+          <i class="bi bi-person-badge-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_agents|default:agents.count }}</div>
+        <div class="ds-kpi-description">Registered Field Staff Members</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Collection Agents</span>
+          <i class="bi bi-cash-coin ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.collectors|default:0 }}</div>
+        <div class="ds-kpi-description">Authorized Payment Collectors</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--info">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Staff Members</span>
+          <i class="bi bi-briefcase ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.staff|default:0 }}</div>
+        <div class="ds-kpi-description">Internal Operational Field Staff</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Assigned Parties</span>
+          <i class="bi bi-people-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.assigned_parties|default:0 }}</div>
+        <div class="ds-kpi-description">Total Linked Accounts for Visits</div>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Role</th>
+              <th>Mobile</th>
+              <th class="text-center">Assigned Parties</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for agent in agents %}
+            <tr>
+              <td>
+                <a href="{% url 'khataapp:field_agent_edit' agent.id %}" class="fw-bold text-decoration-none text-primary">
+                  {{ agent.user.get_full_name|default:agent.user.email }}
+                </a>
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ agent.get_role_display }}</span></td>
+              <td class="text-muted">{{ agent.mobile|default:agent.user.mobile|default:"-" }}</td>
+              <td class="text-center"><span class="badge bg-secondary">{{ agent.assigned_parties.count }}</span></td>
+              <td>
+                {% if agent.is_active %}
+                  <span class="badge bg-success">Active</span>
+                {% else %}
+                  <span class="badge bg-secondary">Inactive</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <div class="d-flex gap-1 justify-content-end align-items-center">
+                  <a class="btn btn-outline-primary btn-sm" href="{% url 'khataapp:field_agent_edit' agent.id %}" title="Edit Agent" aria-label="Edit Agent">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'khataapp:field_agent_login_link' agent.id %}" title="Generate Login Link" aria-label="Generate Login Link">
+                    <i class="bi bi-link-45deg"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td class="text-muted text-center py-4" colspan="6">No field agents found. Click "Add Agent" to register one.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}

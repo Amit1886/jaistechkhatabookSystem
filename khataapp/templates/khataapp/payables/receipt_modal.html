@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Payment Receipt #{{ payment.id }}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .receipt-box { max-width: 650px; margin: 30px auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+    @media print {
+      body { background: #fff; }
+      .receipt-box { box-shadow: none; border: 1px solid #ddd; margin: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt-box">
+    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+      <div>
+        <h4 class="fw-bold mb-0 text-primary">JaisTech ERP</h4>
+        <small class="text-muted">Supplier Disbursement Voucher</small>
+      </div>
+      <div class="text-end">
+        <span class="badge bg-success text-uppercase fs-6">Receipt #{{ payment.id }}</span>
+        <div class="small text-muted mt-1">{{ payment.payment_date|date:"d M Y" }}</div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6">
+        <small class="text-muted text-uppercase fw-bold">Disbursed To (Supplier)</small>
+        <h5 class="fw-bold mb-1">{{ payment.supplier.name }}</h5>
+        <div class="small text-muted">{{ payment.supplier.address|default:"" }}</div>
+        <div class="small text-muted">GST: {{ payment.supplier.gst|default:"N/A" }}</div>
+        {% if payment.supplier.bank_account_number %}
+        <div class="small text-muted">A/C: {{ payment.supplier.bank_account_number }} ({{ payment.supplier.ifsc_code }})</div>
+        {% endif %}
+      </div>
+      <div class="col-6 text-end">
+        <small class="text-muted text-uppercase fw-bold">Against Purchase Bill</small>
+        <h5 class="fw-bold mb-1">PO #{{ payment.order.id }}</h5>
+        <div class="small text-muted">Invoice No: {{ payment.order.invoice_number|default:"N/A" }}</div>
+        <div class="small text-muted">Bill Total: &#8377;{{ payment.order.total_amount|floatformat:2 }}</div>
+      </div>
+    </div>
+
+    <div class="table-responsive mb-4">
+      <table class="table table-bordered">
+        <thead class="table-light">
+          <tr>
+            <th>Particulars</th>
+            <th>Mode</th>
+            <th>Reference / UTR</th>
+            <th class="text-end">Amount Paid</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              Payment Disbursement
+              {% if payment.bank_account %}
+              <div class="small text-muted">From Bank: {{ payment.bank_account.connection.bank.name }} ({{ payment.bank_account.account_number_masked }})</div>
+              {% endif %}
+            </td>
+            <td><span class="badge bg-secondary text-uppercase">{{ payment.payment_mode }}</span></td>
+            <td>{{ payment.reference|default:payment.utr_number|default:"-" }}</td>
+            <td class="text-end fw-bold text-success fs-5">&#8377;{{ payment.amount|floatformat:2 }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% if payment.notes %}
+    <div class="mb-4 p-2 bg-light rounded small">
+      <strong>Notes / Remarks:</strong> {{ payment.notes }}
+    </div>
+    {% endif %}
+
+    <div class="d-flex justify-content-between align-items-center pt-4 border-top">
+      <div class="small text-muted">
+        System Generated Voucher<br>
+        Date: {{ payment.created_at|date:"d M Y, H:i" }}
+      </div>
+      <div class="text-end">
+        <div class="small text-muted mb-4">Authorized Signature</div>
+        <div class="border-top pt-1" style="min-width: 150px;"></div>
+      </div>
+    </div>
+
+    <div class="text-center mt-4 no-print">
+      <button onclick="window.print()" class="btn btn-primary btn-sm me-2">Print Voucher</button>
+      <button onclick="window.close()" class="btn btn-outline-secondary btn-sm">Close</button>
+    </div>
+  </div>
+</body>
+</html>

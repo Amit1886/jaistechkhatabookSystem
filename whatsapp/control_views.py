@@ -534,6 +534,37 @@ def whatsapp_control_center(request):
             messages.success(request, "Broadcast started.")
             return redirect(reverse("whatsapp:control_center") + f"?account={selected.id}#broadcasts")
 
+        if action == "pause_broadcast" and selected:
+            camp_id = (request.POST.get("campaign_id") or "").strip()
+            camp = BroadcastCampaign.objects.filter(id=camp_id, owner=request.user, whatsapp_account=selected).first()
+            if camp and camp.status == BroadcastCampaign.Status.RUNNING:
+                camp.status = "paused"
+                camp.save(update_fields=["status", "updated_at"])
+                messages.success(request, "Broadcast paused.")
+            return redirect(reverse("whatsapp:control_center") + f"?account={selected.id}#broadcasts")
+
+        if action == "resume_broadcast" and selected:
+            camp_id = (request.POST.get("campaign_id") or "").strip()
+            camp = BroadcastCampaign.objects.filter(id=camp_id, owner=request.user, whatsapp_account=selected).first()
+            if camp and camp.status == "paused":
+                camp.status = BroadcastCampaign.Status.RUNNING
+                camp.save(update_fields=["status", "updated_at"])
+                if DISABLE_CELERY:
+                    run_broadcast_campaign.run(str(camp.id))  # type: ignore[attr-defined]
+                else:
+                    run_broadcast_campaign.apply_async(args=(str(camp.id),), retry=False, ignore_result=True)
+                messages.success(request, "Broadcast resumed.")
+            return redirect(reverse("whatsapp:control_center") + f"?account={selected.id}#broadcasts")
+
+        if action == "cancel_broadcast" and selected:
+            camp_id = (request.POST.get("campaign_id") or "").strip()
+            camp = BroadcastCampaign.objects.filter(id=camp_id, owner=request.user, whatsapp_account=selected).first()
+            if camp and camp.status in (BroadcastCampaign.Status.SCHEDULED, BroadcastCampaign.Status.RUNNING, BroadcastCampaign.Status.DRAFT, "paused"):
+                camp.status = BroadcastCampaign.Status.CANCELLED
+                camp.save(update_fields=["status", "updated_at"])
+                messages.success(request, "Broadcast cancelled.")
+            return redirect(reverse("whatsapp:control_center") + f"?account={selected.id}#broadcasts")
+
         if action == "send_supplier_reminders" and selected:
             try:
                 out = send_supplier_payment_reminders(owner=request.user, account=selected, dry_run=False)

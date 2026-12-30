@@ -1,20 +1,22 @@
 {% extends "base.html" %}
 {% load static %}
+{% load i18n %}
 
-{% block title %}Sales Voucher{% endblock %}
+{% block title %}{% trans "Sales Voucher" %}{% endblock %}
 
 {% block content %}
 <div class="container-fluid py-2" style="max-width: 980px;">
   {% if not hide_actions %}
     <div class="d-print-none d-flex justify-content-between align-items-center gap-2 flex-wrap mb-2">
       <div class="d-flex gap-2 flex-wrap">
-        <a class="btn unified-btn-outline btn-sm fw-bold" href="{% url 'commerce:sales_voucher_detail' voucher.invoice_no %}">Back</a>
+        <a class="btn btn-brand-outline btn-sm fw-bold" href="{% url 'commerce:sales_voucher_detail' voucher.invoice_no %}">{% trans "Back" %}</a>
         {% if receipt_pdf_url %}
-          <a class="btn unified-btn-outline btn-sm fw-bold" href="{{ receipt_pdf_url }}" target="_blank" rel="noopener">Receipt PDF</a>
+          <a class="btn btn-brand-outline btn-sm fw-bold" href="{{ receipt_pdf_url }}" target="_blank" rel="noopener">{% trans "Receipt PDF" %}</a>
         {% endif %}
       </div>
       {% include "core/includes/document_action_bar.html" with doc_title="Sales Voucher" doc_pdf_url=download_url doc_pdf_inline_url=download_url|add:"?inline=1" %}
     </div>
+    {% include "core/components/universal_print_bar.html" with pdf_url=download_url %}
   {% endif %}
 
   <div class="card shadow-sm border-0">
@@ -31,14 +33,14 @@
           </div>
           <div class="text-muted small">{{ issuer.address|default:"" }}</div>
           {% if issuer.gst_number %}
-            <div class="small"><span class="text-muted">GSTIN:</span> <span class="fw-bold">{{ issuer.gst_number }}</span></div>
+            <div class="small"><span class="text-muted">{% trans "GSTIN" %}:</span> <span class="fw-bold">{{ issuer.gst_number }}</span></div>
           {% endif %}
         </div>
         <div class="text-end">
-          <div class="fw-bold" style="font-size:18px;">SALES VOUCHER</div>
-          <div class="small text-muted">Voucher No: <span class="fw-bold text-dark">{{ voucher.invoice_no }}</span></div>
-          <div class="small text-muted">Date: <span class="fw-bold text-dark">{{ voucher.date|date:"d M Y" }}</span></div>
-          <div class="small text-muted">GST: <span class="fw-bold text-dark">{% if voucher.is_gst %}Yes{% else %}No{% endif %}</span></div>
+          <div class="fw-bold" style="font-size:18px;">{% trans "SALES VOUCHER" %}</div>
+          <div class="small text-muted">{% trans "Voucher No" %}: <span class="fw-bold text-dark">{{ voucher.invoice_no }}</span></div>
+          <div class="small text-muted">{% trans "Date" %}: <span class="fw-bold text-dark">{{ voucher.date|date:"d M Y" }}</span></div>
+          <div class="small text-muted">{% trans "GST" %}: <span class="fw-bold text-dark">{% if voucher.is_gst %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</span></div>
         </div>
       </div>
 
@@ -46,22 +48,22 @@
 
       <div class="row g-3">
         <div class="col-md-6">
-          <div class="fw-bold mb-1">Party</div>
+          <div class="fw-bold mb-1">{% trans "Party" %}</div>
           <div class="fw-semibold">{{ party.name }}</div>
           <div class="small text-muted">{{ party.mobile|default:"" }}</div>
           {% if party.gst %}
-            <div class="small"><span class="text-muted">GSTIN:</span> <span class="fw-bold">{{ party.gst }}</span></div>
+            <div class="small"><span class="text-muted">{% trans "GSTIN" %}:</span> <span class="fw-bold">{{ party.gst }}</span></div>
           {% endif %}
           {% if party.address %}
             <div class="small text-muted">{{ party.address }}</div>
           {% endif %}
         </div>
         <div class="col-md-6">
-          <div class="fw-bold mb-1">Reference</div>
+          <div class="fw-bold mb-1">{% trans "Reference" %}</div>
           {% if voucher.order %}
-            <div class="small text-muted">Order #: <span class="fw-bold text-dark">{{ voucher.order.id }}</span></div>
+            <div class="small text-muted">{% trans "Order" %} #: <span class="fw-bold text-dark">{{ voucher.order.id }}</span></div>
           {% else %}
-            <div class="small text-muted">Order #: <span class="fw-bold text-dark">-</span></div>
+            <div class="small text-muted">{% trans "Order" %} #: <span class="fw-bold text-dark">-</span></div>
           {% endif %}
         </div>
       </div>
@@ -71,11 +73,11 @@
           <thead style="background:#f8fafc;">
             <tr>
               <th style="width:5%;">#</th>
-              <th>Description</th>
-              <th style="width:10%;" class="text-end">Qty</th>
-              <th style="width:12%;" class="text-end">Rate</th>
-              <th style="width:10%;" class="text-end">GST%</th>
-              <th style="width:14%;" class="text-end">Amount</th>
+              <th>{% trans "Description" %}</th>
+              <th style="width:10%;" class="text-end">{% trans "Qty" %}</th>
+              <th style="width:12%;" class="text-end">{% trans "Rate" %}</th>
+              <th style="width:10%;" class="text-end">{% trans "GST" %}%</th>
+              <th style="width:14%;" class="text-end">{% trans "Amount" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -94,7 +96,7 @@
                 <td class="text-end fw-bold">{{ it.amount|floatformat:2 }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="6" class="text-center text-muted py-4">No items.</td></tr>
+              <tr><td colspan="6" class="text-center text-muted py-4">{% trans "No items." %}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -102,7 +104,7 @@
 
       <div class="row g-3 mt-2">
         <div class="col-md-6">
-          <div class="small text-muted">Notes</div>
+          <div class="small text-muted">{% trans "Notes" %}</div>
           <div class="small">
             {% if voucher.order %}
               {{ voucher.order.notes|default:"-" }}
@@ -113,22 +115,25 @@
         </div>
         <div class="col-md-6">
           <div class="border rounded-3 p-3" style="background:#f8fafc;">
-            <div class="d-flex justify-content-between"><div class="text-muted">Subtotal</div><div class="fw-bold">{{ subtotal }}</div></div>
+            <div class="d-flex justify-content-between"><div class="text-muted">{% trans "Subtotal" %}</div><div class="fw-bold">{{ subtotal }}</div></div>
             {% if voucher.is_gst %}
-              <div class="d-flex justify-content-between"><div class="text-muted">GST</div><div class="fw-bold">{{ gst_total }}</div></div>
+              <div class="d-flex justify-content-between"><div class="text-muted">{% trans "GST" %}</div><div class="fw-bold">{{ gst_total }}</div></div>
             {% endif %}
             <hr class="my-2">
-            <div class="d-flex justify-content-between"><div class="fw-bold">Grand Total</div><div class="fw-bold" style="font-size:18px;">{{ total }}</div></div>
+            {% if discount_amount and discount_amount > 0 %}
+              <div class="d-flex justify-content-between"><div class="text-muted">{% trans "Discount" %}</div><div class="fw-bold text-danger">-{{ discount_amount }}</div></div>
+            {% endif %}
+            <div class="d-flex justify-content-between"><div class="fw-bold">{% trans "Grand Total" %}</div><div class="fw-bold" style="font-size:18px;">{{ total }}</div></div>
           </div>
         </div>
       </div>
 
       <div class="mt-4 pt-3 border-top d-flex justify-content-between align-items-end">
-        <div class="small text-muted">This is a computer-generated voucher.</div>
+        <div class="small text-muted">{% trans "This is a computer-generated voucher." %}</div>
         <div class="text-end">
-          <div class="small text-muted">For {{ issuer.business_name|default:company.company_name|default:"KhataPro" }}</div>
+          <div class="small text-muted">{% trans "For" %} {{ issuer.business_name|default:company.company_name|default:"KhataPro" }}</div>
           <div style="height:28px;"></div>
-          <div class="fw-bold">Authorized Signatory</div>
+          <div class="fw-bold">{% trans "Authorized Signatory" %}</div>
         </div>
       </div>
     </div>

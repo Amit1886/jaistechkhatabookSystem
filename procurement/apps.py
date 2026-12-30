@@ -6,3 +6,6 @@ class ProcurementConfig(AppConfig):
     name = "procurement"
     verbose_name = "Procurement"
 
+    def ready(self):
+        import procurement.signals  # noqa: F401
+

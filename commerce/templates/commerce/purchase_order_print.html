@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Purchase Order {{ document_number }}</title></head>
+<body style="font-family: Arial, sans-serif; margin: 24px;">
+  <h2>Purchase Order: {{ document_number }}</h2>
+  <p><strong>Supplier:</strong> {{ party.name|default:"—" }} | <strong>Status:</strong> {{ order.status }}</p>
+  <table style="width:100%; border-collapse:collapse;" border="1" cellpadding="6">
+    <thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Price</th></tr></thead>
+    <tbody>
+      {% for item in items %}
+      <tr><td>{{ forloop.counter }}</td><td>{{ item.product.name|default:item.raw_name }}</td><td>{{ item.qty }}</td><td>{{ item.price }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p style="margin-top: 12px;"><strong>Total:</strong> {{ total }}</p>
+</body>
+</html>

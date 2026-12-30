@@ -1,10 +1,11 @@
 {% load static %}
+{% load i18n %}
 {% load core_filters %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="UTF-8">
-  <title>{{ company.company_name|default:"KhataPro" }} Portal</title>
+  <title>{{ company.company_name|default:"KhataPro" }} {% trans "Portal" %}</title>
 
   <link rel="icon" href="{% static 'img/favicon.ico' %}">
 
@@ -26,6 +27,8 @@
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
   <link rel="stylesheet" href="{% static 'css/unified-theme.css' %}">
   <link rel="stylesheet" href="{% static 'css/master_ui_system.css' %}">
+  <link rel="stylesheet" href="{% static 'css/global_page_header.css' %}?v=20261101a">
+  <script src="{% url 'javascript-catalog' %}"></script>
   {% block extra_css %}{% endblock %}
 </head>
 
@@ -34,18 +37,21 @@
     <nav class="topbar" style="justify-content:space-between;">
       <div class="d-flex flex-wrap align-items-center gap-2">
         <strong>{{ company.company_name|default:"KhataPro" }}</strong>
-        <span class="text-muted small">Portal</span>
+        <span class="text-muted small">{% trans "Portal" %}</span>
         {% if portal_user %}
           <span class="badge bg-light text-dark">{{ portal_user.role|title }}</span>
           <span class="small text-muted">{{ portal_user.party.name }}</span>
         {% endif %}
       </div>
       <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% include "core/_language_selector.html" %}
         {% if portal_user %}
-          <a href="{% url 'portal:change_password' %}" class="btn btn-sm btn-outline-secondary">Change Password</a>
-          <a href="{% url 'portal:logout' %}" class="btn btn-sm btn-outline-secondary">Logout</a>
+          <a href="{% url 'portal:profile' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person me-1"></i>{% trans "Profile" %}</a>
+          <a href="{% url 'portal:settings' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear me-1"></i>{% trans "Settings" %}</a>
+          <a href="{% url 'portal:change_password' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-key me-1"></i>{% trans "Change Password" %}</a>
+          <a href="{% url 'portal:logout' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-box-arrow-right me-1"></i>{% trans "Logout" %}</a>
         {% else %}
-          <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-outline-secondary">Login</a>
+          <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-box-arrow-in-right me-1"></i>{% trans "Login" %}</a>
         {% endif %}
       </div>
     </nav>
@@ -55,38 +61,41 @@
         <div class="d-flex flex-wrap gap-2">
             {% if portal_user.role == 'customer' %}
               {% if request.portal_ui.customer_split_dashboards %}
-                <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:customer_ecommerce_dashboard' %}">E-commerce</a>
-                <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:customer_billing_dashboard' %}">Billing</a>
+                <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:customer_ecommerce_dashboard' %}"><i class="bi bi-shop me-1"></i>{% trans "E-commerce" %}</a>
+                <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:customer_billing_dashboard' %}"><i class="bi bi-receipt me-1"></i>{% trans "Billing" %}</a>
               {% else %}
-                <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:customer_dashboard' %}">Dashboard</a>
+                <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:customer_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a>
               {% endif %}
             {% if portal_perms|get_item:'place_orders' != False %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:catalog' %}">Catalog</a>
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:cart' %}">Cart</a>
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:order_list' %}">Orders</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:catalog' %}"><i class="bi bi-grid me-1"></i>{% trans "Catalog" %}</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:cart' %}"><i class="bi bi-cart me-1"></i>{% trans "Cart" %}</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:order_list' %}"><i class="bi bi-box-seam me-1"></i>{% trans "Orders" %}</a>
             {% endif %}
             {% if portal_perms|get_item:'view_invoices' != False %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:invoice_list' %}">Invoices</a>
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:payment_list' %}">Payments</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:invoice_list' %}"><i class="bi bi-file-earmark-text me-1"></i>{% trans "Invoices" %}</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:payment_list' %}"><i class="bi bi-credit-card me-1"></i>{% trans "Payments" %}</a>
             {% endif %}
             {% if portal_perms|get_item:'view_reports' != False %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:reports' %}">Reports</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:reports' %}"><i class="bi bi-bar-chart-line me-1"></i>{% trans "Reports" %}</a>
+            {% endif %}
+            {% if portal_perms|get_item:'view_chat' != False %}
+              <a class="btn btn-sm btn-brand" href="{% url 'portal:chat' %}"><i class="bi bi-chat-dots-fill me-1"></i>{% trans "Support Chat" %}</a>
             {% endif %}
           {% else %}
             {% if request.portal_ui.supplier_split_dashboards %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:supplier_purchases_dashboard' %}">Purchases</a>
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:supplier_billing_dashboard' %}">Billing</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:supplier_purchases_dashboard' %}">{% trans "Purchases" %}</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:supplier_billing_dashboard' %}">{% trans "Billing" %}</a>
             {% else %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:supplier_dashboard' %}">Dashboard</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:supplier_dashboard' %}">{% trans "Dashboard" %}</a>
             {% endif %}
             {% if portal_perms|get_item:'view_purchase_history' != False %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:order_list' %}">Purchase History</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:order_list' %}">{% trans "Purchase History" %}</a>
             {% endif %}
             {% if portal_perms|get_item:'view_invoices' != False %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:invoice_list' %}">Invoices</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:invoice_list' %}">{% trans "Invoices" %}</a>
             {% endif %}
             {% if portal_perms|get_item:'view_reports' != False %}
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'portal:reports' %}">Reports</a>
+              <a class="btn btn-sm btn-brand-outline" href="{% url 'portal:reports' %}">{% trans "Reports" %}</a>
             {% endif %}
           {% endif %}
         </div>
@@ -120,6 +129,7 @@
   <script src="{% static 'js/unified-layout.js' %}" defer></script>
   <script src="{% static 'js/unified_export.js' %}" defer></script>
   <script src="{% static 'js/confirm_modal.js' %}" defer></script>
+  <script src="{% static 'js/global_page_header.js' %}?v=20261101a" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

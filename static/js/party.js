@@ -38,7 +38,8 @@ function downloadExcel() {
 
 /* EXPORT PDF */
 function downloadPDF() {
-    alert("PDF export will require jsPDF if you want advanced layout.");
+    const msg = (typeof gettext === "function") ? gettext("PDF export will require jsPDF if you want advanced layout.") : "PDF export will require jsPDF if you want advanced layout.";
+    alert(msg);
 }
 
 

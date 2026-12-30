@@ -1,0 +1,71 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block pc_title %}Cash Flow Analytics{% endblock %}
+
+{% block pc_content %}
+<div class="container-fluid px-0">
+  {% include "analytics/_nav_header.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Operational Cash Flow Engine</h5>
+    <a href="{% url 'analytics:export_report' report_type='cash_flow' %}?preset={{ preset }}&start_date={{ start_date }}&end_date={{ end_date }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-download me-1"></i> Export Cash Flow CSV
+    </a>
+  </div>
+
+  <div class="alert alert-light border small text-muted mb-4">
+    <i class="bi bi-info-circle me-1"></i> <strong>Note:</strong> Cash Flow represents actual cash and bank receipts vs payments received. It is calculated separately from accrual accounting revenues to reflect real liquidity.
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-success border-4">
+        <div class="text-muted small text-uppercase">Total Cash Inflows (Receipts)</div>
+        <div class="fs-4 fw-bold text-success mt-1">₹{{ cash.total_inflows }}</div>
+        <div class="small text-muted">{{ cash.inflows_count }} realized customer payments</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-danger border-4">
+        <div class="text-muted small text-uppercase">Total Cash Outflows</div>
+        <div class="fs-4 fw-bold text-danger mt-1">₹{{ cash.total_outflows }}</div>
+        <div class="small text-muted">Expense payments & procurements</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-primary border-4">
+        <div class="text-muted small text-uppercase">Net Operational Cash Flow</div>
+        <div class="fs-4 fw-bold {% if cash.net_cash_flow >= 0 %}text-primary{% else %}text-danger{% endif %} mt-1">₹{{ cash.net_cash_flow }}</div>
+        <div class="small text-muted">Inflows &minus; Outflows</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-0">
+      <h6 class="mb-0 fw-bold"><i class="bi bi-credit-card me-2"></i>Inflows by Payment Method</h6>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light small">
+          <tr>
+            <th>Payment Method</th>
+            <th class="text-end">Amount Received</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in cash.inflow_by_method %}
+          <tr>
+            <td class="fw-semibold">{{ m.method }}</td>
+            <td class="text-end fw-bold text-success">₹{{ m.amount }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="2" class="text-center py-4 text-muted">No cash receipts in this period.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

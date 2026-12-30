@@ -74,7 +74,7 @@ class EnterpriseDashboardScreen extends StatelessWidget {
                     _ModuleLauncherPreview(config: config),
                   ],
                 );
-                final right = Column(
+                const right = Column(
                   children: const [
                     _AiSummaryPanel(),
                     SizedBox(height: 14),
@@ -295,7 +295,7 @@ class _BankingBalanceCard extends StatelessWidget {
                 style: TextStyle(color: Colors.white70, fontSize: 12)),
             const SizedBox(height: 4),
             Text(_moneyText(_liveSales(config)['revenue'] ?? '1842560'),
-                style: TextStyle(
+                style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.w900)),

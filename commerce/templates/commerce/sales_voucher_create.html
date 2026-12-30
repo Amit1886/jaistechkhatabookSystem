@@ -2,12 +2,15 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-screen busy-unified-add">
-  <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<style>#universalSourceDrawer:not(.show){display:none!important;}</style>
+{% url 'commerce:voucher_list' as ps_list %}
+{% include 'commerce/includes/post_save_action_modal.html' with post_save_list_url=ps_list %}
+<div class="ds-page container-fluid py-2" style="min-width: 0; max-width: 100%;">
+  <div class="ds-card" style="min-width: 0; max-width: 100%;">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3 class="mb-0">Create Voucher</h3>
-        <div class="unified-subtitle">
+        <div class="ds-toolbar-subtitle text-muted small">
           {% if order %}
             Reference Order: <span class="badge bg-info text-dark">#{{ order.id }}</span>
             <span class="ms-2 badge bg-secondary">{{ order.conversion_status|default:"pending"|title }}</span>
@@ -17,14 +20,32 @@
         </div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:order_list' %}" class="btn unified-btn-outline">Back</a>
+        <a href="{% url 'commerce:voucher_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Voucher List
+        </a>
+        <a href="{% url 'commerce:order_list' %}" class="btn btn-brand-outline">Orders</a>
         {% if order %}
-          <a href="{% url 'commerce:order_detail' order.id %}" class="btn unified-btn-outline">Order Details</a>
+          <a href="{% url 'commerce:order_detail' order.id %}" class="btn btn-brand-outline">Order Details</a>
         {% endif %}
       </div>
     </div>
+    {% if experience_mode == "BEGINNER" %}
+      <div class="alert alert-success py-2 px-3 small mb-3" id="voucherBeginnerGuide">
+        <strong>🧭 Guided Voucher Entry:</strong> Select the Party, verify item quantities and rates, then click <strong>Save Voucher</strong>. Taxes and totals calculate automatically.
+      </div>
+    {% elif experience_mode == "ADVANCED" %}
+      <div class="alert alert-primary py-2 px-3 small mb-3 d-flex justify-content-between align-items-center" id="voucherAdvancedBar">
+        <span><strong>⚡ Advanced Mode:</strong> Inline rate/discount editing active.</span>
+        <span class="text-muted"><kbd>Tab</kbd> Next cell · <kbd>Ctrl+Enter</kbd> Save</span>
+      </div>
+    {% elif experience_mode == "SUPER_ADVANCED" %}
+      <div class="alert alert-dark py-2 px-3 small mb-3 d-flex justify-content-between align-items-center" id="voucherSuperAdvancedBar">
+        <span><strong>🛡️ Super Advanced Mode:</strong> Immutable ledger posting &amp; audit trail enabled on save.</span>
+        <a href="{% url 'commerce:voucher_list' %}" class="btn btn-xs btn-sm btn-outline-light">📜 Audit &amp; List</a>
+      </div>
+    {% endif %}
 
-    <div class="unified-body">
+    <div class="ds-card-body p-3">
       {% if messages %}
         {% for m in messages %}
           <div class="alert alert-{{ m.tags }} mb-2">{{ m }}</div>
@@ -37,7 +58,10 @@
           <input type="hidden" name="order_id" value="{{ order.id }}">
         {% endif %}
 
-        <div class="card p-3 mb-3">
+        <div class="ds-card p-3 mb-3 border">
+          <h5 class="fw-bold mb-3 d-flex align-items-center text-primary">
+            <i class="bi bi-file-earmark-text me-2"></i>Voucher Information
+          </h5>
           <div class="row g-3 align-items-end">
             <div class="col-md-6">
               <label class="form-label fw-bold">Party</label>
@@ -52,23 +76,27 @@
             <div class="col-md-3">
               <div class="form-check mt-4">
                 {{ voucher_form.is_gst }}
-                <label class="form-check-label" for="{{ voucher_form.is_gst.id_for_label }}">Apply GST</label>
+                <label class="form-check-label fw-semibold" for="{{ voucher_form.is_gst.id_for_label }}">Apply GST</label>
               </div>
               {% if voucher_form.is_gst.errors %}<div class="text-danger small">{{ voucher_form.is_gst.errors }}</div>{% endif %}
             </div>
           </div>
         </div>
 
-        <div class="card p-3 mb-3">
+        <div class="ds-card p-3 mb-3 border">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
             <div>
-              <h5 class="mb-0">Items</h5>
+              <h5 class="fw-bold mb-0 text-primary d-flex align-items-center">
+                <i class="bi bi-box-seam me-2"></i>Items
+              </h5>
               {% if order %}
                 <div class="text-muted small">Enter quantities up to remaining. Partial conversion supported.</div>
               {% endif %}
             </div>
             {% if not order %}
-              <button type="button" id="addRow" class="btn btn-secondary btn-sm">Add Item</button>
+              <button type="button" id="addRow" class="btn btn-brand-outline btn-sm">
+                <i class="bi bi-plus-circle me-1"></i>Add Item
+              </button>
             {% endif %}
           </div>
 
@@ -77,8 +105,8 @@
             <div class="alert alert-danger">{{ formset.non_form_errors }}</div>
           {% endif %}
 
-          <div class="table-responsive">
-            <table class="table table-sm align-middle" id="itemTable">
+          <div class="ds-table-wrap table-responsive" style="width: 100%; max-width: calc(100vw - 32px); overflow-x: auto; contain: layout inline-size;">
+            <table class="table ds-table table-sm align-middle" id="itemTable">
               <thead>
                 <tr>
                   <th style="min-width:260px;">Product</th>
@@ -87,7 +115,7 @@
                   <th class="text-end" style="min-width:140px;">Rate</th>
                   <th class="text-end" style="min-width:120px;">Tax %</th>
                   <th style="min-width:200px;">Warehouse</th>
-                  <th style="width:60px;">Del</th>
+                  <th style="width:60px;" class="text-center">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -122,11 +150,13 @@
                     </td>
                     <td class="text-center">
                       <div style="display:none;">{{ f.DELETE }}</div>
-                      <button type="button" class="btn btn-outline-danger btn-sm remove-row">X</button>
+                      <button type="button" class="btn btn-outline-danger btn-sm remove-row" title="Remove Item" aria-label="Remove Item">
+                        <i class="bi bi-trash"></i>
+                      </button>
                     </td>
                   </tr>
                 {% empty %}
-                  <tr><td colspan="7" class="text-center text-muted py-3">No items.</td></tr>
+                  <tr><td colspan="{% if order %}7{% else %}6{% endif %}" class="text-center text-muted py-3">No items.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
@@ -152,14 +182,19 @@
               </td>
               <td class="text-center">
                 <div style="display:none;">{{ formset.empty_form.DELETE }}</div>
-                <button type="button" class="btn btn-outline-danger btn-sm remove-row">X</button>
+                <button type="button" class="btn btn-outline-danger btn-sm remove-row" title="Remove Item" aria-label="Remove Item">
+                  <i class="bi bi-trash"></i>
+                </button>
               </td>
             </tr>
           </div>
         </div>
 
-        <div class="d-flex justify-content-end">
-          <button type="submit" class="btn unified-btn-primary">Save Voucher</button>
+        <div class="d-flex justify-content-end gap-2">
+          <a href="{% url 'commerce:voucher_list' %}" class="btn btn-brand-outline"><i class="bi bi-x-circle me-1"></i>Cancel</a>
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-check2 me-1"></i>Save Voucher
+          </button>
         </div>
       </form>
     </div>

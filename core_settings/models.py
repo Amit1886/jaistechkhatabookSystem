@@ -70,6 +70,68 @@ class CompanySettings(models.Model):
         return self.company_name
 
 
+class TeamSupportTenantMapping(models.Model):
+    """Explicit bridge from the legacy CRM company profile to Platform Identity.
+
+    This is deliberately a mapping record, not a migration of CRM/billing
+    ownership.  Team and support features may use it only after a superadmin
+    has chosen and approved the existing Platform Identity records.
+    """
+
+    crm_company = models.OneToOneField(
+        CompanySettings,
+        on_delete=models.PROTECT,
+        related_name="team_support_tenant_mapping",
+    )
+    tenant = models.ForeignKey(
+        "platform_identity.Tenant",
+        on_delete=models.PROTECT,
+        related_name="crm_company_mappings",
+    )
+    platform_company = models.OneToOneField(
+        "platform_identity.Company",
+        on_delete=models.PROTECT,
+        related_name="crm_company_mapping",
+    )
+    branch = models.ForeignKey(
+        "platform_identity.Branch",
+        on_delete=models.PROTECT,
+        related_name="crm_company_mappings",
+        null=True,
+        blank=True,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_team_support_mappings",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="approved_team_support_mappings",
+    )
+    approved_at = models.DateTimeField(auto_now_add=True)
+    note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Team & Support tenant mapping"
+        verbose_name_plural = "Team & Support tenant mappings"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.platform_company_id and self.tenant_id and self.platform_company.tenant_id != self.tenant_id:
+            raise ValidationError({"platform_company": "Company must belong to the selected tenant."})
+        if self.branch_id:
+            if self.branch.tenant_id != self.tenant_id:
+                raise ValidationError({"branch": "Branch must belong to the selected tenant."})
+            if self.branch.company_id != self.platform_company_id:
+                raise ValidationError({"branch": "Branch must belong to the selected Platform company."})
+
+    def __str__(self):
+        return f"{self.crm_company} -> {self.tenant} / {self.platform_company}"
+
+
 class AppSettings(models.Model):
     # 🏢 Company
     company_name = models.CharField(max_length=200)
@@ -525,3 +587,111 @@ class SettingPermission(models.Model):
 
     def __str__(self):
         return f"{self.role} -> {self.category.slug}"
+
+
+class BranchRoleAssignment(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="branch_role_assignments")
+    branch_id = models.CharField(max_length=64, db_index=True)
+    role = models.CharField(max_length=24, default="staff")
+    custom_permissions = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("user", "branch_id")
+
+
+class CompanyBackupAuditLog(models.Model):
+    OPERATION_CHOICES = [("export", "Export")]
+    STATUS_CHOICES = [("success", "Success"), ("failed", "Failed")]
+
+    company = models.ForeignKey(
+        CompanySettings,
+        on_delete=models.CASCADE,
+        related_name="backup_audit_logs",
+    )
+    tenant = models.ForeignKey(
+        "platform_identity.Tenant",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="backup_audit_logs",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="backup_audit_logs",
+    )
+    operation = models.CharField(max_length=16, choices=OPERATION_CHOICES, default="export")
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="success")
+    checksum = models.CharField(max_length=64, blank=True, default="")
+    archive_size = models.PositiveBigIntegerField(default=0)
+    failure_reason = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["company", "created_at"])]
+
+
+
+class SavedCompanyContact(models.Model):
+    """Company-scoped saved contacts and favorites for Company Communication."""
+
+    company = models.ForeignKey(
+        "platform_identity.Company",
+        on_delete=models.CASCADE,
+        related_name="saved_contacts",
+    )
+    owner_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_company_contacts",
+    )
+    target_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_by_company_users",
+    )
+    is_favorite = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("company", "owner_user", "target_user")
+        ordering = ["-is_favorite", "-updated_at"]
+
+    def __str__(self):
+        return f"{self.owner_user_id} -> {self.target_user_id} (fav={self.is_favorite})"
+
+
+class CompanyNotification(models.Model):
+    tenant_id = models.UUIDField(db_index=True)
+    company_id = models.UUIDField(db_index=True)
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="company_notifications")
+    category = models.CharField(max_length=40, db_index=True)
+    event_type = models.CharField(max_length=64, blank=True, default="")
+    title = models.CharField(max_length=120)
+    message = models.CharField(max_length=255)
+    related_object_type = models.CharField(max_length=64, blank=True, default="")
+    related_object_id = models.CharField(max_length=64, blank=True, default="")
+    action_url = models.CharField(max_length=255, blank=True, default="")
+    event_key = models.CharField(max_length=128, blank=True, null=True)
+    is_read = models.BooleanField(default=False, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant_id", "recipient", "event_key"],
+                condition=models.Q(event_key__isnull=False),
+                name="uniq_company_notif_event",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["tenant_id", "company_id", "recipient", "is_read", "-created_at"], name="idx_notif_scope_read"),
+        ]
+
+    def __str__(self):
+        return f"{self.recipient_id}:{self.category}:{self.title}"

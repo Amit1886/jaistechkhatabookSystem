@@ -8,14 +8,24 @@ class WhatsAppConfig(AppConfig):
     verbose_name = "WhatsApp Automation"
 
     def ready(self) -> None:
+        if not getattr(settings, "LIGHTWEIGHT_DEPLOYMENT", False):
+            try:
+                from whatsapp import signals  # noqa: F401
+            except Exception:
+                # Avoid breaking app startup if optional deps are missing during migrations/tests.
+                pass
+
+        # Bootstrap the Multi-Provider Hub registry.
+        # Registers MetaCloudAdapter and WebGatewayAdapter with the allowlisted registry.
+        try:
+            from whatsapp.hub.registry import bootstrap_hub
+            bootstrap_hub()
+        except Exception:
+            # Never block Django startup.
+            pass
+
         if getattr(settings, "LIGHTWEIGHT_DEPLOYMENT", False):
             return
-
-        try:
-            from whatsapp import signals  # noqa: F401
-        except Exception:
-            # Avoid breaking app startup if optional deps are missing during migrations/tests.
-            pass
 
         # Dev/desktop quality-of-life: auto-start the bundled Node gateway when running Django runserver.
         try:

@@ -1,754 +1,184 @@
-/* Content Studio — Canva-like canvas editor engine (vanilla JS) */
-(function () {
-    "use strict";
-
-    const cfg = window.STUDIO_CONFIG || {};
-    const projectId = cfg.projectId;
-    const csrfToken = cfg.csrfToken || "";
-    const apiBase = "/api/v1/studio/";
-
-    const stage = document.getElementById("stage");
-    const stageContent = document.getElementById("elementStage");
-    const uiLayer = document.getElementById("uiLayer");
-    const canvasFrame = document.getElementById("canvasFrame");
-    const zoomValue = document.getElementById("zoomValue");
-
-    const el = (id) => document.getElementById(id);
-
-    let scene = JSON.parse(document.getElementById("scene-data").textContent || "{}");
-    let elements = scene.elements || [];
-    let pages = scene.pages || [];
-    let brandKit = scene.brand_kit || null;
-    let config = scene.project || {};
-    if (cfg.width) {
-        config.width = cfg.width;
-        config.height = cfg.height;
-        config.background_color = cfg.background_color;
-        config.id = projectId;
-        config.title = cfg.title;
+(() => {
+  "use strict";
+  const cfg = window.STUDIO_CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+  const json = (id, fallback) => { try { return JSON.parse($(id)?.textContent || ""); } catch (_) { return fallback; } };
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  const uid = () => `e_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const stage = $("stage"), frame = $("canvasFrame"), viewport = $("canvasViewport"), canvas = $("elementStage"), left = $("leftPanelContent"), right = $("rightPanelContent"), fileInput = $("mediaUpload");
+  const scene = json("scene-data", {}), fonts = json("fonts-data", []), icons = json("icons-data", []), templates = json("templates-data", []), products = json("products-data", []);
+  let media = json("media-data", []), elements = (scene.elements || []).map(normalize), pages = scene.pages || [];
+  let project = Object.assign({id:cfg.projectId,title:cfg.title || "Untitled design",width:cfg.width || 1080,height:cfg.height || 1080,background_color:cfg.background_color || "#FFFFFF",metadata:{}}, scene.project || {});
+  let selected = new Set(), tab = "elements", zoom = .7, history = [], historyIndex = -1, clipboard = [], saveTimer, draftTimer, saving = false, dirty = false, changeVersion = 0;
+  const styleOf = (el) => (el.style && typeof el.style === "object") ? el.style : (el.style = {});
+  function normalize(el) { return Object.assign({id:uid(),element_type:"text",x:40,y:40,width:180,height:100,rotation:0,opacity:1,content:"",style:{},z_index:0}, el || {}, {style:(el && el.style && typeof el.style === "object") ? el.style : {}}); }
+  function snapshot() { return {project:copy(project),elements:copy(elements),pages:copy(pages)}; }
+  function pushHistory() { history = history.slice(0, historyIndex + 1); history.push(snapshot()); historyIndex = history.length - 1; if (history.length > 60) { history.shift(); historyIndex--; } changeVersion += 1; dirty = true; scheduleDraftSave(); scheduleSave(); updateButtons(); }
+  function restore(state) { project = Object.assign(project, state.project); elements = state.elements.map(normalize); pages = state.pages || []; selected.clear(); render(); }
+  function change(fn) { fn(); pushHistory(); render(); }
+  function undo() { if (historyIndex <= 0) return; restore(copy(history[--historyIndex])); dirty = true; scheduleDraftSave(); scheduleSave(); updateButtons(); }
+  function redo() { if (historyIndex >= history.length - 1) return; restore(copy(history[++historyIndex])); dirty = true; scheduleDraftSave(); scheduleSave(); updateButtons(); }
+  function topZ() { return elements.reduce((n,e) => Math.max(n, Number(e.z_index) || 0), 0) + 1; }
+  function activeElements() { return elements.filter((e) => selected.has(String(e.id))); }
+  function primary() { return activeElements().at(-1) || null; }
+  function status(type, text) { const node = $("saveStatus"); if (!node) return; node.className = `badge ${type === "error" ? "bg-danger" : type === "saving" ? "bg-info" : "bg-success"}`; node.textContent = text || ({saving:"Saving…",error:"Save failed",saved:"Saved",idle:"Unsaved"}[type] || "Saved"); }
+  function scheduleDraftSave() {
+    clearTimeout(draftTimer);
+    if (!window.StudioDrafts || !cfg.userId || !cfg.projectId) return;
+    draftTimer = setTimeout(() => {
+      window.StudioDrafts.saveDraft(cfg.userId, cfg.projectId, cfg.serverUpdatedAt, {
+        title: project.title,
+        width: project.width,
+        height: project.height,
+        background_color: project.background_color,
+        metadata: project.metadata,
+        pages,
+        elements: elements.map((e) => ({element_type:e.element_type,x:e.x,y:e.y,width:e.width,height:e.height,rotation:e.rotation,opacity:e.opacity,content:e.content,style:e.style,z_index:e.z_index}))
+      });
+    }, 300);
+  }
+  function scheduleSave() { clearTimeout(saveTimer); status("idle"); saveTimer = setTimeout(save, 1200); }
+  async function save() {
+    if (saving) return; saving = true; const requestVersion = changeVersion; status("saving");
+    const payload = {title:project.title,width:project.width,height:project.height,background_color:project.background_color,metadata:Object.assign({},project.metadata || {},{editor_schema:"jaistech.studio.scene.v1"}),pages,elements:elements.map((e) => ({element_type:e.element_type,x:e.x,y:e.y,width:e.width,height:e.height,rotation:e.rotation,opacity:e.opacity,content:e.content,style:e.style,z_index:e.z_index}))};
+    try { const response = await fetch(cfg.saveUrl, {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRFToken":cfg.csrfToken || ""},body:JSON.stringify(payload)}); if (!response.ok) throw new Error(`HTTP ${response.status}`); const result = await response.json(); project.title = result.title || project.title; $("editorTitle").textContent = project.title; clearTimeout(draftTimer); window.StudioDrafts?.clearDraft(cfg.userId, cfg.projectId); $("draftRecoveryBanner")?.classList.add("d-none"); $("draftRecoveryBanner")?.classList.remove("d-flex"); if (changeVersion === requestVersion) { dirty = false; status("saved"); } else { status("idle"); } }
+    catch (error) { console.error("Studio save failed", error); status("error"); }
+    finally { saving = false; if (dirty) scheduleSave(); }
+  }
+  function sizeCanvas() { stage.style.width = `${project.width}px`; stage.style.height = `${project.height}px`; stage.style.background = project.background_color || "#FFFFFF"; frame.style.width = `${Math.round(project.width * zoom)}px`; frame.style.height = `${Math.round(project.height * zoom)}px`; stage.style.transform = `scale(${zoom})`; }
+  function safeSvg(value) { const markup = String(value || ""); return /^\s*<svg[\s>]/i.test(markup) && !/<script|<foreignObject|javascript:|\son\w+\s*=/i.test(markup) ? markup : ""; }
+  function renderVisual(box, el) {
+    if (window.StudioScenePreview?.renderVisual) {
+      window.StudioScenePreview.renderVisual(box, el, { qrUrl: cfg.qrUrl, icons, safeSvg, placeholderText: "Add text" });
+      return;
     }
-
-    let selectedId = null;
-    let history = [];
-    let historyIndex = -1;
-    let zoom = 1;
-    let panX = 0, panY = 0;
-    let activeTool = "select";
-    let saveTimer = null;
-    let saveState = "idle";
-
-    const FONTS = JSON.parse(document.getElementById("fonts-data").textContent || "[]");
-    const ICONS = JSON.parse(document.getElementById("icons-data").textContent || "[]");
-    const TEMPLATES = JSON.parse(document.getElementById("templates-data").textContent || "[]");
-
-    function guid() {
-        return "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
-    }
-
-    function setSize(w, h) {
-        stage.style.width = w + "px";
-        stage.style.height = h + "px";
-    }
-    setSize(config.width || 1080, config.height || 1080);
-
-    function snapshot() {
-        history = history.slice(0, historyIndex + 1);
-        history.push(clone(elements, pages));
-        historyIndex++;
-        if (history.length > 50) {
-            history.shift();
-            historyIndex--;
-        }
-    }
-    function clone(elems, pgs) {
-        return {
-            elements: JSON.parse(JSON.stringify(elems)),
-            pages: JSON.parse(JSON.stringify(pgs)),
-        };
-    }
-    function undo() {
-        if (historyIndex <= 0) return;
-        const cur = clone(elements, pages);
-        history[historyIndex] = cur;
-        const prev = history[historyIndex - 1];
-        historyIndex--;
-        elements = JSON.parse(JSON.stringify(prev.elements));
-        pages = JSON.parse(JSON.stringify(prev.pages));
-        selectedId = null;
-        render();
-    }
-    function redo() {
-        if (historyIndex >= history.length - 1) return;
-        historyIndex++;
-        const next = history[historyIndex];
-        elements = JSON.parse(JSON.stringify(next.elements));
-        pages = JSON.parse(JSON.stringify(next.pages));
-        selectedId = null;
-        render();
-    }
-    snapshot();
-
-    function findBy(id) {
-        return elements.find((e) => e.id === id);
-    }
-    function bringForward(id) {
-        const e = findBy(id);
-        if (!e) return;
-        const maxZ = elements.reduce((m, x) => Math.max(m, x.z_index || 0), 0);
-        e.z_index = maxZ + 1;
-        render();
-    }
-    function sendBackward(id) {
-        const e = findBy(id);
-        if (!e) return;
-        const minZ = elements.reduce((m, x) => Math.min(m, x.z_index || 0), 0);
-        e.z_index = minZ - 1;
-        render();
-    }
-    function duplicate(id) {
-        const e = findBy(id);
-        if (!e) return;
-        snapshot();
-        const copy = JSON.parse(JSON.stringify(e));
-        copy.id = guid();
-        copy.x = (e.x || 0) + 20;
-        copy.y = (e.y || 0) + 20;
-        copy.z_index = (e.z_index || 0) + 1;
-        elements.push(copy);
-        selectedId = copy.id;
-        render();
-    }
-    function remove(id) {
-        elements = elements.filter((e) => e.id !== id);
-        selectedId = null;
-    }
-    function deleteSelected() {
-        if (!selectedId) return;
-        snapshot();
-        remove(selectedId);
-        render();
-    }
-
-    function clearWrappers() {
-        stageContent.innerHTML = "";
-        uiLayer.innerHTML = "";
-    }
-    function createWrapper(e) {
-        const wrap = document.createElement("div");
-        wrap.className = "element-wrapper";
-        wrap.style.left = (e.x || 0) + "px";
-        wrap.style.top = (e.y || 0) + "px";
-        wrap.style.width = (e.width || 100) + "px";
-        wrap.style.height = (e.height || 100) + "px";
-        wrap.style.zIndex = (e.z_index || 0);
-        wrap.dataset.id = e.id;
-
-        const visual = document.createElement("div");
-        visual.className = "element-visual";
-        visual.style.width = (e.width || 100) + "px";
-        visual.style.height = (e.height || 100) + "px";
-        visual.style.opacity = String(e.opacity == null ? 1 : e.opacity);
-        if (e.rotation) visual.style.transform = "rotate(" + e.rotation + "deg)";
-        visual.style.transformOrigin = "0 0";
-
-        renderVisual(visual, e);
-        wrap.appendChild(visual);
-
-        if (selectedId === e.id) wrap.classList.add("selected");
-
-        wrap.addEventListener("mousedown", (ev) => {
-            ev.stopPropagation();
-            selectElement(e.id, ev);
+    const type = el.element_type, style = styleOf(el); box.replaceChildren(); box.style.opacity = String(el.opacity ?? 1); box.style.transform = `rotate(${Number(el.rotation) || 0}deg)`;
+    if (type === "text") { const node = document.createElement("div"); node.className="text-el"; node.textContent=el.content || "Add text"; node.style.fontFamily=style.font_family || "Arial"; node.style.fontSize=`${style.font_size || 32}px`; node.style.fontWeight=style.font_weight || "400"; node.style.fontStyle=style.italic ? "italic" : "normal"; node.style.textDecoration=style.underline ? "underline" : "none"; node.style.color=style.color || "#111827"; node.style.textAlign=style.text_align || "left"; node.style.lineHeight=style.line_height || "1.2"; node.style.letterSpacing=`${style.letter_spacing || 0}px`; node.style.background=style.background_color || "transparent"; if(style.shadow?.color) node.style.textShadow=`${style.shadow.x || 2}px ${style.shadow.y || 2}px ${style.shadow.blur || 3}px ${style.shadow.color}`; box.append(node); return; }
+    if (["image","sticker","svg"].includes(type)) { const node = document.createElement("img"); node.className="el-img"; node.src=el.content || style.url || ""; node.alt=type; node.draggable=false; node.style.objectFit=style.fit || "cover"; node.style.objectPosition=`${Math.round((style.crop?.x ?? .5)*100)}% ${Math.round((style.crop?.y ?? .5)*100)}%`; box.append(node); return; }
+    if (type === "video") { const node = document.createElement("video"); node.className="el-img"; node.src=el.content || ""; node.muted=true; node.loop=true; node.playsInline=true; node.preload="metadata"; node.addEventListener("canplay",() => node.play().catch(() => {}),{once:true}); box.append(node); return; }
+    if (type === "shape") { const node=document.createElement("div");node.className="shape-el";node.style.background=style.fill || "#2563eb";node.style.border=style.stroke ? `${style.stroke_width || 2}px solid ${style.stroke}` : "none";node.style.borderRadius=style.shape === "circle" ? "50%" : `${style.border_radius || 0}px`;box.append(node);return; }
+    if (type === "line") { const node=document.createElement("div");node.className="line-el";node.style.height=`${style.stroke_width || 4}px`;node.style.background=style.color || "#111827";box.append(node);return; }
+    if (type === "frame") { const node=document.createElement("div");node.className="frame-el";node.style.border=`${style.stroke_width || 4}px solid ${style.stroke || "#111827"}`;node.style.borderRadius=`${style.border_radius || 0}px`;box.append(node);return; }
+    if (type === "qr") { const node=document.createElement("img");node.className="el-img";node.alt="QR code";node.src=`${cfg.qrUrl}?data=${encodeURIComponent(el.content || "https://jaistech.local")}&size=${Math.max(el.width, el.height)}`;box.append(node);return; }
+    if (type === "icon") { const node=document.createElement("span");node.className="icon-el";const icon=icons.find((i) => i.name === el.content);const markup=safeSvg(icon?.svg_content || el.content);if(markup)node.innerHTML=markup;else node.textContent="★";box.append(node); }
+  }
+  function point(event) { const rect = frame.getBoundingClientRect(); return {x:(event.clientX - rect.left)/zoom,y:(event.clientY - rect.top)/zoom}; }
+  function snap(value) { return project.metadata?.snap === false ? Math.round(value) : Math.round(value / 5) * 5; }
+  function pointerDrag(event, move, finish) { event.preventDefault(); const onMove=(e)=>move(e), onUp=()=>{document.removeEventListener("pointermove",onMove);document.removeEventListener("pointerup",onUp);finish?.();};document.addEventListener("pointermove",onMove);document.addEventListener("pointerup",onUp); }
+  function startMove(event, el) {
+    if (event.button !== 0 || styleOf(el).locked) return;
+    const items = selected.has(String(el.id)) ? activeElements().filter((item) => !styleOf(item).locked) : [el];
+    const itemIds = new Set(items.map((item) => String(item.id)));
+    const others = elements.filter((o) => !itemIds.has(String(o.id)) && !styleOf(o).hidden && !styleOf(o).locked);
+    const origin = point(event), initial = items.map((item) => ({item, x: item.x, y: item.y}));
+    const anchor = initial[0];
+    let changed = false;
+    pointerDrag(event, (e) => {
+      const p = point(e), dx = p.x - origin.x, dy = p.y - origin.y;
+      if (window.StudioGuides && anchor) {
+        const res = window.StudioGuides.computeSmartSnap({
+          x: anchor.x + dx, y: anchor.y + dy,
+          width: anchor.item.width, height: anchor.item.height,
+          canvasWidth: project.width, canvasHeight: project.height,
+          others, snapEnabled: project.metadata?.snap !== false, zoom
         });
-        return wrap;
-    }
-    function renderVisual(visual, e) {
-        const type = e.element_type || e.type || "text";
-        const style = e.style || {};
-        visual.innerHTML = "";
-        visual.classList.remove("text-el", "shape-el", "icon-el");
-
-        if (type === "text") {
-            const t = document.createElement("div");
-            t.className = "text-el";
-            t.style.fontFamily = style.font_family || configBrandFont() || "Arial";
-            const fs = style.font_size || 32;
-            t.style.fontSize = fs + "px";
-            t.style.color = style.color || "#111827";
-            t.style.fontWeight = style.font_weight || "normal";
-            t.style.textAlign = style.text_align || "center";
-            if (e.content) t.textContent = e.content;
-            else t.textContent = "Click to edit text";
-            visual.appendChild(t);
-        } else if (type === "image" || type === "sticker") {
-            const img = document.createElement("img");
-            img.className = "el-img";
-            img.alt = "image";
-            const src = e.content || (style && style.url) || "";
-            if (src) img.src = src;
-            else img.src = "https://via.placeholder.com/150?text=Image";
-            visual.appendChild(img);
-            visual.classList.add("icon-el");
-        } else if (type === "icon") {
-            const span = document.createElement("span");
-            span.className = "icon-el";
-            const svg = findIcon(e.content || style && style.icon_name);
-            span.innerHTML = svg || '<i class="bi bi-star"></i>';
-            visual.appendChild(span);
-        } else if (type === "shape") {
-            const s = document.createElement("div");
-            s.className = "shape-el";
-            const kind = style.shape || "rectangle";
-            if (kind === "circle") {
-                s.style.borderRadius = "50%";
-            } else {
-                s.style.borderRadius = style.border_radius ? style.border_radius + "%" : "0";
-            }
-            s.style.background = style.fill || configPrimary() || "#000000";
-            if (style.stroke) {
-                s.style.border = (style.stroke_width || 2) + "px solid " + style.stroke;
-            }
-            visual.appendChild(s);
+        const sdx = res.x - anchor.x, sdy = res.y - anchor.y;
+        initial.forEach(({item, x, y}) => { item.x = x + sdx; item.y = y + sdy; });
+        changed = true;
+        renderCanvas();
+        window.StudioGuides.renderGuides(canvas, res.guides);
+      } else {
+        initial.forEach(({item, x, y}) => { item.x = snap(x + dx); item.y = snap(y + dy); });
+        changed = true;
+        renderCanvas();
+      }
+    }, () => {
+      window.StudioGuides?.clearGuides(canvas);
+      if (changed) { pushHistory(); renderInspector(); }
+    });
+  }
+  function startResize(event, el, corner) { if (styleOf(el).locked) return; const origin=point(event), start={x:el.x,y:el.y,w:el.width,h:el.height};let changed=false;pointerDrag(event,(e)=>{const p=point(e),dx=p.x-origin.x,dy=p.y-origin.y;let x=start.x,y=start.y,w=start.w,h=start.h;if(corner.includes("e"))w=Math.max(20,start.w+dx);if(corner.includes("s"))h=Math.max(20,start.h+dy);if(corner.includes("w")){w=Math.max(20,start.w-dx);x=start.x+(start.w-w);}if(corner.includes("n")){h=Math.max(20,start.h-dy);y=start.y+(start.h-h);}if(e.shiftKey){const ratio=start.w/start.h||1;if(corner.includes("e")||corner.includes("w"))h=Math.max(20,w/ratio);else w=Math.max(20,h*ratio);}el.x=snap(x);el.y=snap(y);el.width=snap(w);el.height=snap(h);changed=true;renderCanvas();},()=>{if(changed){pushHistory();renderInspector();}}); }
+  function startRotate(event, el) { const center={x:el.x+el.width/2,y:el.y+el.height/2};let changed=false;pointerDrag(event,(e)=>{const p=point(e);el.rotation=Math.round(Math.atan2(p.y-center.y,p.x-center.x)*180/Math.PI+90);changed=true;renderCanvas();},()=>{if(changed){pushHistory();renderInspector();}}); }
+  function renderCanvas() { sizeCanvas(); canvas.replaceChildren(); [...elements].sort((a,b)=>(a.z_index||0)-(b.z_index||0)).forEach((el)=>{if(styleOf(el).hidden)return;const wrap=document.createElement("div");wrap.className="element-wrapper";if(selected.has(String(el.id)))wrap.classList.add("selected");if(styleOf(el).locked)wrap.classList.add("locked");wrap.style.cssText=`left:${el.x}px;top:${el.y}px;width:${el.width}px;height:${el.height}px;z-index:${el.z_index || 0};`;const visual=document.createElement("div");visual.className="element-visual";renderVisual(visual,el);wrap.append(visual);wrap.addEventListener("pointerdown",(event)=>{if(event.target.closest(".resize-handle,.rotate-handle"))return;if(event.shiftKey||event.ctrlKey||event.metaKey){if(window.StudioSelection){selected=window.StudioSelection.expandGroupSelection(elements,el,selected,true);}else{selected.has(String(el.id))?selected.delete(String(el.id)):selected.add(String(el.id));}}else{if(window.StudioSelection){selected=window.StudioSelection.expandGroupSelection(elements,el,selected,false);}else{selected=new Set([String(el.id)]);}}render();startMove(event,el);});if(selected.has(String(el.id))&&!styleOf(el).locked){["nw","ne","sw","se"].forEach((corner)=>{const control=document.createElement("button");control.type="button";control.className=`resize-handle h-${corner}`;control.addEventListener("pointerdown",(e)=>startResize(e,el,corner));wrap.append(control);});const rotate=document.createElement("button");rotate.type="button";rotate.className="rotate-handle";rotate.textContent="↻";rotate.addEventListener("pointerdown",(e)=>startRotate(e,el));wrap.append(rotate);}canvas.append(wrap);}); if (window.StudioSelection) { const multiBox = window.StudioSelection.computeBoundingBox(activeElements()); window.StudioSelection.renderSelectionOverlay(canvas, { multiBox }); } }
+  function add(type, extra={}) { const defaults={id:uid(),element_type:type,x:Math.max(30,project.width*.12),y:Math.max(30,project.height*.12),width:200,height:100,rotation:0,opacity:1,content:"",style:{},z_index:topZ()};if(type==="text")Object.assign(defaults,{content:"Add a heading",width:Math.min(560,project.width-80),style:{font_size:48,font_weight:"700",color:"#111827",text_align:"left"}});if(type==="shape")Object.assign(defaults,{width:180,height:120,style:{fill:"#2563eb",border_radius:12}});if(type==="line")Object.assign(defaults,{width:260,height:12,style:{color:"#111827",stroke_width:4}});if(type==="frame")Object.assign(defaults,{width:260,height:180,style:{stroke:"#111827",stroke_width:4,border_radius:12}});if(type==="qr")Object.assign(defaults,{width:160,height:160,content:"https://jaistech.local"});if(type==="icon")Object.assign(defaults,{width:80,height:80,content:icons[0]?.name || "star"});const el=normalize(Object.assign(defaults,extra));elements.push(el);selected=new Set([String(el.id)]);pushHistory();render(); }
+  function deleteSelected(){if(!selected.size)return;change(()=>{elements=elements.filter((el)=>!selected.has(String(el.id)));selected.clear();});}
+  function duplicateSelected(){const originals=activeElements();if(!originals.length)return;change(()=>{const clones=originals.map((el)=>normalize(Object.assign(copy(el),{id:uid(),x:Number(el.x)+20,y:Number(el.y)+20,z_index:topZ()})));window.StudioSelection?.remapGroupIds(clones);elements.push(...clones);selected=new Set(clones.map((el)=>String(el.id)));});}
+  function groupSelected(){if(!window.StudioSelection)return;let gid=null;change(()=>{gid=window.StudioSelection.groupElements(elements,selected);});if(gid)toast("Elements grouped");}
+  function ungroupSelected(){if(!window.StudioSelection)return;let ok=false;change(()=>{ok=window.StudioSelection.ungroupElements(elements,selected);});if(ok)toast("Group ungrouped");}
+  function align(mode){const items=activeElements();if(!items.length)return;change(()=>items.forEach((el)=>{if(mode==="left")el.x=0;if(mode==="center")el.x=Math.round((project.width-el.width)/2);if(mode==="right")el.x=Math.round(project.width-el.width);if(mode==="top")el.y=0;if(mode==="middle")el.y=Math.round((project.height-el.height)/2);if(mode==="bottom")el.y=Math.round(project.height-el.height);}));}
+  function toggle(key){if(!selected.size)return;change(()=>activeElements().forEach((el)=>styleOf(el)[key]=!styleOf(el)[key]));}
+  function toast(message,isSuccess=true){const toastEl=$("studioLiveToast"),body=$("toastMessage");if(!toastEl||!body)return;body.innerHTML=`<i class="bi bi-${isSuccess?"check-circle-fill text-success":"exclamation-triangle-fill text-warning"}"></i> ${escapeHtml(message)}`;if(window.bootstrap?.Toast)new window.bootstrap.Toast(toastEl,{delay:3500}).show();}
+  function action(name){if(name==="text")add("text");if(name==="heading")add("text",{content:"Add a heading",style:{font_size:56,font_weight:"700",color:"#111827"}});if(name==="price")add("text",{content:"₹0",style:{font_size:48,font_weight:"700",color:"#0f766e"}});if(name.startsWith("token:")){const t=name.slice(6);add("text",{content:t,style:{font_size:40,font_weight:"700",color:"#111827"}});toast(`Added ${t} token`);}if(name==="shape")add("shape");if(name==="circle")add("shape",{width:150,height:150,style:{fill:"#2563eb",shape:"circle"}});if(name==="line")add("line");if(name==="frame")add("frame");if(name==="qr")add("qr");if(name==="icon")add("icon");if(name==="upload")fileInput?.click();if(name==="front")change(()=>{const el=primary();if(el)el.z_index=topZ();});if(name==="back")change(()=>{const el=primary();if(el)el.z_index=Math.min(...elements.map((e)=>e.z_index||0))-1;});if(name==="lock")toggle("locked");if(name==="hide")toggle("hidden");if(name.startsWith("align-"))align(name.slice(6));}
+  function tool(label,name,icon="bi-plus"){return `<button type="button" class="toolbox-item" data-action="${name}"><i class="bi ${icon}"></i>${label}</button>`;}
+  function renderPanel(){if(!left)return;if(tab==="text"){const tokens=["{{product_name}}","{{sale_price}}","{{discount}}","{{business_name}}","{{phone}}","{{offer}}"].map((t)=>`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-action="token:${t}">${t}</button>`).join("");left.innerHTML=`<h6>Text</h6><div class="d-grid gap-2">${tool("Heading","heading","bi-type-h1")}${tool("Body text","text","bi-type")}${tool("Price","price","bi-currency-rupee")}</div><h6 class="mt-3">CRM Dynamic Tokens</h6><p class="small text-muted mb-2">Click to place dynamic data:</p><div class="d-flex flex-wrap gap-1 mb-2">${tokens}</div><p class="small text-muted mt-2">Hindi, English and Hinglish Unicode text is supported.</p>`;return;}if(tab==="media"){const cards=(list)=>list.map((item)=>`<button type="button" class="media-choice" data-media="${escapeHtml(JSON.stringify(item))}"><img src="${escapeHtml(item.url)}" alt=""><span>${escapeHtml(item.name)}</span></button>`).join("");left.innerHTML=`<h6>Media</h6><button class="btn btn-primary btn-sm w-100 mb-2" type="button" data-action="upload"><i class="bi bi-cloud-arrow-up me-1"></i>Upload image / video</button><p class="small text-muted">Images/SVG: 10 MB · MP4/WebM: 50 MB</p><h6>Your uploads</h6><div class="media-grid">${cards(media)||"<p class='small text-muted'>No uploads yet.</p>"}</div><h6>Product images</h6><div class="media-grid">${cards(products)||"<p class='small text-muted'>No product images.</p>"}</div>`;return;}if(tab==="templates"){left.innerHTML=`<h6>Apply template</h6><p class="small text-muted">This replaces the editable scene; undo is available.</p>${templates.map((t)=>`<button type="button" class="studio-template-choice" data-template="${t.id}"><span class="studio-template-choice-icon"><i class="bi bi-layout-text-window"></i></span><span><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(t.category || "Template")} · ${t.width || ""}×${t.height || ""}</small></span></button>`).join("")||"<p class='small text-muted'>No visible templates.</p>"}`;return;}if(tab==="background"){left.innerHTML=`<h6>Background</h6><label class="form-label small">Canvas color</label><input id="bgColor" type="color" class="form-control form-control-color w-100" value="${escapeHtml(project.background_color || "#FFFFFF")}"><label class="form-check mt-3"><input id="snapCheck" class="form-check-input" type="checkbox" ${project.metadata?.snap === false ? "" : "checked"}><span class="form-check-label">Snap to 5px grid</span></label>`;return;}if(tab==="layers"){left.innerHTML=`<h6>Layers</h6><div class="d-grid gap-2 mb-3">${tool("Bring to front","front","bi-layer-forward")}${tool("Send to back","back","bi-layer-backward")}${tool("Lock / unlock","lock","bi-lock")}${tool("Hide / show","hide","bi-eye-slash")}</div>${[...elements].sort((a,b)=>(b.z_index||0)-(a.z_index||0)).map((el)=>`<button class="layer-row ${selected.has(String(el.id))?"active":""}" data-layer="${el.id}"><i class="bi bi-${el.element_type === "text" ? "type" : el.element_type === "image" ? "image" : "square"}"></i><span>${escapeHtml(el.content || el.element_type)}</span><small>${styleOf(el).locked?"Locked":styleOf(el).hidden?"Hidden":""}</small></button>`).join("")||"<p class='small text-muted'>No elements.</p>"}`;return;}left.innerHTML=`<h6>Elements</h6><div class="d-grid gap-2">${tool("Text","text","bi-type")}${tool("Shape","shape","bi-square")}${tool("Circle","circle","bi-circle")}${tool("Line","line","bi-dash-lg")}${tool("Frame","frame","bi-bounding-box")}${tool("QR code","qr","bi-qr-code")}${tool("Icon","icon","bi-star")}</div><h6 class="mt-4">Align selected</h6><div class="btn-group w-100"><button class="btn btn-sm btn-outline-secondary" data-action="align-left">Left</button><button class="btn btn-sm btn-outline-secondary" data-action="align-center">Center</button><button class="btn btn-sm btn-outline-secondary" data-action="align-right">Right</button></div>`;}
+  function number(label,key,value,min=-10000,max=10000){return `<label class="form-label small">${label}</label><input data-prop="${key}" type="number" min="${min}" max="${max}" class="form-control form-control-sm" value="${Number(value)||0}">`;}
+  function renderInspector(){if(!right)return;const el=primary();if(!el){right.innerHTML=`<h6>Design</h6><label class="form-label small">Title</label><input id="designTitle" class="form-control form-control-sm" value="${escapeHtml(project.title)}"><div class="row g-2 mt-1"><div class="col-6">${number("Width","canvas-width",project.width,64,10000)}</div><div class="col-6">${number("Height","canvas-height",project.height,64,10000)}</div></div><button type="button" class="btn btn-sm btn-outline-primary w-100 mt-3" data-inspector="resize">Resize canvas</button>`;return;}const style=styleOf(el),type=el.element_type;right.innerHTML=`<h6>${escapeHtml(type)} inspector</h6><div class="row g-2"><div class="col-6">${number("X","x",el.x)}</div><div class="col-6">${number("Y","y",el.y)}</div><div class="col-6">${number("Width","width",el.width,20)}</div><div class="col-6">${number("Height","height",el.height,20)}</div><div class="col-6">${number("Rotation","rotation",el.rotation,-360,360)}</div><div class="col-6"><label class="form-label small">Opacity</label><input data-prop="opacity" type="range" min="0" max="1" step=".05" class="form-range" value="${el.opacity??1}"></div></div>${type==="text"?`<hr><label class="form-label small">Text</label><textarea data-content class="form-control form-control-sm" rows="3">${escapeHtml(el.content)}</textarea><div class="row g-2 mt-2"><div class="col-7"><label class="form-label small">Font</label><select data-style="font_family" class="form-select form-select-sm"><option value="">Default</option>${fonts.map((f)=>`<option value="${escapeHtml(f.family)}" ${style.font_family === f.family ? "selected" : ""}>${escapeHtml(f.name)}</option>`).join("")}</select></div><div class="col-5">${number("Size","style:font_size",style.font_size || 32,8,512)}</div></div><div class="btn-group w-100 mt-2"><button class="btn btn-sm btn-outline-secondary ${style.font_weight === "700" ? "active" : ""}" data-format="bold">B</button><button class="btn btn-sm btn-outline-secondary ${style.italic ? "active" : ""}" data-format="italic"><i>I</i></button><button class="btn btn-sm btn-outline-secondary ${style.underline ? "active" : ""}" data-format="underline"><u>U</u></button></div><div class="row g-2 mt-2"><div class="col-6"><label class="form-label small">Color</label><input data-style="color" type="color" class="form-control form-control-color w-100" value="${escapeHtml(style.color || "#111827")}"></div><div class="col-6"><label class="form-label small">Align</label><select data-style="text_align" class="form-select form-select-sm"><option value="left">Left</option><option value="center" ${style.text_align === "center" ? "selected" : ""}>Center</option><option value="right" ${style.text_align === "right" ? "selected" : ""}>Right</option></select></div></div>`:""}${["image","sticker","svg"].includes(type)?`<hr><h6>Crop focus</h6><div class="row g-2"><div class="col-6">${number("X","crop:x",style.crop?.x ?? .5,0,1)}</div><div class="col-6">${number("Y","crop:y",style.crop?.y ?? .5,0,1)}</div></div>`:""}${type==="shape"?`<hr><div class="row g-2"><div class="col-6"><label class="form-label small">Fill</label><input data-style="fill" type="color" class="form-control form-control-color w-100" value="${escapeHtml(style.fill || "#2563eb")}"></div><div class="col-6">${number("Radius","style:border_radius",style.border_radius || 0,0,500)}</div></div>`:""}<hr><div class="d-grid gap-2"><button class="btn btn-sm btn-outline-secondary" data-inspector="lock">${style.locked?"Unlock":"Lock"}</button><button class="btn btn-sm btn-outline-secondary" data-inspector="hide">${style.hidden?"Show":"Hide"}</button><button class="btn btn-sm btn-outline-danger" data-inspector="delete">Delete</button></div>`;}
+  function render(){renderCanvas();renderPanel();renderInspector();updateButtons();}
+  function setupMobilePanels(){const first=$('[data-panel-target="leftPanel"]'),leftPanel=$("leftPanel");if(first&&leftPanel){leftPanel.classList.add("mobile-open");}document.querySelectorAll("[data-panel-target]").forEach((button)=>button.addEventListener("click",()=>{const target=$(button.dataset.panelTarget),isOpen=target?.classList.toggle("mobile-open");document.querySelectorAll(".editor-panel").forEach((panel)=>{if(panel!==target)panel.classList.remove("mobile-open");});document.querySelectorAll("[data-panel-target]").forEach((item)=>item.classList.toggle("active",item===button&&isOpen!==false));}));}
+  function updateButtons(){if($("undoBtn"))$("undoBtn").disabled=historyIndex<=0;if($("redoBtn"))$("redoBtn").disabled=historyIndex>=history.length-1;if($("deleteBtn"))$("deleteBtn").disabled=!selected.size;if($("duplicateBtn"))$("duplicateBtn").disabled=!selected.size;$("zoomValue").textContent=`${Math.round(zoom*100)}%`;}
+  function zoomFit(){zoom=Math.max(.12,Math.min(1.5,(viewport.clientWidth-70)/project.width,(viewport.clientHeight-70)/project.height));render();}
+  function useTemplate(id){const t=templates.find((item)=>String(item.id)===String(id));if(!t)return;const raw=t.config && typeof t.config === "object" ? t.config : {}, data=raw.scene && typeof raw.scene === "object" ? raw.scene : raw;change(()=>{elements=Array.isArray(data.elements)?data.elements.map(normalize):[];pages=Array.isArray(data.pages)?copy(data.pages):[];const d=data.project || data;if(d.width)project.width=Number(d.width);if(d.height)project.height=Number(d.height);if(d.background_color)project.background_color=d.background_color;selected.clear();});toast("Template applied");}
+  async function upload(file){if(!file)return;const form=new FormData();form.append("file",file);status("saving","Uploading…");try{const response=await fetch(cfg.mediaUploadUrl,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":cfg.csrfToken || ""},body:form}),data=await response.json();if(!response.ok)throw new Error(data.detail || "Upload failed");media.unshift(data.asset);tab="media";status("saved");toast("Media uploaded successfully");render();}catch(error){console.error(error);status("error",error.message);toast(error.message,false);}}
+  function exportJson(){const blob=new Blob([JSON.stringify({schema:"jaistech.studio.scene.v1",project,elements,pages},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`${(project.title || "design").replace(/[^a-z0-9_-]+/gi,"-")}.json`;a.click();URL.revokeObjectURL(url);toast("Exported JSON");}
+  async function fetchAiSuggestions(){const container=$("aiSuggestionsContainer");if(!container||!cfg.aiUrl)return;const goal=$("aiGoalSelect")?.value||"general",tone=$("aiToneSelect")?.value||"engaging",lang=$("aiLanguageSelect")?.value||"en";container.innerHTML=`<div class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Thinking marketing ideas...</div>`;try{const res=await fetch(`${cfg.aiUrl}?goal=${encodeURIComponent(goal)}&tone=${encodeURIComponent(tone)}&language=${encodeURIComponent(lang)}`,{credentials:"same-origin"});const data=await res.json();if(!res.ok)throw new Error(data.detail||"Could not fetch suggestions");const items=data.suggestions||[];if(!items.length){container.innerHTML=`<p class="text-muted small">No suggestions generated.</p>`;return;}container.innerHTML=items.map((it,idx)=>`<div class="card border-0 shadow-sm p-3 mb-2 bg-white"><div class="d-flex justify-content-between align-items-center mb-1"><span class="badge ${it.type==="headline"?"bg-primary":it.type==="hashtags"?"bg-secondary":it.type==="cta"?"bg-success":"bg-info text-white"} text-uppercase" style="font-size:10px;">${escapeHtml(it.type)}</span><div class="btn-group"><button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" data-ai-insert="${idx}" title="Insert into canvas"><i class="bi bi-plus-lg me-1"></i>Insert</button><button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" data-ai-copy="${idx}" title="Copy"><i class="bi bi-clipboard"></i></button></div></div><p class="mb-0 text-dark small fw-medium" id="ai-text-${idx}">${escapeHtml(it.text)}</p></div>`).join("");container.querySelectorAll("[data-ai-insert]").forEach((btn)=>{btn.addEventListener("click",()=>{const text=items[Number(btn.dataset.aiInsert)]?.text||"";add("text",{content:text,width:Math.min(600,project.width-60),style:{font_size:38,font_weight:"700",color:"#0F172A"}});toast("Inserted into canvas!");const modalEl=$("aiAssistantModal");if(modalEl&&window.bootstrap?.Modal)window.bootstrap.Modal.getInstance(modalEl)?.hide();});});container.querySelectorAll("[data-ai-copy]").forEach((btn)=>{btn.addEventListener("click",()=>{const text=items[Number(btn.dataset.aiCopy)]?.text||"";navigator.clipboard?.writeText(text);toast("Copied to clipboard!");});});}catch(err){container.innerHTML=`<div class="alert alert-warning small mb-0">${escapeHtml(err.message)}</div>`;}}
+  async function loadSocialAttempts(){const container=$("socialAttemptsList");if(!container||!cfg.socialUrl)return;try{const res=await fetch(cfg.socialUrl,{credentials:"same-origin",headers:{"X-Requested-With":"XMLHttpRequest"}});const data=await res.json();const attempts=data.attempts||[];if(!attempts.length){container.innerHTML=`<p class="text-muted small mb-0">No publish attempts yet.</p>`;return;}container.innerHTML=attempts.map((a)=>`<div class="border-bottom pb-2 mb-2"><div class="d-flex justify-content-between"><strong class="small text-uppercase">${escapeHtml(a.platform)}</strong><span class="badge ${a.status==="published"?"bg-success":a.status==="scheduled"?"bg-info":"bg-warning text-dark"}" style="font-size:10px;">${escapeHtml(a.status)}</span></div><div class="small text-truncate text-muted mt-1">${escapeHtml(a.caption||"No caption")}</div><small class="text-muted" style="font-size:10px;">${a.created_at?new Date(a.created_at).toLocaleString():""}</small></div>`).join("");}catch(_){container.innerHTML=`<span class="text-muted small">History unavailable</span>`;}}
+  function bind(){document.querySelectorAll("[data-tab]").forEach((button)=>button.addEventListener("click",()=>{tab=button.dataset.tab;document.querySelectorAll("[data-tab]").forEach((x)=>x.classList.toggle("active",x===button));renderPanel();}));left.addEventListener("click",(event)=>{const b=event.target.closest("[data-action],[data-template],[data-media],[data-layer]");if(!b)return;if(b.dataset.action)action(b.dataset.action);if(b.dataset.template)useTemplate(b.dataset.template);if(b.dataset.layer){selected=new Set([String(b.dataset.layer)]);render();}if(b.dataset.media){try{const item=JSON.parse(b.dataset.media),video=/\.(mp4|webm)(\?|$)/i.test(item.url || "");add(video?"video":"image",{content:item.url,width:280,height:220,style:{fit:"cover"}});}catch(_){}}});left.addEventListener("change",(event)=>{if(event.target.id==="bgColor")change(()=>project.background_color=event.target.value);if(event.target.id==="snapCheck")change(()=>{project.metadata=project.metadata||{};project.metadata.snap=event.target.checked;});});right.addEventListener("change",(event)=>{const target=event.target,el=primary();if(target.id==="designTitle")change(()=>project.title=target.value.slice(0,200));if(!el)return;if(target.dataset.content!==undefined)change(()=>el.content=target.value);if(target.dataset.style)change(()=>styleOf(el)[target.dataset.style]=target.value);if(target.dataset.prop)change(()=>{const key=target.dataset.prop;if(key.startsWith("style:"))styleOf(el)[key.slice(6)]=Number(target.value);else if(key.startsWith("crop:")){styleOf(el).crop=styleOf(el).crop||{};styleOf(el).crop[key.slice(5)]=Number(target.value);}else el[key]=Number(target.value);});});right.addEventListener("click",(event)=>{const b=event.target.closest("[data-format],[data-inspector]");if(!b)return;const el=primary();if(b.dataset.format&&el)change(()=>{const s=styleOf(el),key=b.dataset.format;if(key==="bold")s.font_weight=s.font_weight==="700"?"400":"700";else s[key]=!s[key];});if(b.dataset.inspector==="resize"){const w=Number(right.querySelector("[data-prop='canvas-width']")?.value),h=Number(right.querySelector("[data-prop='canvas-height']")?.value);if(w>=64&&w<=10000&&h>=64&&h<=10000)change(()=>{project.width=w;project.height=h;});}if(b.dataset.inspector==="lock")toggle("locked");if(b.dataset.inspector==="hide")toggle("hidden");if(b.dataset.inspector==="delete")deleteSelected();});$("undoBtn").addEventListener("click",undo);$("redoBtn").addEventListener("click",redo);$("deleteBtn").addEventListener("click",deleteSelected);$("duplicateBtn").addEventListener("click",duplicateSelected);$("groupBtn")?.addEventListener("click",groupSelected);$("ungroupBtn")?.addEventListener("click",ungroupSelected);$("saveBtn").addEventListener("click",async()=>{await save();toast("Design saved successfully");});$("exportJsonBtn").addEventListener("click",exportJson);document.querySelectorAll("[data-export]").forEach((b)=>b.addEventListener("click",async()=>{await save();window.location.assign(cfg.exportBase.replace("FORMAT",b.dataset.export));}));$("zoomInBtn").addEventListener("click",()=>{zoom=Math.min(2,zoom+.1);render();});$("zoomOutBtn").addEventListener("click",()=>{zoom=Math.max(.1,zoom-.1);render();});$("zoomFitBtn").addEventListener("click",zoomFit);$("zoomResetBtn").addEventListener("click",()=>{zoom=1;render();});$("fullscreenBtn").addEventListener("click",()=>{const editor=$("studioEditor");document.fullscreenElement?document.exitFullscreen():editor.requestFullscreen?.();});fileInput?.addEventListener("change",()=>{upload(fileInput.files?.[0]);fileInput.value="";});$("aiSuggestBtn")?.addEventListener("click",()=>{const modalEl=$("aiAssistantModal");if(modalEl&&window.bootstrap?.Modal){new window.bootstrap.Modal(modalEl).show();fetchAiSuggestions();}});$("aiRegenerateBtn")?.addEventListener("click",fetchAiSuggestions);$("aiGoalSelect")?.addEventListener("change",fetchAiSuggestions);$("aiToneSelect")?.addEventListener("change",fetchAiSuggestions);$("aiLanguageSelect")?.addEventListener("change",fetchAiSuggestions);$("socialModalBtn")?.addEventListener("click",()=>{const modalEl=$("socialPublishModal");if(modalEl&&window.bootstrap?.Modal){new window.bootstrap.Modal(modalEl).show();loadSocialAttempts();}});$("submitSocialPublishBtn")?.addEventListener("click",async()=>{const button=$("submitSocialPublishBtn"),caption=$("socialCaptionInput")?.value||"",schedule=$("socialScheduleInput")?.value||"",platforms=[...document.querySelectorAll("#socialChannelPills input:checked")].map((i)=>i.value);if(!platforms.length){toast("Select at least one platform",false);return;}button.disabled=true;try{for(const platform of platforms){const form=new FormData();form.append("platform",platform);form.append("caption",caption);if(schedule)form.append("schedule_time",schedule);const res=await fetch(cfg.socialUrl,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":cfg.csrfToken||"","X-Requested-With":"XMLHttpRequest"},body:form});if(!res.ok)throw new Error(`Publish failed (${platform})`);}toast("Social post recorded successfully!");loadSocialAttempts();}catch(e){toast(e.message,false);}finally{button.disabled=false;}});viewport.addEventListener("pointerdown",(event)=>{if(event.button!==0)return;if(!event.target.closest(".element-wrapper, .resize-handle, .rotate-handle, button, input, select, textarea")){const start=point(event),additive=event.shiftKey||event.ctrlKey||event.metaKey;let moved=false,lastRect=null;pointerDrag(event,(e)=>{const cur=point(e);if(!moved&&Math.hypot(cur.x-start.x,cur.y-start.y)<4)return;moved=true;lastRect=window.StudioSelection?.normalizeRect(start.x,start.y,cur.x,cur.y);if(window.StudioSelection&&lastRect){const multiBox=window.StudioSelection.computeBoundingBox(activeElements());window.StudioSelection.renderSelectionOverlay(canvas,{marqueeRect:lastRect,multiBox});}},()=>{if(moved&&lastRect&&window.StudioSelection){selected=window.StudioSelection.selectByMarquee({rect:lastRect,elements,existingSelected:selected,additive});render();}else if(!moved&&!additive){selected.clear();render();}});}});document.addEventListener("keydown",(event)=>{if(["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName))return;const ctrl=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();if(ctrl&&key==="s"){event.preventDefault();save();}if(ctrl&&key==="z"){event.preventDefault();event.shiftKey?redo():undo();}if(ctrl&&key==="y"){event.preventDefault();redo();}if(ctrl&&key==="c"){event.preventDefault();clipboard=copy(activeElements());}if(ctrl&&key==="v"){event.preventDefault();if(clipboard.length)change(()=>{const cloned=clipboard.map((el)=>normalize(Object.assign(el,{id:uid(),x:Number(el.x)+30,y:Number(el.y)+30,z_index:topZ()})));elements.push(...cloned);selected=new Set(cloned.map((el)=>String(el.id)));});}if(ctrl&&key==="g"){event.preventDefault();event.shiftKey?ungroupSelected():groupSelected();}if(ctrl&&key==="d"){event.preventDefault();duplicateSelected();}if(event.key==="Delete"||event.key==="Backspace"){event.preventDefault();deleteSelected();}if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.key)&&selected.size){event.preventDefault();const dx=event.key==="ArrowLeft"?-1:event.key==="ArrowRight"?1:0,dy=event.key==="ArrowUp"?-1:event.key==="ArrowDown"?1:0;change(()=>activeElements().filter((el)=>!styleOf(el).locked).forEach((el)=>{el.x=snap(el.x+dx);el.y=snap(el.y+dy);}));}});window.addEventListener("beforeunload",(event)=>{if(dirty){event.preventDefault();event.returnValue="";}});}
+  async function checkDraftRecovery() {
+    if (!window.StudioDrafts || !cfg.userId || !cfg.projectId) return;
+    const draft = await window.StudioDrafts.loadDraft(cfg.userId, cfg.projectId, cfg.serverUpdatedAt);
+    const banner = $("draftRecoveryBanner");
+    if (!draft || !banner) return;
+    banner.classList.remove("d-none");
+    banner.classList.add("d-flex");
+    $("restoreDraftBtn")?.addEventListener("click", () => {
+      const s = draft.scene;
+      project.title = s.title || project.title;
+      project.width = Number(s.width || project.width);
+      project.height = Number(s.height || project.height);
+      project.background_color = s.background_color || project.background_color;
+      project.metadata = s.metadata || project.metadata;
+      pages = Array.isArray(s.pages) ? copy(s.pages) : [];
+      elements = Array.isArray(s.elements) ? s.elements.map(normalize) : [];
+      selected.clear();
+      pushHistory();
+      render();
+      banner.classList.add("d-none");
+      banner.classList.remove("d-flex");
+      status("idle", "Draft restored (unsaved)");
+    }, {once: true});
+    $("discardDraftBtn")?.addEventListener("click", async () => {
+      await window.StudioDrafts.clearDraft(cfg.userId, cfg.projectId);
+      banner.classList.add("d-none");
+      banner.classList.remove("d-flex");
+    }, {once: true});
+  }
+  window.StudioEasyBridge = {
+    setFontFamily(font) {
+      if (!font) return;
+      change(() => elements.filter((el) => el.element_type === "text").forEach((el) => { styleOf(el).font_family = font; }));
+    },
+    setRegionVisibility(region, visible) {
+      const h = Number(project.height || 1123);
+      change(() => elements.forEach((el) => {
+        const y = Number(el.y || 0);
+        if ((region === "header" && y < 180) || (region === "footer" && y > h - 220)) {
+          styleOf(el).hidden = !visible;
         }
-        const typeClass = type === "text" ? "text-el" : (type === "shape" ? "shape-el" : "icon-el");
-        visual.classList.add(typeClass);
+      }));
+    },
+    syncEasyControls() {
+      const h = Number(project.height || 1123);
+      const headerEls = elements.filter((el) => Number(el.y || 0) < 180);
+      const footerEls = elements.filter((el) => Number(el.y || 0) > h - 220);
+      const hdrCb = $("easyShowHeader");
+      const ftrCb = $("easyShowFooter");
+      if (hdrCb && headerEls.length) hdrCb.checked = !headerEls.some((el) => styleOf(el).hidden === true);
+      if (ftrCb && footerEls.length) ftrCb.checked = !footerEls.some((el) => styleOf(el).hidden === true);
+      const firstText = elements.find((el) => el.element_type === "text" && styleOf(el).font_family);
+      const fontSel = $("easyFontFamily");
+      if (fontSel && firstText) fontSel.value = styleOf(firstText).font_family;
     }
-    function configBrandFont() {
-        return brandKit && brandKit.font_family;
-    }
-    function configPrimary() {
-        return brandKit && brandKit.primary_color;
-    }
-    function findIcon(name) {
-        if (!name) return null;
-        const icon = ICONS.find((i) => i.name === name);
-        if (icon) return icon.svg_content;
-        if (name.indexOf("<svg") === 0) return name;
-        return null;
-    }
-
-    function render() {
-        clearWrappers();
-        const sorted = [...elements].sort((a, b) => (a.z_index || 0) - (b.z_index || 0));
-        sorted.forEach((e) => {
-            stageContent.appendChild(createWrapper(e));
-        });
-        renderHandles();
-        updateZoomLabel();
-        bindMove();
-    }
-    function applyZoomPan() {
-        stage.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")";
-    }
-
-    function renderHandles() {
-        if (!selectedId) return;
-        const e = findBy(selectedId);
-        if (!e) return;
-        const wrap = stageContent.querySelector('[data-id="' + e.id + '"]');
-        if (!wrap) return;
-        const visual = wrap.querySelector(".element-visual");
-        const rect = visual.getBoundingClientRect();
-        const frame = canvasFrame.getBoundingClientRect();
-        const base = {
-            left: rect.left - frame.left + canvasFrame.scrollLeft,
-            top: rect.top - frame.top + canvasFrame.scrollTop,
-            w: rect.width,
-            h: rect.height,
-            cx: rect.left - frame.left + canvasFrame.scrollLeft + rect.width / 2,
-            cy: rect.top - frame.top + canvasFrame.scrollTop + rect.height / 2,
-        };
-        const hs = 8;
-        const positions = {
-            nw: [base.left - hs / 2, base.top - hs / 2],
-            n: [base.cx - hs / 2, base.top - hs / 2],
-            ne: [base.left + base.w - hs / 2, base.top - hs / 2],
-            w: [base.left - hs / 2, base.cy - hs / 2],
-            e: [base.left + base.w - hs / 2, base.cy - hs / 2],
-            sw: [base.left - hs / 2, base.top + base.h - hs / 2],
-            s: [base.cx - hs / 2, base.top + base.h - hs / 2],
-            se: [base.left + base.w - hs / 2, base.top + base.h - hs / 2],
-        };
-        ["nw", "n", "ne", "w", "e", "sw", "s", "se"].forEach((h) => {
-            const hk = document.createElement("div");
-            hk.className = "handle h-" + h;
-            hk.dataset.handle = h;
-            hk.style.left = positions[h][0] + "px";
-            hk.style.top = positions[h][1] + "px";
-            uiLayer.appendChild(hk);
-        });
-        const rh = document.createElement("div");
-        rh.className = "handle-rotate";
-        rh.dataset.handle = "rotate";
-        rh.style.left = base.cx + "px";
-        rh.style.top = (base.top - 24) + "px";
-        uiLayer.appendChild(rh);
-    }
-    let dragState = null;
-    function selectElement(id, mouseEvent) {
-        const validTools = ["select", "text", "shape", "icon"];
-        if (!validTools.includes(activeTool)) return;
-        if (mouseEvent && mouseEvent.shiftKey) {
-            mouseEvent.stopPropagation();
-            if (selectedId !== id) selectedId = id;
-        } else if (selectedId !== id) {
-            selectedId = id;
-        }
-        render();
-        updateProperties();
-        bindHandles();
-    }
-
-    function bindHandles() {
-        uiLayer.querySelectorAll(".handle").forEach((h) => {
-            h.onmousedown = (ev) => startResize(ev, h.dataset.handle);
-        });
-        const rh = uiLayer.querySelector(".handle-rotate");
-        if (rh) rh.onmousedown = (ev) => startRotate(ev);
-    }
-    function startResize(ev, handle) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const e = findBy(selectedId);
-        if (!e) return;
-        const rect = canvasFrame.getBoundingClientRect();
-        const origin = { x: ev.clientX - rect.left + canvasFrame.scrollLeft, y: ev.clientY - rect.top + canvasFrame.scrollTop };
-        const start = {
-            x: e.x || 0, y: e.y || 0, w: e.width || 100, h: e.height || 100,
-            origin: origin,
-        };
-        function move(moveEv) {
-            const cur = {
-                x: moveEv.clientX - rect.left + canvasFrame.scrollLeft,
-                y: moveEv.clientY - rect.top + canvasFrame.scrollTop,
-            };
-            const dx = (cur.x - origin.x) / zoom;
-            const dy = (cur.y - origin.y) / zoom;
-            let nx = start.x, ny = start.y, nw = start.w, nh = start.h;
-            const lock = moveEv.shiftKey;
-            if (handle.includes("e")) {
-                nw = Math.max(20, start.w + dx);
-                if (lock) nh = nw * (start.h / start.w);
-            }
-            if (handle.includes("s")) {
-                nh = Math.max(20, start.h + dy);
-                if (lock) nw = nh * (start.w / start.h);
-            }
-            if (handle.includes("w")) {
-                nw = Math.max(20, start.w - dx);
-                nx = start.x + (start.w - nw);
-            }
-            if (handle.includes("n")) {
-                nh = Math.max(20, start.h - dy);
-                ny = start.y + (start.h - nh);
-            }
-            e.x = Math.round(nx); e.y = Math.round(ny);
-            e.width = Math.round(nw); e.height = Math.round(nh);
-            render();
-        }
-        function up() {
-            document.removeEventListener("mousemove", move);
-            document.removeEventListener("mouseup", up);
-            snapshot();
-        }
-        document.addEventListener("mousemove", move);
-        document.addEventListener("mouseup", up);
-    }
-    function startRotate(ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const e = findBy(selectedId);
-        if (!e) return;
-        const rect = canvasFrame.getBoundingClientRect();
-        const centerX = (e.x || 0) + (e.width || 100) / 2;
-        const centerY = (e.y || 0) + (e.height || 100) / 2;
-        function move(moveEv) {
-            const cx = moveEv.clientX - rect.left + canvasFrame.scrollLeft;
-            const cy = moveEv.clientY - rect.top + canvasFrame.scrollTop;
-            const rad = Math.atan2((cy - centerY * zoom), (cx - centerX * zoom));
-            let deg = (rad * 180 / Math.PI);
-            e.rotation = Math.round(((deg % 360) + 360) % 360);
-            render();
-        }
-        function up() {
-            document.removeEventListener("mousemove", move);
-            document.removeEventListener("mouseup", up);
-            snapshot();
-        }
-        document.addEventListener("mousemove", move);
-        document.addEventListener("mouseup", up);
-    }
-    function startMove(ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const e = findBy(selectedId);
-        if (!e) return;
-        const rect = canvasFrame.getBoundingClientRect();
-        const origin = { x: ev.clientX - rect.left + canvasFrame.scrollLeft, y: ev.clientY - rect.top + canvasFrame.scrollTop };
-        function move(moveEv) {
-            const cur = {
-                x: moveEv.clientX - rect.left + canvasFrame.scrollLeft,
-                y: moveEv.clientY - rect.top + canvasFrame.scrollTop,
-            };
-            e.x = Math.round((e.x || 0) + (cur.x - origin.x) / zoom);
-            e.y = Math.round((e.y || 0) + (cur.y - origin.y) / zoom);
-            origin.x = cur.x;
-            origin.y = cur.y;
-            render();
-        }
-        function up() {
-            document.removeEventListener("mousemove", move);
-            document.removeEventListener("mouseup", up);
-            snapshot();
-        }
-        document.addEventListener("mousemove", move);
-        document.addEventListener("mouseup", up);
-    }
-    function bindMove() {
-        stageContent.querySelectorAll(".element-wrapper").forEach((wrap) => {
-            wrap.onmousedown = (ev) => {
-                if (activeTool === "select") startMove(ev);
-            };
-        });
-    }
-
-    function bindToolbox() {
-        document.querySelectorAll("[data-tool]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                document.querySelectorAll("[data-tool]").forEach((b) => b.classList.remove("active"));
-                btn.classList.add("active");
-                activeTool = btn.dataset.tool;
-                if (activeTool === "select") {
-                    selectedId = null;
-                    render();
-                    updateProperties();
-                }
-            });
-        });
-    }
-
-    function addElement(type, defaults) {
-        const e = Object.assign({
-            id: guid(),
-            element_type: type,
-            x: 40, y: 40,
-            width: 200, height: 100,
-            rotation: 0, opacity: 1,
-            content: "", style: {}, z_index: 0,
-        }, defaults);
-        if (type === "text") {
-            e.content = "Add a heading";
-            e.style = { color: "#111827", font_size: 32, text_align: "center", font_weight: "normal" };
-            e.z_index = nextZ();
-        } else if (type === "shape") {
-            e.style = { shape: "rectangle", fill: configPrimary() || "#000000" };
-            e.z_index = nextZ();
-            e.width = 160; e.height = 100;
-        } else if (type === "icon") {
-            const icon = ICONS[0];
-            e.content = icon ? icon.name : "star";
-            e.z_index = nextZ();
-            e.width = 80; e.height = 80;
-        }
-        snapshot();
-        elements.push(e);
-        selectedId = e.id;
-        render();
-        updateProperties();
-    }
-    function nextZ() {
-        return elements.reduce((m, x) => Math.max(m, x.z_index || 0), 0) + 1;
-    }
-
-    const propBox = document.getElementById("rightPanelContent");
-    function updateProperties() {
-        if (!propBox) return;
-        const e = selectedId ? findBy(selectedId) : config;
-        let html = "";
-        if (selectedId && e) {
-            const type = e.element_type || e.type || "text";
-            html += panelHeading(type, e);
-            html += propNumber("X", e.x, (v) => { e.x = +v; render(); });
-            html += propNumber("Y", e.y, (v) => { e.y = +v; render(); });
-            html += propNumber("Width", e.width, (v) => { e.width = +v; render(); });
-            html += propNumber("Height", e.height, (v) => { e.height = +v; render(); });
-            html += propNumber("Rotation", e.rotation || 0, (v) => { e.rotation = +v; render(); });
-            html += propRange("Opacity", e.opacity == null ? 1 : e.opacity, (v) => { e.opacity = +v; render(); });
-            if (type === "text") {
-                html += propText("Text", e.content || "", (v) => { e.content = v; render(); });
-                html += propColor("Color", e.style.color || "#111827", (v) => { e.style.color = v; render(); });
-                html += propNumber("Size", e.style.font_size || 32, (v) => { e.style.font_size = +v; render(); });
-                html += propText("Font", e.style.font_family || "", (v) => { e.style.font_family = v; render(); });
-            } else if (type === "shape") {
-                html += propColor("Fill", e.style.fill || configPrimary() || "#000000", (v) => { e.style.fill = v; render(); });
-                html += propText("Shape", e.style.shape || "rectangle", (v) => { e.style.shape = v; render(); });
-            } else if (type === "image" || type === "sticker") {
-                html += propText("Image URL", e.content || "", (v) => { e.content = v; render(); });
-            } else if (type === "icon") {
-                html += propText("Icon", e.content || "", (v) => { e.content = v; render(); });
-            }
-            html += propCheckbox("Lock aspect", false, null);
-        } else {
-            html += panelHeading("Project", config);
-            html += propText("Title", config.title || "", (v) => { config.title = v; el("editorTitle").textContent = v || cfg.title; });
-        }
-        propBox.innerHTML = html;
-    }
-    function panelHeading(type, e) {
-        const t = e.element_type || e.type || "element";
-        return '<h6 class="mb-2">' + type.toUpperCase() + " " + t + ' <span class="float-end text-muted small">ID: ' + (e.id || "—") + '</span></h6>';
-    }
-    function propText(label, value, onChange) {
-        return propWrap(label, '<input type="text" class="form-control form-control-sm" value="' + esc(value) + '" onchange="window.__studioFn.call(null,\'' + wrapFn(onChange) + '\',this.value)">');
-    }
-    function propNumber(label, value, onChange) {
-        return propWrap(label, '<input type="number" class="form-control form-control-sm" value="' + (value == null ? 0 : value) + '" onchange="window.__studioFn.call(null,\'' + wrapFn(onChange) + '\',this.value)">');
-    }
-    function propRange(label, value, onChange) {
-        return propWrap(label, '<input type="range" class="form-range" min="0" max="1" step="0.05" value="' + (value == null ? 1 : value) + '" onchange="window.__studioFn.call(null,\'' + wrapFn(onChange) + '\',this.value)">');
-    }
-    function propColor(label, value, onChange) {
-        return propWrap(label, '<input type="color" class="form-control form-control-color form-control-sm" value="' + esc(value) + '" onchange="window.__studioFn.call(null,\'' + wrapFn(onChange) + '\',this.value)">');
-    }
-    function propCheckbox(label, value, onChange) {
-        return propWrap(label, '<label class="form-check"><input type="checkbox" class="form-check-input" ' + (value ? "checked" : "") + '></label>');
-    }
-    function propWrap(label, input) {
-        return '<div class="prop-row"><label class="form-label">' + label + "</label>" + input + "</div>";
-    }
-    let __fnId = 0;
-    const __fns = {};
-    function wrapFn(fn) {
-        const id = "__p" + (++__fnId);
-        __fns[id] = fn;
-        return id;
-    }
-    window.__studioFn = function (id, val) { __fns[id](val); };
-    function esc(s) {
-        return String(s == null ? "" : s).replace(/['"&<>]/g, (c) => ({ "'": "&#39;", '"': "&#34;", "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-    }
-
-    function updateZoomLabel() { if (zoomValue) zoomValue.textContent = Math.round(zoom * 100) + "%"; }
-    function setZoom(z) { zoom = Math.max(0.2, Math.min(3, z)); applyZoomPan(); updateZoomLabel(); }
-    function zoomFit() {
-        const area = canvasFrame;
-        const maxW = area.clientWidth;
-        const maxH = area.clientHeight - 44;
-        const s = config.width || 1080;
-        const t = config.height || 1080;
-        setZoom(Math.min(maxW / s, maxH / t));
-        panX = 0; panY = 0;
-        applyZoomPan();
-    }
-
-    function setSaveState(state) {
-        saveState = state;
-        const badge = el("saveStatus");
-        if (!badge) return;
-        const labels = { idle: "Saved", saving: "Saving...", saved: "Saved", error: "Error" };
-        const colors = { idle: "bg-success", saving: "bg-info", saved: "bg-success", error: "bg-danger" };
-        badge.textContent = labels[state] || "Saved";
-        badge.className = "badge " + (colors[state] || "bg-success");
-    }
-    function save() {
-        setSaveState("saving");
-        const payload = {
-            metadata: { width: config.width, height: config.height, background_color: config.background_color },
-            elements: elements.map((e) => ({
-                element_type: e.element_type, type: e.element_type,
-                x: e.x, y: e.y, width: e.width, height: e.height,
-                rotation: e.rotation, opacity: e.opacity,
-                content: e.content, style: e.style, z_index: e.z_index,
-            })),
-            pages: pages,
-            width: config.width,
-            height: config.height,
-            background_color: config.background_color,
-        };
-        fetch(apiBase + "projects/" + projectId + "/save-design/", {
-            method: "POST",
-            headers: { "X-CSRFToken": csrfToken, "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify(payload),
-        }).then((r) => {
-            if (!r.ok) throw new Error(r.statusText);
-            setSaveState("saved");
-            setTimeout(() => setSaveState("idle"), 2000);
-        }).catch(() => setSaveState("error"));
-    }
-    function scheduleSave() {
-        if (saveTimer) clearTimeout(saveTimer);
-        saveTimer = setTimeout(save, 1500);
-    }
-    function exportJson() {
-        const data = {
-            title: config.title,
-            width: config.width,
-            height: config.height,
-            background_color: config.background_color,
-            brand_kit: brandKit,
-            elements: elements,
-            pages: pages,
-        };
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = (config.title || "design") + ".json";
-        a.click();
-        URL.revokeObjectURL(url);
-    }
-    function exportPng() {
-        const w = config.width || 1080, h = config.height || 1080;
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = config.background_color || "#ffffff";
-        ctx.fillRect(0, 0, w, h);
-        const sorted = [...elements].sort((a, b) => (a.z_index || 0) - (b.z_index || 0));
-        const pendingImages = [];
-        sorted.forEach((e) => {
-            const type = e.element_type;
-            ctx.save();
-            ctx.translate(e.x || 0, e.y || 0);
-            ctx.globalAlpha = e.opacity == null ? 1 : e.opacity;
-            if (e.rotation) ctx.rotate((e.rotation * Math.PI) / 180);
-            const style = e.style || {};
-            if (type === "shape") {
-                ctx.fillStyle = style.fill || "#000000";
-                if ((style.shape || "rectangle") === "circle") {
-                    ctx.beginPath();
-                    ctx.arc((e.width || 100) / 2, (e.height || 100) / 2, Math.min(e.width, e.height) / 2, 0, Math.PI * 2);
-                    ctx.fill();
-                } else {
-                    ctx.fillRect(0, 0, e.width || 100, e.height || 100);
-                }
-            } else if (type === "text") {
-                ctx.fillStyle = style.color || "#111827";
-                const fs = style.font_size || 32;
-                const fam = style.font_family || "Arial";
-                ctx.textAlign = style.text_align || "center";
-                ctx.textBaseline = "middle";
-                ctx.font = (style.font_weight || "normal") + " " + fs + "px " + fam;
-                const lines = (e.content || "").split("\n");
-                const lineHeight = fs * 1.2;
-                lines.forEach((ln, i) => {
-                    ctx.fillText(ln, (e.width || 100) / 2, (e.height || 100) / 2 + i * lineHeight - (lines.length - 1) * lineHeight / 2);
-                });
-            } else if (type === "image" || type === "sticker") {
-                const src = e.content || (style && style.url) || "";
-                if (src) pendingImages.push({ ctx, src, x: 0, y: 0, w: e.width || 100, h: e.height || 100 });
-            }
-            ctx.restore();
-        });
-        function finishDraw() {
-            pendingImages.forEach((pi) => {
-                try {
-                    pi.ctx.save();
-                    pi.ctx.globalAlpha = 1;
-                    pi.ctx.drawImage(pi.img, pi.x, pi.y, pi.w, pi.h);
-                    pi.ctx.restore();
-                } catch (err) { /* img not parsed */ }
-            });
-            const url = canvas.toDataURL("image/png");
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = (config.title || "design") + ".png";
-            a.click();
-        }
-        if (pendingImages.length === 0) { finishDraw(); return; }
-        let done = 0;
-        pendingImages.forEach((pi) => {
-            const img = new Image();
-            img.onload = () => { pi.img = img; if (++done === pendingImages.length) finishDraw(); };
-            img.onerror = () => { if (++done === pendingImages.length) finishDraw(); };
-            img.crossOrigin = "anonymous";
-            img.src = pi.src;
-        });
-    }
-
-    function bindEvents() {
-        const area = document.getElementById("editorCanvasArea");
-        area.addEventListener("mousedown", (ev) => {
-            if (["select", "text", "shape", "icon"].includes(activeTool)) {
-                if (ev.target === area || ev.target === canvasFrame || ev.target === stageContent) {
-                    selectedId = null;
-                    render();
-                    updateProperties();
-                }
-            }
-        });
-        bindToolbox();
-
-        el("undoBtn").addEventListener("click", undo);
-        el("redoBtn").addEventListener("click", redo);
-        el("deleteBtn").addEventListener("click", deleteSelected);
-        el("saveBtn").addEventListener("click", save);
-        el("exportJsonBtn").addEventListener("click", exportJson);
-        el("exportPngBtn").addEventListener("click", exportPng);
-        el("zoomInBtn").addEventListener("click", () => setZoom(zoom + 0.1));
-        el("zoomOutBtn").addEventListener("click", () => setZoom(zoom - 0.1));
-        el("zoomFitBtn").addEventListener("click", zoomFit);
-        el("zoomResetBtn").addEventListener("click", () => { setZoom(1); panX = 0; panY = 0; applyZoomPan(); });
-
-        document.getElementById("addTextBtn").addEventListener("click", () => { activeTool = "text"; addElement("text"); });
-        document.getElementById("addShapeBtn").addEventListener("click", () => { activeTool = "shape"; addElement("shape"); });
-        document.getElementById("addIconBtn").addEventListener("click", () => { activeTool = "icon"; addElement("icon"); });
-    }
-
-    function buildLeftPanel() {
-        const box = document.getElementById("leftPanelContent");
-        if (!box) return;
-        box.innerHTML =
-            '<h6>Elements</h6>' +
-            '<div class="d-grid gap-2">' +
-            tb("Text", "addTextBtn", "bi-type") +
-            tb("Shape", "addShapeBtn", "bi-square") +
-            tb("Icon", "addIconBtn", "bi-star") +
-            tb("Upload image", "addImageBtn", "bi-image") +
-            "</div>";
-    }
-
-    function tb(label, id, icon) {
-        return '<button class="toolbox-item" id="' + id + '"><i class="bi ' + icon + '"></i> ' + label + "</button>";
-    }
-    function init() {
-        setSaveState("idle");
-        buildLeftPanel();
-        el("zoomValue").textContent = "100%";
-        applyZoomPan();
-        render();
-        updateProperties();
-        bindEvents();
-        document.addEventListener("keydown", (ev) => {
-            if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA") return;
-            if ((ev.ctrlKey || ev.metaKey) && ev.key === "s") { ev.preventDefault(); save(); }
-            if ((ev.ctrlKey || ev.metaKey) && ev.key === "z") { ev.preventDefault(); undo(); }
-            if ((ev.ctrlKey || ev.metaKey) && ev.key === "Z") { ev.preventDefault(); redo(); }
-            if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); deleteSelected(); }
-            if (ev.key === "ArrowUp") { moveSel(0, -1); }
-            if (ev.key === "ArrowDown") { moveSel(0, 1); }
-            if (ev.key === "ArrowLeft") { moveSel(-1, 0); }
-            if (ev.key === "ArrowRight") { moveSel(1, 0); }
-        });
-    }
-    function moveSel(dx, dy) {
-        if (!selectedId) return;
-        const e = findBy(selectedId);
-        if (!e) return;
-        e.x = (e.x || 0) + dx;
-        e.y = (e.y || 0) + dy;
-        snapshot();
-        render();
-        updateProperties();
-    }
-
-    window.__addElement = addElement;
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", init);
-    } else {
-        init();
-    }
+  };
+  history=[snapshot()];historyIndex=0;bind();setupMobilePanels();render();window.StudioEasyBridge.syncEasyControls();setTimeout(zoomFit,0);checkDraftRecovery();
 })();

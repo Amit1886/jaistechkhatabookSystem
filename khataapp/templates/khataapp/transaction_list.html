@@ -1,84 +1,138 @@
 {% extends "base.html" %}
 {% load static %}
 {% load feature_tags %}
+{% load i18n %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-ajax-list-wrap data-ajax-url="{% url 'khataapp:transaction_list' %}" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2 unified-list-screen" data-ajax-list-wrap data-ajax-url="{% url 'khataapp:transaction_list' %}" data-export-scope>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-arrow-left-right me-1"></i>{% trans "Transactions" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3>Transactions List</h3>
-        <div class="unified-subtitle">Filterable ledger entries</div>
+        <h3 class="d-flex align-items-center gap-2 m-0"><i class="bi bi-receipt-cutoff text-primary"></i>{% trans "Transactions List" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Filterable ledger entries & voucher records" %}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         {% if erp_can_edit %}
-          <a href="{% url 'khataapp:add_transaction' %}" class="btn unified-btn-primary">Add Transaction</a>
-          <a href="{% url 'khataapp:transaction_bulk_upload' %}" class="btn unified-btn-outline">Bulk Upload</a>
+          <a href="{% url 'khataapp:add_transaction' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>{% trans "Add Transaction" %}</a>
+          <a href="{% url 'khataapp:transaction_bulk_upload' %}" class="btn btn-brand-outline"><i class="bi bi-upload me-1"></i>{% trans "Bulk Upload" %}</a>
           {% feature_allowed 'automation.bank_import' as bank_import_allowed %}
           {% if bank_import_allowed %}
-            <a href="{% url 'bank_import:import' %}" class="btn unified-btn-outline">Import Bank Statement</a>
+            <a href="{% url 'bank_import:import' %}" class="btn btn-brand-outline"><i class="bi bi-file-earmark-arrow-up me-1"></i>{% trans "Import Bank Statement" %}</a>
           {% else %}
-            <a href="{% url 'billing:upgrade_plan' %}" class="btn unified-btn-outline locked-feature" data-upgrade-url="{% url 'billing:upgrade_plan' %}" title="Upgrade to unlock">Import Bank Statement</a>
+            <a href="{% url 'billing:upgrade_plan' %}" class="btn btn-brand-outline locked-feature" data-upgrade-url="{% url 'billing:upgrade_plan' %}" title="{% trans 'Upgrade to unlock' %}"><i class="bi bi-lock me-1"></i>{% trans "Import Bank Statement" %}</a>
           {% endif %}
         {% endif %}
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#txnTable" data-export-name="transactions">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#txnTable" data-export-name="transactions">CSV</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#txnTable">PDF</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#txnTable" data-export-name="transactions"><i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#txnTable" data-export-name="transactions"><i class="bi bi-file-earmark-excel me-1"></i>{% trans "CSV" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#txnTable"><i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
+    <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <a href="{% url 'khataapp:transaction_list' %}" class="text-decoration-none text-reset">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Transactions" %}</span>
+            <i class="bi bi-receipt-cutoff ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_txns|default:transactions|length }}</div>
+          <div class="ds-kpi-description">{% trans "Recorded Khata Entries" %}</div>
+        </a>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <a href="{% url 'khataapp:transaction_list' %}?type=credit" class="text-decoration-none text-reset">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Credit Inflows" %}</span>
+            <i class="bi bi-arrow-down-left-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ kpis.total_credit|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{{ kpis.credit_count|default:0 }} {% trans "Credit Transactions" %}</div>
+        </a>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--danger">
+        <a href="{% url 'khataapp:transaction_list' %}?type=debit" class="text-decoration-none text-reset">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Debit Outflows" %}</span>
+            <i class="bi bi-arrow-up-right-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ kpis.total_debit|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{{ kpis.debit_count|default:0 }} {% trans "Debit Transactions" %}</div>
+        </a>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Net Ledger Movement" %}</span>
+          <i class="bi bi-currency-rupee ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">&#8377;{{ kpis.net_movement|floatformat:2 }}</div>
+        <div class="ds-kpi-description">{% trans "Net Credit minus Debit Position" %}</div>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="txnQ">Search</label>
-          <input id="txnQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search party/notes/amount">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="txnQ">{% trans "Search" %}</label>
+          <input id="txnQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Search party/notes/amount' %}">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="txnType">Type</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="txnType">{% trans "Type" %}</label>
           <select id="txnType" name="type" class="form-select">
-            <option value="">All</option>
-            <option value="credit" {% if type == 'credit' %}selected{% endif %}>Credit</option>
-            <option value="debit" {% if type == 'debit' %}selected{% endif %}>Debit</option>
+            <option value="">{% trans "All" %}</option>
+            <option value="credit" {% if type == 'credit' %}selected{% endif %}>{% trans "Credit" %}</option>
+            <option value="debit" {% if type == 'debit' %}selected{% endif %}>{% trans "Debit" %}</option>
           </select>
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="txnMode">Mode</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="txnMode">{% trans "Mode" %}</label>
           <select id="txnMode" name="mode" class="form-select">
-            <option value="">All</option>
-            <option value="cash" {% if mode == 'cash' %}selected{% endif %}>Cash</option>
-            <option value="upi" {% if mode == 'upi' %}selected{% endif %}>UPI</option>
-            <option value="online" {% if mode == 'online' %}selected{% endif %}>Online</option>
-            <option value="bank" {% if mode == 'bank' %}selected{% endif %}>Bank</option>
-            <option value="cheque" {% if mode == 'cheque' %}selected{% endif %}>Cheque</option>
+            <option value="">{% trans "All" %}</option>
+            <option value="cash" {% if mode == 'cash' %}selected{% endif %}>{% trans "Cash" %}</option>
+            <option value="upi" {% if mode == 'upi' %}selected{% endif %}>{% trans "UPI" %}</option>
+            <option value="online" {% if mode == 'online' %}selected{% endif %}>{% trans "Online" %}</option>
+            <option value="bank" {% if mode == 'bank' %}selected{% endif %}>{% trans "Bank" %}</option>
+            <option value="cheque" {% if mode == 'cheque' %}selected{% endif %}>{% trans "Cheque" %}</option>
           </select>
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">{% trans "From" %}</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">{% trans "To" %}</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <button type="button" class="btn unified-btn-outline" data-ajax-reset>Reset</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <button type="button" class="btn btn-brand-outline" data-ajax-reset><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</button>
         </div>
       </form>
 
-      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">Loading…</div>
+      <div class="small text-muted mb-2" data-ajax-loading style="display:none;">{% trans "Loading…" %}</div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="txnTable">
+      <div class="ds-table-wrap">
+        <table class="table ds-table" id="txnTable">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Party</th>
-              <th>Status</th>
-              <th>Type</th>
-              <th>Mode</th>
-              <th class="text-end">Amount</th>
-              <th class="text-end">Actions</th>
+              <th>{% trans "Txn #" %}</th>
+              <th>{% trans "Date" %}</th>
+              <th>{% trans "Party" %}</th>
+              <th>{% trans "Status" %}</th>
+              <th>{% trans "Type" %}</th>
+              <th>{% trans "Mode" %}</th>
+              <th class="text-end">{% trans "Amount" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
             </tr>
           </thead>
           <tbody data-ajax-tbody>

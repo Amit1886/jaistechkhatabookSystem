@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
 from commerce.models import Product
 from smart_bi.models import DuplicateInvoiceSettings, FestivalCampaign
@@ -11,7 +12,7 @@ class FestivalCampaignForm(forms.ModelForm):
         queryset=Product.objects.none(),
         required=False,
         widget=forms.SelectMultiple(attrs={"class": "form-control", "data-select2": "1"}),
-        help_text="Leave empty to apply discount on all products.",
+        help_text=_("Leave empty to apply discount on all products."),
     )
 
     class Meta:

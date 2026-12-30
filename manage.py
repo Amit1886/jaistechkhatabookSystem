@@ -117,15 +117,21 @@ def main():
     # NOTE: These are `setdefault()` so batch scripts / CI / production env can
     # override them (e.g. `SQLITE_PATH`, `KP_APP_DATA_DIR`, `DATABASE_URL`).
     if os.name == "nt":
-        os.environ.setdefault("DESKTOP_MODE", "1")
-        os.environ.setdefault("LIGHTWEIGHT_DEPLOYMENT", "1")
+        # Keep normal web/dev behavior as the default on Windows. Explicit desktop
+        # deployment flags should be opt-in; otherwise the project silently flips into
+        # desktop-only signup and routing behavior during local tests and runs.
+        os.environ.setdefault("DESKTOP_MODE", "0")
+        os.environ.setdefault("LIGHTWEIGHT_DEPLOYMENT", "0")
         os.environ.setdefault("KP_APP_DATA_DIR", os.path.join(os.path.dirname(__file__), "_appdata", "Billentra"))
         os.environ.setdefault(
             "KP_DESKTOP_LOG_FILE",
             os.path.join(os.path.dirname(__file__), "_appdata", "Billentra", "logs", "desktop.log"),
         )
 
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'khatapro.settings')
+    if "test" in sys.argv:
+        os.environ['DJANGO_SETTINGS_MODULE'] = 'khatapro.test_settings'
+    else:
+        os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'khatapro.settings')
     from django.core.management import execute_from_command_line
     argv = sys.argv[:]
     if _should_disable_runserver_reloader(argv):

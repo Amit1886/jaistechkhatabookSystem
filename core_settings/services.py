@@ -62,6 +62,23 @@ SETTINGS_REGISTRY = [
             {"key": "default_tax_mode", "label": "Default tax mode", "data_type": "select", "default": "exclusive", "options": ["inclusive", "exclusive"]},
             {"key": "rounding_rules", "label": "Rounding rules", "data_type": "select", "default": "nearest", "options": ["nearest", "up", "down"]},
             {"key": "multi_currency", "label": "Multi-currency enable", "data_type": "boolean", "default": False},
+            {
+                "key": "procurement_match_tolerance_policy",
+                "label": "Procurement 3-Way Match Tolerance Policy",
+                "data_type": "json",
+                "scope": "user",
+                "help_text": "Configurable tenant tolerances for 3-way matching (qty %, rate %, strict GST %, tax rounding, freight, round-off).",
+                "default": {
+                    "qty_over_bill_tolerance_pct": "0.00",
+                    "rate_variance_tolerance_pct": "2.00",
+                    "rate_variance_max_abs": None,
+                    "gst_rate_tolerance_pct": "0.00",
+                    "tax_amount_rounding_tolerance": "0.50",
+                    "freight_tolerance_amount": "0.00",
+                    "header_round_off_max": "1.00",
+                    "allow_partial_invoicing": True,
+                },
+            },
         ],
     },
     {

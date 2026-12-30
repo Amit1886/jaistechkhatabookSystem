@@ -15,8 +15,11 @@ from django.core.asgi import get_asgi_application
 
 if os.name == "nt":
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    os.environ.setdefault("DESKTOP_MODE", "1")
-    os.environ.setdefault("LIGHTWEIGHT_DEPLOYMENT", "1")
+    # Keep the app in standard web mode unless the environment explicitly opts in
+    # to desktop-specific behavior. Otherwise local Windows runs silently behave as
+    # desktop-only deployments and bypass web checks such as signup caps.
+    os.environ.setdefault("DESKTOP_MODE", "0")
+    os.environ.setdefault("LIGHTWEIGHT_DEPLOYMENT", "0")
     os.environ.setdefault("KP_APP_DATA_DIR", os.path.join(BASE_DIR, "_appdata", "Billentra"))
     os.environ.setdefault(
         "KP_DESKTOP_LOG_FILE",
@@ -42,6 +45,9 @@ import realtime.routing  # noqa: E402
 import system_mode.routing  # noqa: E402
 import selfcheckout.routing  # noqa: E402
 import enterprise_control.routing  # noqa: E402
+import core_settings.communication_routing  # noqa: E402
+from django.urls import path  # noqa: E402
+from accounts.consumers import SupportTicketConsumer  # noqa: E402
 
 websocket_urlpatterns = (
     chatbot.routing.websocket_urlpatterns
@@ -50,6 +56,8 @@ websocket_urlpatterns = (
     + realtime.routing.websocket_urlpatterns
     + selfcheckout.routing.websocket_urlpatterns
     + enterprise_control.routing.websocket_urlpatterns
+    + core_settings.communication_routing.websocket_urlpatterns
+    + [path("ws/support/tickets/<int:ticket_id>/", SupportTicketConsumer.as_asgi())]
 )
 
 if Starlette and Mount and fastapi_enterprise_app:

@@ -33,10 +33,19 @@ class Party(models.Model):
         blank=True
     )
     name = models.CharField(max_length=100)
+    alias = models.CharField(max_length=100, blank=True, default="")
+    aliases = models.JSONField(default=list, blank=True)
+    print_name = models.CharField(max_length=150, blank=True, default="")
+    party_group = models.CharField(max_length=100, blank=True, default="")
     mobile = models.CharField(max_length=15, blank=True)
     email = models.EmailField(blank=True)
     gst = models.CharField(max_length=20, blank=True, null=True)
     address = models.TextField(blank=True, null=True)
+    address_2 = models.TextField(blank=True, default="")
+    address_3 = models.TextField(blank=True, default="")
+    address_4 = models.TextField(blank=True, default="")
+    country = models.CharField(max_length=80, blank=True, default="India")
+    state = models.CharField(max_length=100, blank=True, default="")
     pincode_text = models.CharField(max_length=12, blank=True, default="")
     pincode = models.ForeignKey(
         "location.Pincode",
@@ -57,6 +66,12 @@ class Party(models.Model):
     # Extra Communication Details
     whatsapp_number = models.CharField(max_length=15, blank=True, null=True)
     sms_number = models.CharField(max_length=15, blank=True, null=True)
+    telephone = models.CharField(max_length=20, blank=True, default="")
+    fax = models.CharField(max_length=30, blank=True, default="")
+    contact_person = models.CharField(max_length=120, blank=True, default="")
+    transport = models.CharField(max_length=120, blank=True, default="")
+    station = models.CharField(max_length=120, blank=True, default="")
+    distance_km = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)
 
     # Credit Rating
     credit_grade = models.CharField(max_length=5, default='-', blank=True)
@@ -76,8 +91,30 @@ class Party(models.Model):
     # Supplier specific fields
     credit_period = models.PositiveIntegerField(default=30, help_text="Credit period in days")
     opening_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="Opening balance for supplier")
+    previous_year_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    balance_type = models.CharField(
+        max_length=2,
+        choices=(("DR", "Dr"), ("CR", "Cr")),
+        default="DR",
+    )
     is_active = models.BooleanField(default=True)
     customer_category = models.CharField(max_length=60, blank=True, null=True, help_text="Customer segment/category")
+    dealer_type = models.CharField(max_length=60, blank=True, default="")
+    tin = models.CharField(max_length=40, blank=True, default="")
+    ward = models.CharField(max_length=60, blank=True, default="")
+    cst_no = models.CharField(max_length=40, blank=True, default="")
+    lst_no = models.CharField(max_length=40, blank=True, default="")
+    lbt_no = models.CharField(max_length=40, blank=True, default="")
+    ie_code = models.CharField(max_length=40, blank=True, default="")
+    aadhaar_number = models.CharField(max_length=12, blank=True, default="")
+    pan = models.CharField(max_length=10, blank=True, default="")
+    bank_name = models.CharField(max_length=120, blank=True, default="")
+    ifsc_code = models.CharField(max_length=11, blank=True, default="")
+    swift_code = models.CharField(max_length=11, blank=True, default="")
+    enable_email_query = models.BooleanField(default=False)
+    enable_sms_query = models.BooleanField(default=False)
+    notes = models.TextField(blank=True, default="")
+    optional_fields = models.JSONField(default=dict, blank=True)
 
     # Helper / Computed Fields
     def get_payment_link(self):
@@ -676,6 +713,21 @@ class SupplierPayment(models.Model):
         ("card", "Card"),
     ]
 
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("pending_approval", "Pending Approval"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("completed", "Completed"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    CHEQUE_STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("cleared", "Cleared"),
+        ("bounced", "Bounced"),
+    ]
+
     supplier = models.ForeignKey(
         Party,
         on_delete=models.CASCADE,
@@ -684,13 +736,40 @@ class SupplierPayment(models.Model):
     )
     order = models.ForeignKey(
         "commerce.Order",
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="supplier_payments",
         limit_choices_to={'order_type': 'PURCHASE'}
     )
     amount = models.DecimalField(max_digits=12, decimal_places=2)
+    is_advance = models.BooleanField(default=False, db_index=True, help_text="True if this payment was issued as an unadjusted supplier advance")
+    advance_balance = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"), help_text="Remaining unadjusted balance available for knock-off or refund")
     payment_mode = models.CharField(max_length=20, choices=PAYMENT_MODES, default="cash")
     reference = models.CharField(max_length=100, blank=True, null=True, help_text="Cheque number, UPI ref, etc.")
+    utr_number = models.CharField(max_length=100, blank=True, null=True, help_text="Bank UTR / Transaction Reference")
+    cheque_date = models.DateField(blank=True, null=True)
+    cheque_clearing_status = models.CharField(max_length=20, choices=CHEQUE_STATUS_CHOICES, default="cleared")
+    bank_account = models.ForeignKey(
+        "bank_import.BankAccount",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="supplier_disbursements",
+        help_text="Internal bank account disbursed from"
+    )
+    receipt_file = models.FileField(upload_to="supplier_payment_receipts/", blank=True, null=True)
+    status = models.CharField(max_length=25, choices=STATUS_CHOICES, default="completed", db_index=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_supplier_payments"
+    )
+    approved_at = models.DateTimeField(blank=True, null=True)
+    batch_id = models.CharField(max_length=64, blank=True, default="", db_index=True, help_text="Common identifier for split payments or multi-bill disbursements")
+    idempotency_key = models.CharField(max_length=128, blank=True, null=True, db_index=True, help_text="Unique client idempotency token to prevent double posting")
     notes = models.TextField(blank=True, null=True)
     payment_date = models.DateField(default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -701,6 +780,206 @@ class SupplierPayment(models.Model):
 
     def __str__(self):
         return f"Payment to {self.supplier.name} - ₹{self.amount} ({self.payment_mode})"
+
+
+# ---------------- SUPPLIER ADVANCE ADJUSTMENT MODEL ----------------
+class SupplierAdvanceAdjustment(models.Model):
+    """
+    Tracks knock-off / adjustment of a supplier advance payment against a specific purchase order/bill.
+    Guarantees strict auditability, non-destructive tracking, and prevention of double-adjustments.
+    """
+    STATUS_CHOICES = [
+        ("active", "Active"),
+        ("reversed", "Reversed"),
+    ]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="supplier_advance_adjustments",
+        db_index=True,
+    )
+    advance_payment = models.ForeignKey(
+        SupplierPayment,
+        on_delete=models.PROTECT,
+        related_name="adjustments",
+        help_text="The source advance payment",
+    )
+    order = models.ForeignKey(
+        "commerce.Order",
+        on_delete=models.PROTECT,
+        related_name="advance_adjustments",
+        help_text="The purchase order/bill against which advance is adjusted",
+    )
+    adjusted_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    adjusted_date = models.DateField(default=timezone.now, db_index=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active", db_index=True)
+    idempotency_key = models.CharField(max_length=128, blank=True, null=True, db_index=True, help_text="Unique client idempotency token")
+    reversed_at = models.DateTimeField(blank=True, null=True)
+    reversed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reversed_advance_adjustments",
+    )
+    reversal_reason = models.TextField(blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-adjusted_date", "-id"]
+        indexes = [
+            models.Index(fields=["owner", "advance_payment"]),
+            models.Index(fields=["owner", "order"]),
+            models.Index(fields=["owner", "status"]),
+        ]
+
+    def __str__(self):
+        status_flag = f" [{self.status.upper()}]" if self.status != "active" else ""
+        return f"Adjustment ₹{self.adjusted_amount} (Adv #{self.advance_payment_id} -> PO #{self.order_id}){status_flag}"
+
+
+# ---------------- SUPPLIER ADVANCE REFUND MODEL ----------------
+class SupplierAdvanceRefund(models.Model):
+    """
+    Tracks return / refund of unadjusted advance disbursements by the supplier.
+    Maintains permanent, non-destructive audit records linked to the original advance and GL receipt voucher.
+    """
+    STATUS_CHOICES = [
+        ("completed", "Completed"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="supplier_advance_refunds",
+        db_index=True,
+    )
+    advance_payment = models.ForeignKey(
+        SupplierPayment,
+        on_delete=models.PROTECT,
+        related_name="refunds",
+        help_text="The source advance payment being refunded",
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    refund_date = models.DateField(default=timezone.now, db_index=True)
+    refund_mode = models.CharField(max_length=20, choices=SupplierPayment.PAYMENT_MODES, default="bank")
+    bank_account = models.ForeignKey(
+        "bank_import.BankAccount",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="supplier_advance_refunds",
+    )
+    reference = models.CharField(max_length=100, blank=True, default="")
+    utr_number = models.CharField(max_length=100, blank=True, default="")
+    gl_voucher = models.ForeignKey(
+        "ledger.LedgerTransaction",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="advance_refund_records",
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="completed", db_index=True)
+    idempotency_key = models.CharField(max_length=128, blank=True, null=True, db_index=True, help_text="Unique client idempotency token")
+    notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-refund_date", "-id"]
+        indexes = [
+            models.Index(fields=["owner", "advance_payment"]),
+            models.Index(fields=["owner", "refund_date"]),
+        ]
+
+    def __str__(self):
+        return f"Refund ₹{self.amount} for Adv #{self.advance_payment_id} via {self.refund_mode} on {self.refund_date}"
+
+
+# ---------------- PAYMENT COMMITMENT MODEL ----------------
+class PaymentCommitment(models.Model):
+    STATUS_CHOICES = [
+        ("scheduled", "Scheduled"),
+        ("completed", "Completed"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="payment_commitments"
+    )
+    supplier = models.ForeignKey(
+        Party,
+        on_delete=models.CASCADE,
+        related_name="commitments",
+        limit_choices_to={'party_type': 'supplier'}
+    )
+    order = models.ForeignKey(
+        "commerce.Order",
+        on_delete=models.CASCADE,
+        related_name="payment_commitments",
+        limit_choices_to={'order_type': 'PURCHASE'}
+    )
+    planned_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    commitment_date = models.DateField(db_index=True)
+    payment_mode = models.CharField(max_length=20, choices=SupplierPayment.PAYMENT_MODES, default="bank")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="scheduled", db_index=True)
+    notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["commitment_date", "id"]
+
+    def __str__(self):
+        return f"Commitment: {self.supplier.name} - ₹{self.planned_amount} on {self.commitment_date} [{self.status}]"
+
+
+# ---------------- SUPPLIER PAYMENT REMINDER LOG ----------------
+class SupplierPaymentReminderLog(models.Model):
+    REMINDER_TYPES = [
+        ("before_due", "Before Due"),
+        ("due_date", "Due Date"),
+        ("overdue", "Overdue"),
+    ]
+    CHANNELS = [
+        ("in_app", "In-App"),
+        ("email", "Email"),
+        ("sms", "SMS"),
+        ("whatsapp", "WhatsApp"),
+    ]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="supplier_reminder_logs"
+    )
+    supplier = models.ForeignKey(
+        Party,
+        on_delete=models.CASCADE,
+        related_name="supplier_reminder_logs",
+        limit_choices_to={'party_type': 'supplier'}
+    )
+    order = models.ForeignKey(
+        "commerce.Order",
+        on_delete=models.CASCADE,
+        related_name="supplier_reminder_logs",
+        limit_choices_to={'order_type': 'PURCHASE'}
+    )
+    reminder_type = models.CharField(max_length=20, choices=REMINDER_TYPES)
+    channel = models.CharField(max_length=20, choices=CHANNELS, default="in_app")
+    sent_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=20, default="sent")
+
+    class Meta:
+        ordering = ["-sent_at"]
+
+    def __str__(self):
+        return f"Reminder for {self.supplier.name} (PO #{self.order.id}) via {self.channel} at {self.sent_at}"
 
 
 # ---------------- STOCK LEDGER MODEL (FIFO) ----------------
@@ -743,4 +1022,3 @@ from .core_engine.models.loyalty import LoyaltyAccount, LoyaltyLedgerEntry  # no
 from .core_engine.models.referral import ReferralRecord  # noqa: E402,F401
 from .core_engine.models.settings import EngineControlPanelSettings  # noqa: E402,F401
 from .core_engine.models.tasks import DailyTaskCompletion, DailyTaskDefinition  # noqa: E402,F401
-

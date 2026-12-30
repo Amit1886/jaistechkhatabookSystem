@@ -2,6 +2,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
+from django.db.utils import OperationalError, ProgrammingError
 from django.views.decorators.http import require_POST
 import json
 from django.urls import reverse
@@ -20,6 +22,55 @@ from billing.models import Plan, PlanPermissions
 from billing.models import FeatureRegistry, UserFeatureOverride
 from django.contrib.auth import get_user_model
 from validation.models import FraudAlert
+from vendors.models import Vendor
+
+
+@login_required
+def team_support_mapping(request):
+    """Superadmin-only, explicit bridge to Platform Identity ownership."""
+    if not request.user.is_superuser:
+        raise PermissionDenied("Only a superadmin may approve Team & Support tenant mappings.")
+
+    from apps.platform.identity.models import Branch, Company, Tenant
+    from core_settings.models import TeamSupportTenantMapping
+
+    try:
+        if request.method == "POST":
+            if request.POST.get("confirmation") != "MAP":
+                messages.error(request, "Type MAP to explicitly confirm this one-way mapping.")
+            else:
+                from core_settings.team_support_mapping import approve_team_support_mapping
+
+                mapping, created = approve_team_support_mapping(
+                    crm_company_id=request.POST.get("crm_company"),
+                    tenant_id=request.POST.get("tenant"),
+                    platform_company_id=request.POST.get("platform_company"),
+                    branch_id=request.POST.get("branch") or None,
+                    actor=request.user,
+                    note=request.POST.get("note", ""),
+                )
+                if created:
+                    messages.success(request, f"Mapping approved for {mapping.crm_company.company_name}.")
+                else:
+                    messages.info(request, "That exact mapping was already approved; no record was changed.")
+                return redirect("core_settings:team_support_mapping")
+
+        context = {
+            "mappings": TeamSupportTenantMapping.objects.select_related(
+                "crm_company", "tenant", "platform_company", "branch", "approved_by"
+            ).order_by("crm_company__company_name"),
+            "crm_companies": CompanySettings.objects.order_by("company_name", "pk"),
+            "tenants": Tenant.objects.filter(status=Tenant.Status.ACTIVE).order_by("name"),
+            "platform_companies": Company.objects.filter(is_active=True, tenant__status=Tenant.Status.ACTIVE).select_related("tenant").order_by("tenant__name", "name"),
+            "branches": Branch.objects.filter(is_active=True, tenant__status=Tenant.Status.ACTIVE).select_related("tenant", "company").order_by("tenant__name", "company__name", "name"),
+        }
+    except (OperationalError, ProgrammingError):
+        context = {"migration_required": True, "mappings": []}
+    except (ObjectDoesNotExist, ValidationError, ValueError) as exc:
+        messages.error(request, str(exc))
+        return redirect("core_settings:team_support_mapping")
+
+    return render(request, "core_settings/team_support_mapping.html", context)
 
 
 def party_disabled(request):
@@ -39,9 +90,17 @@ def settings_dashboard(request):
     if (not (request.user.is_staff or request.user.is_superuser)) and (not has_feature(request.user, "settings.advanced")):
         return HttpResponse("❌ Your plan does not allow Settings access")
 
-    company = CompanySettings.objects.first()
-    ui = UISettings.objects.first()
-    app = AppSettings.objects.first()
+    company, _ = CompanySettings.objects.get_or_create(id=1, defaults={"company_name": "Billentra Merchant"})
+    ui, _ = UISettings.objects.get_or_create(id=1, defaults={"primary_color": "#0f766e", "secondary_color": "#6366f1", "theme_mode": "light", "sidebar_position": "left"})
+    from datetime import date
+    app, _ = AppSettings.objects.get_or_create(
+        id=1,
+        defaults={
+            "company_name": "Billentra Merchant",
+            "currency_symbol": "₹",
+            "financial_year_start": date(date.today().year, 4, 1),
+        }
+    )
 
     if request.method == "POST":
 
@@ -61,7 +120,7 @@ def settings_dashboard(request):
             ui.save()
 
         messages.success(request, "✅ Settings Updated Successfully")
-        return redirect("settings")
+        return redirect("core_settings:dashboard")
 
     return render(request, "core_settings/dashboard.html", {
         "company": company,
@@ -254,11 +313,13 @@ def settings_center(request):
         open_alerts = FraudAlert.objects.filter(status=FraudAlert.Status.OPEN).count()
     else:
         open_alerts = FraudAlert.objects.filter(owner=request.user, status=FraudAlert.Status.OPEN).count()
+    vendor = Vendor.objects.filter(owner=request.user, is_active=True).first()
     return render(request, "core_settings/settings_dashboard.html", {
         "settings_payload": payload,
         "ai_hints": ai_hints,
         "status_cards": status_cards,
         "open_alerts_count": open_alerts,
+        "vendor": vendor,
     })
 
 
@@ -295,3 +356,136 @@ def api_settings_update(request):
     updates = payload.get("updates", [])
     results = apply_updates(request.user, updates)
     return JsonResponse({"status": "ok", "results": results})
+
+
+@login_required
+def language_readiness_dashboard_view(request):
+    """
+    Phase 13D-6 Global Language Readiness & Controlled Activation Dashboard.
+    Staff/Admin only view.
+    """
+    if not (request.user.is_staff or request.user.is_superuser):
+        raise PermissionDenied("Language readiness dashboard requires staff permission.")
+
+    from core_settings.language_registry import get_all_registered_languages, get_enabled_languages
+
+    all_langs = get_all_registered_languages()
+    enabled = get_enabled_languages()
+
+    context = {
+        "languages": all_langs,
+        "total_registered": len(all_langs),
+        "total_enabled": len(enabled),
+        "total_roadmap": len(all_langs) - len(enabled),
+    }
+    return render(request, "core_settings/language_readiness_dashboard.html", context)
+
+
+@login_required
+def api_language_qa_audit_view(request):
+    """API endpoint to run automated QA audit for a language."""
+    if not (request.user.is_staff or request.user.is_superuser):
+        raise PermissionDenied("Staff permission required.")
+
+    from core_settings.language_qa_engine import LanguageQAEngine
+
+    lang_code = request.GET.get("lang", "hi")
+    report = LanguageQAEngine.run_qa_audit(lang_code)
+    return JsonResponse(report)
+
+
+
+def _resolve_backup_company(request):
+    from django.core.exceptions import PermissionDenied
+    from accounts.models import UserProfile
+    from apps.platform.identity.models import TenantMembership
+
+    is_owner = getattr(request.user, "is_superuser", False) or TenantMembership.objects.filter(
+        user=request.user,
+        is_active=True,
+        is_owner=True,
+    ).exists()
+    if not is_owner:
+        raise PermissionDenied("Company owner access required.")
+
+    profile = UserProfile.objects.filter(user=request.user).select_related("company").first()
+    company = getattr(profile, "company", None)
+    if not company:
+        raise PermissionDenied("Company owner access required.")
+    return company
+
+
+@login_required
+def company_backup_view(request):
+    from core_settings.models import CompanyBackupAuditLog
+    company = _resolve_backup_company(request)
+    try:
+        audit_logs = list(CompanyBackupAuditLog.objects.filter(company=company).select_related("user")[:20])
+    except Exception:
+        audit_logs = []
+    return render(
+        request,
+        "core_settings/backup_restore.html",
+        {"company": company, "audit_logs": audit_logs, "company_settings_role": "owner"},
+    )
+
+
+@login_required
+def company_backup_export(request):
+    import os
+    from django.http import FileResponse
+    from django.utils import timezone
+    from core_settings.backup_service import build_company_backup_archive
+
+    company = _resolve_backup_company(request)
+    if request.method != "POST":
+        return redirect("core_settings:company_backup")
+
+    tmp_path, manifest, checksum, size = build_company_backup_archive(company, request.user)
+    ts = timezone.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"billentra_backup_{company.id}_{ts}.zip"
+
+    class _TempZipFile:
+        def __init__(self, path):
+            self._path = path
+            self._fh = open(path, "rb")
+
+        def read(self, *args, **kwargs):
+            return self._fh.read(*args, **kwargs)
+
+        def close(self):
+            try:
+                self._fh.close()
+            finally:
+                if os.path.exists(self._path):
+                    os.remove(self._path)
+
+    response = FileResponse(_TempZipFile(tmp_path), content_type="application/zip")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
+def company_backup_restore(request):
+    from django.contrib import messages
+    from core_settings.backup_service import restore_company_backup_archive
+
+    company = _resolve_backup_company(request)
+    if request.method != "POST":
+        return redirect("core_settings:company_backup")
+
+    if request.POST.get("confirm_restore") != "1":
+        messages.error(request, "Explicit restore confirmation is required.")
+        return redirect("core_settings:company_backup")
+
+    uploaded = request.FILES.get("backup_file")
+    if not uploaded:
+        messages.error(request, "Please select a backup ZIP file.")
+        return redirect("core_settings:company_backup")
+
+    res = restore_company_backup_archive(uploaded, company, request.user)
+    if res.get("ok"):
+        messages.success(request, "Company backup restored successfully.")
+    else:
+        messages.error(request, res.get("error", "Restore failed."))
+    return redirect("core_settings:company_backup")

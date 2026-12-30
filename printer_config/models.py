@@ -41,6 +41,7 @@ class PrintDocumentType(models.TextChoices):
     RECEIPT = "receipt", "Receipt"
     VOUCHER = "voucher", "Voucher"
     ORDER_SLIP = "order_slip", "Order Slip"
+    ESTIMATE = "estimate", "Estimate / Quotation"
     PURCHASE_BILL = "purchase_bill", "Purchase Bill"
     SALES_BILL = "sales_bill", "Sales Bill"
     TRANSPORT_RECEIPT = "transport_receipt", "Transport Receipt"
@@ -137,6 +138,13 @@ class PrintTemplate(models.Model):
         null=True,
         blank=True,
         related_name="created_print_templates",
+    )
+    design_project = models.ForeignKey(
+        "content_studio.DesignProject",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="print_templates",
     )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

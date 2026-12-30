@@ -1,9 +1,12 @@
 from django.contrib import admin
+from django.contrib import messages
+from django.db.models import Q
+from khataapp.models import Party
 from .models import (
     Warehouse, Category, Product, Stock,
     ChatThread, ChatMessage,
     Order, OrderItem, Invoice, Payment, Notification,
-    Quotation, QuotationItem,
+    Quotation, QuotationItem, QuotationAuditLog,
     SyncQueue,
     SyncMapping,
     SyncedInvoice,
@@ -12,7 +15,35 @@ from .models import (
     CommerceAISettings, WhatsAppOrderInbox,
     WhatsAppSession, WhatsAppCartItem
 )
-from commerce.services.quotations import convert_quotation_to_order_now, transition_status
+from core.services.business_context import resolve_business_owner
+from commerce.services.quotations import (
+    QuotationConversionError,
+    convert_quotation_to_order_now,
+    transition_status,
+)
+
+
+class TenantPartyFilter(admin.SimpleListFilter):
+    title = "party"
+    parameter_name = "party"
+
+    def lookups(self, request, model_admin):
+        parties = Party.objects.all()
+        if not request.user.is_superuser:
+            owner = resolve_business_owner(request.user)
+            if owner is None:
+                return ()
+            parties = parties.filter(owner_id=owner.id)
+        return tuple((party.id, party.name) for party in parties.order_by("name"))
+
+    def queryset(self, request, queryset):
+        if self.value():
+            try:
+                party_id = int(self.value())
+            except (TypeError, ValueError):
+                return queryset.none()
+            return queryset.filter(party_id=party_id)
+        return queryset
 
 
 @admin.register(Warehouse)
@@ -48,14 +79,86 @@ class ChatMessageAdmin(admin.ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ("id", "party", "status", "created_at", "owner")
-    list_filter = ("status", "created_at")
+    list_display = ("id", "party", "quotation_reference", "conversion_audit", "status", "created_at", "owner")
+    list_filter = ("status", "created_at", TenantPartyFilter)
     search_fields = ("invoice_number", "party__name", "party__mobile", "party__email", "order_source", "owner__email")
+    readonly_fields = ("quotation",)
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request).select_related(
+            "party", "owner", "quotation", "quotation__converted_by"
+        )
+        if request.user.is_superuser:
+            return queryset.prefetch_related("quotation__audit_logs__performed_by")
+        owner = resolve_business_owner(request.user)
+        if owner is None:
+            return queryset.none()
+        return queryset.filter(party__owner_id=owner.id).filter(
+            Q(owner_id=owner.id) | Q(owner__isnull=True)
+        ).prefetch_related("quotation__audit_logs__performed_by")
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if not request.user.is_superuser:
+            owner = resolve_business_owner(request.user)
+            if owner is None:
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.none()
+            elif db_field.name == "party":
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.filter(owner_id=owner.id)
+            elif db_field.name == "owner":
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.filter(pk=owner.id)
+            elif db_field.name == "assigned_to":
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.filter(
+                    Q(pk=owner.id) | Q(parent_id=owner.id)
+                )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    @admin.display(description="Source quotation")
+    def quotation_reference(self, obj):
+        if not obj.quotation_id:
+            return "-"
+        return obj.quotation.quotation_number or f"#{obj.quotation_id}"
+
+    @admin.display(description="Conversion actor / time")
+    def conversion_audit(self, obj):
+        if not obj.quotation_id:
+            return "-"
+        for entry in obj.quotation.audit_logs.all():
+            if (entry.action or "").lower() == "convert":
+                actor = entry.performed_by or "System"
+                return f"{actor} / {entry.performed_at:%Y-%m-%d %H:%M}"
+        if obj.quotation.converted_at:
+            actor = obj.quotation.converted_by or "System"
+            return f"{actor} / {obj.quotation.converted_at:%Y-%m-%d %H:%M}"
+        return "-"
 
 
 @admin.register(OrderItem)
 class OrderItemAdmin(admin.ModelAdmin):
     list_display = ("order", "product", "qty", "price")
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request).select_related("order__party", "order__owner")
+        if request.user.is_superuser:
+            return queryset
+        owner = resolve_business_owner(request.user)
+        if owner is None:
+            return queryset.none()
+        return queryset.filter(
+            order__party__owner_id=owner.id
+        ).filter(Q(order__owner_id=owner.id) | Q(order__owner__isnull=True))
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if not request.user.is_superuser:
+            owner = resolve_business_owner(request.user)
+            if owner is None:
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.none()
+            elif db_field.name == "order":
+                kwargs["queryset"] = Order.objects.filter(
+                    party__owner_id=owner.id
+                ).filter(Q(owner_id=owner.id) | Q(owner__isnull=True))
+            elif db_field.name == "product":
+                kwargs["queryset"] = Product.objects.filter(owner_id=owner.id)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(Invoice)
@@ -174,11 +277,35 @@ class QuotationItemInline(admin.TabularInline):
     fields = ("product", "qty", "rate", "discount", "tax", "total", "warehouse")
     readonly_fields = ("total",)
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "product" and not request.user.is_superuser:
+            owner = resolve_business_owner(request.user)
+            kwargs["queryset"] = Product.objects.filter(owner_id=owner.id) if owner else Product.objects.none()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+class QuotationAuditLogInline(admin.TabularInline):
+    model = QuotationAuditLog
+    extra = 0
+    can_delete = False
+    fields = ("performed_at", "action", "from_status", "to_status", "performed_by", "note")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.action(description="Approve selected quotations")
 def approve_selected(modeladmin, request, queryset):
     ok = 0
     skipped = 0
+    failures = []
     for q in queryset.all():
         try:
             transition_status(
@@ -189,15 +316,26 @@ def approve_selected(modeladmin, request, queryset):
                 note="Approved (admin)",
             )
             ok += 1
-        except Exception:
+        except ValueError as exc:
             skipped += 1
-    modeladmin.message_user(request, f"Approved: {ok}, Skipped: {skipped}")
+            failures.append(f"#{q.id}: {exc}")
+    summary = f"Approved: {ok}, Skipped: {skipped}."
+    if failures:
+        summary = f"{summary} " + " | ".join(failures[:5])
+        if len(failures) > 5:
+            summary += f" | and {len(failures) - 5} more."
+    modeladmin.message_user(
+        request,
+        summary,
+        level=messages.WARNING if skipped else messages.SUCCESS,
+    )
 
 
 @admin.action(description="Reject selected quotations")
 def reject_selected(modeladmin, request, queryset):
     ok = 0
     skipped = 0
+    failures = []
     for q in queryset.all():
         try:
             transition_status(
@@ -208,22 +346,47 @@ def reject_selected(modeladmin, request, queryset):
                 note="Rejected (admin)",
             )
             ok += 1
-        except Exception:
+        except ValueError as exc:
             skipped += 1
-    modeladmin.message_user(request, f"Rejected: {ok}, Skipped: {skipped}")
+            failures.append(f"#{q.id}: {exc}")
+    summary = f"Rejected: {ok}, Skipped: {skipped}."
+    if failures:
+        summary = f"{summary} " + " | ".join(failures[:5])
+        if len(failures) > 5:
+            summary += f" | and {len(failures) - 5} more."
+    modeladmin.message_user(
+        request,
+        summary,
+        level=messages.WARNING if skipped else messages.SUCCESS,
+    )
 
 
 @admin.action(description="Convert selected quotations to orders")
 def convert_selected(modeladmin, request, queryset):
     ok = 0
     skipped = 0
+    failures = []
     for q in queryset.all():
         try:
-            convert_quotation_to_order_now(quotation_id=q.id, performed_by=request.user)
+            convert_quotation_to_order_now(
+                quotation_id=q.id,
+                performed_by=request.user,
+                request=request,
+            )
             ok += 1
-        except Exception:
+        except QuotationConversionError as exc:
             skipped += 1
-    modeladmin.message_user(request, f"Converted: {ok}, Skipped: {skipped}")
+            failures.append(f"#{q.id}: {exc}")
+    summary = f"Converted: {ok}, Skipped: {skipped}."
+    if failures:
+        summary = f"{summary} " + " | ".join(failures[:5])
+        if len(failures) > 5:
+            summary += f" | and {len(failures) - 5} more."
+    modeladmin.message_user(
+        request,
+        summary,
+        level=messages.WARNING if skipped else messages.SUCCESS,
+    )
 
 
 @admin.register(Quotation)
@@ -238,11 +401,61 @@ class QuotationAdmin(admin.ModelAdmin):
         "created_by",
         "created_at",
         "converted_order",
+        "conversion_actor",
+        "converted_at",
     )
-    list_filter = ("status", "date", "party")
+    list_filter = ("status", "date", TenantPartyFilter)
     search_fields = ("quotation_number", "party__name")
-    inlines = [QuotationItemInline]
+    inlines = [QuotationItemInline, QuotationAuditLogInline]
     actions = [approve_selected, reject_selected, convert_selected]
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request).select_related(
+            "party", "created_by", "converted_order", "converted_by"
+        ).prefetch_related("audit_logs__performed_by")
+        if request.user.is_superuser:
+            return queryset
+        owner = resolve_business_owner(request.user)
+        if owner is None:
+            return queryset.none()
+        return queryset.filter(party__owner_id=owner.id)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if not request.user.is_superuser:
+            owner = resolve_business_owner(request.user)
+            if owner is None:
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.none()
+            elif db_field.name == "party":
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.filter(owner_id=owner.id)
+            elif db_field.name == "created_by":
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.filter(
+                    Q(pk=owner.id) | Q(parent_id=owner.id)
+                )
+            elif db_field.name == "converted_order":
+                kwargs["queryset"] = Order.objects.filter(
+                    party__owner_id=owner.id
+                ).filter(Q(owner_id=owner.id) | Q(owner__isnull=True))
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def _conversion_entry(self, obj):
+        return next(
+            (entry for entry in obj.audit_logs.all() if (entry.action or "").lower() == "convert"),
+            None,
+        )
+
+    @admin.display(description="Converted by")
+    def conversion_actor(self, obj):
+        entry = self._conversion_entry(obj)
+        if entry:
+            return entry.performed_by or "System"
+        if obj.converted_at:
+            return obj.converted_by or "System"
+        return "-"
+
+    @admin.display(description="Converted at")
+    def converted_at(self, obj):
+        entry = self._conversion_entry(obj)
+        return entry.performed_at if entry else obj.converted_at
 
 
 @admin.register(QuotationItem)
@@ -250,3 +463,23 @@ class QuotationItemAdmin(admin.ModelAdmin):
     list_display = ("quotation", "product", "qty", "rate", "discount", "tax", "total", "warehouse")
     list_filter = ("quotation__status", "quotation__date")
     search_fields = ("quotation__quotation_number", "product__name", "quotation__party__name")
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request).select_related("quotation__party", "product")
+        if request.user.is_superuser:
+            return queryset
+        owner = resolve_business_owner(request.user)
+        if owner is None:
+            return queryset.none()
+        return queryset.filter(quotation__party__owner_id=owner.id)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if not request.user.is_superuser:
+            owner = resolve_business_owner(request.user)
+            if owner is None:
+                kwargs["queryset"] = db_field.remote_field.model._default_manager.none()
+            elif db_field.name == "quotation":
+                kwargs["queryset"] = Quotation.objects.filter(party__owner_id=owner.id)
+            elif db_field.name == "product":
+                kwargs["queryset"] = Product.objects.filter(owner_id=owner.id)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)

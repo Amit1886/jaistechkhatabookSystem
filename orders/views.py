@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import decorators, filters, permissions, response, status, viewsets
 
 from .models import Order, OrderItem, OrderReturn, POSBill
@@ -22,6 +23,30 @@ class OrderViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=False, methods=["post"])
     def quick_place(self, request):
         order = place_order(request.data, actor=request.user)
+        def _notify_order():
+            try:
+                from core_settings.communication_views import _emit_notification, get_user_company_context
+                tenant, comp, _, _ = get_user_company_context(request.user)
+                if not tenant or not comp:
+                    return
+                rec_user = getattr(getattr(order, "salesman", None), "user", None)
+                if rec_user and rec_user.id != request.user.id:
+                    _emit_notification(
+                        rec_user.id,
+                        tenant.id,
+                        comp.id,
+                        "order",
+                        f"New Order {getattr(order, 'order_number', order.id)}",
+                        f"Order {getattr(order, 'order_number', order.id)} placed",
+                        action_url=f"/api/v1/orders/{order.id}/",
+                        event_key=f"order_created:{order.id}:{rec_user.id}",
+                        event_type="order_created",
+                        related_object_type="Order",
+                        related_object_id=str(order.id),
+                    )
+            except Exception:
+                pass
+        transaction.on_commit(_notify_order)
         return response.Response(self.get_serializer(order).data, status=status.HTTP_201_CREATED)
 
 

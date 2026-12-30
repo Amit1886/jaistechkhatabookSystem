@@ -207,6 +207,16 @@ def render_template_payload(
         document_type=document_type,
     )
 
+    if template_obj and getattr(template_obj, "design_project_id", None) and not (user_template and user_template.custom_html):
+        from printer_config.canvas_adapter import CanvasToPrintAdapter
+        canvas_html, canvas_css = CanvasToPrintAdapter(template_obj, user_template=user_template).render_html(context)
+        return {
+            "html": canvas_html,
+            "css": canvas_css,
+            "config": config,
+            "context": context,
+        }
+
     sections = {}
     if template_obj and template_obj.enabled_sections:
         sections.update(template_obj.enabled_sections)

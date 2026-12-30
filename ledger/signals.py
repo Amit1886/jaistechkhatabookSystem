@@ -3,10 +3,19 @@ from __future__ import annotations
 import logging
 
 from django.apps import apps
-from django.db.models.signals import post_delete, post_save
+from django.core.exceptions import ValidationError
+from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 
-from ledger.models import LedgerTransaction, StockLedger, StockTransfer, JournalVoucher, ReturnNote
+from ledger.models import (
+    ImmutableJournalPosting,
+    JournalVoucher,
+    LedgerEntry,
+    LedgerTransaction,
+    ReturnNote,
+    StockLedger,
+    StockTransfer,
+)
 from ledger.services.posting import (
     post_expense,
     post_invoice,
@@ -28,6 +37,33 @@ Payment = apps.get_model("commerce", "Payment")
 KhataTransaction = apps.get_model("khataapp", "Transaction")
 SupplierPayment = apps.get_model("khataapp", "SupplierPayment")
 Expense = apps.get_model("accounts", "Expense")
+
+
+# New immutable postings are intentionally protected at the ORM boundary.  The
+# checks apply only where explicit immutable evidence exists, leaving historical
+# records compatible until an approved reconciliation/migration policy exists.
+@receiver(pre_save, sender=LedgerTransaction)
+def prevent_immutable_journal_header_mutation(sender, instance, **kwargs):
+    if instance.pk and ImmutableJournalPosting.objects.filter(transaction_id=instance.pk).exists():
+        raise ValidationError("Immutable journal headers cannot be changed; create a reversal instead.")
+
+
+@receiver(pre_delete, sender=LedgerTransaction)
+def prevent_immutable_journal_deletion(sender, instance, **kwargs):
+    if ImmutableJournalPosting.objects.filter(transaction_id=instance.pk).exists():
+        raise ValidationError("Immutable journals cannot be deleted; create a reversal instead.")
+
+
+@receiver(pre_save, sender=LedgerEntry)
+def prevent_immutable_journal_entry_mutation(sender, instance, **kwargs):
+    if instance.pk and ImmutableJournalPosting.objects.filter(transaction_id=instance.transaction_id).exists():
+        raise ValidationError("Immutable journal entries cannot be changed; create a reversal instead.")
+
+
+@receiver(pre_delete, sender=LedgerEntry)
+def prevent_immutable_journal_entry_deletion(sender, instance, **kwargs):
+    if ImmutableJournalPosting.objects.filter(transaction_id=instance.transaction_id).exists():
+        raise ValidationError("Immutable journal entries cannot be deleted; create a reversal instead.")
 
 
 # -----------------------------
@@ -79,6 +115,7 @@ def gl_void_payment(sender, instance, **kwargs):
             voucher_type__in=[
                 LedgerTransaction.VoucherType.RECEIPT,
                 LedgerTransaction.VoucherType.PAYMENT,
+                LedgerTransaction.VoucherType.CREDIT_NOTE,
             ],
         ).delete()
     except Exception:
@@ -114,6 +151,8 @@ def gl_void_khata_txn(sender, instance, **kwargs):
 
 @receiver(post_save, sender=SupplierPayment)
 def gl_post_supplier_payment(sender, instance, **kwargs):
+    if getattr(instance, "_skip_gl_post_signal", False):
+        return
     try:
         schedule_on_commit(post_supplier_payment, instance.id)
     except Exception:

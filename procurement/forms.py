@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
 from commerce.models import Product
 from khataapp.models import Party
@@ -41,13 +42,36 @@ class SupplierForm(forms.ModelForm):
 class SupplierProductForm(forms.ModelForm):
     class Meta:
         model = SupplierProduct
-        fields = ["supplier", "product", "price", "moq", "delivery_days", "is_active"]
+        fields = [
+            "supplier",
+            "product",
+            "price",
+            "moq",
+            "delivery_days",
+            "supplier_sku",
+            "credit_days",
+            "is_preferred",
+            "effective_from",
+            "effective_to",
+            "currency",
+            "tax_inclusive",
+            "freight_charges",
+            "is_active",
+        ]
         widgets = {
             "supplier": forms.Select(attrs={"class": "form-select fw-bold"}),
             "product": forms.Select(attrs={"class": "form-select fw-bold"}),
             "price": forms.NumberInput(attrs={"class": "form-control fw-bold", "step": "0.01", "min": "0"}),
             "moq": forms.NumberInput(attrs={"class": "form-control fw-bold", "min": "1"}),
             "delivery_days": forms.NumberInput(attrs={"class": "form-control fw-bold", "min": "0"}),
+            "supplier_sku": forms.TextInput(attrs={"class": "form-control fw-bold", "placeholder": "Supplier SKU"}),
+            "credit_days": forms.NumberInput(attrs={"class": "form-control fw-bold", "min": "0"}),
+            "is_preferred": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "effective_from": forms.DateInput(attrs={"class": "form-control fw-bold", "type": "date"}),
+            "effective_to": forms.DateInput(attrs={"class": "form-control fw-bold", "type": "date"}),
+            "currency": forms.TextInput(attrs={"class": "form-control fw-bold", "placeholder": "INR"}),
+            "tax_inclusive": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "freight_charges": forms.NumberInput(attrs={"class": "form-control fw-bold", "step": "0.01", "min": "0"}),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
@@ -63,6 +87,6 @@ class SupplierPriceUploadForm(forms.Form):
     file = forms.FileField(
         required=True,
         widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
-        help_text="Upload CSV or Excel (.xlsx). Columns: supplier, product_sku, product_name, price, moq, delivery_days",
+        help_text=_("Upload CSV or Excel (.xlsx). Columns: supplier, product_sku, product_name, price, moq, delivery_days"),
     )
 

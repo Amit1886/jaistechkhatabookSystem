@@ -1,0 +1,130 @@
+{% extends "storefront/vendor_admin_shell.html" %}
+{% load static %}
+
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/ds_system.css' %}">
+{% endblock %}
+
+{% block vendor_content %}
+<div class="ds-page">
+  <div class="ds-card" style="max-width: 950px; margin: 0 auto;">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>{{ listing.product.name }}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          SKU: <code>{{ listing.product.sku }}</code> &bull; Store: {{ vendor.name }}
+          {% if listing.is_online %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle ms-2">Online</span>
+          {% else %}
+            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-2">Draft</span>
+          {% endif %}
+          {% if listing.is_featured %}
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-1">Featured</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="ds-toolbar-actions d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'vendor-products' vendor.subdomain %}">
+          <i class="bi bi-arrow-left me-1"></i>Back
+        </a>
+        <a class="btn btn-brand btn-sm" href="{% url 'vendor-product-edit' vendor.subdomain listing.id %}">
+          <i class="bi bi-pencil me-1"></i>Edit Listing
+        </a>
+        {% if listing.is_online %}
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'store-product-detail' vendor.subdomain listing.product.slug %}" target="_blank" rel="noopener">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Public Store View
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ds-card-body p-4">
+      <!-- Metric Cards -->
+      <div class="ds-metric-grid mb-4">
+        <div class="ds-metric-card">
+          <div class="label">Store Price</div>
+          <div class="value">₹{{ listing.effective_price }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Catalog MRP</div>
+          <div class="value">₹{{ listing.product.mrp }}</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Sellable Stock</div>
+          <div class="value">
+            {% if inv_qty is not None %}{{ inv_qty }}{% elif listing.available_stock is not None %}{{ listing.available_stock }}{% else %}-{% endif %}
+          </div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Store Visibility</div>
+          <div class="value">
+            {% if listing.is_online %}Published{% else %}Draft{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Details Summary -->
+      <div class="row g-4">
+        <div class="col-md-7">
+          <h5 class="fw-bold mb-3 border-bottom pb-2">Listing Information</h5>
+          <table class="table table-sm">
+            <tbody>
+              <tr>
+                <th class="text-muted" style="width: 140px;">Custom Title:</th>
+                <td>{{ listing.title|default:"(Uses catalog product name)" }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted">Category:</th>
+                <td>{{ listing.product.category.name|default:"Uncategorized" }}</td>
+              </tr>
+              <tr>
+                <th class="text-muted">GST Rate:</th>
+                <td>{{ listing.product.gst_percent }}%</td>
+              </tr>
+              <tr>
+                <th class="text-muted">Description:</th>
+                <td>{{ listing.effective_description|linebreaksbr|default:"No description provided." }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="col-md-5">
+          <h5 class="fw-bold mb-3 border-bottom pb-2">Product Media ({{ listing.product.media.count }})</h5>
+          <div class="row g-2">
+            {% for m in listing.product.media.all|slice:":6" %}
+              <div class="col-4">
+                <div class="border rounded p-1 text-center bg-light">
+                  {% if m.media_type == "video" %}
+                    <i class="bi bi-play-circle-fill fs-2 text-primary"></i>
+                  {% else %}
+                    <img src="{{ m.media.url }}" alt="{{ m.alt_text }}" style="width: 100%; height: 70px; object-fit: cover; border-radius: 6px;">
+                  {% endif %}
+                </div>
+              </div>
+            {% empty %}
+              {% if listing.primary_image_url and listing.primary_image_url != '/static/images/placeholder.png' %}
+                <div class="col-6">
+                  <div class="border rounded p-1 text-center bg-light">
+                    <img src="{{ listing.primary_image_url }}" alt="{{ listing.product.name }}" style="width: 100%; height: 90px; object-fit: cover; border-radius: 6px;">
+                    <div class="small text-muted mt-1" style="font-size: 10px;">Master Image</div>
+                  </div>
+                </div>
+              {% else %}
+                <div class="col-12 text-muted small py-3">No images or videos uploaded.</div>
+              {% endif %}
+            {% endfor %}
+          </div>
+          <div class="mt-3">
+            <a href="{% url 'vendor-product-edit' vendor.subdomain listing.id %}" class="btn btn-outline-secondary btn-sm w-100">
+              <i class="bi bi-cloud-arrow-up me-1"></i>Manage Media in Edit View
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

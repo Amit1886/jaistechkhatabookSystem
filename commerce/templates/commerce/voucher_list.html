@@ -1,61 +1,95 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-ajax-list-wrap data-ajax-url="{{ request.path }}" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="container-fluid py-2 ds-page unified-list-screen" data-ajax-list-wrap data-ajax-url="{{ request.path }}" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Voucher List</h3>
-        <div class="unified-subtitle">Vouchers created from Sales Voucher entry</div>
+        <div class="ds-toolbar-subtitle text-muted small">Sales Voucher approval is separate from invoice and payment status.</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'commerce:sales_voucher_quick_create' %}" class="btn unified-btn-primary">Create Voucher</a>
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#voucherTable" data-export-name="vouchers">Print</button>
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#voucherTable" data-export-name="vouchers">Excel</button>
-        <button type="button" class="btn unified-btn-outline" data-export="pdf" data-export-table="#voucherTable">PDF</button>
+        <a href="{% url 'commerce:sales_voucher_create' %}" class="btn btn-brand">Create Voucher</a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#voucherTable" data-export-name="vouchers"><i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#voucherTable" data-export-name="vouchers"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#voucherTable"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
+    <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Vouchers</span>
+            <i class="bi bi-file-earmark-text ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">Issued Sales Vouchers</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Voucher Value</span>
+            <i class="bi bi-currency-rupee ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">₹{{ kpis.total_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Gross Billed Turnover</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Approved Vouchers</span>
+            <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">{{ kpis.approved_count }}</div>
+          <div class="ds-kpi-description">Approved sales entries</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--warning">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Pending Vouchers</span>
+            <i class="bi bi-hourglass-split ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-warning">{{ kpis.pending_count }}</div>
+          <div class="ds-kpi-description">Awaiting voucher approval</div>
+        </div>
+      </div>
+
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" data-ajax-form>
         <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="voucherQ">Search</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="voucherQ">Search</label>
           <input id="voucherQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search invoice/order/party">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="voucherStatus">Status</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="voucherStatus">Status</label>
           <select id="voucherStatus" name="status" class="form-select">
             <option value="">All</option>
-            <option value="unpaid" {% if status == 'unpaid' %}selected{% endif %}>Pending</option>
-            <option value="paid" {% if status == 'paid' %}selected{% endif %}>Accepted</option>
-            <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Rejected</option>
+            <option value="pending" {% if status == 'pending' %}selected{% endif %}>Pending Approval</option>
+            <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
           </select>
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
         <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <button type="button" class="btn unified-btn-outline" data-ajax-reset>Reset</button>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <button type="button" class="btn btn-brand-outline" data-ajax-reset><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button>
         </div>
       </form>
 
       <div class="small text-muted mb-2" data-ajax-loading style="display:none;">Loading...</div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="voucherTable">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="voucherTable">
           <thead>
             <tr>
               <th>#</th>
-              <th>Invoice No</th>
+              <th>Voucher No</th>
               <th>Order</th>
               <th>Party</th>
-              <th>Type</th>
               <th>Status</th>
               <th class="text-end">Amount</th>
               <th>Date</th>

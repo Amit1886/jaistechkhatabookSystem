@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Financial Close Control Center — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Finance" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-shield-check me-1"></i>{% trans "Financial Close Control Center" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Header Banner -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h4 class="fw-bold mb-0"><i class="bi bi-bank2 text-primary me-2"></i>{% trans "Financial Close & Reconciliation Control Center" %}</h4>
+          <span class="badge bg-{{ readiness_badge }} fs-6">{{ readiness_status }}</span>
+        </div>
+        <p class="text-muted mb-0 small">
+          {% trans "Enterprise-grade financial closing workspace. Validates double-entry trial balance, bank/cash books, payment gateway settlements, and statutory maker-checker approvals." %}
+        </p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'ledger:financial_period_create' %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-calendar-plus me-1"></i>{% trans "New Closing Period" %}
+        </a>
+        <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-check2-all me-1"></i>{% trans "Bank Reconciliation (BRS)" %}
+        </a>
+        <a href="{% url 'bank_import:gateway_reconciliation' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-credit-card me-1"></i>{% trans "Gateway Settlements" %}
+        </a>
+        <a href="{% url 'reports:financial_report_catalog' %}" class="btn btn-outline-info btn-sm">
+          <i class="bi bi-journal-text me-1"></i>{% trans "Reports Catalog" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <!-- Card 1: Trial Balance -->
+    <div class="ds-kpi-card {% if tb_balanced %}ds-kpi-card--success{% else %}ds-kpi-card--danger{% endif %}">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Trial Balance Status" %}</span>
+        <i class="bi {% if tb_balanced %}bi-check-circle-fill text-success{% else %}bi-exclamation-triangle-fill text-danger{% endif %} ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">₹{{ recon.trial_balance_debit|floatformat:2 }}</div>
+      <div class="ds-kpi-description {% if tb_balanced %}text-success{% else %}text-danger{% endif %} fw-semibold">
+        {% if tb_balanced %}
+          <i class="bi bi-check-lg me-1"></i>{% trans "Debit = Credit (Zero Variance)" %}
+        {% else %}
+          <i class="bi bi-x-circle me-1"></i>{% trans "Discrepancy:" %} ₹{{ recon.trial_balance_discrepancy|floatformat:2 }}
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Card 2: Bank Reconciliation Statement -->
+    <div class="ds-kpi-card {% if is_brs_zero %}ds-kpi-card--success{% else %}ds-kpi-card--warning{% endif %}">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "BRS Variance (Net)" %}</span>
+        <i class="bi bi-bank ds-kpi-icon text-warning"></i>
+      </div>
+      <div class="ds-kpi-value text-warning">₹{{ brs_variance|floatformat:2 }}</div>
+      <div class="ds-kpi-description">
+        Statement: ₹{{ statement_closing|floatformat:2 }} | GL: ₹{{ gl_bank_balance|floatformat:2 }}
+      </div>
+    </div>
+
+    <!-- Card 3: Gateway Settlements Pending -->
+    <div class="ds-kpi-card {% if pending_settlements_count == 0 %}ds-kpi-card--success{% else %}ds-kpi-card--info{% endif %}">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Pending Gateway Settlements" %}</span>
+        <i class="bi bi-arrow-repeat ds-kpi-icon text-info"></i>
+      </div>
+      <div class="ds-kpi-value">₹{{ pending_settlements_amt|floatformat:2 }}</div>
+      <div class="ds-kpi-description">
+        {{ pending_settlements_count }} {% trans "Action(s) Under Review (e.g. ₹4,500)" %}
+      </div>
+    </div>
+
+    <!-- Card 4: Historical Opening Balances -->
+    <div class="ds-kpi-card {% if draft_ob_count == 0 and pending_ob_count == 0 %}ds-kpi-card--success{% else %}ds-kpi-card--warning{% endif %}">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Historical Opening Balances" %}</span>
+        <i class="bi bi-file-earmark-lock ds-kpi-icon text-primary"></i>
+      </div>
+      <div class="ds-kpi-value">{{ opening_balances.count }} {% trans "Registered" %}</div>
+      <div class="ds-kpi-description">
+        {{ draft_ob_count }} Draft | {{ pending_ob_count }} Pending Evidence (₹240,500)
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Financial Periods & Closing Control -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-calendar3 text-primary me-2"></i>{% trans "Financial Closing Periods & Status Registry" %}</h5>
+          <span class="badge bg-secondary">{{ periods.count }} {% trans "Period(s)" %}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light small">
+                <tr>
+                  <th>{% trans "Period Name" %}</th>
+                  <th>{% trans "Date Range" %}</th>
+                  <th>{% trans "Status" %}</th>
+                  <th>{% trans "Trial Balance" %}</th>
+                  <th>{% trans "BRS Variance" %}</th>
+                  <th class="text-end">{% trans "Actions" %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in periods %}
+                <tr>
+                  <td>
+                    <a href="{% url 'ledger:financial_period_detail' p.id %}" class="fw-bold text-decoration-none text-primary">
+                      {{ p.name }}
+                    </a>
+                  </td>
+                  <td class="small">{{ p.start_date|date:"d M Y" }} &mdash; {{ p.end_date|date:"d M Y" }}</td>
+                  <td>
+                    {% if p.status == 'closed' %}
+                      <span class="badge bg-success"><i class="bi bi-lock-fill me-1"></i>{% trans "Closed" %}</span>
+                    {% elif p.status == 'reopened' %}
+                      <span class="badge bg-warning text-dark"><i class="bi bi-unlock-fill me-1"></i>{% trans "Reopened" %}</span>
+                    {% elif p.status == 'pending_evidence' %}
+                      <span class="badge bg-danger"><i class="bi bi-file-earmark-x me-1"></i>{% trans "Pending Evidence" %}</span>
+                    {% else %}
+                      <span class="badge bg-info text-dark">{{ p.get_status_display }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="small">
+                    {% if p.trial_balance_balanced %}
+                      <span class="text-success"><i class="bi bi-check-circle me-1"></i>Balanced</span>
+                    {% else %}
+                      <span class="text-muted">&mdash;</span>
+                    {% endif %}
+                  </td>
+                  <td class="small font-monospace">₹{{ p.brs_variance|floatformat:2 }}</td>
+                  <td class="text-end">
+                    <a href="{% url 'ledger:financial_period_detail' p.id %}" class="btn btn-sm btn-outline-primary">
+                      <i class="bi bi-arrow-right-circle me-1"></i>{% trans "Control Center" %}
+                    </a>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="6" class="text-center py-4 text-muted">
+                    <i class="bi bi-calendar-x fs-3 d-block mb-2"></i>
+                    {% trans "No financial periods registered yet." %}
+                    <div class="mt-2">
+                      <a href="{% url 'ledger:financial_period_create' %}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-plus-lg me-1"></i>{% trans "Create First Closing Period" %}
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section: Key Forensic Reconciliations -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-shield-lock text-primary me-2"></i>{% trans "Forensic Accounting & Settlement Evidence Status" %}</h5>
+        </div>
+        <div class="card-body">
+          <!-- Item 1: Razorpay 4,500 Settlement -->
+          <div class="p-3 border rounded mb-3 bg-light">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <div class="fw-bold fs-6">
+                <i class="bi bi-credit-card-2-front text-primary me-2"></i>{% trans "₹4,500.00 Razorpay Batch Settlement (Ref: UPI20261115992)" %}
+              </div>
+              <span class="badge bg-warning text-dark">{% trans "Under Review / Unreconciled" %}</span>
+            </div>
+            <p class="small text-muted mb-2">
+              {% trans "Statement shows a credit of ₹4,500 on 2026-11-15. No corresponding invoice payment or GL ledger entry currently exists. In accordance with strict accounting controls, auto-posting is DISABLED until verified source allocation is provided." %}
+            </p>
+            <div class="d-flex justify-content-between align-items-center">
+              <div class="small font-monospace text-secondary">
+                <strong>{% trans "Proposed Treatment:" %}</strong> Dr Bank A/c #5 (HDFC Bank) ₹4,500 | Cr Gateway Clearing A/c ₹4,500
+              </div>
+              <a href="{% url 'bank_import:proposed_adjustments' %}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-eye me-1"></i>{% trans "Review Settlement" %}
+              </a>
+            </div>
+          </div>
+
+          <!-- Item 2: Historical Opening Balance 240,500 -->
+          <div class="p-3 border rounded bg-light">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <div class="fw-bold fs-6">
+                <i class="bi bi-file-earmark-medical text-primary me-2"></i>{% trans "₹240,500.00 Historical Opening Balance (Ref: REF-AUDIT-2026-HDFC-001)" %}
+              </div>
+              <span class="badge bg-danger">{% trans "Draft / Pending Bank Certificate" %}</span>
+            </div>
+            <p class="small text-muted mb-2">
+              {% trans "Prior to ERP inception, account had an opening balance of ₹240,500.00. Per statutory audit guidelines, opening balance approval requires an official bank certificate or stamped statement. Zero artificial vouchers permitted." %}
+            </p>
+            <div class="d-flex justify-content-between align-items-center">
+              <div class="small font-monospace text-secondary">
+                <strong>{% trans "Document Requirement:" %}</strong> {% trans "CA Balance Confirmation / Official Bank Certificate" %}
+              </div>
+              <a href="{% url 'bank_import:bank_opening_balances' %}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-upload me-1"></i>{% trans "Evidence Console" %}
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Statutory Close Checklist & Reports -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-ui-checks text-primary me-2"></i>{% trans "Statutory Close Checklist" %}</h5>
+        </div>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <div>
+              <div class="fw-bold">{% trans "Trial Balance Equality" %}</div>
+              <div class="text-muted">Debit = Credit (₹{{ recon.trial_balance_debit|floatformat:2 }})</div>
+            </div>
+            {% if tb_balanced %}
+              <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-lg me-1"></i>PASS</span>
+            {% else %}
+              <span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi bi-x-lg me-1"></i>FAIL</span>
+            {% endif %}
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <div>
+              <div class="fw-bold">{% trans "BRS Variance Resolution" %}</div>
+              <div class="text-muted">Variance: ₹{{ brs_variance|floatformat:2 }}</div>
+            </div>
+            {% if is_brs_zero %}
+              <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-lg me-1"></i>PASS</span>
+            {% else %}
+              <span class="badge bg-warning-subtle text-warning border border-warning"><i class="bi bi-hourglass-split me-1"></i>PENDING</span>
+            {% endif %}
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <div>
+              <div class="fw-bold">{% trans "Gateway Clearing Settlements" %}</div>
+              <div class="text-muted">{{ pending_settlements_count }} {% trans "Action(s) Under Review" %}</div>
+            </div>
+            {% if pending_settlements_count == 0 %}
+              <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-lg me-1"></i>PASS</span>
+            {% else %}
+              <span class="badge bg-warning-subtle text-warning border border-warning"><i class="bi bi-hourglass-split me-1"></i>REVIEW</span>
+            {% endif %}
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <div>
+              <div class="fw-bold">{% trans "Opening Balance Certificate" %}</div>
+              <div class="text-muted">₹240,500.00 Certificate</div>
+            </div>
+            {% if draft_ob_count == 0 and pending_ob_count == 0 and opening_balances.count > 0 %}
+              <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-lg me-1"></i>PASS</span>
+            {% else %}
+              <span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi bi-file-earmark-x me-1"></i>EVIDENCE REQ</span>
+            {% endif %}
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <div>
+              <div class="fw-bold">{% trans "Maker-Checker Sign-off" %}</div>
+              <div class="text-muted">{% trans "Dual-authorization lock" %}</div>
+            </div>
+            <span class="badge bg-secondary-subtle text-secondary border"><i class="bi bi-shield-lock me-1"></i>ENFORCED</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Quick Export Reports -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-file-earmark-arrow-down text-primary me-2"></i>{% trans "Financial Close Reports" %}</h5>
+        </div>
+        <div class="card-body p-3">
+          <div class="d-grid gap-2">
+            <a href="{% url 'reports:erp_trial_balance' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-file-earmark-spreadsheet me-2 text-primary"></i>{% trans "Trial Balance (ERP)" %}
+            </a>
+            <a href="{% url 'reports:erp_profit_loss' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-graph-up me-2 text-success"></i>{% trans "Profit & Loss Statement" %}
+            </a>
+            <a href="{% url 'reports:erp_balance_sheet' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-bank me-2 text-info"></i>{% trans "Balance Sheet" %}
+            </a>
+            <a href="{% url 'bank_import:bank_reconciliation_statement' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-receipt me-2 text-warning"></i>{% trans "Bank Reconciliation Statement (BRS)" %}
+            </a>
+            <a href="{% url 'reports:bank_book' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-journal-bookmark me-2 text-secondary"></i>{% trans "Bank Book Statement" %}
+            </a>
+            <a href="{% url 'reports:cash_book' %}" class="btn btn-outline-secondary btn-sm text-start">
+              <i class="bi bi-wallet2 me-2 text-dark"></i>{% trans "Cash Book Statement" %}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

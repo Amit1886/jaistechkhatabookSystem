@@ -1,175 +1,296 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}WhatsApp Automation Dashboard{% endblock %}
+{% block title %}AI WhatsApp Dashboard — Billentra CRM{% endblock %}
 
 {% block content %}
+<div class="ds-page">
+  <!-- Top Toolbar / Header -->
+  <div class="ds-toolbar mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center w-100 gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-success-subtle text-success border border-success-subtle fw-semibold px-2 py-1">
+            <i class="bi bi-robot me-1"></i>AI Automation
+          </span>
+          <span class="badge bg-light text-muted border px-2 py-1">Omnichannel CRM</span>
+        </div>
+        <h2 class="h4 mb-0 fw-bold text-dark">AI WhatsApp Dashboard & Accounting Bot</h2>
+        <p class="text-muted small mb-0">Multi-provider WhatsApp hub, natural language accounting assistant, operator handover, and live telemetry.</p>
+      </div>
+
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'commerce:whatsapp_order_inbox' %}">
+          <i class="bi bi-inbox me-1"></i>WhatsApp Order Inbox
+        </a>
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'whatsapp:setup_wizard' %}">
+          <i class="bi bi-magic me-1"></i>Setup Wizard
+        </a>
+        <a class="btn btn-outline-success btn-sm" href="{% url 'whatsapp:hub_dashboard' %}">
+          <i class="bi bi-diagram-3 me-1"></i>WhatsApp Hub
+        </a>
+      </div>
+    </div>
+  </div>
+
   {% include "core/includes/messages.html" %}
 
-  <style>
-    .wa-hero { background: linear-gradient(135deg,#0f172a,#111827); color:#e2e8f0; border-radius:16px; padding:18px; }
-    .wa-pill { display:inline-flex; gap:6px; align-items:center; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; text-transform:uppercase; }
-    .wa-pill-green { background:#22c55e33; color:#22c55e; }
-    .wa-pill-blue { background:#3b82f633; color:#60a5fa; }
-    .wa-card { border:1px solid #e2e8f0; border-radius:12px; }
-    .wa-stat { background:#0b1220; color:#e2e8f0; border-radius:12px; padding:12px; }
-    .wa-stat .value { font-size:22px; font-weight:800; }
-  </style>
-
-  <div class="container-fluid py-2 unified-screen">
-    <div class="wa-hero mb-3 d-flex flex-wrap justify-content-between gap-3">
-      <div>
-        <div class="wa-pill wa-pill-green mb-1">Step 1</div>
-        <h3 class="mb-1">Connect WhatsApp & Automate Billing</h3>
-        <div class="text-muted">Follow the steps below to get webhook, test commands, and monitor activity.</div>
-        <div class="mt-2 d-flex gap-2 flex-wrap">
-          <a class="btn btn-light btn-sm" href="{% url 'whatsapp:setup_wizard' %}">Open Setup Wizard</a>
-          <a class="btn btn-outline-light btn-sm" href="{{ unified_webhook_url }}" target="_blank" rel="noopener">Unified Webhook</a>
-          <a class="btn btn-outline-light btn-sm" href="{{ webhook_url }}" target="_blank" rel="noopener">Accounting Webhook</a>
-        </div>
+  <!-- KPI Metric Cards Grid -->
+  <div class="ds-metric-grid mb-4" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <!-- Card 1: Central Wallet Balance -->
+    <div class="ds-card p-3 border-start border-4 border-success">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">Central Wallet Balance</span>
+        <span class="badge bg-success-subtle text-success"><i class="bi bi-wallet2"></i></span>
       </div>
-      <div class="d-flex gap-2">
-        <div class="wa-stat text-center">
-          <div class="small text-muted">Messages</div>
-          <div class="value">{{ logs|length }}</div>
-        </div>
-        <div class="wa-stat text-center">
-          <div class="small text-muted">Last Activity</div>
-          <div class="value">{% if logs %}{{ logs.0.created_at|date:"d M" }}{% else %}-{% endif %}</div>
-        </div>
+      <div class="h3 fw-bold mb-0 text-success">₹{{ central_balance_rupees|default:"0.00" }}</div>
+      <div class="d-flex justify-content-between align-items-center mt-1">
+        <span class="text-muted small">All messaging debits</span>
+        <a href="{% url 'billing:wallet_dashboard' %}" class="btn btn-sm btn-link p-0 text-decoration-none small fw-semibold">
+          Top up <i class="bi bi-arrow-right"></i>
+        </a>
       </div>
     </div>
 
-    <div class="row g-3">
-      <div class="col-lg-6">
-        <div class="card border-0 shadow-sm">
-          <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-              <div>
-                <div class="wa-pill wa-pill-blue mb-1">Configure</div>
-                <h6 class="mb-0">API Settings{% if not request.user.is_staff %} (Admin only){% endif %}</h6>
-                <div class="small text-muted">Provider, token, webhook secret – saved securely.</div>
-              </div>
-              <a class="btn btn-sm unified-btn-outline" href="{% url 'core_settings:settings_center' %}">Settings Center</a>
-            </div>
-            <form method="post" class="row g-2">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="save_settings">
-              <div class="col-12">
-                <div class="form-check">
-                  {{ settings_form.enabled }}
-                  <label class="form-check-label" for="{{ settings_form.enabled.id_for_label }}">Enable WhatsApp automation</label>
-                </div>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Provider</label>
-                {{ settings_form.provider }}
-              </div>
-              <div class="col-md-8">
-                <label class="form-label">UltraMsg Instance ID</label>
-                {{ settings_form.ultramsg_instance_id }}
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">UltraMsg Token</label>
-                {{ settings_form.ultramsg_token }}
-                <div class="small text-muted mt-1">Saved: {{ masked_token|default:"-" }}</div>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">Webhook Secret</label>
-                {{ settings_form.webhook_secret }}
-                <div class="small text-muted mt-1">Saved: {{ masked_secret|default:"-" }}</div>
-              </div>
-              <div class="col-12 d-flex justify-content-end">
-                <button class="btn unified-btn-primary" type="submit" {% if not request.user.is_staff %}disabled{% endif %}>Save Settings</button>
-              </div>
-            </form>
-          </div>
-        </div>
+    <!-- Card 2: WhatsApp Charges -->
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">WhatsApp Charges</span>
+        <span class="badge bg-primary-subtle text-primary"><i class="bi bi-cash-stack"></i></span>
       </div>
-
-      <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-              <div>
-                <div class="wa-pill wa-pill-blue mb-1">Test</div>
-                <h6 class="mb-0">Try a Command</h6>
-                <div class="small text-muted">Tap a sample, then Run to simulate.</div>
-              </div>
-            </div>
-            <div class="d-flex flex-wrap gap-2 mb-2">
-              <button class="btn btn-sm unified-btn-outline sample-cmd" data-cmd="sale 5 ice cream 250">Sale</button>
-              <button class="btn btn-sm unified-btn-outline sample-cmd" data-cmd="expense diesel 500">Expense</button>
-              <button class="btn btn-sm unified-btn-outline sample-cmd" data-cmd="receive payment 5000 from Ram Traders">Receive</button>
-            </div>
-            <form method="post" class="row g-2">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="simulate">
-              <div class="col-12">
-                {{ cmd_form.command }}
-              </div>
-              <div class="col-12 d-flex justify-content-end">
-                <button class="btn unified-btn-primary" type="submit">Run</button>
-              </div>
-            </form>
-            <hr class="my-3">
-            <div class="small text-muted">
-              <div class="fw-semibold">Central Webhook</div>
-              <code class="d-block" style="word-break:break-all;">{{ unified_webhook_url }}</code>
-              <div class="mt-2 fw-semibold">Accounting-only Webhook</div>
-              <code class="d-block" style="word-break:break-all;">{{ webhook_url }}</code>
-            </div>
-          </div>
-        </div>
+      <div class="h3 fw-bold mb-0 text-dark">₹{{ total_wa_charges_rupees|default:"0.00" }}</div>
+      <div class="text-muted small mt-1">
+        {% if total_wa_refunds_count > 0 %}
+          <span class="text-info fw-semibold">{{ total_wa_refunds_count }} refunded</span>
+        {% else %}
+          Authoritative ledger debits
+        {% endif %}
       </div>
     </div>
 
-    <div class="card border-0 shadow-sm mt-3">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <!-- Card 3: Outbound Volume -->
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">Outbound Dispatched</span>
+        <span class="badge bg-info-subtle text-info"><i class="bi bi-arrow-up-right"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0 text-dark">{{ outbound_count }}</div>
+      <div class="text-muted small mt-1">Automated replies & alerts</div>
+    </div>
+
+    <!-- Card 4: Processed vs Failed -->
+    <div class="ds-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-medium">Processed Cleanly</span>
+        <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle"></i></span>
+      </div>
+      <div class="h3 fw-bold mb-0 text-success">{{ processed_count }}</div>
+      <div class="text-muted small mt-1">
+        {% if failed_count > 0 %}
+          <span class="text-danger fw-semibold">{{ failed_count }} failed</span>
+        {% else %}
+          0 failures logged
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Gateway & Provider Channel Statuses -->
+  <div class="row g-3 mb-4">
+    <!-- Channel A: Personal WhatsApp (Web Gateway / QR) -->
+    <div class="col-md-6">
+      <div class="ds-card p-4 h-100 border-start border-4 border-success">
+        <div class="d-flex justify-content-between align-items-start mb-3">
           <div>
-            <div class="wa-pill wa-pill-green mb-1">Monitor</div>
-            <h6 class="mb-0">Recent Messages</h6>
-            <div class="small text-muted">Live view of processed WhatsApp messages.</div>
+            <span class="badge bg-success-subtle text-success px-2 py-1 mb-2 fw-semibold">Personal Device / QR Gateway</span>
+            <h5 class="mb-1 text-dark fw-bold">WhatsApp Web / QR Gateway</h5>
+            <div class="text-muted small">Connect single store mobile via WhatsApp Web session link.</div>
           </div>
-          <span class="badge bg-secondary">{{ logs|length }} items</span>
+          <div>
+            {% if personal_status == 'connected' %}
+              <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Connected</span>
+            {% elif personal_status == 'connecting' %}
+              <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Connecting...</span>
+            {% elif personal_status == 'error' %}
+              <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>Error</span>
+            {% elif personal_status == 'disconnected' %}
+              <span class="badge bg-secondary">Disconnected</span>
+            {% else %}
+              <span class="badge bg-light text-muted border">Not Connected</span>
+            {% endif %}
+          </div>
         </div>
-        <div class="unified-table-wrap">
-          <table class="table unified-table align-middle">
+
+        <div class="p-3 mb-3 rounded bg-light border">
+          <div class="d-flex justify-content-between align-items-center small mb-2">
+            <span class="text-muted">Local Gateway Service:</span>
+            {% if gateway_available %}
+              <span class="text-success fw-semibold"><i class="bi bi-circle-fill me-1" style="font-size:8px;"></i>Online (127.0.0.1:3100)</span>
+            {% else %}
+              <span class="text-danger fw-semibold"><i class="bi bi-circle-fill me-1" style="font-size:8px;"></i>Offline / Standby</span>
+            {% endif %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center small">
+            <span class="text-muted">Linked Number:</span>
+            {% if personal_account and personal_account.phone_number %}
+              <span class="fw-bold text-dark font-monospace">+{{ personal_account.phone_number }}</span>
+            {% else %}
+              <span class="text-muted italic">No number paired</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="mt-auto pt-2">
+          <a href="{% url 'whatsapp:setup_wizard' %}?mode=personal{% if personal_account %}&account={{ personal_account.id }}{% endif %}" class="btn btn-outline-success btn-sm w-100">
+            <i class="bi bi-qr-code-scan me-1"></i>Configure Personal Device
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Channel B: Official Enterprise / UltraMsg Provider -->
+    <div class="col-md-6">
+      <div class="ds-card p-4 h-100 border-start border-4 border-primary">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <span class="badge bg-primary-subtle text-primary px-2 py-1 mb-2 fw-semibold">Cloud & Enterprise API</span>
+            <h5 class="mb-1 text-dark fw-bold">Official Meta Cloud API / UltraMsg</h5>
+            <div class="text-muted small">Server-to-server 99.9% uptime automated messaging channel.</div>
+          </div>
+          <div>
+            {% if business_status == 'connected' %}
+              <span class="badge bg-success"><i class="bi bi-shield-check me-1"></i>Connected</span>
+            {% elif business_status == 'configured' %}
+              <span class="badge bg-info text-dark"><i class="bi bi-sliders me-1"></i>Configured</span>
+            {% elif business_status == 'error' %}
+              <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>Error</span>
+            {% else %}
+              <span class="badge bg-light text-muted border">Not Connected</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="p-3 mb-3 rounded bg-light border">
+          <div class="d-flex justify-content-between align-items-center small mb-2">
+            <span class="text-muted">Active Enterprise Provider:</span>
+            <span class="fw-bold text-dark">{{ business_provider_name }}</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center small">
+            <span class="text-muted">Provider Identifier:</span>
+            {% if meta_account and meta_account.meta_phone_number_id %}
+              <span class="font-monospace text-dark">{{ meta_account.meta_phone_number_id|slice:":8" }}...</span>
+            {% elif ultramsg_configured %}
+              <span class="font-monospace text-dark">UltraMsg Instance Active</span>
+            {% else %}
+              <span class="text-muted italic">Unconfigured</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="mt-auto pt-2">
+          <a href="{% url 'whatsapp:setup_wizard' %}?mode=business{% if meta_account %}&account={{ meta_account.id }}{% endif %}" class="btn btn-outline-primary btn-sm w-100">
+            <i class="bi bi-sliders me-1"></i>Configure Business Cloud API
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bot Configuration & Human Handover Operators Section -->
+  <div class="row g-3 mb-4">
+    <!-- AI Assistants & Bots -->
+    <div class="col-lg-6">
+      <div class="ds-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h5 class="fw-bold text-dark mb-1">AI Assistant & Bot Policies</h5>
+            <div class="text-muted small">Configured automated conversational agents and response rules.</div>
+          </div>
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'whatsapp:control_center' %}">
+            <i class="bi bi-cpu me-1"></i>Bot Controls
+          </a>
+        </div>
+
+        <div class="ds-table-wrap">
+          <table class="table ds-table align-middle mb-0">
             <thead>
               <tr>
-                <th>#</th>
-                <th>Dir</th>
-                <th>From</th>
-                <th>Body</th>
-                <th>Intent</th>
+                <th>Bot Name</th>
+                <th>Kind</th>
+                <th>Auto-Reply</th>
                 <th>Status</th>
-                <th>Time</th>
               </tr>
             </thead>
             <tbody>
-              {% for m in logs %}
+              {% for bot in user_bots %}
                 <tr>
-                  <td>{{ m.id }}</td>
-                  <td>{{ m.direction }}</td>
-                  <td>{{ m.from_number }}</td>
-                  <td style="max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ m.body }}</td>
-                  <td>{{ m.parsed_intent|default:"-" }}</td>
+                  <td class="fw-semibold text-dark">{{ bot.name }}</td>
+                  <td><span class="badge bg-secondary-subtle text-secondary">{{ bot.get_kind_display }}</span></td>
                   <td>
-                    {% if m.status == 'processed' %}
-                      <span class="badge bg-success">Processed</span>
-                    {% elif m.status == 'failed' %}
-                      <span class="badge bg-danger">Failed</span>
-                    {% elif m.status == 'ignored' %}
-                      <span class="badge bg-secondary">Ignored</span>
+                    {% if bot.auto_reply_enabled %}
+                      <span class="text-success small fw-semibold"><i class="bi bi-check-circle me-1"></i>Active</span>
                     {% else %}
-                      <span class="badge bg-info text-dark">{{ m.status }}</span>
+                      <span class="text-muted small">Disabled</span>
                     {% endif %}
                   </td>
-                  <td>{{ m.created_at|date:"d M Y, H:i" }}</td>
+                  <td>
+                    {% if bot.is_enabled %}
+                      <span class="badge bg-success-subtle text-success">Enabled</span>
+                    {% else %}
+                      <span class="badge bg-secondary">Disabled</span>
+                    {% endif %}
+                  </td>
                 </tr>
               {% empty %}
-                <tr><td colspan="7" class="text-center text-muted py-4">No messages yet.</td></tr>
+                <tr>
+                  <td colspan="4" class="text-center text-muted py-3">No active bot configured yet. Default rules in effect.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Human Handover / Authorized Operators -->
+    <div class="col-lg-6">
+      <div class="ds-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h5 class="fw-bold text-dark mb-1">Authorized ERP Operators & Handover</h5>
+            <div class="text-muted small">Phone numbers authorized to execute direct ERP commands and take over chats.</div>
+          </div>
+          <span class="badge bg-light text-muted border">{{ user_operators|length }} registered</span>
+        </div>
+
+        <div class="ds-table-wrap">
+          <table class="table ds-table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Operator Name</th>
+                <th>Phone Number</th>
+                <th>Role</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for op in user_operators %}
+                <tr>
+                  <td class="fw-semibold text-dark">{{ op.display_name|default:"Primary Operator" }}</td>
+                  <td class="font-monospace small">+{{ op.phone_number }}</td>
+                  <td><span class="badge bg-primary-subtle text-primary">{{ op.get_role_display }}</span></td>
+                  <td>
+                    {% if op.is_active %}
+                      <span class="badge bg-success-subtle text-success">Authorized</span>
+                    {% else %}
+                      <span class="badge bg-secondary">Inactive</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="4" class="text-center text-muted py-3">No operators linked. Add numbers in Setup Wizard or Control Center.</td>
+                </tr>
               {% endfor %}
             </tbody>
           </table>
@@ -178,16 +299,203 @@
     </div>
   </div>
 
-  <script>
-    (function () {
-      document.querySelectorAll(".sample-cmd").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var target = document.getElementById("id_command");
-          if (!target) return;
-          target.value = btn.getAttribute("data-cmd") || "";
-          target.focus();
-        });
+  <!-- Command Simulator & API Settings Grid -->
+  <div class="row g-3 mb-4">
+    <!-- Command Simulator -->
+    <div class="col-lg-6">
+      <div class="ds-card p-4 h-100">
+        <div class="mb-3">
+          <span class="badge bg-info-subtle text-info px-2 py-1 mb-2 fw-semibold">Interactive Sandbox</span>
+          <h5 class="fw-bold text-dark mb-1">Simulate WhatsApp ERP Prompt</h5>
+          <div class="text-muted small">Test the AI parser with natural accounting commands without dispatching SMS/messages.</div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-sm btn-outline-secondary sample-cmd" data-cmd="sale 5 ice cream 250">
+            <i class="bi bi-cart me-1"></i>Sale: "5 ice cream 250"
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary sample-cmd" data-cmd="expense diesel 500">
+            <i class="bi bi-fuel-pump me-1"></i>Expense: "diesel 500"
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary sample-cmd" data-cmd="receive payment 5000 from Ram Traders">
+            <i class="bi bi-cash-stack me-1"></i>Receive: "5000 from Ram"
+          </button>
+        </div>
+
+        <form method="post" class="row g-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="simulate">
+          <div class="col-12">
+            <label class="form-label small fw-semibold text-secondary" for="id_c-command">Accounting Prompt</label>
+            {{ cmd_form.command }}
+          </div>
+          <div class="col-12 d-flex justify-content-end">
+            <button class="btn btn-primary btn-sm px-3" type="submit">
+              <i class="bi bi-play-circle me-1"></i>Run Command Simulation
+            </button>
+          </div>
+        </form>
+
+        <hr class="my-3 text-secondary-subtle">
+        <div class="small">
+          <div class="fw-semibold text-dark mb-1">Central Webhook URL:</div>
+          <code class="d-block p-2 rounded bg-light border text-break font-monospace small mb-2">{{ unified_webhook_url }}</code>
+          <div class="fw-semibold text-dark mb-1">Accounting-Specific Webhook:</div>
+          <code class="d-block p-2 rounded bg-light border text-break font-monospace small">{{ webhook_url }}</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- Core API Settings (Admin/Staff) -->
+    <div class="col-lg-6">
+      <div class="ds-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <span class="badge bg-secondary-subtle text-secondary px-2 py-1 mb-2 fw-semibold">Configuration</span>
+            <h5 class="fw-bold text-dark mb-1">WhatsApp API Credentials</h5>
+            <div class="text-muted small">Global settings securely managed via Core Settings Registry.</div>
+          </div>
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'core_settings:settings_center' %}">
+            <i class="bi bi-sliders me-1"></i>Settings Center
+          </a>
+        </div>
+
+        <form method="post" class="row g-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_settings">
+          <div class="col-12">
+            <div class="form-check form-switch">
+              {{ settings_form.enabled }}
+              <label class="form-check-label fw-semibold text-dark small" for="{{ settings_form.enabled.id_for_label }}">
+                Enable WhatsApp Automation Engine
+              </label>
+            </div>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold text-secondary">Active Gateway</label>
+            {{ settings_form.provider }}
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold text-secondary">UltraMsg Instance ID</label>
+            {{ settings_form.ultramsg_instance_id }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold text-secondary">UltraMsg API Token</label>
+            {{ settings_form.ultramsg_token }}
+            <div class="small text-muted mt-1">Saved: <span class="font-monospace">{{ masked_token|default:"None" }}</span></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold text-secondary">Webhook Ingestion Secret</label>
+            {{ settings_form.webhook_secret }}
+            <div class="small text-muted mt-1">Saved: <span class="font-monospace">{{ masked_secret|default:"None" }}</span></div>
+          </div>
+          <div class="col-12 d-flex justify-content-end">
+            <button class="btn btn-primary btn-sm px-3" type="submit" {% if not request.user.is_staff %}disabled title="Staff access required"{% endif %}>
+              <i class="bi bi-save me-1"></i>Save API Settings
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Message Audit Telemetry -->
+  <div class="ds-card p-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold text-dark mb-1">Live Message Audit Log</h5>
+        <div class="text-muted small">Persisted inbound and outbound WhatsApp telemetry for this company account.</div>
+      </div>
+      <span class="badge bg-secondary-subtle text-secondary px-3 py-2 fw-semibold">{{ logs|length }} Recent Entries</span>
+    </div>
+
+    <div class="ds-table-wrap">
+      <table class="table ds-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th style="width: 70px;">ID</th>
+            <th style="width: 100px;">Direction</th>
+            <th style="width: 140px;">From</th>
+            <th>Message Payload</th>
+            <th style="width: 130px;">Parsed Intent</th>
+            <th style="width: 100px;">Charge (₹)</th>
+            <th style="width: 110px;">Status</th>
+            <th style="width: 160px;">Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in logs %}
+            <tr>
+              <td class="font-monospace text-muted small">#{{ m.id }}</td>
+              <td>
+                {% if m.direction == 'in' %}
+                  <span class="badge bg-info-subtle text-info border border-info-subtle">
+                    <i class="bi bi-arrow-down-left me-1"></i>Inbound
+                  </span>
+                {% else %}
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">
+                    <i class="bi bi-arrow-up-right me-1"></i>Outbound
+                  </span>
+                {% endif %}
+              </td>
+              <td class="font-monospace small text-dark">{{ m.from_number|default:"-" }}</td>
+              <td style="max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ m.body }}">
+                <span class="text-dark">{{ m.body }}</span>
+              </td>
+              <td>
+                {% if m.parsed_intent %}
+                  <span class="badge bg-light text-dark border font-monospace small">{{ m.parsed_intent }}</span>
+                {% else %}
+                  <span class="text-muted small">-</span>
+                {% endif %}
+              </td>
+              <td class="small font-monospace">
+                {% if m.charge_paise > 0 %}
+                  <span class="text-dark fw-semibold">₹{{ m.charge_paise|floatformat:2|default:"0.00" }}</span>
+                  {% if m.refund_status == 'refunded' %}
+                    <span class="badge bg-warning-subtle text-dark border ms-1" title="Refunded to Central Wallet">Refunded</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted">₹0.00</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if m.status == 'processed' %}
+                  <span class="badge bg-success-subtle text-success">Processed</span>
+                {% elif m.status == 'failed' %}
+                  <span class="badge bg-danger-subtle text-danger">Failed</span>
+                {% elif m.status == 'ignored' %}
+                  <span class="badge bg-secondary-subtle text-secondary">Ignored</span>
+                {% else %}
+                  <span class="badge bg-info-subtle text-info">{{ m.status }}</span>
+                {% endif %}
+              </td>
+              <td class="text-muted small">{{ m.created_at|date:"d M Y, H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">
+                <i class="bi bi-chat-left-text display-6 d-block mb-2 text-secondary opacity-50"></i>
+                No messages logged yet. Inbound webhook traffic and simulator commands will appear here.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    document.querySelectorAll(".sample-cmd").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var target = document.getElementById("id_c-command") || document.getElementById("id_command");
+        if (!target) return;
+        target.value = btn.getAttribute("data-cmd") || "";
+        target.focus();
       });
-    })();
-  </script>
+    });
+  })();
+</script>
 {% endblock %}

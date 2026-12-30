@@ -141,3 +141,17 @@ ReturnNoteItemFormSet = inlineformset_factory(
     extra=1,
     can_delete=True,
 )
+
+
+class FinancialPeriodForm(forms.ModelForm):
+    class Meta:
+        from ledger.models import FinancialPeriod
+        model = FinancialPeriod
+        fields = ["name", "start_date", "end_date", "notes"]
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. FY 2026-27 Q3 Close"}),
+            "start_date": forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+            "end_date": forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+            "notes": forms.Textarea(attrs={"class": "form-control", "rows": 3, "placeholder": "Closing notes, scope, or audit comments"}),
+        }
+

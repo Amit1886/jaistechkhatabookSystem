@@ -1,41 +1,78 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}Operational Query System - Billentra{% endblock %}
 
-{% block title %}Query System{% endblock %}
+{% block content %}
+<div class="container-fluid py-2 ds-page">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Support &amp; Audit Queries</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Manage operational tickets, auditor queries, and financial clarifications</div>
+      </div>
+      <div class="ds-toolbar-actions d-flex gap-2">
+        <a href="{% url 'reports:query_create' %}" class="btn btn-brand btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>New Query
+        </a>
+      </div>
+    </div>
 
-{% block pc_actions %}
-  <a href="{% url 'reports:query_create' %}" class="btn btn-outline-light btn-sm fw-bold">New Query</a>
-{% endblock %}
-
-{% block pc_content %}
-  <div class="unified-table-wrap">
-    <table class="table unified-table">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Subject</th>
-          <th>Status</th>
-          <th>Priority</th>
-          <th>Created</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for t in tickets %}
-          <tr>
-            <td style="font-family: monospace;">#{{ t.id }}</td>
-            <td>{{ t.subject }}</td>
-            <td>{{ t.status|title }}</td>
-            <td>{{ t.priority|title }}</td>
-            <td>{{ t.created_at|date:"Y-m-d H:i" }}</td>
-            <td class="text-end">
-              <a class="btn unified-btn-outline" href="{% url 'reports:query_detail' t.id %}">Open</a>
-            </td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="6" class="text-center text-muted py-4">No queries yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="ds-card-body p-3">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" data-master-list data-page-size="20">
+          <thead>
+            <tr>
+              <th style="width: 80px;">Query ID</th>
+              <th style="min-width: 250px;">Subject</th>
+              <th style="min-width: 110px;">Status</th>
+              <th style="min-width: 110px;">Priority</th>
+              <th style="min-width: 160px;">Created Date</th>
+              <th class="text-end" style="min-width: 90px;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in tickets %}
+              <tr>
+                <td style="font-family: monospace;" class="fw-bold text-muted">#{{ t.id }}</td>
+                <td class="fw-semibold">{{ t.subject }}</td>
+                <td>
+                  {% if t.status == 'resolved' or t.status == 'closed' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">{{ t.status|title }}</span>
+                  {% elif t.status == 'in_progress' %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">{{ t.status|title }}</span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1">{{ t.status|title }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if t.priority == 'urgent' or t.priority == 'high' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">{{ t.priority|title }}</span>
+                  {% elif t.priority == 'medium' %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">{{ t.priority|title }}</span>
+                  {% else %}
+                    <span class="badge bg-light text-dark border px-2 py-1">{{ t.priority|title }}</span>
+                  {% endif %}
+                </td>
+                <td>{{ t.created_at|date:"Y-m-d H:i" }}</td>
+                <td class="text-end">
+                  <div class="action-icon-group">
+                  <a class="btn btn-outline-primary btn-sm action-icon-btn" href="{% url 'reports:query_detail' t.id %}" title="Open Query" aria-label="Open Query">
+                    <i class="bi bi-box-arrow-up-right"></i>
+                  </a>
+                </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="6" class="text-center text-muted py-5">
+                  <i class="bi bi-inbox fs-2 text-muted d-block mb-2"></i>
+                  No queries filed yet. Click "New Query" to submit an operational or audit inquiry.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
+</div>
 {% endblock %}
-

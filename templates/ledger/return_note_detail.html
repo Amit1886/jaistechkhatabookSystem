@@ -5,26 +5,32 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3 class="mb-0">{% if note.note_type == 'credit' %}Credit Note{% else %}Debit Note{% endif %} #{{ note.id }}</h3>
-        <div class="unified-subtitle">{{ note.invoice.number|default:note.invoice.id }} • {{ note.invoice.order.party.name }} • {{ note.date|date:"d M Y" }}</div>
+        <div class="ds-toolbar-subtitle text-muted small">{{ note.invoice.number|default:note.invoice.id }} • {{ note.invoice.order.party.name }} • {{ note.date|date:"d M Y" }}</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'ledger:credit_note_list' %}" class="btn unified-btn-outline">Credit Notes</a>
-        <a href="{% url 'ledger:debit_note_list' %}" class="btn unified-btn-outline">Debit Notes</a>
-        <a href="{% url 'ledger:receipt' %}?reference_type=ledger.ReturnNote&reference_id={{ note.id }}&kind=voucher" class="btn unified-btn-outline" target="_blank" rel="noopener">Receipt</a>
+        <a href="{% url 'ledger:credit_note_list' %}" class="btn btn-brand-outline">Credit Notes</a>
+        <a href="{% url 'ledger:debit_note_list' %}" class="btn btn-brand-outline">Debit Notes</a>
+        <a href="{% url 'ledger:receipt' %}?reference_type=ledger.ReturnNote&reference_id={{ note.id }}&kind=voucher" class="btn btn-brand-outline" target="_blank" rel="noopener">Receipt</a>
+        <a href="{% url 'commerce:return_note_print' note.id %}" id="btnPrintReturnInvoice" class="btn btn-brand-outline" target="_blank" rel="noopener">Print Return Invoice</a>
+        {% if note.note_type == 'credit' %}
+          <a href="{% url 'commerce:credit_note_print' note.id %}" id="btnPrintCreditNote" class="btn btn-brand-outline" target="_blank" rel="noopener">Print Credit Note</a>
+        {% else %}
+          <a href="{% url 'commerce:debit_note_print' note.id %}" id="btnPrintDebitNote" class="btn btn-brand-outline" target="_blank" rel="noopener">Print Debit Note</a>
+        {% endif %}
         {% if note.status == 'draft' and erp_can_edit %}
-          <a href="{% url 'ledger:return_note_edit' note.id %}" class="btn unified-btn-outline">Edit</a>
+          <a href="{% url 'ledger:return_note_edit' note.id %}" class="btn btn-brand-outline">Edit</a>
           <form method="post" action="{% url 'ledger:return_note_post' note.id %}" style="display:inline;">
             {% csrf_token %}
-            <button type="submit" class="btn unified-btn-primary">Post</button>
+            <button type="submit" class="btn btn-brand">Post</button>
           </form>
         {% endif %}
         {% if note.status != 'cancelled' and erp_can_delete %}
           <form method="post" action="{% url 'ledger:return_note_cancel' note.id %}" data-confirm data-confirm-title="Cancel Note" data-confirm-message="Cancel this note? Posted stock and accounting will be reversed." data-confirm-ok-text="Cancel" style="display:inline;">
             {% csrf_token %}
-            <button type="submit" class="btn unified-btn-outline">Cancel</button>
+            <button type="submit" class="btn btn-brand-outline">Cancel</button>
           </form>
         {% endif %}
       </div>
@@ -42,8 +48,8 @@
         {% if note.narration %}<span class="badge bg-light text-dark">{{ note.narration }}</span>{% endif %}
       </div>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table">
+      <div class="ds-table-wrap">
+        <table class="table ds-table">
           <thead>
             <tr>
               <th>#</th>

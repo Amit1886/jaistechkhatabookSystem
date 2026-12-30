@@ -1,0 +1,64 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block pc_title %}Expense Analytics{% endblock %}
+
+{% block pc_content %}
+<div class="container-fluid px-0">
+  {% include "analytics/_nav_header.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Expense Structure & Categorization</h5>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-danger border-4">
+        <div class="text-muted small text-uppercase">Total Expenses</div>
+        <div class="fs-4 fw-bold text-danger mt-1">₹{{ expenses.total_expense }}</div>
+        <div class="small text-muted">{{ expenses.expenses_count }} recorded vouchers</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-info border-4">
+        <div class="text-muted small text-uppercase">Direct Expenses</div>
+        <div class="fs-4 fw-bold text-dark mt-1">₹{{ expenses.direct_expense }}</div>
+        <div class="small text-muted">Freight, transport, packaging</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm p-3 border-start border-warning border-4">
+        <div class="text-muted small text-uppercase">Operating Expenses (OPEX)</div>
+        <div class="fs-4 fw-bold text-dark mt-1">₹{{ expenses.operating_expense }}</div>
+        <div class="small text-muted">Admin, utilities, rent, salaries</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 border-0">
+      <h6 class="mb-0 fw-bold"><i class="bi bi-receipt me-2"></i>Expenses by Category</h6>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light small">
+          <tr>
+            <th>Expense Category</th>
+            <th class="text-end">Total Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in expenses.category_breakdown %}
+          <tr>
+            <td class="fw-semibold">{{ c.category }}</td>
+            <td class="text-end fw-bold text-danger">₹{{ c.amount }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="2" class="text-center py-4 text-muted">No expenses recorded in this period.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

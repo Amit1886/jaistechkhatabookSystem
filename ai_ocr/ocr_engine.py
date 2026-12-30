@@ -84,17 +84,18 @@ def extract_text_from_image_bytes(image_bytes: bytes, *, filename: str = "") -> 
                 return OcrResult(ok=False, text="", provider="tesseract", error="No text extracted (tesseract)")
             return OcrResult(ok=True, text=text, provider="tesseract", raw={"filename": filename})
         except Exception as e:
+            # Fallback 2: Built-in Windows 10/11 Media OCR via PowerShell WinRT (no external install needed)
+            win_res = _windows_media_ocr(image_bytes)
+            if win_res is not None and win_res.ok:
+                return win_res
             return OcrResult(
                 ok=False,
                 text="",
                 provider="tesseract",
                 error=(
-                    "OCR needs OPENAI_API_KEY OR local Tesseract.\n"
-                    "To use offline OCR:\n"
-                    "1) Install Tesseract OCR on Windows\n"
-                    "2) pip install pytesseract\n"
-                    "Then restart server.\n"
-                    f"Error: {type(e).__name__}: {e}"
+                    "OCR needs OPENAI_API_KEY, local Tesseract, or Windows Media OCR.\n"
+                    f"Tesseract error: {type(e).__name__}: {e}"
+                    + (f" | WinOCR: {win_res.error}" if win_res else "")
                 ),
             )
 
@@ -142,8 +143,63 @@ def extract_text_from_image_bytes(image_bytes: bytes, *, filename: str = "") -> 
             return OcrResult(ok=False, text="", provider=provider, error="No text extracted", raw={"response": resp.model_dump()})
         return OcrResult(ok=True, text=text, provider=provider, raw={"response": resp.model_dump()})
     except Exception as e:
-        logger.exception("OCR failed")
+        logger.warning("OpenAI Vision OCR failed (%s); falling back to local OCR", e)
+        win_res = _windows_media_ocr(image_bytes)
+        if win_res is not None and win_res.ok:
+            return win_res
         return OcrResult(ok=False, text="", provider=provider, error=f"{type(e).__name__}: {e}")
+
+
+def _windows_media_ocr(image_bytes: bytes) -> Optional[OcrResult]:
+    """Use built-in Windows 10/11 WinRT Windows.Media.Ocr if running on Windows."""
+    if os.name != "nt" or not image_bytes:
+        return None
+    import subprocess
+    import tempfile
+    tmp_path = None
+    try:
+        from PIL import Image
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+            tmp_path = tf.name
+            img.save(tf, format="PNG")
+        ps_script = f"""
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType=WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+function Await($WinRtTask, $ResultType) {{
+  $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' }})[0]
+  $netTask = $asTask.MakeGenericMethod($ResultType).Invoke($null, @($WinRtTask))
+  $netTask.Wait(-1) | Out-Null
+  $netTask.Result
+}}
+$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync('{tmp_path}')) ([Windows.Storage.StorageFile])
+$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+$bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+$result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+Write-Output $result.Text
+"""
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        text = (proc.stdout or "").strip()
+        if proc.returncode == 0 and text:
+            return OcrResult(ok=True, text=text, provider="windows_media_ocr")
+        return OcrResult(ok=False, text="", provider="windows_media_ocr", error=(proc.stderr or "No text").strip()[:200])
+    except Exception as exc:
+        return OcrResult(ok=False, text="", provider="windows_media_ocr", error=f"{type(exc).__name__}: {exc}")
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
 
 
 def extract_text_from_image_file(file_obj) -> OcrResult:

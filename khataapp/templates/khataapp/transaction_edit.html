@@ -3,11 +3,18 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/transaction_edit.css' %}">
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
 {% endblock %}
 
 {% block content %}
 
-<div class="container-fluid py-4">
+<div class="smart-page-shell" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Edit Transaction" page_subtitle="Update transaction details safely. Posted accounting entries preserve audit history." record_badge=txn.id %}
+
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Tip:</strong> Editing updates this existing transaction without creating a duplicate.
+  </div>
 
     <div class="card txn-edit-card">
         <div class="card-header txn-edit-header">

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Product Batch & Lot Registry — Billentra Procurement{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-tags text-primary me-2"></i>Product Batch & Lot Traceability</h3>
+      <p class="text-muted small mb-0">FEFO/FIFO inventory tracking, manufacturing & expiry management, quarantine & warehouse isolation.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'procurement:grn_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-box-seam me-1"></i> Goods Receipts
+      </a>
+    </div>
+  </div>
+
+  <!-- Metric Summary Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-md-4">
+      <div class="card border-0 shadow-sm p-3 rounded-3 bg-white border-start border-4 border-primary">
+        <div class="text-muted small fw-semibold text-uppercase">Total Batches</div>
+        <div class="fs-4 fw-bold text-dark mt-1">{{ total_batches }}</div>
+        <div class="text-muted small">Registered in system</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-4">
+      <div class="card border-0 shadow-sm p-3 rounded-3 bg-white border-start border-4 border-success">
+        <div class="text-muted small fw-semibold text-uppercase">Active Saleable Batches</div>
+        <div class="fs-4 fw-bold text-success mt-1">{{ active_batches }}</div>
+        <div class="text-muted small">Eligible for dispatch (FEFO)</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-4">
+      <div class="card border-0 shadow-sm p-3 rounded-3 bg-white border-start border-4 border-danger">
+        <div class="text-muted small fw-semibold text-uppercase">Expired Batches</div>
+        <div class="fs-4 fw-bold text-danger mt-1">{{ expired_batches }}</div>
+        <div class="text-muted small">Quarantine hold enforced</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Filter -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-5">
+          <div class="input-group">
+            <span class="input-group-text bg-white text-muted border-end-0"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search by Batch#, Product...">
+          </div>
+        </div>
+        <div class="col-md-4">
+          <select name="product_id" class="form-select">
+            <option value="">All Products</option>
+            {% for p in products %}
+            <option value="{{ p.id }}" {% if product_filter == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-secondary w-100">Filter</button>
+          {% if search_query or product_filter %}
+          <a href="{% url 'procurement:batch_list' %}" class="btn btn-outline-secondary">Reset</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Batch Table -->
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Batch Code / No</th>
+            <th>Product</th>
+            <th>Warehouse</th>
+            <th>Supplier</th>
+            <th>Mfg Date</th>
+            <th>Expiry Date</th>
+            <th class="text-center">Available Qty</th>
+            <th>Status</th>
+            <th class="text-end pe-3">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for batch in batches %}
+          <tr>
+            <td class="ps-3">
+              <a href="{% url 'procurement:batch_detail' batch.id %}" class="fw-bold text-decoration-none text-primary">
+                {{ batch.batch_code }}
+              </a>
+              <div><code>{{ batch.batch_number }}</code></div>
+            </td>
+            <td>
+              <div class="fw-semibold">{{ batch.product.name }}</div>
+              <div class="text-muted small">SKU: {{ batch.product.sku|default:"N/A" }}</div>
+            </td>
+            <td><span class="badge bg-secondary-subtle text-secondary">{{ batch.warehouse.name }}</span></td>
+            <td>{{ batch.supplier.name|default:"—" }}</td>
+            <td>{{ batch.manufacturing_date|date:"d M Y"|default:"—" }}</td>
+            <td>
+              {% if batch.expiry_date %}
+                {% if batch.is_expired %}
+                <span class="badge bg-danger-subtle text-danger border border-danger">
+                  <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ batch.expiry_date|date:"d M Y" }} (Expired)
+                </span>
+                {% else %}
+                <span class="fw-semibold text-dark">{{ batch.expiry_date|date:"d M Y" }}</span>
+                {% endif %}
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="text-center fw-bold fs-6 text-success">{{ batch.available_quantity }}</td>
+            <td>
+              {% if batch.status == 'active' %}
+              <span class="badge bg-success">Active</span>
+              {% elif batch.status == 'quarantine' %}
+              <span class="badge bg-warning text-dark">Quarantine</span>
+              {% elif batch.status == 'expired' %}
+              <span class="badge bg-danger">Expired</span>
+              {% else %}
+              <span class="badge bg-secondary">{{ batch.get_status_display }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3">
+              <a href="{% url 'procurement:batch_detail' batch.id %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-eye"></i> View
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="9" class="text-center py-5 text-muted">
+              <i class="bi bi-tags fs-1 d-block mb-2"></i>
+              No batches found. Batches are automatically registered upon GRN QA acceptance.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

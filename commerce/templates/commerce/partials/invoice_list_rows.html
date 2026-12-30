@@ -1,31 +1,79 @@
+{% load i18n %}
 {% for inv in invoices %}
 <tr>
-  <td>{{ forloop.counter }}</td>
-  <td>{{ inv.number }}</td>
-  <td>#{{ inv.order.id }}</td>
-  <td>{{ inv.order.party.name }}</td>
   <td>
-    {% if inv.status == 'paid' %}
-      <span class="badge bg-success">Accepted</span>
-    {% elif inv.status == 'unpaid' %}
-      <span class="badge bg-warning text-dark">Pending</span>
+    <a href="{% url 'commerce:invoice_view' inv.id %}" class="fw-bold text-decoration-none text-primary" title="Click to view Invoice details">
+      #{{ inv.id }}
+    </a>
+    <a href="/transactions/{{ inv.id }}/360/?type=invoice" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+      360
+    </a>
+  </td>
+  <td>
+    <a href="{% url 'commerce:invoice_view' inv.id %}" class="fw-semibold text-decoration-none text-brand" title="Click to view Invoice">
+      <i class="bi bi-receipt me-1"></i>{{ inv.number }}
+    </a>
+  </td>
+  <td>
+    {% if inv.order %}
+      <a href="{% url 'commerce:order_detail' inv.order.id %}" class="text-decoration-none fw-semibold text-primary" title="Click to view Order">
+        <i class="bi bi-cart me-1"></i>#{{ inv.order.id }}
+      </a>
     {% else %}
-      <span class="badge bg-danger">Rejected</span>
+      <span class="text-muted">-</span>
     {% endif %}
   </td>
-  <td class="text-end fw-bold">{{ inv.amount }}</td>
-  <td>{{ inv.created_at|date:"d M Y" }}</td>
+  <td>
+    {% if inv.order.party %}
+      <a href="{% url 'khataapp:party_view' inv.order.party.id %}" class="text-decoration-none text-dark fw-semibold" title="Click to view Customer Party ledger">
+        <i class="bi bi-person me-1 text-muted"></i>{{ inv.order.party.name }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
+  </td>
+  <td>
+    {% if inv.status == 'paid' %}
+      <button type="button" class="btn btn-sm btn-outline-success fw-bold clickable-source-btn py-0 px-2" data-ref-type="invoice" data-ref-id="{{ inv.id }}" title="Click to view Payment & Settlement provenance">
+        <i class="bi bi-check-circle me-1"></i>{% trans "Accepted / Paid" %}
+      </button>
+    {% elif inv.status == 'unpaid' %}
+      <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-bold clickable-source-btn py-0 px-2" data-ref-type="invoice" data-ref-id="{{ inv.id }}" title="Click to inspect outstanding receivable">
+        <i class="bi bi-hourglass-split me-1"></i>{% trans "Pending" %}
+      </button>
+    {% else %}
+      <button type="button" class="btn btn-sm btn-outline-danger fw-bold clickable-source-btn py-0 px-2" data-ref-type="invoice" data-ref-id="{{ inv.id }}" title="Click to inspect rejected status">
+        <i class="bi bi-x-circle me-1"></i>{% trans "Rejected" %}
+      </button>
+    {% endif %}
+  </td>
+  <td class="text-end fw-bold">
+    <button type="button" class="btn btn-sm btn-outline-primary fw-bold font-monospace clickable-source-btn py-0 px-2" data-ref-type="invoice" data-ref-id="{{ inv.id }}" title="Click to inspect commercial invoice breakdown">
+      ₹{{ inv.amount|floatformat:2 }}
+    </button>
+  </td>
+  <td>
+    <a href="/transactions/{{ inv.id }}/360/?type=invoice" class="text-decoration-none text-dark" title="Click to view full Invoice Kundali">
+      <i class="bi bi-calendar-event me-1 text-primary"></i>{{ inv.created_at|date:"d M Y" }}
+    </a>
+  </td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:invoice_view' inv.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ inv.id }}" target="_blank" rel="noopener">Receipt</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:add_payment' %}?invoice_id={{ inv.id }}">Add Payment</a></li>
-      </ul>
+    <div class="action-icon-group">
+      <a href="{% url 'commerce:invoice_view' inv.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" data-perm-action="view" title="{% trans 'View Invoice' %}" aria-label="{% trans 'View Invoice' %}">
+        <i class="bi bi-eye"></i>
+      </a>
+      <a href="/transactions/{{ inv.id }}/360/?type=invoice" class="btn btn-outline-secondary btn-sm action-icon-btn" title="{% trans 'Transaction 360' %}" aria-label="{% trans 'Transaction 360' %}">
+        <i class="bi bi-search"></i>
+      </a>
+      <a href="{% url 'ledger:receipt' %}?reference_type=commerce.Invoice&reference_id={{ inv.id }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm action-icon-btn" data-perm-action="print" title="{% trans 'Print Receipt' %}" aria-label="{% trans 'Print Receipt' %}">
+        <i class="bi bi-printer"></i>
+      </a>
+      <a href="{% url 'commerce:add_payment' %}?invoice_id={{ inv.id }}" class="btn btn-outline-success btn-sm action-icon-btn" data-perm-action="create" data-perm-module="billing" title="{% trans 'Add Payment' %}" aria-label="{% trans 'Add Payment' %}">
+        <i class="bi bi-cash"></i>
+      </a>
     </div>
   </td>
 </tr>
 {% empty %}
-<tr><td colspan="8" class="text-center text-muted py-4">No invoices found.</td></tr>
+<tr><td colspan="8" class="text-center text-muted py-4">{% trans "No invoices found." %}</td></tr>
 {% endfor %}

@@ -1,0 +1,359 @@
+{% extends "core/pc_universal.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} | JaisTech ERP{% endblock %}
+
+{% block pc_breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_payables_dashboard' %}">Supplier Payables</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Record Payment</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block pc_page_title %}
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+<div class="smart-page-shell p-0" data-smart-page data-smart-mode="beginner">
+  {% include "core/components/smart_page_header.html" with page_title="Supplier Payment Entry" page_subtitle="Pay a supplier bill or allocate payment across pending purchase orders." %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Asaan Guide:</strong> Sahi supplier aur payment mode chunein. System duplicate voucher aur galat allocation se bachata hai.
+  </div>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fw-bold"><i class="bi bi-cash-coin text-success me-2"></i>Record Supplier Payment</h2>
+    <p class="text-muted small mb-0">Record single bills, split multi-mode disbursements, or allocate lump sums across purchase orders</p>
+  </div>
+  <a href="{% url 'khataapp:supplier_payables_dashboard' %}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+  </a>
+</div>
+{% endblock %}
+
+{% block pc_content %}
+<!-- Payment Flow Selection Tabs -->
+<ul class="nav nav-pills mb-4 nav-fill bg-white p-2 rounded shadow-sm border" id="paymentTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active fw-bold" id="single-tab" data-bs-toggle="pill" data-bs-target="#single-flow" type="button" role="tab">
+      <i class="bi bi-receipt me-1"></i>Single Bill Payment
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-bold" id="split-tab" data-bs-toggle="pill" data-bs-target="#split-flow" type="button" role="tab">
+      <i class="bi bi-pie-chart me-1"></i>Split-Mode Payment
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-bold" id="multi-tab" data-bs-toggle="pill" data-bs-target="#multi-flow" type="button" role="tab">
+      <i class="bi bi-card-checklist me-1"></i>Multiple Bills Allocation
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content" id="paymentTabContent">
+  <!-- 1. SINGLE BILL PAYMENT FLOW -->
+  <div class="tab-pane fade show active" id="single-flow" role="tabpanel">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="payment_flow" value="single">
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Select Purchase Bill / PO <span class="text-danger">*</span></label>
+              <select name="order_id" class="form-select select2" required id="singleOrderSelect" onchange="updateSingleBillDue(this)">
+                <option value="">-- Choose Purchase Order --</option>
+                {% for o in unpaid_orders %}
+                <option value="{{ o.id }}" data-due="{{ o.due_amount }}" {% if selected_order_id == o.id %}selected{% endif %}>
+                  PO #{{ o.id }} - {{ o.party.name }} (Due: &#8377;{{ o.due_amount|floatformat:2 }})
+                </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Choose the outstanding bill to record payment against.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Payment Amount (&#8377;) <span class="text-danger">*</span></label>
+              <input type="number" step="0.01" name="amount" class="form-control form-control-lg fw-bold text-success" id="singleAmount" required placeholder="0.00">
+              <small class="text-muted" id="singleDueText"></small>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-bold">Payment Mode <span class="text-danger">*</span></label>
+              <select name="payment_mode" class="form-select" required>
+                <option value="bank">Bank Transfer (NEFT/RTGS/IMPS)</option>
+                <option value="upi">UPI / QR</option>
+                <option value="cash">Cash</option>
+                <option value="cheque">Cheque</option>
+                <option value="card">Corporate Card</option>
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-bold">Disbursed From Bank Account</label>
+              <select name="bank_account" class="form-select">
+                <option value="">-- Cash / Unlinked Bank --</option>
+                {% for acc in bank_accounts %}
+                <option value="{{ acc.id }}">{{ acc.connection.bank.name }} ({{ acc.account_number_masked }}) - &#8377;{{ acc.current_balance|floatformat:2 }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-bold">Payment Date</label>
+              <input type="date" name="payment_date" class="form-control" value="{% now 'Y-m-d' %}">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Bank UTR / Transaction Reference</label>
+              <input type="text" name="utr_number" class="form-control" placeholder="e.g. UTR1234567890 or Cheque #">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Attach Receipt / Voucher File (Optional)</label>
+              <input type="file" name="receipt_file" class="form-control">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-bold">Notes / Audit Remarks</label>
+              <textarea name="notes" class="form-control" rows="2" placeholder="Optional payment justification or reference details"></textarea>
+            </div>
+
+            <div class="col-12 text-end">
+              <button type="submit" class="btn btn-success btn-lg px-4 fw-bold">
+                <i class="bi bi-check2-circle me-1"></i>Confirm & Record Payment
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. SPLIT-MODE PAYMENT FLOW -->
+  <div class="tab-pane fade" id="split-flow" role="tabpanel">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="payment_flow" value="split">
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Select Purchase Bill <span class="text-danger">*</span></label>
+              <select name="order_id" class="form-select" required id="splitOrderSelect" onchange="updateSplitBillDue(this)">
+                <option value="">-- Choose Purchase Order --</option>
+                {% for o in unpaid_orders %}
+                <option value="{{ o.id }}" data-due="{{ o.due_amount }}" {% if selected_order_id == o.id %}selected{% endif %}>
+                  PO #{{ o.id }} - {{ o.party.name }} (Due: &#8377;{{ o.due_amount|floatformat:2 }})
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold">Payment Date</label>
+              <input type="date" name="payment_date" class="form-control" value="{% now 'Y-m-d' %}">
+            </div>
+          </div>
+
+          <h5 class="fw-bold mb-3"><i class="bi bi-diagram-3 me-2 text-primary"></i>Split Modes Breakdown</h5>
+          <div id="splitRowsContainer">
+            <div class="row g-2 align-items-center mb-2 split-row">
+              <div class="col-md-3">
+                <select name="split_mode[]" class="form-select">
+                  <option value="bank">Bank Transfer</option>
+                  <option value="upi">UPI</option>
+                  <option value="cash">Cash</option>
+                  <option value="cheque">Cheque</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <input type="number" step="0.01" name="split_amount[]" class="form-control split-amt" placeholder="Amount (&#8377;)" required oninput="calculateSplitTotal()">
+              </div>
+              <div class="col-md-3">
+                <input type="text" name="split_utr[]" class="form-control" placeholder="UTR / Ref Number">
+              </div>
+              <div class="col-md-3">
+                <input type="text" name="split_ref[]" class="form-control" placeholder="Remarks">
+              </div>
+            </div>
+            <div class="row g-2 align-items-center mb-2 split-row">
+              <div class="col-md-3">
+                <select name="split_mode[]" class="form-select">
+                  <option value="upi">UPI</option>
+                  <option value="bank">Bank Transfer</option>
+                  <option value="cash">Cash</option>
+                  <option value="cheque">Cheque</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <input type="number" step="0.01" name="split_amount[]" class="form-control split-amt" placeholder="Amount (&#8377;)" oninput="calculateSplitTotal()">
+              </div>
+              <div class="col-md-3">
+                <input type="text" name="split_utr[]" class="form-control" placeholder="UTR / Ref Number">
+              </div>
+              <div class="col-md-3">
+                <input type="text" name="split_ref[]" class="form-control" placeholder="Remarks">
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mt-3 p-3 bg-light rounded">
+            <div>
+              <strong>Total Split Amount: </strong>
+              <span class="fs-5 fw-bold text-success" id="splitTotalDisplay">&#8377;0.00</span>
+            </div>
+            <button type="submit" class="btn btn-success fw-bold">
+              <i class="bi bi-check2-circle me-1"></i>Record Split Payment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. MULTI-BILL ALLOCATION FLOW -->
+  <div class="tab-pane fade" id="multi-flow" role="tabpanel">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="payment_flow" value="multi">
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <label class="form-label fw-bold">Supplier</label>
+              <select name="supplier_id" class="form-select" onchange="window.location.href='?supplier_id='+this.value">
+                <option value="">-- Choose Supplier --</option>
+                {% for s in suppliers %}
+                <option value="{{ s.id }}" {% if selected_supplier.id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-bold">Payment Mode</label>
+              <select name="payment_mode" class="form-select">
+                <option value="bank">Bank Transfer (NEFT/RTGS/IMPS)</option>
+                <option value="upi">UPI</option>
+                <option value="cheque">Cheque</option>
+                <option value="cash">Cash</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-bold">UTR / Reference</label>
+              <input type="text" name="utr_number" class="form-control" placeholder="UTR / Reference">
+            </div>
+          </div>
+
+          <h5 class="fw-bold mb-3"><i class="bi bi-card-checklist me-2 text-primary"></i>Allocate Lump Sum across Bills</h5>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>PO ID</th>
+                  <th>Bill Date</th>
+                  <th>Due Date</th>
+                  <th class="text-end">Due Amount</th>
+                  <th class="text-end" style="width: 200px;">Allocate Amount (&#8377;)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for o in unpaid_orders %}
+                <tr>
+                  <td><strong>PO #{{ o.id }}</strong> (Inv: {{ o.invoice_number|default:"N/A" }})</td>
+                  <td>{{ o.created_at|date:"d M Y" }}</td>
+                  <td>{{ o.payment_due_date|date:"d M Y"|default:"-" }}</td>
+                  <td class="text-end fw-bold text-danger">&#8377;{{ o.due_amount|floatformat:2 }}</td>
+                  <td class="text-end">
+                    <input type="hidden" name="alloc_order_id[]" value="{{ o.id }}">
+                    <input type="number" step="0.01" max="{{ o.due_amount }}" name="alloc_amount[]" class="form-control text-end alloc-input" placeholder="0.00" oninput="calculateAllocTotal()">
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 text-muted">Please select a supplier with outstanding purchase bills above.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mt-3 p-3 bg-light rounded">
+            <div>
+              <strong>Total Allocated: </strong>
+              <span class="fs-5 fw-bold text-success" id="allocTotalDisplay">&#8377;0.00</span>
+            </div>
+            <button type="submit" class="btn btn-success fw-bold">
+              <i class="bi bi-check2-circle me-1"></i>Execute Multi-Bill Disbursement
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateSingleBillDue(sel) {
+  const opt = sel.options[sel.selectedIndex];
+  const due = opt.getAttribute('data-due');
+  if (due) {
+    document.getElementById('singleDueText').innerText = 'Max Payable Due: ₹' + parseFloat(due).toFixed(2);
+    document.getElementById('singleAmount').value = parseFloat(due).toFixed(2);
+  } else {
+    document.getElementById('singleDueText').innerText = '';
+  }
+}
+
+function calculateSplitTotal() {
+  let total = 0;
+  document.querySelectorAll('.split-amt').forEach(inp => {
+    total += parseFloat(inp.value) || 0;
+  });
+  document.getElementById('splitTotalDisplay').innerText = '₹' + total.toFixed(2);
+}
+
+function calculateAllocTotal() {
+  let total = 0;
+  document.querySelectorAll('.alloc-input').forEach(inp => {
+    total += parseFloat(inp.value) || 0;
+  });
+  document.getElementById('allocTotalDisplay').innerText = '₹' + total.toFixed(2);
+}
+
+// Initial triggers
+window.onload = function() {
+  const s = document.getElementById('singleOrderSelect');
+  if (s && s.value) updateSingleBillDue(s);
+};
+
+<!-- Advanced Tier: Payment Accounting Details -->
+<div class="card border-0 shadow-sm mt-4 p-3" data-smart-tier="advanced">
+  <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-bank2 text-secondary me-2"></i>Advanced: Accounting &amp; Allocation Details</h6>
+  <div class="row g-3 small text-muted">
+    <div class="col-md-6">
+      <strong class="d-block text-dark">Double-Entry Effect</strong>
+      Payment Dr: Accounts Payable | Cr: Bank/Cash/Advance
+    </div>
+    <div class="col-md-6">
+      <strong class="d-block text-dark">Idempotency</strong>
+      System prevents duplicate payment vouchers for same bill reference
+    </div>
+  </div>
+</div>
+
+<!-- Super Advanced: Payment modes and atomicity -->
+<div class="card border-warning border-2 shadow-sm mt-3 p-3" data-smart-tier="super_advanced">
+  <h6 class="fw-bold text-warning border-bottom pb-2 mb-3"><i class="bi bi-terminal text-warning me-2"></i>Super Advanced: Atomicity &amp; Locking</h6>
+  <div class="small text-muted">
+    <ul class="mb-0">
+      <li>All payment flows use <code>select_for_update()</code> row locking on purchase orders</li>
+      <li>Concurrent payment submission is prevented via unique voucher reference constraint</li>
+      <li>Multi-bill allocations are wrapped in a single <code>atomic()</code> transaction block</li>
+    </ul>
+  </div>
+</div>
+</script>
+{% endblock %}

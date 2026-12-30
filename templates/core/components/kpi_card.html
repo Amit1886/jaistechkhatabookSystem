@@ -1,0 +1,27 @@
+{% comment %}
+Step 73.13: Centralized Reusable Horizontal KPI Card Component
+Usage:
+  {% include "core/components/kpi_card.html" with title="Total Invoices" value=kpis.total_count icon="bi-receipt" variant="primary" subtitle="All issued invoices" %}
+Variants: primary (blue), success (green), danger (red), warning (amber), info (cyan), indigo, purple
+{% endcomment %}
+<div class="ds-kpi-card ds-kpi-card--{{ variant|default:'primary' }}">
+  <div class="ds-kpi-header">
+    <span class="ds-kpi-title">{{ title }}</span>
+    {% if badge %}
+      <span class="badge {{ badge_class|default:'bg-light text-dark border' }} font-monospace ds-kpi-badge">{{ badge }}</span>
+    {% elif icon %}
+      <i class="bi {{ icon }} ds-kpi-icon"></i>
+    {% endif %}
+  </div>
+  <div class="ds-kpi-value">{{ value|default:"0" }}</div>
+  {% if subtitle or badges %}
+    <div class="ds-kpi-description">
+      {% if subtitle %}{{ subtitle }}{% endif %}
+      {% if badges %}
+        {% for b in badges %}
+          <span class="badge {{ b.class|default:'bg-light text-dark border' }} ds-kpi-badge">{{ b.label }}</span>
+        {% endfor %}
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

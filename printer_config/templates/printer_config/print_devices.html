@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Print Devices & Channel Control Center" %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 1200px;">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="fw-bold mb-0">{% trans "Print Devices & Channel Control Center" %}</h2>
+      <p class="text-muted small mb-0">{% trans "Manage office, POS thermal, and kiosk devices. Physical connectivity is reported honestly." %}</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'print_operations_view' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-activity"></i> {% trans "Print Operations" %}</a>
+      <a href="{% url 'document_templates_settings' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-richtext"></i> {% trans "Document Templates" %}</a>
+    </div>
+  </div>
+
+  <!-- Add Device -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <h6 class="fw-bold mb-2">{% trans "Add Printer / Output Device" %}</h6>
+      <form method="post" class="row g-2 align-items-center">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add">
+        <div class="col-md-4"><input type="text" name="model_name" class="form-control form-control-sm" placeholder="e.g. Front Desk Thermal 80mm" required></div>
+        <div class="col-md-3">
+          <select name="printer_type" class="form-select form-select-sm">
+            {% for code, label in printer_types %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <select name="connection_type" class="form-select form-select-sm">
+            {% for code, label in connection_types %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-plus-circle"></i> {% trans "Add Device" %}</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Registered Devices -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white fw-bold small">{% trans "Registered Devices" %}</div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>Device</th><th>Type</th><th>Connection</th><th>Status</th><th>Default</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          {% for d in devices %}
+          <tr>
+            <td class="fw-semibold">{{ d.model_name }}</td>
+            <td>{{ d.get_printer_type_display }}</td>
+            <td>{{ d.get_connection_type_display }}</td>
+            <td><span class="badge bg-secondary">CONFIGURED / NOT TESTED</span></td>
+            <td>{% if d.is_default %}<span class="badge bg-success">Default</span>{% else %}-{% endif %}</td>
+            <td class="text-end">
+              <form method="post" class="d-inline">
+                {% csrf_token %}<input type="hidden" name="action" value="set_default"><input type="hidden" name="device_id" value="{{ d.id }}">
+                <button type="submit" class="btn btn-outline-primary btn-sm">Set Default</button>
+              </form>
+              <form method="post" class="d-inline">
+                {% csrf_token %}<input type="hidden" name="action" value="test_connection"><input type="hidden" name="device_id" value="{{ d.id }}">
+                <button type="submit" class="btn btn-outline-warning btn-sm">Test Connection</button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-center text-muted py-3">{% trans "No devices configured yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Channel Routing Matrix -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white fw-bold small">{% trans "Channel-to-Output Routing" %}</div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>Channel</th><th>Category</th><th>Paper Profile</th><th>Output Format</th><th>Route Target</th><th>Hardware</th></tr></thead>
+        <tbody>
+          {% for ch in channels %}
+          <tr>
+            <td class="fw-semibold text-uppercase">{{ ch.channel }}</td>
+            <td>{{ ch.document_category }}</td>
+            <td>{{ ch.paper_size }} ({{ ch.dimensions_mm.0 }}x{{ ch.dimensions_mm.1 }}mm)</td>
+            <td>{{ ch.output_format }}</td>
+            <td><code>{{ ch.route_target }}</code></td>
+            <td><span class="badge bg-warning text-dark">{{ ch.hardware_status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

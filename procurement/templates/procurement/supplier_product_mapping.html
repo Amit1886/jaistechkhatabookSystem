@@ -55,10 +55,58 @@
               </div>
             </div>
 
-            <div class="mt-2 form-check">
-              {{ form.is_active }}
-              <label class="form-check-label fw-bold" for="{{ form.is_active.id_for_label }}">Active</label>
-              {% if form.is_active.errors %}<div class="text-danger small">{{ form.is_active.errors }}</div>{% endif %}
+            <div class="row g-2 mt-1">
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Supplier SKU</label>
+                {{ form.supplier_sku }}
+                {% if form.supplier_sku.errors %}<div class="text-danger small">{{ form.supplier_sku.errors }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Credit Days</label>
+                {{ form.credit_days }}
+                {% if form.credit_days.errors %}<div class="text-danger small">{{ form.credit_days.errors }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Freight Charges</label>
+                {{ form.freight_charges }}
+                {% if form.freight_charges.errors %}<div class="text-danger small">{{ form.freight_charges.errors }}</div>{% endif %}
+              </div>
+            </div>
+
+            <div class="row g-2 mt-1">
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Currency</label>
+                {{ form.currency }}
+                {% if form.currency.errors %}<div class="text-danger small">{{ form.currency.errors }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Effective From</label>
+                {{ form.effective_from }}
+                {% if form.effective_from.errors %}<div class="text-danger small">{{ form.effective_from.errors }}</div>{% endif %}
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold">Effective To</label>
+                {{ form.effective_to }}
+                {% if form.effective_to.errors %}<div class="text-danger small">{{ form.effective_to.errors }}</div>{% endif %}
+              </div>
+            </div>
+
+            <div class="row g-2 mt-2">
+              <div class="col-md-4 form-check">
+                {{ form.is_preferred }}
+                <label class="form-check-label fw-bold text-primary" for="{{ form.is_preferred.id_for_label }}">★ Preferred Supplier</label>
+                {% if form.is_preferred.errors %}<div class="text-danger small">{{ form.is_preferred.errors }}</div>{% endif %}
+              </div>
+              <div class="col-md-4 form-check">
+                {{ form.tax_inclusive }}
+                <label class="form-check-label fw-bold" for="{{ form.tax_inclusive.id_for_label }}">Tax Inclusive</label>
+                {% if form.tax_inclusive.errors %}<div class="text-danger small">{{ form.tax_inclusive.errors }}</div>{% endif %}
+              </div>
+              <div class="col-md-4 form-check">
+                {{ form.is_active }}
+                <label class="form-check-label fw-bold" for="{{ form.is_active.id_for_label }}">Active</label>
+                {% if form.is_active.errors %}<div class="text-danger small">{{ form.is_active.errors }}</div>{% endif %}
+              </div>
             </div>
 
             <div class="d-flex justify-content-end gap-2 mt-3">
@@ -91,25 +139,25 @@
   </div>
 
   <div class="mt-3 container-fluid px-0 unified-list-screen" data-master-list-wrap>
-    <div class="unified-list-card">
-      <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-card">
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <h3>Supplier Prices</h3>
-          <div class="unified-subtitle">Product-wise supplier purchase prices</div>
+          <div class="ds-toolbar-subtitle text-muted small">Product-wise supplier purchase prices</div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-          <a class="btn unified-btn-outline" href="{% url 'procurement:supplier_product_mapping' %}">Refresh</a>
+          <a class="btn btn-brand-outline" href="{% url 'procurement:supplier_product_mapping' %}">Refresh</a>
         </div>
       </div>
 
-      <div class="unified-list-body">
-        <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2">
+      <div class="ds-card-body p-0">
+        <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2">
           <div class="flex-grow-1" style="min-width:220px;">
-            <label class="unified-label" for="mapQ">Search</label>
+            <label class="form-label fw-semibold mb-1 small text-muted" for="mapQ">Search</label>
             <input id="mapQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="Search product/supplier">
           </div>
           <div style="min-width:220px;">
-            <label class="unified-label" for="filterSupplier">Supplier</label>
+            <label class="form-label fw-semibold mb-1 small text-muted" for="filterSupplier">Supplier</label>
             <select id="filterSupplier" name="supplier_id" class="form-select">
               <option value="">All</option>
               {% for s in suppliers %}
@@ -118,7 +166,7 @@
             </select>
           </div>
           <div style="min-width:220px;">
-            <label class="unified-label" for="filterProduct">Product</label>
+            <label class="form-label fw-semibold mb-1 small text-muted" for="filterProduct">Product</label>
             <select id="filterProduct" name="product_id" class="form-select">
               <option value="">All</option>
               {% for p in products %}
@@ -127,13 +175,13 @@
             </select>
           </div>
           <div class="d-flex gap-2">
-            <button type="submit" class="btn unified-btn-primary">Apply</button>
-            <a href="{% url 'procurement:supplier_product_mapping' %}" class="btn unified-btn-outline">Reset</a>
+            <button type="submit" class="btn btn-brand">Apply</button>
+            <a href="{% url 'procurement:supplier_product_mapping' %}" class="btn btn-brand-outline">Reset</a>
           </div>
         </form>
 
         <div class="unified-table-wrap">
-          <table class="table unified-table" data-master-list data-page-size="15">
+          <table class="table ds-table" data-master-list data-page-size="15">
             <thead>
               <tr>
                 <th>Supplier</th>
@@ -141,6 +189,8 @@
                 <th class="text-end">Price</th>
                 <th class="text-center">MOQ</th>
                 <th class="text-center">Delivery</th>
+                <th class="text-center">Credit Days</th>
+                <th>Preference</th>
                 <th>Last Update</th>
                 <th>Status</th>
                 <th class="text-end">Actions</th>
@@ -149,11 +199,25 @@
             <tbody>
               {% for m in mappings %}
               <tr class="{% if not m.is_active %}table-secondary{% endif %}">
-                <td class="fw-bold">{{ m.supplier.name }}</td>
+                <td class="fw-bold">
+                  {{ m.supplier.name }}
+                  {% if m.supplier_sku %}<div class="text-muted small">SKU: {{ m.supplier_sku }}</div>{% endif %}
+                </td>
                 <td>{{ m.product.name }} <span class="text-muted small">({{ m.product.sku }})</span></td>
-                <td class="text-end fw-bold">₹{{ m.price }}</td>
+                <td class="text-end fw-bold">
+                  {{ m.currency }} {{ m.price }}
+                  {% if m.tax_inclusive %}<div class="badge bg-light text-dark small">Incl. Tax</div>{% endif %}
+                </td>
                 <td class="text-center">{{ m.moq }}</td>
                 <td class="text-center">{{ m.delivery_days }} d</td>
+                <td class="text-center">{{ m.credit_days }} d</td>
+                <td>
+                  {% if m.is_preferred %}
+                    <span class="badge bg-primary">★ Preferred</span>
+                  {% else %}
+                    <span class="text-muted small">Standard</span>
+                  {% endif %}
+                </td>
                 <td>{{ m.last_updated|date:"Y-m-d" }}</td>
                 <td>
                   {% if m.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}

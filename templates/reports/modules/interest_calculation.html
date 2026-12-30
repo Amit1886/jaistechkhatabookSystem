@@ -1,33 +1,72 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}Interest Calculation - Billentra{% endblock %}
 
-{% block title %}Interest Calculation{% endblock %}
+{% block content %}
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Interest Calculation</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Customer overdue interest computed at annual rate of <strong>{{ annual_rate }}%</strong>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#interestTable" data-export-name="interest_calculation">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#interestTable" data-export-name="interest_calculation">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#interestTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+      </div>
+    </div>
 
-{% block pc_content %}
-  <div class="unified-section">
-    <div class="unified-muted">Annual interest rate: <strong>{{ annual_rate }}%</strong></div>
+    <div class="ds-card-body p-0">
+      <!-- KPI Metrics Grid -->
+      <div class="ds-metric-grid">
+        <div class="ds-metric-card">
+          <div class="label">Configured Annual Rate</div>
+          <div class="value text-primary">{{ annual_rate }}%</div>
+          <div class="text-muted small">Credit Policy Settings</div>
+        </div>
+        <div class="ds-metric-card">
+          <div class="label">Parties with Credit</div>
+          <div class="value">{{ rows|length }}</div>
+          <div class="text-muted small">Active Credit Accounts</div>
+        </div>
+      </div>
+
+      <!-- Interest Table -->
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="interestTable" data-master-list data-page-size="25">
+          <thead>
+            <tr>
+              <th style="min-width:200px;">Party Name</th>
+              <th class="text-end" style="min-width:140px;">Outstanding Balance</th>
+              <th class="text-end" style="min-width:130px;">Annual Rate</th>
+              <th class="text-end" style="min-width:150px;">Est. Monthly Interest</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+            <tr>
+              <td class="fw-semibold">{{ r.party }}</td>
+              <td class="text-end text-danger fw-semibold">₹{{ r.outstanding|floatformat:2 }}</td>
+              <td class="text-end font-monospace">{{ r.annual_rate }}%</td>
+              <td class="text-end fw-bold text-primary">₹{{ r.monthly_interest|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="4" class="text-center py-4 text-muted">No credit accounts found or outstanding balance is zero.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end p-3" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
   </div>
-
-  <div class="unified-table-wrap">
-    <table class="table unified-table">
-      <thead>
-        <tr>
-          <th>Party</th>
-          <th class="text-end">Outstanding</th>
-          <th class="text-end">Monthly Interest (approx.)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in rows %}
-          <tr>
-            <td>{{ r.party }}</td>
-            <td class="text-end">{{ r.outstanding }}</td>
-            <td class="text-end" style="font-weight:900;">{{ r.monthly_interest }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="3" class="text-center text-muted py-4">No credit accounts found.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+</div>
 {% endblock %}
-

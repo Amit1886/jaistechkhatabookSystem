@@ -1,5 +1,37 @@
 {% extends "core/pc_universal.html" %}
 
+{% block extra_css %}
+  {{ block.super }}
+  <style>.layout > main, .layout > .main, .layout > .content, main.main-content { min-width: 0; max-width: 100%; }</style>
+  {% block extra_head %}{% endblock %}
+{% endblock %}
+
+{% block pc_title %}
+  {% block title %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-end align-items-center gap-2 px-3 py-1 bg-light border-bottom small" id="experienceModeBar" data-experience-mode="{{ request.session.experience_mode|default:'BEGINNER' }}">
+    <span class="text-muted fw-semibold">🎛️ Mode:</span>
+    <form method="post" action="/settings/experience-mode/" class="d-inline-flex gap-1 align-items-center">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" name="experience_mode" value="BEGINNER" class="btn btn-xs btn-sm {% if request.session.experience_mode|default:'BEGINNER' == 'BEGINNER' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Beginner</button>
+      <button type="submit" name="experience_mode" value="ADVANCED" class="btn btn-xs btn-sm {% if request.session.experience_mode == 'ADVANCED' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Advanced</button>
+      <button type="submit" name="experience_mode" value="SUPER_ADVANCED" class="btn btn-xs btn-sm {% if request.session.experience_mode == 'SUPER_ADVANCED' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Super Advanced</button>
+    </form>
+  </div>
+  {% block page_wrapper %}
+    {{ block.super }}
+  {% endblock %}
+{% endblock %}
+
 {% block pc_content %}
-  {% block content %}{% endblock %}
+  {% block content_body %}{% endblock %}
+{% endblock %}
+
+{% block extra_js %}
+  {{ block.super }}
+  <style>#universalSourceDrawer:not(.show){display:none!important;}</style>
+  {% block scripts %}{% endblock %}
 {% endblock %}

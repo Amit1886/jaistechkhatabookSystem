@@ -1,0 +1,28 @@
+import os
+BASE = r"C:\Users\hp\Pictures\gethub project\jaistechkhatabookSystem"
+
+modules = []
+for ad in ["_appdata", "crm", "core_settings", "content_studio", "video_studio"]:
+    p = os.path.join(BASE, ad)
+    if not os.path.exists(p): continue
+    
+    for item in sorted(os.listdir(p)):
+        name = item.replace('['[1:8], '*').replace('[*api*', '*')]
+        
+        full_path = os.path.join(p, item)
+        try:
+            with open(full_path, 'rb') as f:
+                content = f.read(500).decode('utf-8', errors='ignore')
+            
+            app_pattern = '@app_router' in ''.join(content.splitlines()) or '__all__' in content
+            
+            if app_pattern:
+                modules.append(os.path.relpath(full_path, BASE))
+        except Exception as e:
+            pass
+
+print("DJANGO APPS FOUND:")
+for mod in sorted(set(modules)):
+    print("  ", mod)
+
+print(f"\nTotal: {len([x for x in modules if 'Billentra' not in x])} actual django apps")

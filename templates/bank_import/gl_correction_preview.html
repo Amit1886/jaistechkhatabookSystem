@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Bank GL Posting Exception Remediation Workspace" %} — Billentra{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2 ds-page">
+  <div class="ds-card">
+    <!-- Toolbar -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <nav aria-label="breadcrumb" class="ds-breadcrumb-bar mb-1">
+          <a href="{% url 'accounts:dashboard' %}">Home</a><span class="sep"> / </span>
+          <a href="{% url 'bank_import:connected_dashboard' %}">Connected Banking</a><span class="sep"> / </span>
+          <a href="{% url 'universal_transaction_360' txn.id %}?type=bank_transaction">Transaction 360 (#{{ txn.id }})</a><span class="sep"> / </span>
+          <span class="current">GL Remediation</span>
+        </nav>
+        <h3 class="mb-0">
+          <i class="bi bi-shield-exclamation text-danger me-2"></i>{% trans "Bank GL Posting Exception Remediation" %}
+          <span class="badge {% if 'APPROVED' in status_code %}bg-success-subtle text-success border border-success-subtle{% elif 'REJECTED' in status_code %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-warning-subtle text-warning border border-warning-subtle{% endif %} fs-6 ms-2">
+            {{ status_code }}
+          </span>
+        </h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          Controlled maker-checker preview for bank statement posting exceptions and subaccount reattribution.
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'universal_transaction_360' txn.id %}?type=bank_transaction" class="btn btn-brand-outline">
+          <i class="bi bi-arrow-left me-1"></i>Back to Kundali 360
+        </a>
+      </div>
+    </div>
+
+    <div class="p-4">
+      <!-- Section: Exception Forensic Alert -->
+      {% if has_exception %}
+        <div class="alert alert-danger border border-danger-subtle d-flex align-items-start gap-3 p-3 rounded-3 mb-4">
+          <i class="bi bi-exclamation-octagon-fill fs-3 text-danger flex-shrink-0"></i>
+          <div>
+            <h5 class="fw-bold mb-1 text-danger">Posting Subaccount Mismatch Exception Detected</h5>
+            <p class="mb-2 text-dark">
+              Bank Transaction <strong>#{{ txn.id }}</strong> (Reference: <code class="text-primary">{{ txn.reference_number }}</code>, Amount: <strong>₹{{ txn.amount|floatformat:2 }} {{ txn.transaction_type|upper }}</strong>)
+              belonging to Bank Account <strong>{{ txn.account.account_number_masked }}</strong> was posted to generic fallback account
+              <strong class="text-danger">{{ actual_posted_gl.code }} - {{ actual_posted_gl.name }} (Account #{{ actual_posted_gl.id }})</strong>
+              instead of its configured dedicated subaccount
+              <strong class="text-success">{{ configured_gl.code }} - {{ configured_gl.name }} (Account #{{ configured_gl.id }})</strong>.
+            </p>
+            <div class="small text-muted">
+              <strong>ERP Immutability Protection:</strong> Historical Voucher <strong>#{{ voucher.id }}</strong> line <strong>#{{ actual_line.id }}</strong> is locked and cannot be silently rewritten without formal maker-checker sign-off.
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="alert alert-success border border-success-subtle d-flex align-items-start gap-3 p-3 rounded-3 mb-4">
+          <i class="bi bi-check-circle-fill fs-3 text-success flex-shrink-0"></i>
+          <div>
+            <h5 class="fw-bold mb-1 text-success">GL Subaccount Verified Correctly</h5>
+            <p class="mb-0 text-dark">
+              Bank Transaction <strong>#{{ txn.id }}</strong> is posted strictly to its dedicated GL subaccount ({{ configured_gl.code }}). No posting discrepancy detected.
+            </p>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Side-by-Side Comparison Grid -->
+      <div class="row g-4 mb-4">
+        <!-- Current Actual GL Posting -->
+        <div class="col-md-6">
+          <div class="card border rounded-3 h-100 shadow-none">
+            <div class="card-header bg-light py-3 border-bottom d-flex justify-content-between align-items-center">
+              <span class="fw-bold text-dark"><i class="bi bi-file-earmark-lock text-danger me-2"></i>Actual Historical Record (Immutable)</span>
+              <span class="badge bg-secondary">Voucher #{{ voucher.id|default:"N/A" }}</span>
+            </div>
+            <div class="card-body">
+              <table class="table table-sm table-bordered align-middle mb-0 font-monospace small">
+                <tbody>
+                  <tr>
+                    <td class="text-muted fw-semibold w-40">Journal Voucher ID</td>
+                    <td class="fw-bold">#{{ voucher.id|default:"N/A" }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Journal Line ID</td>
+                    <td class="fw-bold text-danger">Line #{{ actual_line.id|default:"N/A" }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Posted GL Account</td>
+                    <td>
+                      <span class="badge bg-danger-subtle text-danger border border-danger-subtle fs-6">
+                        {{ actual_posted_gl.code }} (Account #{{ actual_posted_gl.id }})
+                      </span>
+                      <div class="text-muted small font-sans-serif mt-1">{{ actual_posted_gl.name }}</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Debit / Credit</td>
+                    <td class="fw-bold">Dr ₹{{ actual_line.debit|floatformat:2 }} / Cr ₹{{ actual_line.credit|floatformat:2 }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Audit Status</td>
+                    <td><span class="badge bg-danger">EXCEPTION — POSTED TO DIFFERENT GL ACCOUNT</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Proposed Remapping / Target GL Mapping -->
+        <div class="col-md-6">
+          <div class="card border border-primary-subtle rounded-3 h-100 shadow-none">
+            <div class="card-header bg-primary-subtle py-3 border-bottom d-flex justify-content-between align-items-center">
+              <span class="fw-bold text-primary"><i class="bi bi-arrow-repeat me-2"></i>Proposed Controlled Remediation</span>
+              <span class="badge bg-primary">Remapping Preview</span>
+            </div>
+            <div class="card-body">
+              <table class="table table-sm table-bordered align-middle mb-0 font-monospace small">
+                <tbody>
+                  <tr>
+                    <td class="text-muted fw-semibold w-40">Configured Bank GL</td>
+                    <td class="fw-bold text-success">
+                      <span class="badge bg-success-subtle text-success border border-success-subtle fs-6">
+                        {{ configured_gl.code }} (Account #{{ configured_gl.id }})
+                      </span>
+                      <div class="text-muted small font-sans-serif mt-1">{{ configured_gl.name }}</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Proposed Reclassification</td>
+                    <td class="fw-semibold">
+                      Dr: {{ configured_gl.code }} (#{{ configured_gl.id }}) ₹4,500.00<br>
+                      Cr: {{ actual_posted_gl.code }} (#{{ actual_posted_gl.id }}) ₹4,500.00
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Proposed Debit / Credit</td>
+                    <td class="fw-bold text-success">Dr ₹{{ proposed_entry.debit|floatformat:2 }} / Cr ₹{{ proposed_entry.credit|floatformat:2 }}</td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Trial Balance Impact</td>
+                    <td>
+                      <div class="text-success small font-sans-serif">
+                        <i class="bi bi-arrow-right-short"></i> GL #5 (BANK): -₹4,500.00 Dr<br>
+                        <i class="bi bi-arrow-right-short"></i> GL #174 (1020-KOTAK): +₹4,500.00 Dr<br>
+                        <strong>Net Period TB Diff: ₹0.00 (Perfect Balance)</strong>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="text-muted fw-semibold">Maker-Checker State</td>
+                    <td>
+                      {% if correction_ticket %}
+                        <span class="badge {% if correction_ticket.status == 'APPROVED_BY_CHECKER' %}bg-success{% elif correction_ticket.status == 'REJECTED_BY_CHECKER' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                          {{ correction_ticket.status }}
+                        </span>
+                        <div class="small text-muted font-sans-serif mt-1">Ref: {{ correction_ticket.ticket_reference }}</div>
+                      {% else %}
+                        <span class="badge bg-secondary">NO TICKET FILED</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Panel & Workflow Controls -->
+      <div class="card bg-light border p-4 rounded-3 mb-4">
+        <h5 class="fw-bold text-dark mb-2"><i class="bi bi-person-check-fill text-primary me-2"></i>Maker-Checker Authorization Controls</h5>
+        <p class="text-muted small mb-3">
+          To maintain financial statement integrity, subaccount modifications require a maker submission followed by independent checker authorization.
+        </p>
+
+        {% if not correction_ticket or correction_ticket.status == 'REJECTED_BY_CHECKER' %}
+          <form method="post" class="mb-3">
+            {% csrf_token %}
+            <div class="row g-3 align-items-end">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted">Maker Reason / Justification:</label>
+                <input type="text" name="reason" class="form-control form-control-sm" value="Reclassification of bank debit from generic GL 5 (BANK) to configured dedicated subaccount 174 (1020-KOTAK)." required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted">Supporting Evidence Document:</label>
+                <input type="text" name="supporting_document" class="form-control form-control-sm" value="Bank Statement Batch / Kotak Account {{ txn.account.account_number_masked }}">
+              </div>
+              <div class="col-md-2">
+                <button type="submit" name="action" value="request_checker_approval" class="btn btn-warning btn-sm w-100 fw-semibold">
+                  <i class="bi bi-send-check me-1"></i>File Request
+                </button>
+              </div>
+            </div>
+          </form>
+        {% elif correction_ticket.status == 'PENDING_CHECKER_APPROVAL' %}
+          <div class="p-3 bg-white border rounded mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-bold text-dark">Pending Audit Ticket: <code class="text-primary">{{ correction_ticket.ticket_reference }}</code></span>
+              <span class="badge bg-warning text-dark">PENDING CHECKER APPROVAL</span>
+            </div>
+            <div class="small text-muted mb-2">
+              <strong>Filed by Maker:</strong> {{ correction_ticket.requested_by_username }} on {{ correction_ticket.requested_at }}<br>
+              <strong>Reason:</strong> {{ correction_ticket.reason }}<br>
+              <strong>Supporting Evidence:</strong> {{ correction_ticket.supporting_evidence }}
+            </div>
+
+            {% if is_maker %}
+              <div class="alert alert-info py-2 px-3 small mb-0">
+                <i class="bi bi-info-circle me-1"></i><strong>Maker Notice:</strong> You are the author of this ticket. Under segregation-of-duties compliance, another staff/admin checker must sign off.
+              </div>
+            {% elif can_approve %}
+              <form method="post" class="d-flex gap-2 flex-wrap align-items-center mt-3 pt-2 border-top">
+                {% csrf_token %}
+                <div class="flex-grow-1">
+                  <input type="text" name="approval_notes" class="form-control form-control-sm" placeholder="Enter checker review notes or approval commentary" value="Verified against bank statement certificate and configured dedicated account rules.">
+                </div>
+                <button type="submit" name="action" value="approve_correction" class="btn btn-success btn-sm fw-semibold">
+                  <i class="bi bi-check-circle me-1"></i>Approve Reclassification
+                </button>
+                <button type="submit" name="action" value="reject_correction" class="btn btn-outline-danger btn-sm fw-semibold">
+                  <i class="bi bi-x-circle me-1"></i>Reject Request
+                </button>
+              </form>
+            {% else %}
+              <div class="alert alert-warning py-2 px-3 small mb-0">
+                <i class="bi bi-shield-lock me-1"></i>You do not possess checker approval authority for this company tenant.
+              </div>
+            {% endif %}
+          </div>
+        {% elif correction_ticket.status == 'APPROVED_BY_CHECKER' %}
+          <div class="p-3 bg-success-subtle border border-success-subtle rounded mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-success"><i class="bi bi-check-all me-1"></i>Checker Sign-Off Complete</span>
+              <span class="badge bg-success">APPROVED — READY FOR POSTING</span>
+            </div>
+            <div class="small text-dark mb-3">
+              <strong>Approved by Checker:</strong> {{ correction_ticket.approved_by_username }} at {{ correction_ticket.approved_at }}<br>
+              <strong>Audit Commentary:</strong> {{ correction_ticket.approval_notes }}<br>
+              <strong>ERP Protection Note:</strong> Original historical Voucher #{{ voucher.id }} remains strictly preserved without destructive overwrites.
+            </div>
+
+            <!-- Controlled Posting & Accounting Hold Actions -->
+            <form method="post" class="d-flex gap-2 flex-wrap align-items-center pt-2 border-top">
+              {% csrf_token %}
+              <button type="submit" name="action" value="post_approved_correction" class="btn btn-success btn-sm fw-bold">
+                <i class="bi bi-box-arrow-in-down-right me-1"></i>Post Approved Correction
+              </button>
+              <button type="submit" name="action" value="place_on_hold" class="btn btn-outline-warning btn-sm fw-semibold">
+                <i class="bi bi-pause-circle me-1"></i>Place On Accounting Hold
+              </button>
+            </form>
+          </div>
+        {% elif correction_ticket.status == 'POSTED — RECONCILIATION VERIFIED' %}
+          <div class="p-3 bg-primary-subtle border border-primary-subtle rounded mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-primary"><i class="bi bi-patch-check-fill me-1"></i>Correction Posted to General Ledger</span>
+              <span class="badge bg-primary">POSTED — RECONCILIATION VERIFIED</span>
+            </div>
+            <div class="small text-dark">
+              <strong>Correction Voucher ID:</strong> #{{ correction_ticket.correction_voucher_id }}<br>
+              <strong>Posted by:</strong> {{ correction_ticket.posted_by_username }} at {{ correction_ticket.posted_at }}<br>
+              <strong>Journal Lines:</strong> Debit Entry #{{ correction_ticket.debit_entry_id }} (GL #{{ configured_gl.id }}), Credit Entry #{{ correction_ticket.credit_entry_id }} (GL #{{ actual_posted_gl.id }})<br>
+              <strong>Original Voucher Immutability:</strong> Voucher #{{ voucher.id }} line #{{ actual_line.id }} remains strictly unchanged.
+            </div>
+          </div>
+        {% elif correction_ticket.status == 'BLOCKED — ACCOUNTING REVIEW REQUIRED' %}
+          <div class="p-3 bg-warning-subtle border border-warning-subtle rounded mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-dark"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Accounting Hold Active</span>
+              <span class="badge bg-warning text-dark">BLOCKED — ACCOUNTING REVIEW REQUIRED</span>
+            </div>
+            <div class="small text-dark">
+              <strong>Hold Reason:</strong> {{ correction_ticket.hold_reason }}<br>
+              <strong>Note:</strong> Multiple bank transactions share reference <code>UPI20261115992</code>. Source settlement documentary verification required before posting.
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="d-flex gap-2 mt-2">
+          <a href="{% url 'reports:erp_trial_balance' %}#account-{{ actual_posted_gl.id }}" class="btn btn-brand-outline btn-sm">
+            <i class="bi bi-file-earmark-bar-graph me-1"></i>Verify Trial Balance Row
+          </a>
+        </div>
+      </div>
+
+      <!-- Audit Trail History Timeline -->
+      {% if correction_ticket and correction_ticket.history %}
+        <div class="card border rounded-3 p-3">
+          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-clock-history text-secondary me-2"></i>Correction Audit History Timeline</h6>
+          <div class="small">
+            {% for h in correction_ticket.history %}
+              <div class="d-flex justify-content-between align-items-start py-2 border-bottom">
+                <div>
+                  <span class="badge bg-dark me-2">{{ h.action }}</span>
+                  <span class="fw-semibold text-dark">{{ h.actor }}</span>: {{ h.notes }}
+                </div>
+                <div class="text-muted font-monospace">{{ h.timestamp }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -2,61 +2,81 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-screen">
-  <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3 class="mb-0">Billing Dashboard</h3>
-        <div class="unified-subtitle">Purchase invoices, payments and outstanding balance</div>
+        <h3 class="mb-0">Supplier Billing Dashboard</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Purchase invoices, payment settlements, and outstanding balance</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'portal:supplier_purchases_dashboard' %}" class="btn unified-btn-outline">Purchases</a>
+        <a href="{% url 'portal:supplier_purchases_dashboard' %}" class="btn btn-brand-outline">
+          <i class="bi bi-clock-history me-1"></i>Purchases
+        </a>
         {% if can_invoices %}
-          <a href="{% url 'portal:invoice_list' %}" class="btn unified-btn-primary">Invoices</a>
+          <a href="{% url 'portal:invoice_list' %}" class="btn btn-brand">
+            <i class="bi bi-receipt me-1"></i>Invoices
+          </a>
         {% endif %}
       </div>
     </div>
 
-    <div class="unified-body">
+    <div class="ds-card-body p-3">
       <div class="row g-3">
         <div class="col-lg-4">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-              <div class="small text-muted">Outstanding</div>
-              <div class="display-6 fw-bold">{% if can_invoices %}{{ outstanding|default:"0" }}{% else %}-{% endif %}</div>
-              <div class="small text-muted">Supplier: {{ party.name }}</div>
+          <div class="ds-card p-3 border h-100">
+            <div class="small text-muted fw-semibold text-uppercase mb-1">Outstanding Balance</div>
+            <div class="display-6 fw-bold {% if outstanding|default:0 > 0 %}text-danger{% else %}text-success{% endif %} mb-2">
+              {% if can_invoices %}{{ outstanding|default:"0" }}{% else %}-{% endif %}
+            </div>
+            <div class="small text-muted mt-auto pt-2 border-top">
+              <i class="bi bi-building me-1"></i>Supplier: <span class="fw-semibold text-dark">{{ party.name }}</span>
             </div>
           </div>
         </div>
         <div class="col-lg-8">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center">
-                <div class="small text-muted">Recent Invoices</div>
-                {% if can_invoices %}<a class="small" href="{% url 'portal:invoice_list' %}">All</a>{% endif %}
-              </div>
-              <div class="unified-table-wrap mt-2">
-                <table class="table unified-table">
-                  <thead>
-                    <tr><th>Invoice</th><th>Status</th><th class="text-end">Amount</th></tr>
-                  </thead>
-                  <tbody>
-                    {% if can_invoices %}
-                      {% for inv in recent_invoices %}
-                        <tr>
-                          <td><a href="{% url 'portal:invoice_detail' inv.id %}">{{ inv.number }}</a></td>
-                          <td><span class="badge bg-light text-dark">{{ inv.status }}</span></td>
-                          <td class="text-end fw-bold">{{ inv.amount }}</td>
-                        </tr>
-                      {% empty %}
-                        <tr><td colspan="3" class="text-center text-muted">No invoices yet.</td></tr>
-                      {% endfor %}
-                    {% else %}
-                      <tr><td colspan="3" class="text-center text-muted">Invoice access is disabled for this portal account.</td></tr>
-                    {% endif %}
-                  </tbody>
-                </table>
-              </div>
+          <div class="ds-card p-3 border h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h5 class="fw-bold mb-0 text-primary d-flex align-items-center">
+                <i class="bi bi-receipt me-2"></i>Recent Invoices
+              </h5>
+              {% if can_invoices %}
+                <a class="small text-decoration-none" href="{% url 'portal:invoice_list' %}">View All</a>
+              {% endif %}
+            </div>
+            <div class="ds-table-wrap table-responsive">
+              <table class="table ds-table align-middle">
+                <thead>
+                  <tr><th>Invoice</th><th>Status</th><th class="text-end">Amount</th></tr>
+                </thead>
+                <tbody>
+                  {% if can_invoices %}
+                    {% for inv in recent_invoices %}
+                      <tr>
+                        <td>
+                          <a href="{% url 'portal:invoice_detail' inv.id %}" class="fw-bold text-decoration-none text-primary">
+                            {{ inv.number }}
+                          </a>
+                        </td>
+                        <td>
+                          {% if inv.status == 'paid' %}
+                            <span class="badge bg-success">Paid</span>
+                          {% elif inv.status == 'unpaid' %}
+                            <span class="badge bg-warning text-dark">Unpaid</span>
+                          {% else %}
+                            <span class="badge bg-secondary">{{ inv.status|title }}</span>
+                          {% endif %}
+                        </td>
+                        <td class="text-end fw-bold">{{ inv.amount }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="3" class="text-center text-muted py-3">No invoices yet.</td></tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="3" class="text-center text-muted py-3">Invoice access is disabled for this portal account.</td></tr>
+                  {% endif %}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -64,34 +84,34 @@
 
       <div class="row g-3 mt-1">
         <div class="col-12">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-              <div class="small text-muted">Recent Payments</div>
-              <div class="unified-table-wrap mt-2">
-                <table class="table unified-table">
-                  <thead>
-                    <tr><th>Invoice</th><th class="text-end">Amount</th><th>Date</th></tr>
-                  </thead>
-                  <tbody>
-                    {% if can_invoices %}
-                      {% for p in recent_payments %}
-                        <tr>
-                          <td>{{ p.invoice.number }}</td>
-                          <td class="text-end fw-bold">{{ p.amount }}</td>
-                          <td>{{ p.created_at|date:"d M Y" }}</td>
-                        </tr>
-                      {% empty %}
-                        <tr><td colspan="3" class="text-center text-muted">No payments yet.</td></tr>
-                      {% endfor %}
-                    {% else %}
-                      <tr><td colspan="3" class="text-center text-muted">Payments hidden (invoice permission off).</td></tr>
-                    {% endif %}
-                  </tbody>
-                </table>
-              </div>
-              {% if can_reports %}
-                <div class="small text-muted mt-2">Reports available from the Reports tab.</div>
-              {% endif %}
+          <div class="ds-card p-3 border h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h5 class="fw-bold mb-0 text-primary d-flex align-items-center">
+                <i class="bi bi-cash-stack me-2"></i>Recent Payments
+              </h5>
+              <a class="small text-decoration-none" href="{% url 'portal:payment_list' %}">View All Payments</a>
+            </div>
+            <div class="ds-table-wrap table-responsive">
+              <table class="table ds-table align-middle">
+                <thead>
+                  <tr><th>Invoice</th><th class="text-end">Amount</th><th>Date</th></tr>
+                </thead>
+                <tbody>
+                  {% for p in recent_payments %}
+                    <tr>
+                      <td>
+                        <a href="{% url 'portal:invoice_detail' p.invoice.id %}" class="fw-bold text-decoration-none text-primary">
+                          {{ p.invoice.number }}
+                        </a>
+                      </td>
+                      <td class="text-end fw-bold text-success">{{ p.amount }}</td>
+                      <td>{{ p.created_at|date:"d M Y" }}</td>
+                    </tr>
+                  {% empty %}
+                    <tr><td colspan="3" class="text-center text-muted py-3">No payments recorded.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -100,4 +120,3 @@
   </div>
 </div>
 {% endblock %}
-

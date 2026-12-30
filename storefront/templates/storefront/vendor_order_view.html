@@ -117,6 +117,9 @@
             <div class="muted small mt-2">No shipment created yet.</div>
           {% endif %}
 
+          {% if shiprocket_sandbox_mode %}
+            <div class="alert alert-warning small mt-3 mb-0">Sandbox mode is read-only. Serviceability checks do not create shipments, labels, manifests, or pickups.</div>
+          {% else %}
           <div class="d-grid gap-2 mt-3">
             <form method="post" action="{% url 'vendor-order-shipping-create' vendor.subdomain order.id %}">
               {% csrf_token %}
@@ -150,6 +153,7 @@
               <button class="btn btn-outline-secondary" type="submit">Request pickup</button>
             </div>
           </form>
+          {% endif %}
         </div>
       </div>
     </div>

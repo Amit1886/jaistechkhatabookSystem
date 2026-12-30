@@ -1,24 +1,38 @@
 {% extends "billing/base.html" %}
 {% load billing_extras %}
 {% block billing_content %}
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div>
-      <h3 class="mb-0">{% if mode == "edit" %}User Management{% else %}Add Linked User{% endif %}</h3>
-      <div class="text-muted small">
-        {% if mode == "edit" %}
-          One place to manage login, portals, permissions, features, and activity.
-        {% else %}
-          Create a new user linked to your billing profile.
-        {% endif %}
+  <div class="ds-card mb-3">
+    <div class="ds-card-body p-3">
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="ds-toolbar-title">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1" style="font-size: 0.8rem;">
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
+              <li class="breadcrumb-item"><a href="{% url 'billing:dashboard' %}" class="text-decoration-none">Billing</a></li>
+              <li class="breadcrumb-item"><a href="{% url 'billing:users_manage' %}" class="text-decoration-none">Users</a></li>
+              <li class="breadcrumb-item active" aria-current="page">{% if mode == "edit" %}Edit User #{{ member.id }}{% else %}Add User{% endif %}</li>
+            </ol>
+          </nav>
+          <h3 class="mb-0 fw-bold">{% if mode == "edit" %}Billing User Management — {{ member.email }}{% else %}Add Linked User{% endif %}</h3>
+          <div class="text-muted small">
+            {% if mode == "edit" %}
+              Enterprise-grade profile, role assignment, multi-module RBAC permissions, ABAC policy engine, and audit activity.
+            {% else %}
+              Create a new user linked to your billing profile.
+            {% endif %}
+          </div>
+        </div>
+        <div class="ds-toolbar-actions d-flex gap-2">
+          <a class="btn btn-brand-outline btn-sm" href="{% url 'billing:users_manage' %}">
+            <i class="bi bi-arrow-left me-1"></i> <span>Back to Users</span>
+          </a>
+          <a class="btn btn-brand-outline btn-sm" href="{% url 'accounts:edit_profile' %}">
+            <i class="bi bi-person me-1"></i> <span>My Profile</span>
+          </a>
+        </div>
       </div>
     </div>
-    <div class="d-flex gap-2">
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'billing:users_manage' %}">Back</a>
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'accounts:edit_profile' %}">Profile</a>
-    </div>
   </div>
-
-  <hr>
 
   {% if mode == "edit" %}
     <ul class="nav nav-tabs" id="userMgmtTabs" role="tablist">
@@ -134,6 +148,174 @@
       </div>
 
       <div class="tab-pane fade" id="pane-access" role="tabpanel">
+        <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm" id="unifiedAccessOverview" style="border-color:#e2e8f0 !important;">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+            <div>
+              <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-shield-check text-primary me-1" aria-hidden="true"></i> Unified Access Control Center</h6>
+              <div class="text-muted small">Feature entitlements and action-level RBAC permissions are managed separately.</div>
+            </div>
+            <span class="badge bg-primary-subtle text-primary border px-2 py-1">4 Access Domains</span>
+          </div>
+          <div class="row g-2 small">
+            <div class="col-12 col-md-3">
+              <div class="border rounded-3 p-2 h-100 bg-light d-flex flex-column justify-content-between">
+                <div>
+                  <div class="fw-semibold text-dark"><i class="bi bi-sliders text-primary me-1" aria-hidden="true"></i> 1. Quick Setup</div>
+                  <div class="text-muted mt-1">Portal &amp; legacy toggles: <b>{{ perm_enabled_count }}/{{ perm_total_count }}</b></div>
+                </div>
+                <a href="#presetSelect" class="small text-decoration-none mt-2 d-inline-block">Go to Quick Setup →</a>
+              </div>
+            </div>
+            <div class="col-12 col-md-3">
+              <div class="border rounded-3 p-2 h-100 bg-light d-flex flex-column justify-content-between">
+                <div>
+                  <div class="fw-semibold text-dark"><i class="bi bi-grid text-success me-1" aria-hidden="true"></i> 2. Features &amp; Services</div>
+                  <div class="text-muted mt-1">Module entitlements: <b>{{ feature_enabled_count }}/{{ feature_total_count }}</b></div>
+                </div>
+                <a href="#featureSearch" class="small text-decoration-none mt-2 d-inline-block">Go to Features →</a>
+              </div>
+            </div>
+            <div class="col-12 col-md-3">
+              <div class="border rounded-3 p-2 h-100 bg-light d-flex flex-column justify-content-between">
+                <div>
+                  <div class="fw-semibold text-dark"><i class="bi bi-shield-lock text-indigo me-1" aria-hidden="true"></i> 3. Enterprise RBAC</div>
+                  <div class="text-muted mt-1">Effective grants: <b>{{ rbac.counters.effective|default:0 }}</b></div>
+                </div>
+                <a href="#rbacCard" class="small text-decoration-none mt-2 d-inline-block">Go to RBAC Matrix →</a>
+              </div>
+            </div>
+            <div class="col-12 col-md-3">
+              <div class="border rounded-3 p-2 h-100 bg-light d-flex flex-column justify-content-between">
+                <div>
+                  <div class="fw-semibold text-dark"><i class="bi bi-building text-secondary me-1" aria-hidden="true"></i> 4. Branch Access</div>
+                  <div class="text-muted mt-1">Scope: <b>{{ rbac.scope|default:"Company" }}</b></div>
+                </div>
+                <a href="#rbacCard" class="small text-decoration-none mt-2 d-inline-block">View Scope →</a>
+              </div>
+            </div>
+          </div>
+          <div id="rbacReviewPanel" class="alert alert-info py-2 px-3 mt-3 mb-0 small d-none" role="status" aria-live="polite">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-semibold">Pending Permission Changes (Review Before Save)</span>
+              <span id="rbacReviewCount" class="badge bg-primary">0</span>
+            </div>
+            <ul id="rbacReviewList" class="mb-0 ps-3"></ul>
+          </div>
+        </div>
+        <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm" id="branchAccessSection">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+            <div>
+              <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-building text-secondary me-1" aria-hidden="true"></i> Branch Access (BranchRoleAssignment)</h6>
+              <div class="text-muted small">Assign or revoke branch-specific roles for this user.</div>
+            </div>
+            <span class="badge bg-secondary-subtle text-secondary border">{{ branch_assignments|length }} Assigned</span>
+          </div>
+          {% if branch_assignments %}
+          <div class="table-responsive mb-3">
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Branch</th><th>Role</th><th class="text-end">Action</th></tr></thead>
+              <tbody>
+                {% for ba in branch_assignments %}
+                <tr data-branch-row="{{ ba.branch_id }}">
+                  <td>{{ ba.branch_name }}</td>
+                  <td><span class="badge bg-info-subtle text-dark border">{{ ba.role }}</span></td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm btn-branch-revoke" data-branch-id="{{ ba.branch_id }}" onclick="(function(b){var tokEl=document.querySelector('[name=&quot;csrfmiddlewaretoken&quot;]');var tok=tokEl?tokEl.value:'';if(!tok)return;var fd=new FormData();fd.append('action','branch_revoke');fd.append('branch_id',b.getAttribute('data-branch-id'));fetch(window.location.href,{method:'POST',headers:{'X-CSRFToken':tok},body:fd,credentials:'same-origin'}).then(function(r){if(r.ok)window.location.reload();});})(this);">Revoke</button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-muted small mb-3" id="branchAccessEmpty">No branch-specific assignments yet.</div>
+          {% endif %}
+          <div id="branchAssignForm" class="row g-2 align-items-end">
+            <div class="col-12 col-md-5">
+              <label class="form-label small mb-1" for="branchSelect">Branch</label>
+              <select id="branchSelect" class="form-select form-select-sm">
+                <option value="">Select branch…</option>
+                {% for b in company_branches %}
+                <option value="{{ b.id }}">{{ b.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label small mb-1" for="branchRoleSelect">Role</label>
+              <select id="branchRoleSelect" class="form-select form-select-sm">
+                <option value="manager">Manager</option>
+                <option value="accountant">Accountant</option>
+                <option value="sales">Sales</option>
+                <option value="inventory">Inventory</option>
+                <option value="staff">Staff</option>
+                <option value="owner">Owner</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <button type="button" id="btnBranchAssign" class="btn btn-primary btn-sm w-100" onclick="(function(b){var bid=document.getElementById('branchSelect').value;var rl=document.getElementById('branchRoleSelect').value;var tokEl=document.querySelector('[name=&quot;csrfmiddlewaretoken&quot;]');var tok=tokEl?tokEl.value:'';if(!bid||!tok)return;b.disabled=true;var fd=new FormData();fd.append('action','branch_assign');fd.append('branch_id',bid);fd.append('branch_role',rl);fetch(window.location.href,{method:'POST',headers:{'X-CSRFToken':tok},body:fd,credentials:'same-origin'}).then(function(r){if(r.ok)window.location.reload();else b.disabled=false;});})(this);">Assign Branch Role</button>
+            </div>
+          </div>
+        </div>
+        <script>
+        (function(){
+          var pane = document.getElementById('pane-access');
+          if (!pane) return;
+          var initial = {};
+          function captureInitial() {
+            pane.querySelectorAll('tr[data-rbac-row]').forEach(function(tr){
+              var k = tr.getAttribute('data-key');
+              var btn = tr.querySelector('[data-rbac-cycle]');
+              if (k && btn && !(('rbac:' + k) in initial)) initial['rbac:' + k] = btn.textContent.trim();
+            });
+            pane.querySelectorAll('input[name^="perm__"], input[name^="feature__"]').forEach(function(inp){
+              var n = inp.getAttribute('name');
+              if (n && !(n in initial)) initial[n] = inp.checked ? 'ON' : 'OFF';
+            });
+          }
+          function updateReview() {
+            captureInitial();
+            var panel = document.getElementById('rbacReviewPanel');
+            var list = document.getElementById('rbacReviewList');
+            if (!panel || !list) return;
+            var diffs = [];
+            pane.querySelectorAll('tr[data-rbac-row]').forEach(function(tr){
+              var k = tr.getAttribute('data-key');
+              var btn = tr.querySelector('[data-rbac-cycle]');
+              if (!k || !btn) return;
+              var cur = btn.textContent.trim();
+              if (initial['rbac:' + k] && cur !== initial['rbac:' + k]) {
+                diffs.push('[Enterprise RBAC] ' + k + ': ' + initial['rbac:' + k] + ' -> ' + cur);
+              }
+            });
+            pane.querySelectorAll('input[name^="perm__"], input[name^="feature__"]').forEach(function(inp){
+              var n = inp.getAttribute('name');
+              if (!n) return;
+              var cur = inp.checked ? 'ON' : 'OFF';
+              if (initial[n] && cur !== initial[n]) {
+                var layer = n.indexOf('perm__') === 0 ? '[Quick Setup] ' : '[Features] ';
+                diffs.push(layer + n + ': ' + initial[n] + ' -> ' + cur);
+              }
+            });
+            list.innerHTML = '';
+            diffs.forEach(function(d){
+              var li = document.createElement('li');
+              li.textContent = d;
+              list.appendChild(li);
+            });
+            panel.classList.toggle('d-none', diffs.length === 0);
+          }
+          pane.addEventListener('click', function(e){
+            if (e.target.closest('[data-rbac-cycle], [data-rbac-set], [data-rbac-bulk]')) {
+              setTimeout(updateReview, 20);
+            }
+          });
+          pane.addEventListener('change', function(e){
+            if (e.target.matches('input[name^="perm__"], input[name^="feature__"]')) {
+              setTimeout(updateReview, 20);
+            }
+          });
+        })();
+        </script>
         <div class="border rounded-3 p-3 mb-3 bg-light">
           <div class="fw-semibold">Quick Setup (Easy)</div>
           <div class="text-muted small">1-click presets to set role permissions + features quickly. After applying, press “Save Changes”.</div>
@@ -208,6 +390,597 @@
             </div>
           </div>
         </div>
+
+        {% comment %}
+          STEP 2B-B / 2C-B: Enterprise Access Control — interactive permission
+          control.  Every RBAC write is delegated to
+          enterprise_control/rbac_service.py and every ABAC write to
+          enterprise_control/abac_service.py.  The template itself never writes
+          UserPermissionOverride / UserPermissionGraph / ABACRule.
+        {% endcomment %}
+        {% if rbac %}
+        <div class="border rounded-3 p-3 mt-3"
+             id="rbacCard"
+             data-matrix-url="{{ rbac_matrix_url }}"
+             data-permissions-url="{{ rbac_permissions_url }}"
+             data-bulk-url="{{ rbac_bulk_url }}"
+             data-reset-url="{{ rbac_reset_url }}"
+             data-role-url="{{ rbac_role_url }}"
+             data-abac-url="{{ abac_payload_url }}"
+             data-abac-create-url="{{ abac_create_url }}"
+             data-abac-update-url="{{ abac_update_url }}"
+             data-abac-delete-url="{{ abac_delete_url }}"
+             data-abac-duplicate-url="{{ abac_duplicate_url }}"
+             data-abac-test-url="{{ abac_test_url }}"
+             data-abac-explain-url="{{ abac_explain_url }}"
+             data-user-id="{{ member.id }}">
+
+          {{ rbac|json_script:"rbacPayload" }}
+          {% if abac %}{{ abac|json_script:"abacPayload" }}{% endif %}
+
+          <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+            <div>
+              <div class="fw-semibold d-flex align-items-center gap-2">
+                Enterprise Access Control
+                <span class="badge bg-success" id="rbacLiveBadge">LIVE RBAC</span>
+                <span class="badge bg-warning text-dark" id="rbacAbacBadge">LIVE ABAC</span>
+              </div>
+              <div class="text-muted small">
+                Role permissions, custom overrides and attribute conditions in one console
+              </div>
+            </div>
+            <div class="text-muted small text-end">
+              Scope: <b id="rbacScopeLabel">{{ rbac.scope }}</b> •
+              Target: <code>{{ member.email }}</code>
+            </div>
+          </div>
+
+          <div id="rbacAlert" class="alert d-none mt-3 mb-0 py-2 small" role="alert" aria-live="polite"></div>
+
+          {% comment %} ---------- User / role / company summary ---------- {% endcomment %}
+          <div class="border rounded-3 p-3 mt-3" aria-label="User and role summary">
+            <div class="row g-2 align-items-center">
+              <div class="col-12 col-lg-4">
+                <div class="acc-summary">
+                  <div class="acc-stat">
+                    <div class="acc-stat__label"><i class="bi bi-person" aria-hidden="true"></i> User</div>
+                    <div class="acc-stat__value" style="font-size:.95rem" id="accRoleSummaryUser">{{ member.email }}</div>
+                  </div>
+                  <div class="acc-stat">
+                    <div class="acc-stat__label"><i class="bi bi-person-badge" aria-hidden="true"></i> Role</div>
+                    <div class="acc-stat__value" style="font-size:.95rem" id="accRoleSummaryRole">{{ rbac.role.label|default:"No role assigned" }}</div>
+                  </div>
+                  <div class="acc-stat">
+                    <div class="acc-stat__label"><i class="bi bi-building" aria-hidden="true"></i> Company</div>
+                    <div class="acc-stat__value" style="font-size:.95rem" id="accRoleSummaryCompany">{{ rbac.scope }}</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12 col-lg-8">
+                <div class="acc-summary">
+                  <div class="acc-stat acc-stat--rbac">
+                    <div class="acc-stat__label"><i class="bi bi-shield-check" aria-hidden="true"></i> RBAC granted</div>
+                    <div class="acc-stat__value" id="accRoleSummaryRbac">{{ rbac.counters.effective }}</div>
+                    <div class="acc-stat__hint">permissions allowed by role or override</div>
+                  </div>
+                  <div class="acc-stat acc-stat--abac">
+                    <div class="acc-stat__label"><i class="bi bi-diagram-3" aria-hidden="true"></i> ABAC rules</div>
+                    <div class="acc-stat__value" id="accRoleSummaryAbac">
+                      {% if abac %}{{ abac.counters.active }} active rule{% if abac.counters.active != 1 %}s{% endif %}{% else %}0{% endif %}
+                    </div>
+                    <div class="acc-stat__hint" id="accRoleSummaryAbacHint">
+                      {% if abac %}{{ abac.counters.conditions }} condition(s) in scope{% else %}No conditions in scope{% endif %}
+                    </div>
+                  </div>
+                  <div class="acc-stat acc-stat--result">
+                    <div class="acc-stat__label"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Conditional</div>
+                    <div class="acc-stat__value" id="accRoleSummaryEffective">
+                      {% if abac %}{{ abac.counters.permissions_with_conditions }}{% else %}0{% endif %}
+                    </div>
+                    <div class="acc-stat__hint">permissions narrowed by a condition</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {% comment %} ---------- Role template control ---------- {% endcomment %}
+          <div class="border rounded-3 p-3 mt-3 bg-light">
+            <div class="fw-semibold">Role Template</div>
+            <div class="row g-2 mt-1 align-items-end">
+              <div class="col-12 col-md-6">
+                <label class="form-label small mb-1" for="rbacRoleSelect">Role Template</label>
+                <select id="rbacRoleSelect" class="form-select form-select-sm">
+                  {% for role in rbac.roles %}
+                    <option value="{{ role.key }}" {% if role.key == rbac.role.key %}selected{% endif %}>
+                      {{ role.label }} ({{ role.key }}) — {{ role.granted_count }} permission(s)
+                    </option>
+                  {% endfor %}
+                </select>
+                <div class="form-text">
+                  Applies through <code>assign_role_template_to_user()</code>. Explicit
+                  overrides and all legacy billing fields are preserved.
+                </div>
+              </div>
+              <div class="col-12 col-md-6 d-flex gap-2 align-items-center flex-wrap">
+                <button type="button" id="rbacApplyRole" class="btn btn-primary btn-sm">Apply Role</button>
+                <label class="form-check form-switch mb-0 ms-1">
+                  <input class="form-check-input" type="checkbox" id="rbacRoleInherit" checked>
+                  <span class="form-check-label small">Inherit from owner</span>
+                </label>
+              </div>
+            </div>
+            <div class="small mt-2" id="rbacRoleInfo">
+              <div><b>Current role:</b> <code id="rbacRoleKey">{{ rbac.role.key|default:"—" }}</code></div>
+              <div><b>Role label:</b> <span id="rbacRoleLabel">{{ rbac.role.label|default:"No role assigned" }}</span></div>
+              <div>
+                <b>System role:</b>
+                {% if rbac.role.key %}
+                  <span id="rbacRoleIsSystem">{% if rbac.role.is_system %}Yes{% else %}No{% endif %}</span>
+                {% else %}
+                  <span id="rbacRoleIsSystem">—</span>
+                {% endif %}
+              </div>
+              <div><b>Permissions inherited from role:</b> <span id="rbacRoleGranted">{{ rbac.role.granted_count }}</span></div>
+            </div>
+          </div>
+
+          {% comment %} ---------- Counters ---------- {% endcomment %}
+          <div class="row g-2 mt-2" id="rbacCounters">
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Total</div><div class="fw-bold" id="cntTotal">{{ rbac.counters.total }}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Role Granted</div><div class="fw-bold" id="cntRoleGranted">{{ rbac.counters.role_granted }}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Custom Allow</div><div class="fw-bold" id="cntAllow">{{ rbac.counters.explicit_allow }}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Custom Deny</div><div class="fw-bold" id="cntDeny">{{ rbac.counters.explicit_deny }}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Inherited</div><div class="fw-bold" id="cntInherited">{{ rbac.counters.inherited }}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Not Assigned</div><div class="fw-bold" id="cntNotAssigned">{{ rbac.counters.not_assigned }}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Effective</div><div class="fw-bold" id="cntEffective">{{ rbac.counters.effective }}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Selected</div><div class="fw-bold" id="cntSelected">0</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Unsaved</div><div class="fw-bold" id="cntUnsaved">0</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">ABAC Rules</div><div class="fw-bold" id="cntAbacRules">{% if abac %}{{ abac.counters.active }}{% else %}0{% endif %}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">ABAC Allow</div><div class="fw-bold" id="cntAbacAllow">{% if abac %}{{ abac.counters.allow }}{% else %}0{% endif %}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">ABAC Deny</div><div class="fw-bold" id="cntAbacDeny">{% if abac %}{{ abac.counters.deny }}{% else %}0{% endif %}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">ABAC Conditions</div><div class="fw-bold" id="cntAbacConditions">{% if abac %}{{ abac.counters.conditions }}{% else %}0{% endif %}</div></div></div>
+            <div class="col-6 col-md-3 col-xl"><div class="border rounded p-2 text-center"><div class="small text-muted">Conditional Perms</div><div class="fw-bold" id="cntAbacRestricted">{% if abac %}{{ abac.counters.permissions_with_conditions }}{% else %}0{% endif %}</div></div></div>
+          </div>
+
+          {% comment %} ---------- Search / filters / bulk toolbar ---------- {% endcomment %}
+          <div class="border rounded-3 p-3 mt-3">
+            {% comment %} ---------- Segmented overview control ---------- {% endcomment %}
+            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-2">
+              <span class="acc-f-label mb-0">Access overview</span>
+              <div class="acc-segment" role="radiogroup" aria-label="Access overview filter">
+                <input type="radio" name="accOverview" id="accOvAll" value="all" checked>
+                <label for="accOvAll"><i class="bi bi-list-ul" aria-hidden="true"></i> All</label>
+                <input type="radio" name="accOverview" id="accOvEffective" value="effective">
+                <label for="accOvEffective"><i class="bi bi-check2-circle" aria-hidden="true"></i> Effective</label>
+                <input type="radio" name="accOverview" id="accOvCustom" value="custom">
+                <label for="accOvCustom"><i class="bi bi-pencil" aria-hidden="true"></i> Custom</label>
+                <input type="radio" name="accOverview" id="accOvAbac" value="abac">
+                <label for="accOvAbac"><i class="bi bi-shield-check" aria-hidden="true"></i> ABAC</label>
+                <input type="radio" name="accOverview" id="accOvDenied" value="denied">
+                <label for="accOvDenied"><i class="bi bi-slash-circle" aria-hidden="true"></i> Denied</label>
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-12 col-lg-4">
+                <label class="form-label small mb-1" for="rbacSearch">Search permissions</label>
+                <input id="rbacSearch" type="search" class="form-control form-control-sm"
+                       placeholder="Search: invoice, billing_view, allow, supplier …"
+                       autocomplete="off" aria-describedby="rbacSearchHelp">
+                <div class="form-text" id="rbacSearchHelp">
+                  Matches module, key, label, role, state and the condition text (for example “branch”, “₹50,000”).
+                </div>
+              </div>
+              <div class="col-6 col-lg-2">
+                <label class="form-label small mb-1" for="rbacFilter">RBAC state</label>
+                <select id="rbacFilter" class="form-select form-select-sm">
+                  <option value="all" selected>All</option>
+                  <option value="effective">Effective</option>
+                  <option value="inherited">Inherited</option>
+                  <option value="allow">Custom Allow</option>
+                  <option value="deny">Custom Deny</option>
+                  <option value="none">Not Assigned</option>
+                </select>
+              </div>
+              <div class="col-6 col-lg-2">
+                <label class="form-label small mb-1" for="rbacAbacFilter">ABAC state</label>
+                <select id="rbacAbacFilter" class="form-select form-select-sm">
+                  <option value="all" selected>All</option>
+                  <option value="has">Has conditions</option>
+                  <option value="none">No conditions</option>
+                  <option value="allow">ABAC Allow</option>
+                  <option value="deny">ABAC Deny</option>
+                  <option value="restricted">Restricted</option>
+                </select>
+              </div>
+              <div class="col-12 col-lg-2">
+                <label class="form-label small mb-1" for="rbacModuleFilter">Module</label>
+                <select id="rbacModuleFilter" class="form-select form-select-sm">
+                  <option value="">All modules</option>
+                  {% for m in rbac.modules %}
+                    <option value="{{ m.module }}">{{ m.module|upper }} ({{ m.count }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12 col-lg-2 d-flex align-items-end">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="rbacChangedOnly">
+                  <label class="form-check-label small" for="rbacChangedOnly">Changed Only</label>
+                </div>
+              </div>
+            </div>
+
+            <hr class="my-2">
+
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-lg-4">
+                <label class="form-label small mb-1" for="rbacSelectScope">Select</label>
+                <select id="rbacSelectScope" class="form-select form-select-sm">
+                  <option value="filtered" selected>Current filtered results</option>
+                  <option value="module">Current module</option>
+                  <option value="all">All permissions</option>
+                </select>
+              </div>
+              <div class="col-12 col-lg-8 d-flex gap-2 flex-wrap align-items-center">
+                <button type="button" id="rbacSelectAll" class="btn btn-outline-primary btn-sm">Select All</button>
+                <button type="button" id="rbacClearSel" class="btn btn-outline-secondary btn-sm">Clear Selection</button>
+                <span class="badge bg-secondary" id="rbacSelCount">Selected: 0</span>
+                <span class="vr mx-1 d-none d-lg-inline-block" aria-hidden="true"></span>
+                <button type="button" class="btn btn-success btn-sm" data-rbac-bulk="allow"
+                        aria-label="Allow all selected permissions">Allow</button>
+                <button type="button" class="btn btn-danger btn-sm" data-rbac-bulk="deny"
+                        aria-label="Deny all selected permissions">Deny</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-rbac-bulk="none"
+                        aria-label="Reset all selected permissions to inherited">Reset</button>
+              </div>
+            </div>
+
+            {% comment %} ---------- Bulk ABAC guard ----------
+                ABAC bulk editing is intentionally NOT a mass operation: a rule is
+                scoped to a permission, a target and a seller, so applying one to
+                many permissions at once is never safe.  The control stays disabled
+                until exactly one permission is selected. {% endcomment %}
+            <hr class="my-2">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+              <span class="acc-f-label mb-0">Conditions</span>
+              <button type="button" class="btn btn-outline-warning btn-sm" id="accAbacBulk" disabled
+                      aria-disabled="true">
+                <i class="bi bi-shield-plus" aria-hidden="true"></i>
+                Apply condition to selected permissions
+              </button>
+              <span class="acc-hint" id="accAbacBulkNote">
+                Select exactly one permission to add a condition.
+              </span>
+            </div>
+          </div>
+
+          {% comment %} ---------- Action-wise bulk ---------- {% endcomment %}
+          {% if rbac.actions %}
+          <div class="border rounded-3 p-3 mt-3">
+            <div class="fw-semibold">Action-wise bulk</div>
+            <div class="text-muted small mb-2">
+              Applies to every currently available permission node with that action. Staged locally, saved with one request.
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              {% for a in rbac.actions %}
+                <div class="border rounded p-2">
+                  <div class="small fw-semibold text-uppercase">{{ a.action }} <span class="text-muted">({{ a.count }})</span></div>
+                  <div class="d-flex gap-1 mt-1">
+                    <button type="button" class="btn btn-outline-success btn-sm"
+                            data-rbac-action-bulk="allow" data-action="{{ a.action }}"
+                            aria-label="Enable {{ a.action }} everywhere">Enable Everywhere</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                            data-rbac-action-bulk="deny" data-action="{{ a.action }}"
+                            aria-label="Disable {{ a.action }} everywhere">Disable Everywhere</button>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          {% comment %} ---------- Drag & drop ---------- {% endcomment %}
+          <div class="row g-2 mt-3">
+            <div class="col-12 col-md-6">
+              <div class="border rounded-3 p-2 h-100" id="rbacDropAvailable" data-drop="none"
+                   aria-label="Available permissions drop zone">
+                <div class="fw-semibold small text-uppercase text-muted">Available permissions</div>
+                <div class="text-muted small">Drop a permission here to reset it (back to role / inherited).</div>
+              </div>
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="border rounded-3 p-2 h-100" id="rbacDropAssigned" data-drop="allow"
+                   aria-label="Assigned permissions drop zone">
+                <div class="fw-semibold small text-uppercase text-muted">Assigned / active permissions</div>
+                <div class="text-muted small">Drop a permission here to allow it. Use the state control for an explicit deny.</div>
+              </div>
+            </div>
+          </div>
+
+          {% comment %} ---------- Matrix ---------- {% endcomment %}
+          <div class="table-responsive mt-3">
+            <table class="table table-sm table-bordered mb-0" id="rbacTable">
+              <caption class="visually-hidden">Enterprise RBAC permission matrix</caption>
+              <thead class="table-light small text-uppercase">
+                <tr>
+                  <th scope="col" style="width:34px">
+                    <input class="form-check-input" type="checkbox" id="rbacCheckAllHead"
+                           aria-label="Toggle selection for all visible permissions">
+                  </th>
+                  <th scope="col">Module</th>
+                  <th scope="col">Permission</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">RBAC</th>
+                  <th scope="col">ABAC</th>
+                  <th scope="col">Role / Source</th>
+                  <th scope="col">RBAC result</th>
+                  <th scope="col">Result</th>
+                  <th scope="col" class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rbacTbody">
+                {% for group in rbac.by_module %}
+                  <tr class="table-light rbac-module-row" data-module-row="{{ group.module }}">
+                    <td colspan="10">
+                      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                        <div class="fw-semibold text-uppercase small">{{ group.module }}</div>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Bulk actions for module {{ group.module }}">
+                          <button type="button" class="btn btn-outline-success" data-rbac-module-bulk="allow"
+                                  data-module="{{ group.module }}"
+                                  aria-label="Allow every permission in module {{ group.module }}">All ON</button>
+                          <button type="button" class="btn btn-outline-danger" data-rbac-module-bulk="deny"
+                                  data-module="{{ group.module }}"
+                                  aria-label="Deny every permission in module {{ group.module }}">All OFF</button>
+                          <button type="button" class="btn btn-outline-secondary" data-rbac-module-bulk="none"
+                                  data-module="{{ group.module }}"
+                                  aria-label="Reset every permission in module {{ group.module }}">Reset</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                  {% for row in group.rows %}
+                        <tr class="rbac-row" data-rbac-row draggable="true"
+                            data-key="{{ row.key }}"
+                            data-module="{{ row.module|default:group.module }}"
+                            data-action="{{ row.action }}"
+                            data-platform="{{ row.platform }}"
+                            data-label="{{ row.label }}"
+                            data-role-effect="{{ row.role_effect }}"
+                            data-role-source="{{ row.role_source }}"
+                            data-role-key="{{ row.role_key }}"
+                            data-role-label="{{ row.role_label }}"
+                            data-override="{{ row.override_effect }}"
+                            data-effective="{% if row.effective %}1{% else %}0{% endif %}"
+                            data-scope="{{ row.scope }}"
+                            data-abac-state="{{ row.abac.state }}"
+                            data-abac-search="{{ row.abac.search }}">
+                          <td class="align-middle text-nowrap acc-cell-check" data-label="">
+                            <button type="button" class="btn btn-link btn-sm p-0 me-1 rbac-drag-handle"
+                                    draggable="true" data-key="{{ row.key }}"
+                                    title="Drag to assign or remove"
+                                    aria-label="Drag {{ row.label }} to the assigned or available zone">&#x283F;</button>
+                            <input class="form-check-input rbac-row-check" type="checkbox"
+                                   aria-label="Select {{ row.label }} ({{ row.key }})">
+                          </td>
+                          <td class="align-middle text-uppercase small text-muted" data-label="Module">{{ row.module|default:group.module }}</td>
+                          <td class="align-middle acc-cell-perm" data-label="">
+                            <div class="fw-semibold">{{ row.label }}</div>
+                            <code class="text-muted">{{ row.key }}</code>
+                          </td>
+                          <td class="align-middle small text-uppercase" data-label="Action">
+                            {{ row.action|default:"—" }}
+                            {% if row.platform %}<span class="badge bg-light text-dark ms-1">platform</span>{% endif %}
+                          </td>
+                          <td class="align-middle acc-rbac-cell" data-label="RBAC">
+                            {% include "billing/_rbac_state_control.html" with row=row %}
+                          </td>
+                          <td class="align-middle acc-abac-cell" data-label="ABAC">
+                            <span class="acc-badge acc-badge--{{ row.abac.tone }}" data-abac-badge
+                                  title="{{ row.abac.label }}{% if row.abac.detail %} · {{ row.abac.detail }}{% endif %}">
+                              <i class="bi bi-dot" aria-hidden="true"></i><span>{{ row.abac.label }}</span>
+                            </span>
+                          </td>
+                          <td class="align-middle small rbac-role-cell" data-label="Role">
+                            {% if row.role_effect %}
+                              <span class="badge bg-{% if row.role_effect == 'allow' %}success{% else %}secondary{% endif %}">
+                                Role {{ row.role_effect }}
+                              </span>
+                              {% if row.role_source %}<span class="text-muted"> ({{ row.role_source }})</span>{% endif %}
+                            {% else %}
+                              <span class="text-muted">No role edge</span>
+                            {% endif %}
+                            <div class="rbac-dirty-flag text-warning small d-none">● unsaved</div>
+                          </td>
+                          <td class="align-middle" data-label="RBAC result">
+                            {% if row.effective %}
+                              <span class="badge bg-success rbac-eff">ALLOW</span>
+                            {% else %}
+                              <span class="badge bg-secondary rbac-eff">DENY</span>
+                            {% endif %}
+                          </td>
+                          <td class="align-middle acc-result-cell" data-label="Result">
+                            <span class="acc-result" data-result-badge
+                                  title="Final access after RBAC and ABAC"></span>
+                          </td>
+                          <td class="align-middle text-end text-nowrap acc-cell-actions" data-label="">
+                            <button type="button" class="btn btn-outline-primary btn-sm acc-open-details"
+                                    data-acc-open="{{ row.key }}"
+                                    aria-label="Open details for {{ row.label }}">Details</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rbac-assign"
+                                    data-key="{{ row.key }}" data-effect="allow"
+                                    aria-label="Assign {{ row.label }}">Assign</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rbac-assign"
+                                    data-key="{{ row.key }}" data-effect="none"
+                                    aria-label="Remove {{ row.label }}">Remove</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rbac-why"
+                                    data-key="{{ row.key }}"
+                                    aria-label="Explain why {{ row.label }} is {{ row.effective|yesno:'allowed,denied' }}">Why?</button>
+                          </td>
+                        </tr>
+                  {% endfor %}
+                {% empty %}
+                  <tr><td colspan="10" class="text-muted small">No permission nodes available.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="text-muted small mt-2" id="rbacNoMatch" style="display:none">
+            No permission matches the current search / filter.
+          </div>
+
+          {% comment %} ---------- Platform access ---------- {% endcomment %}
+          <div class="border rounded-3 p-3 mt-3">
+            <div class="fw-semibold">Platform Access</div>
+            <div class="text-muted small mb-2">
+              APGS platform gates, read from the existing permission nodes. Ticking stores an
+              explicit allow; unticking resets the gate back to inherited.
+            </div>
+            <div class="row g-2" id="rbacPlatforms">
+              {% for p in rbac.platforms %}
+                <div class="col-6 col-md-4 col-xl-2">
+                  <div class="border rounded p-2 h-100">
+                    <div class="form-check">
+                      <input class="form-check-input rbac-plat-check" type="checkbox" id="rbacPlat{{ p.platform }}"
+                             data-key="{{ p.key }}"
+                             {% if p.override_effect == "allow" %}checked{% endif %}
+                             aria-label="Explicitly allow platform {{ p.label }}">
+                      <label class="form-check-label small" for="rbacPlat{{ p.platform }}">{{ p.label }}</label>
+                    </div>
+                    <code class="text-muted small">{{ p.key }}</code>
+                    <div class="small rbac-plat-state" data-key="{{ p.key }}"></div>
+                    <div class="small text-muted rbac-plat-eff" data-key="{{ p.key }}"></div>
+                  </div>
+                </div>
+              {% empty %}
+                <div class="col-12 text-muted small">No platform permission nodes are available.</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          {% comment %} ---------- Save / discard ---------- {% endcomment %}
+          <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mt-3">
+            <div class="small">
+              Unsaved changes: <b id="rbacUnsavedLabel">0</b>
+              <span class="text-muted">(saved through the canonical RBAC service in one atomic request)</span>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" id="rbacSave" class="btn btn-primary">Save Changes</button>
+              <button type="button" id="rbacDiscard" class="btn btn-outline-secondary">Discard</button>
+              <button type="button" id="rbacRefresh" class="btn btn-outline-secondary">Refresh</button>
+            </div>
+          </div>
+
+          {% comment %}
+            STEP 2C-B: the visual ABAC surfaces.  All three are populated from the
+            single batched `abac` payload rendered above — no extra request is made
+            when the page loads.
+          {% endcomment %}
+          {% include "billing/_abac_drawer.html" %}
+          {% include "billing/_abac_builder_modal.html" %}
+          {% include "billing/_abac_test_modal.html" %}
+        </div>
+        {% else %}
+          <div class="alert alert-warning small mt-3">
+            Enterprise RBAC matrix is unavailable for this user.
+          </div>
+        {% endif %}
+
+        {% comment %}
+          STEP 2A reference (preserved). The interactive card above is the Step
+          2B-B upgrade, but the original read-only APGS view is kept intact and
+          collapsed so no Step 2A information is lost and the Step 2A regression
+          tests keep guarding it.
+        {% endcomment %}
+        <details class="border rounded-3 p-3 mt-3">
+          <summary class="fw-semibold mb-2">
+            Enterprise RBAC — Live Permission Matrix
+            <span class="badge bg-info text-dark">READ ONLY — Step 2A</span>
+            <span class="text-muted small fw-normal">(reference view)</span>
+          </summary>
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+            <div class="text-muted small">
+              Total: <b>{{ apgs_matrix.counters.total }}</b> •
+              Role granted: <b>{{ apgs_matrix.counters.role_granted }}</b> •
+              Explicit allow: <b>{{ apgs_matrix.counters.explicit_allow }}</b> •
+              Explicit deny: <b>{{ apgs_matrix.counters.explicit_deny }}</b> •
+              Effective: <b>{{ apgs_matrix.counters.effective }}</b>
+            </div>
+            <input id="apgsSearch" class="form-control form-control-sm" placeholder="Search matrix..." style="max-width:260px" aria-label="Search the Step 2A read-only matrix">
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0" id="apgsTable">
+              <thead class="table-light small text-uppercase">
+                <tr>
+                  <th>Module</th>
+                  <th>Permission</th>
+                  <th class="text-end">Effective</th>
+                  <th>Role effect</th>
+                  <th>Override</th>
+                </tr>
+              </thead>
+              <tbody>
+                  {% for group in apgs_matrix.by_module %}
+                    {% for row in group.rows %}
+                      <tr data-search="{% if row.module %}{{ row.module|lower }} {% endif %}{{ row.label|lower }} {{ row.key|lower }}">
+                        <td class="align-middle text-uppercase small text-muted">{{ group.module }}</td>
+                        <td class="align-middle">
+                          <div>{{ row.label }}</div>
+                          <code class="text-muted">{{ row.key }}</code>
+                        </td>
+                        <td class="align-middle text-end">
+                          {% if row.effective %}<span class="badge bg-success">ON</span>{% else %}<span class="badge bg-secondary">OFF</span>{% endif %}
+                        </td>
+                        <td class="align-middle small">
+                          {% if row.role_effect %}
+                            {{ row.role_effect }}{% if row.role_source %} ({{ row.role_source }}){% endif %}
+                          {% else %}-{% endif %}
+                        </td>
+                        <td class="align-middle small">
+                          {{ row.override_effect }}
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  {% empty %}
+                    <tr><td colspan="5" class="text-muted small">No permission nodes available.</td></tr>
+                  {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="text-muted small mt-2">
+            Read-only view of the live APGS graph. Use the Enterprise RBAC card above to make changes.
+          </div>
+        </details>
+
+        {% comment %} ---------- "Why?" explanation modal ---------- {% endcomment %}
+        <div class="modal fade" id="rbacWhyModal" tabindex="-1" aria-labelledby="rbacWhyTitle" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header py-2">
+                <h6 class="modal-title" id="rbacWhyTitle">Permission: <code id="rbacWhyKey"></code></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body small">
+                <dl class="row mb-0" id="rbacWhyBody"></dl>
+                <hr class="my-2">
+                {% comment %}
+                  STEP 2C-B: the ABAC half of the explanation.  Filled by the same
+                  backend evaluator that protects live data; rendered as human
+                  sentences, never as condition JSON.
+                {% endcomment %}
+                <div class="fw-semibold small mb-1">
+                  <i class="bi bi-shield-check" aria-hidden="true"></i> ABAC conditions
+                </div>
+                <div id="rbacWhyAbac">
+                  <div class="acc-hint">
+                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Loading…
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
 
         <form method="post" class="mt-3">
           {% csrf_token %}
@@ -489,6 +1262,44 @@
   {% endif %}
 {% endblock %}
 
+{% comment %}
+  STEP 2B-B: RBAC-only styling. Uses the same Bootstrap palette as the rest of
+  the page and never relies on colour alone (every state also carries text).
+  STEP 2C-B: the RBAC + ABAC visual layer lives in its own stylesheet so the
+  Access tab stays maintainable; it is built entirely on the Bootstrap 5 tokens
+  already loaded by templates/core/base_ui.html.
+{% endcomment %}
+{% block extra_css %}
+{% load static %}
+<link rel="stylesheet" href="{% static 'billing/css/rbac_abac_ui.css' %}?v=20261004a">
+<style>
+  #rbacTable td { vertical-align: middle; }
+  #rbacTable tr.rbac-in-assigned > td:first-child { box-shadow: inset 3px 0 0 0 #198754; }
+  #rbacTable tr.rbac-dragging { opacity: .5; }
+  #rbacTable tr.rbac-selected { background-color: #eef5ff; }
+  #rbacDropAvailable, #rbacDropAssigned { min-height: 84px; transition: background-color .15s, border-color .15s; }
+  #rbacDropAvailable.rbac-drop-active, #rbacDropAssigned.rbac-drop-active { border-color: #0d6efd; background-color: #eef5ff; }
+  .rbac-drag-handle { cursor: grab; line-height: 1; }
+  .rbac-drag-handle:active { cursor: grabbing; }
+  #rbacTbody [data-rbac-cycle], #rbacTbody [data-rbac-set] { min-width: 7.5rem; }
+  #rbacTbody td { white-space: normal; }
+  .rbac-visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  @media (max-width: 991.98px) {
+    #rbacTable td, #rbacTable th { font-size: .8rem; }
+    #rbacTbody [data-rbac-cycle], #rbacTbody [data-rbac-set] { min-width: 0; }
+  }
+</style>
+{% endblock %}
+{% comment %}
+  STEP 2B-B FIX: this script block used to sit OUTSIDE {% block billing_content %}
+  (and outside every block), so the parent template silently dropped it and none
+  of this JavaScript ever ran. It now lives in the {% block extra_js %} that
+  core/base_ui.html exposes. The legacy behaviour below is unchanged.
+{% endcomment %}
+{% block extra_js %}
 <script>
   function copyText(text) {
     if (!text) return;
@@ -518,10 +1329,23 @@
       });
     });
   }
-  document.addEventListener("DOMContentLoaded", () => {
-    wireSearch("permSearch", "permList");
-    wireSearch("featureSearch", "featureList");
-  });
+   document.addEventListener("DOMContentLoaded", () => {
+     wireSearch("permSearch", "permList");
+     wireSearch("featureSearch", "featureList");
+
+      // STEP 2A: read-only APGS matrix search (table rows)
+      const apgsInput = document.getElementById("apgsSearch");
+      const apgsTable = document.getElementById("apgsTable") || document.querySelector("table");
+     if (apgsInput && apgsTable) {
+       apgsInput.addEventListener("input", () => {
+         const q = String(apgsInput.value || "").trim().toLowerCase();
+         apgsTable.querySelectorAll("tbody tr[data-search]").forEach((tr) => {
+           const hay = String(tr.dataset.search || "");
+           tr.style.display = !q || hay.includes(q) ? "" : "none";
+         });
+       });
+     }
+   });
 
   // Quick preset application (no backend roundtrip)
   const PRESETS = {
@@ -595,3 +1419,691 @@
     }
   });
 </script>
+
+<script>
+/* ------------------------------------------------------------------
+ * STEP 2B-B: Enterprise RBAC interactive permission control.
+ *
+ * Every mutation in this file is *staged locally* and only persisted by a
+ * single POST to /billing/users/<id>/rbac/*, which delegates to
+ * enterprise_control/rbac_service.py. There is deliberately no second
+ * permission engine here: toggles, checkboxes, module bulk, action bulk,
+ * drag & drop and the Assign/Remove buttons all call the SAME setEffect().
+ * ------------------------------------------------------------------ */
+(function () {
+  "use strict";
+
+  const card = document.getElementById("rbacCard");
+  const payloadEl = document.getElementById("rbacPayload");
+  if (!card || !payloadEl) return;
+
+  let payload = {};
+  try { payload = JSON.parse(payloadEl.textContent || "{}"); } catch (e) { payload = {}; }
+
+  const tbody = document.getElementById("rbacTbody");
+  if (!tbody) return;
+  const rowEls = Array.prototype.slice.call(tbody.querySelectorAll("tr[data-rbac-row]"));
+  if (!rowEls.length) return;
+
+  const URLs = {
+    matrix: card.dataset.matrixUrl,
+    permissions: card.dataset.permissionsUrl,
+    bulk: card.dataset.bulkUrl,
+    reset: card.dataset.resetUrl,
+    role: card.dataset.roleUrl,
+  };
+
+  /* ---------------- state ---------------- */
+  const base = new Map();   // server-confirmed override effect
+  const cur = new Map();   // staged (possibly unsaved) override effect
+  const selected = new Set();
+  const byKey = new Map();
+
+  function norm(effect) {
+    return effect === "allow" || effect === "deny" ? effect : "none";
+  }
+  rowEls.forEach(function (tr) {
+    const k = tr.dataset.key;
+    byKey.set(k, tr);
+    base.set(k, norm(tr.dataset.override));
+    cur.set(k, base.get(k));
+  });
+
+  const STATE = {
+    allow:  { label: "Allow",     icon: "●", btn: "success",            cls: "success" },
+    deny:   { label: "Deny",      icon: "●", btn: "danger",             cls: "danger" },
+    inherit:{ label: "Inherited", icon: "●", btn: "outline-secondary", cls: "secondary" },
+    none:   { label: "None",      icon: "○", btn: "outline-secondary", cls: "light" },
+  };
+
+  function classify(tr) {
+    const e = cur.get(tr.dataset.key);
+    if (e === "allow") return "allow";
+    if (e === "deny") return "deny";
+    return tr.dataset.roleEffect ? "inherited" : "none";
+  }
+  function stateMeta(tr) {
+    const e = cur.get(tr.dataset.key);
+    if (e === "allow") return STATE.allow;
+    if (e === "deny") return STATE.deny;
+    return tr.dataset.roleEffect ? STATE.inherit : STATE.none;
+  }
+  function isDirty(k) { return cur.get(k) !== base.get(k); }
+  function liveEffective(tr) {
+    const e = cur.get(tr.dataset.key);
+    if (e === "allow") return true;
+    if (e === "deny") return false;
+    return tr.dataset.effective === "1";
+  }
+
+  /* ---------------- dom refs ---------------- */
+  const $ = function (id) { return document.getElementById(id); };
+  const searchEl = $("rbacSearch");
+  const filterEl = $("rbacFilter");
+  const moduleEl = $("rbacModuleFilter");
+  const changedOnlyEl = $("rbacChangedOnly");
+  const scopeEl = $("rbacSelectScope");
+  const headCheck = $("rbacCheckAllHead");
+  const alertEl = $("rbacAlert");
+
+  /* ---------------- staging ---------------- */
+  function setEffect(key, effect) {
+    if (!byKey.has(key)) return;
+    cur.set(key, norm(effect));
+    renderRow(byKey.get(key));
+    renderAll();
+  }
+  function cycleEffect(key) {
+    const e = cur.get(key);
+    setEffect(key, e === "none" ? "allow" : (e === "allow" ? "deny" : "none"));
+  }
+
+  function roleSourceHtml(r) {
+    if (r.role_effect) {
+      const cls = r.role_effect === "allow" ? "success" : "secondary";
+      const src = r.role_source ? ' <span class="text-muted">(' + escapeHtml(r.role_source) + ")</span>" : "";
+      return '<span class="badge bg-' + cls + '">Role ' + escapeHtml(r.role_effect) + "</span>" + src;
+    }
+    return '<span class="text-muted">No role edge</span>';
+  }
+  function escapeHtml(s) {
+    return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  function renderRow(tr) {
+    const key = tr.dataset.key;
+    const meta = stateMeta(tr);
+
+    const btn = tr.querySelector(".rbac-state-label");
+    if (btn) {
+      btn.className = "btn btn-" + meta.btn + " rbac-state-label";
+      btn.innerHTML = '<span aria-hidden="true">' + meta.icon + "</span> " + meta.label;
+      btn.setAttribute("aria-label", "Permission " + key + " is " + meta.label + ". Activate to cycle to the next state.");
+    }
+    const group = btn ? btn.parentElement : null;
+    if (group) {
+      const caret = group.querySelector(".dropdown-toggle-split");
+      if (caret) {
+        caret.className = "btn btn-" + meta.btn + " dropdown-toggle dropdown-toggle-split";
+        caret.setAttribute("aria-label", "Choose permission state for " + key);
+      }
+    }
+
+    const eff = tr.querySelector(".rbac-eff");
+    if (eff) {
+      const on = liveEffective(tr);
+      eff.className = "badge rbac-eff " + (on ? "bg-success" : "bg-secondary");
+      eff.textContent = on ? "ALLOW" : "DENY";
+    }
+
+    const dirty = tr.querySelector(".rbac-dirty-flag");
+    if (dirty) dirty.classList.toggle("d-none", !isDirty(key));
+
+    tr.classList.toggle("rbac-in-assigned", liveEffective(tr));
+    tr.classList.toggle("table-warning", isDirty(key));
+
+    /* Platform checkbox = the EXPLICIT override for that gate (never the
+       role-inherited value), so ticking/unticking is always a real change and
+       "None" is never confused with "Deny". */
+    const platCheck = document.querySelector('.rbac-plat-check[data-key="' + cssEscape(key) + '"]');
+    const platState = document.querySelector('.rbac-plat-state[data-key="' + cssEscape(key) + '"]');
+    const platEff = document.querySelector('.rbac-plat-eff[data-key="' + cssEscape(key) + '"]');
+    if (platCheck) platCheck.checked = cur.get(key) === "allow";
+    if (platState) {
+      platState.innerHTML = '<span aria-hidden="true">' + meta.icon + "</span> " + meta.label;
+    }
+    if (platEff) {
+      platEff.textContent = "Effective: " + (liveEffective(tr) ? "ALLOW" : "DENY");
+    }
+  }
+
+  function cssEscape(v) {
+    if (window.CSS && typeof window.CSS.escape === "function") return window.CSS.escape(v);
+    return String(v).replace(/["\\\]]/g, "\\$&");
+  }
+
+  /* ---------------- filtering ---------------- */
+  function haystack(tr) {
+    const c = classify(tr);
+    const words = c === "allow" ? "allow custom allow"
+      : c === "deny" ? "deny custom deny"
+      : c === "inherited" ? "inherited inherit role"
+      : "none not assigned";
+    /* STEP 2C-B: human-readable ABAC condition text is searchable too, so an
+       admin can find "everything limited to my branch" without seeing JSON. */
+    const abacWords = (tr.dataset.abacSearch || "");
+    return [
+      tr.dataset.module, tr.dataset.key, tr.dataset.label, tr.dataset.action,
+      tr.dataset.platform, tr.dataset.roleSource, tr.dataset.roleLabel,
+      words, liveEffective(tr) ? "allow" : "deny", abacWords,
+      (typeof window.__rbacRowHaystack === "function" ? window.__rbacRowHaystack(tr) : ""),
+    ].join(" ").toLowerCase();
+  }
+
+  function rowMatches(tr) {
+    /* STEP 2C-B: the ABAC layer contributes the overview/ABAC filters through a
+       single hook so both layers share one visibility pass (and therefore one
+       module-header visibility pass).  Absent hook = unchanged behaviour. */
+    if (typeof window.__rbacRowFilter === "function" && !window.__rbacRowFilter(tr)) return false;
+
+    const q = searchEl ? String(searchEl.value || "").trim().toLowerCase() : "";
+    if (q && haystack(tr).indexOf(q) === -1) return false;
+
+    const f = filterEl ? filterEl.value : "all";
+    const c = classify(tr);
+    if (f === "effective" && !liveEffective(tr)) return false;
+    if (f === "inherited" && c !== "inherited") return false;
+    if (f === "allow" && c !== "allow") return false;
+    if (f === "deny" && c !== "deny") return false;
+    if (f === "none" && c !== "none") return false;
+
+    if (moduleEl && moduleEl.value && tr.dataset.module !== moduleEl.value) return false;
+    if (changedOnlyEl && changedOnlyEl.checked && !isDirty(tr.dataset.key)) return false;
+    return true;
+  }
+
+  function visibleRows() {
+    return rowEls.filter(rowMatches);
+  }
+
+  /* ---------------- counters / global render ---------------- */
+  function dirtyKeys() {
+    const out = [];
+    cur.forEach(function (v, k) { if (v !== base.get(k)) out.push(k); });
+    return out;
+  }
+
+  function renderAll() {
+    const dirty = dirtyKeys();
+    let allow = 0, deny = 0, eff = 0, inherited = 0, notAssigned = 0;
+    rowEls.forEach(function (tr) {
+      const c = classify(tr);
+      if (c === "allow") allow += 1;
+      else if (c === "deny") deny += 1;
+      else if (c === "inherited") inherited += 1;
+      else notAssigned += 1;
+      if (liveEffective(tr)) eff += 1;
+      tr.style.display = "";
+    });
+
+    setText("cntAllow", allow);
+    setText("cntDeny", deny);
+    setText("cntInherited", inherited);
+    setText("cntNotAssigned", notAssigned);
+    setText("cntEffective", eff);
+    setText("cntTotal", rowEls.length);
+    setText("cntSelected", selected.size);
+    setText("cntUnsaved", dirty.length);
+    setText("rbacUnsavedLabel", dirty.length);
+    const selBadge = $("rbacSelCount");
+    if (selBadge) selBadge.textContent = "Selected: " + selected.size;
+
+    /* hide/show rows and their module headers without ever writing to a hidden row */
+    const visible = new Set();
+    rowEls.forEach(function (tr) {
+      const ok = rowMatches(tr);
+      tr.style.display = ok ? "" : "none";
+      const isSel = selected.has(tr.dataset.key);
+      tr.classList.toggle("rbac-selected", isSel);
+      /* keep the DOM checkbox in sync with the selection set so Select All /
+         Clear Selection (and the header checkbox) are truthful */
+      const box = tr.querySelector(".rbac-row-check");
+      if (box && box.checked !== isSel) box.checked = isSel;
+      if (ok) visible.add(tr.dataset.module);
+    });
+    Array.prototype.slice.call(tbody.querySelectorAll("tr[data-module-row]")).forEach(function (hdr) {
+      hdr.style.display = visible.has(hdr.dataset.moduleRow) ? "" : "none";
+    });
+    const noMatch = $("rbacNoMatch");
+    if (noMatch) noMatch.style.display = rowEls.some(rowMatches) ? "none" : "";
+
+    /* drag & drop zone occupancy */
+    let assignedCount = 0;
+    rowEls.forEach(function (tr) { if (liveEffective(tr)) assignedCount += 1; });
+    const zoneA = $("rbacDropAvailable");
+    const zoneB = $("rbacDropAssigned");
+    if (zoneA) zoneA.setAttribute("data-count", (rowEls.length - assignedCount) + " permissions here");
+    if (zoneB) zoneB.setAttribute("data-count", assignedCount + " permissions here");
+
+    if (headCheck) {
+      const vis = visibleRows();
+      const selVis = vis.filter(function (tr) { return selected.has(tr.dataset.key); }).length;
+      headCheck.checked = vis.length > 0 && selVis === vis.length;
+      headCheck.indeterminate = selVis > 0 && selVis < vis.length;
+    }
+  }
+
+  function setText(id, value) {
+    const el = $(id);
+    if (el) el.textContent = String(value);
+  }
+
+  /* ---------------- feedback ---------------- */
+  function flash(kind, text) {
+    if (!alertEl) return;
+    alertEl.className = "alert alert-" + kind + " mt-3 mb-0 py-2 small";
+    alertEl.textContent = text;
+    alertEl.classList.remove("d-none");
+  }
+  function clearFlash() {
+    if (!alertEl) return;
+    alertEl.classList.add("d-none");
+    alertEl.textContent = "";
+  }
+
+  function csrfToken() {
+    const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    if (m) return decodeURIComponent(m[1]);
+    const input = document.querySelector("input[name=csrfmiddlewaretoken]");
+    return input ? input.value : "";
+  }
+
+  function post(url, body) {
+    return fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken(),
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: JSON.stringify(body || {}),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        return { ok: res.ok, status: res.status, data: data };
+      });
+    }).catch(function (err) {
+      return { ok: false, status: 0, data: { success: false, message: String(err), errors: ["network"] } };
+    });
+  }
+
+  /* ---------------- apply server matrix ---------------- */
+  function applyMatrix(matrix) {
+    if (!matrix || !Array.isArray(matrix.rows)) return;
+    matrix.rows.forEach(function (r) {
+      const tr = byKey.get(r.key);
+      if (!tr) return;
+      tr.dataset.override = norm(r.override_effect);
+      tr.dataset.roleEffect = r.role_effect || "";
+      tr.dataset.roleSource = r.role_source || "";
+      tr.dataset.roleKey = r.role_key || "";
+      tr.dataset.roleLabel = r.role_label || "";
+      tr.dataset.effective = r.effective ? "1" : "0";
+      tr.dataset.scope = r.scope || tr.dataset.scope;
+      base.set(r.key, norm(r.override_effect));
+      cur.set(r.key, norm(r.override_effect));
+      const cell = tr.querySelector(".rbac-role-cell");
+      if (cell) {
+        const flag = cell.querySelector(".rbac-dirty-flag");
+        cell.innerHTML = roleSourceHtml(r);
+        if (flag) cell.appendChild(flag);
+      }
+      renderRow(tr);
+    });
+    updateRoleInfo(matrix.role);
+    const counters = matrix.counters || {};
+    setText("cntTotal", counters.total != null ? counters.total : rowEls.length);
+    setText("cntRoleGranted", counters.role_granted != null ? counters.role_granted : "");
+    if (matrix.scope) setText("rbacScopeLabel", matrix.scope);
+    renderAll();
+    /* STEP 2C-B: let the ABAC layer re-derive the per-row badges/result. */
+    document.dispatchEvent(new CustomEvent("rbac:matrix-updated", { detail: matrix }));
+  }
+
+  function updateRoleInfo(role) {
+    if (!role) return;
+    setText("rbacRoleKey", role.key || "—");
+    setText("rbacRoleLabel", role.label || "No role assigned");
+    setText("rbacRoleIsSystem", role.key ? (role.is_system ? "Yes" : "No") : "—");
+    setText("rbacRoleGranted", role.granted_count != null ? role.granted_count : 0);
+    const sel = $("rbacRoleSelect");
+    if (sel && role.key) {
+      const opt = Array.prototype.slice.call(sel.options).filter(function (o) { return o.value === role.key; })[0];
+      if (opt) sel.value = role.key;
+    }
+  }
+
+  /* ---------------- bulk helpers ---------------- */
+  function bulkSet(keys, effect) {
+    if (!keys.length) {
+      flash("warning", "Nothing selected.");
+      return;
+    }
+    keys.forEach(function (k) { setEffect(k, effect); });
+    flash("info", keys.length + " permission(s) staged as " + effect.toUpperCase() + ". Click “Save Changes” to persist.");
+  }
+
+  function scopeKeys() {
+    const scope = scopeEl ? scopeEl.value : "filtered";
+    if (scope === "all") return rowEls.map(function (tr) { return tr.dataset.key; });
+    if (scope === "module") {
+      const m = moduleEl ? moduleEl.value : "";
+      if (!m) return [];
+      return rowEls.filter(function (tr) { return tr.dataset.module === m; })
+                  .map(function (tr) { return tr.dataset.key; });
+    }
+    return visibleRows().map(function (tr) { return tr.dataset.key; });
+  }
+
+  function setSelection(keys, on) {
+    if (on) keys.forEach(function (k) { selected.add(k); });
+    else keys.forEach(function (k) { selected.delete(k); });
+    renderAll();
+  }
+
+  /* ---------------- save / discard / refresh ---------------- */
+  function collectChanges() {
+    const changes = [];
+    cur.forEach(function (effect, key) {
+      if (effect !== base.get(key)) changes.push({ key: key, effect: effect });
+    });
+    return changes;
+  }
+
+  function setBusy(on) {
+    ["rbacSave", "rbacApplyRole", "rbacRefresh", "rbacDiscard"].forEach(function (id) {
+      const b = $(id);
+      if (b) b.disabled = !!on;
+    });
+  }
+
+  function saveChanges() {
+    const changes = collectChanges();
+    if (!changes.length) {
+      flash("info", "No unsaved permission changes.");
+      return Promise.resolve(false);
+    }
+    setBusy(true);
+    clearFlash();
+    return post(URLs.bulk, { changes: changes }).then(function (r) {
+      setBusy(false);
+      if (!r.ok || !r.data.success) {
+        /* Reconcile against the server so we never show a phantom success. */
+        if (r.data && r.data.matrix) applyMatrix(r.data.matrix);
+        flash("danger", "Save failed: " + ((r.data && r.data.message) || "unknown error") + " — nothing was written.");
+        return false;
+      }
+      applyMatrix(r.data.matrix);
+      flash("success", r.data.message || "Saved.");
+      return true;
+    });
+  }
+
+  function refreshMatrix() {
+    setBusy(true);
+    return fetch(URLs.matrix, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        setBusy(false);
+        if (data && data.success) { applyMatrix(data.matrix); flash("success", "Matrix refreshed from the server."); }
+        else flash("danger", (data && data.message) || "Refresh failed.");
+      })
+      .catch(function () {
+        setBusy(false);
+        flash("danger", "Refresh failed.");
+      });
+  }
+
+  /* ---------------- "Why?" explanation ---------------- */
+  function explain(key) {
+    const tr = byKey.get(key);
+    if (!tr) return;
+    const meta = stateMeta(tr);
+    const rows = [
+      ["Permission", "<code>" + escapeHtml(key) + "</code>"],
+      ["Role", escapeHtml(tr.dataset.roleLabel || tr.dataset.roleKey || "None")],
+      ["Role Effect", tr.dataset.roleEffect ? escapeHtml(tr.dataset.roleEffect.toUpperCase()) : "NONE"],
+      ["User Override", escapeHtml(meta.label.toUpperCase())],
+      ["Effective", liveEffective(tr) ? "ALLOW" : "DENY"],
+      ["Scope", escapeHtml(tr.dataset.scope || "Global")],
+    ];
+    setText("rbacWhyKey", key);
+    const body = $("rbacWhyBody");
+    if (body) {
+      body.innerHTML = rows.map(function (r) {
+        return '<dt class="col-sm-4 text-muted">' + r[0] + "</dt><dd class='col-sm-8'>" + r[1] + "</dd>";
+      }).join("");
+    }
+    const modalEl = $("rbacWhyModal");
+    if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+      window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } else if (modalEl) {
+      modalEl.classList.add("show");
+      modalEl.style.display = "block";
+    }
+  }
+
+  /* ---------------- events (delegated on the whole card) ----------------
+     NOTE: the toolbar [Allow]/[Deny]/[Reset] and the action-wise bulk buttons
+     live OUTSIDE <tbody>, so the delegated listener is bound to the card, not
+     to the table. */
+  card.addEventListener("click", function (e) {
+    const cycle = e.target.closest("[data-rbac-cycle]");
+    if (cycle) { cycleEffect(cycle.dataset.rbacCycle); return; }
+
+    const setBtn = e.target.closest("[data-rbac-set]");
+    if (setBtn) { setEffect(setBtn.dataset.key, setBtn.dataset.rbacSet); return; }
+
+    const check = e.target.closest(".rbac-row-check");
+    if (check) {
+      const key = check.closest("tr[data-rbac-row]").dataset.key;
+      if (check.checked) selected.add(key); else selected.delete(key);
+      renderAll();
+      return;
+    }
+
+    const assign = e.target.closest(".rbac-assign");
+    if (assign) { setEffect(assign.dataset.key, assign.dataset.effect); return; }
+
+    const why = e.target.closest(".rbac-why");
+    if (why) { explain(why.dataset.key); return; }
+
+    const modBulk = e.target.closest("[data-rbac-module-bulk]");
+    if (modBulk) {
+      const m = modBulk.dataset.module;
+      const keys = rowEls.filter(function (tr) { return tr.dataset.module === m; })
+                        .map(function (tr) { return tr.dataset.key; });
+      bulkSet(keys, modBulk.dataset.rbacModuleBulk);
+      return;
+    }
+
+    const actBulk = e.target.closest("[data-rbac-action-bulk]");
+    if (actBulk) {
+      const a = actBulk.dataset.action;
+      const keys = rowEls.filter(function (tr) { return tr.dataset.action === a; })
+                        .map(function (tr) { return tr.dataset.key; });
+      bulkSet(keys, actBulk.dataset.rbacActionBulk);
+      return;
+    }
+
+    const bulk = e.target.closest("[data-rbac-bulk]");
+    if (bulk) { bulkSet(Array.from(selected), bulk.dataset.rbacBulk); return; }
+  });
+
+  if (searchEl) searchEl.addEventListener("input", renderAll);
+  if (filterEl) filterEl.addEventListener("change", renderAll);
+  if (moduleEl) moduleEl.addEventListener("change", renderAll);
+  if (changedOnlyEl) changedOnlyEl.addEventListener("change", renderAll);
+  if (scopeEl) {
+    scopeEl.addEventListener("change", function () {
+      if (scopeEl.value === "module" && moduleEl && !moduleEl.value) {
+        flash("warning", "Pick a module first, or use “Current filtered results”.");
+      }
+    });
+  }
+
+  const selectAllBtn = $("rbacSelectAll");
+  if (selectAllBtn) selectAllBtn.addEventListener("click", function () { setSelection(scopeKeys(), true); });
+  const clearBtn = $("rbacClearSel");
+  if (clearBtn) clearBtn.addEventListener("click", function () { setSelection(Array.from(selected), false); });
+
+  if (headCheck) {
+    headCheck.addEventListener("change", function () {
+      setSelection(visibleRows().map(function (tr) { return tr.dataset.key; }), headCheck.checked);
+    });
+  }
+
+  document.addEventListener("change", function (e) {
+    const plat = e.target.closest(".rbac-plat-check");
+    if (!plat) return;
+    /* Same staged state as every other control — no second engine. */
+    setEffect(plat.dataset.key, plat.checked ? "allow" : "none");
+  });
+
+  const saveBtn = $("rbacSave");
+  if (saveBtn) saveBtn.addEventListener("click", function () { saveChanges(); });
+  const discardBtn = $("rbacDiscard");
+  if (discardBtn) {
+    discardBtn.addEventListener("click", function () {
+      base.forEach(function (v, k) { cur.set(k, v); });
+      rowEls.forEach(renderRow);
+      renderAll();
+      flash("info", "Pending changes discarded. Nothing was written to the database.");
+    });
+  }
+  const refreshBtn = $("rbacRefresh");
+  if (refreshBtn) refreshBtn.addEventListener("click", function () { refreshMatrix(); });
+
+  const applyRoleBtn = $("rbacApplyRole");
+  if (applyRoleBtn) {
+    applyRoleBtn.addEventListener("click", function () {
+      const sel = $("rbacRoleSelect");
+      if (!sel || !sel.value) { flash("warning", "Select a role template first."); return; }
+      const pending = collectChanges();
+      const go = function () {
+        setBusy(true);
+        clearFlash();
+        post(URLs.role, {
+          role: sel.value,
+          inherit_from_owner: !!($("rbacRoleInherit") && $("rbacRoleInherit").checked),
+        }).then(function (r) {
+          setBusy(false);
+          if (!r.ok || !r.data.success) {
+            if (r.data && r.data.matrix) applyMatrix(r.data.matrix);
+            flash("danger", "Role assignment failed: " + ((r.data && r.data.message) || "unknown error"));
+            return;
+          }
+          applyMatrix(r.data.matrix);
+          flash("success", r.data.message + " Existing overrides were preserved.");
+        });
+      };
+      if (pending.length) {
+        if (!window.confirm("Save " + pending.length + " pending permission change(s) before applying the role?")) return;
+        saveChanges().then(function (ok) { if (ok) go(); });
+        return;
+      }
+      go();
+    });
+  }
+
+  /* ---------------- drag & drop (same setEffect path) ---------------- */
+  let dragKey = null;
+  /* Interactive controls keep their own click behaviour; anything else in the
+     row (or the drag handle) starts a drag. */
+  const NO_DRAG = ".rbac-row-check, .rbac-why, .dropdown-menu, .rbac-state-label, .dropdown-toggle-split, input, select";
+  tbody.addEventListener("dragstart", function (e) {
+    if (e.target.closest && e.target.closest(NO_DRAG)) return;
+    const tr = e.target.closest("tr[data-rbac-row]");
+    if (!tr) return;
+    dragKey = tr.dataset.key;
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", dragKey); } catch (err) {}
+    }
+    tr.classList.add("rbac-dragging");
+  });
+  tbody.addEventListener("dragend", function () {
+    rowEls.forEach(function (tr) { tr.classList.remove("rbac-dragging"); });
+    ["rbacDropAvailable", "rbacDropAssigned"].forEach(function (id) {
+      const z = $(id);
+      if (z) z.classList.remove("rbac-drop-active");
+    });
+    dragKey = null;
+  });
+  ["rbacDropAvailable", "rbacDropAssigned"].forEach(function (id) {
+    const zone = $(id);
+    if (!zone) return;
+    zone.addEventListener("dragover", function (e) { e.preventDefault(); zone.classList.add("rbac-drop-active"); });
+    zone.addEventListener("dragleave", function () { zone.classList.remove("rbac-drop-active"); });
+    zone.addEventListener("drop", function (e) {
+      e.preventDefault();
+      zone.classList.remove("rbac-drop-active");
+      let key = dragKey;
+      if (!key && e.dataTransfer) {
+        try { key = e.dataTransfer.getData("text/plain"); } catch (err) {}
+      }
+      if (!key || !byKey.has(key)) return;
+      /* Assigned -> ALLOW, Available -> RESET/NONE. Explicit deny stays on the
+         state control so drag & drop can never be ambiguous. */
+      setEffect(key, zone.dataset.drop);
+    });
+  });
+
+  /* ---------------- unsaved-change protection ---------------- */
+  window.addEventListener("beforeunload", function (e) {
+    if (!collectChanges().length) return undefined;
+    e.preventDefault();
+    e.returnValue = "You have unsaved permission changes.";
+    return e.returnValue;
+  });
+
+  document.addEventListener("show.bs.tab", function (e) {
+    if (!collectChanges().length) return;
+    const n = collectChanges().length;
+    if (!window.confirm("You have " + n + " unsaved permission change(s). Switch tab and lose them?")) {
+      e.preventDefault();
+    }
+  });
+
+  /* The legacy "Save Changes" form posts the user record; warn about RBAC edits. */
+  Array.prototype.slice.call(document.querySelectorAll("form")).forEach(function (f) {
+    const saveInput = f.querySelector('input[name="action"][value="save"]');
+    if (!saveInput || f.contains(card)) return;
+    f.addEventListener("submit", function (e) {
+      const n = collectChanges().length;
+      if (!n) return;
+      if (!window.confirm("You have " + n + " unsaved RBAC permission change(s). The user form does not save them. Discard them and continue?")) {
+        e.preventDefault();
+        return;
+      }
+      base.forEach(function (v, k) { cur.set(k, v); });
+    });
+  });
+
+  /* ---------------- boot ---------------- */
+  /* STEP 2C-B: expose the three primitives the ABAC layer composes on top of.
+     Additive only — no existing behaviour changes when nothing hooks in. */
+  window.__rbacRerender = renderAll;
+  window.__rbacLiveEffective = liveEffective;
+
+  rowEls.forEach(renderRow);
+  updateRoleInfo(payload.role);
+  renderAll();
+  document.dispatchEvent(new CustomEvent("rbac:matrix-updated", { detail: payload }));
+})();
+</script>
+{% load static %}
+<script src="{% static 'billing/js/rbac_abac_ui.js' %}?v=20261004a" defer></script>
+{% endblock %}

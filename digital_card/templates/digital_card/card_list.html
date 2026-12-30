@@ -1,0 +1,164 @@
+{% extends "core/base_ui.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    .dc-stat-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 16px 20px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .dc-card-item {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .dc-card-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08);
+        border-color: #cbd5e1;
+    }
+    .dc-avatar {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #6366f1, #06b6d4);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        object-fit: cover;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-4">
+    <!-- Top Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 text-primary font-weight-bold mb-1">
+                <i class="bi bi-person-vcard fs-5"></i>
+                <span>Universal Identity & Digital Cards</span>
+            </div>
+            <h2 class="h3 font-weight-bold mb-0 text-dark">Digital Visiting Cards</h2>
+            <p class="text-muted small mb-0">Manage smart interactive mobile profiles and cards for yourself, team members, and customers.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'digital_card:card_create' %}" class="btn btn-primary d-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg"></i>
+                <span>New Digital Card</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="dc-stat-card">
+                <div class="text-muted small text-uppercase font-weight-bold">Active Cards</div>
+                <div class="h3 font-weight-bold mb-0 text-dark mt-1">{{ total_cards }}</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="dc-stat-card">
+                <div class="text-muted small text-uppercase font-weight-bold">Total Profile Views</div>
+                <div class="h3 font-weight-bold mb-0 text-primary mt-1">{{ total_views }}</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="dc-stat-card">
+                <div class="text-muted small text-uppercase font-weight-bold">Supported Blocks</div>
+                <div class="h3 font-weight-bold mb-0 text-success mt-1">17 Pluggable</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="dc-stat-card">
+                <div class="text-muted small text-uppercase font-weight-bold">Data Isolation</div>
+                <div class="h3 font-weight-bold mb-0 text-info mt-1"><i class="bi bi-shield-check"></i> 100% Safe</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cards Grid -->
+    <div class="row g-4">
+        {% for card in cards %}
+        <div class="col-md-6 col-lg-4">
+            <div class="dc-card-item h-100 p-4">
+                <div>
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            {% if card.profile.get_avatar %}
+                            <img src="{{ card.profile.get_avatar }}" alt="{{ card.profile.display_name }}" class="dc-avatar">
+                            {% else %}
+                            <div class="dc-avatar">{{ card.profile.display_name|slice:':1'|upper }}</div>
+                            {% endif %}
+                            <div>
+                                <h5 class="h6 font-weight-bold mb-0 text-dark">{{ card.profile.display_name }}</h5>
+                                <small class="text-muted">{{ card.profile.headline|default:card.profile.get_profile_type_display }}</small>
+                            </div>
+                        </div>
+                        <span class="badge {% if card.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ card.is_active|yesno:"Active,Inactive" }}
+                        </span>
+                    </div>
+
+                    <p class="small text-muted mb-3" style="min-height: 38px;">
+                        {{ card.title }} &bull; <span class="badge bg-light text-dark border">{{ card.template.name|default:"Glassmorphic" }}</span>
+                    </p>
+
+                    <div class="p-2 bg-light rounded d-flex align-items-center justify-content-between mb-3">
+                        <code class="small text-truncate" style="max-width: 210px;">/card/{{ card.slug }}/</code>
+                        <button type="button" class="btn btn-sm btn-link text-primary p-0" onclick="copyCardUrl('{{ card.get_public_url }}')">
+                            <i class="bi bi-copy"></i> Copy
+                        </button>
+                    </div>
+
+                    <div class="d-flex gap-2 text-muted small mb-3">
+                        <span><i class="bi bi-eye"></i> {{ card.views_count }} views</span>
+                        <span>&bull;</span>
+                        <span><i class="bi bi-grid-fill"></i> {{ card.blocks.count }} blocks</span>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 pt-3 border-top">
+                    <a href="{% url 'public_card:card_detail' slug=card.slug %}" target="_blank" class="btn btn-sm btn-outline-primary flex-fill">
+                        <i class="bi bi-box-arrow-up-right"></i> Open Public Card
+                    </a>
+                    <a href="{% url 'digital_card:card_edit' pk=card.id %}" class="btn btn-sm btn-light border flex-fill">
+                        <i class="bi bi-gear"></i> Customize
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5">
+            <div class="text-muted display-4 mb-3"><i class="bi bi-person-vcard"></i></div>
+            <h4>No Digital Cards Yet</h4>
+            <p class="text-muted">Create your first digital card to share your professional profile and business contact instantly.</p>
+            <a href="{% url 'digital_card:card_create' %}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Create Digital Card
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function copyCardUrl(path) {
+    const fullUrl = window.location.origin + path;
+    navigator.clipboard.writeText(fullUrl).then(() => {
+        alert('Public Card URL copied to clipboard: ' + fullUrl);
+    });
+}
+</script>
+{% endblock %}

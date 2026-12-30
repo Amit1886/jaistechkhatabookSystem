@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Financial Report Catalog — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumbs -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:scheduled_reconciliation_dashboard' %}" class="text-decoration-none"><i class="bi bi-clock-history me-1"></i>{% trans "Reconciliation & Reports" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-grid-3x3-gap me-1"></i>{% trans "Report Catalog" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Header Banner -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-collection text-primary me-2"></i>{% trans "20-Report Financial Catalog & Delivery Registry" %}</h4>
+        <p class="text-muted mb-0 small">
+          {% trans "Complete inventory of statutory, management, and operational financial reports available for on-demand generation and automated Email/WhatsApp delivery." %}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'reports:scheduled_delivery_create' %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-circle me-1"></i>{% trans "Schedule New Report" %}
+        </a>
+        <a href="{% url 'reports:scheduled_delivery_list' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-list-check me-1"></i>{% trans "Active Schedules" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Catalog Grid -->
+  <div class="row g-3">
+    {% for r in catalog %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card h-100 border-0 shadow-sm p-3 border-top border-primary border-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="badge bg-light text-primary border border-primary-subtle small">{{ r.category }}</span>
+          <span class="badge bg-secondary-subtle text-secondary small">{{ r.format }}</span>
+        </div>
+        <h5 class="fw-bold mb-1">{{ r.name }}</h5>
+        <p class="text-muted small flex-grow-1">{{ r.desc }}</p>
+        <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-2">
+          <a href="{% url 'reports:scheduled_delivery_create' %}" class="btn btn-xs btn-outline-primary">
+            <i class="bi bi-calendar-plus me-1"></i>{% trans "Schedule Delivery" %}
+          </a>
+          <span class="small text-muted font-monospace">ID: {{ r.id }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+

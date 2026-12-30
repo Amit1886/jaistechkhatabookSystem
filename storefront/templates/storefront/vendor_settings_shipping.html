@@ -52,7 +52,8 @@
       {% for f in provider_fields %}
         <div class="col-12 col-lg-6">
           <label class="form-label va-form-label">{{ f.label }}</label>
-          <input class="form-control" name="cfg_{{ f.key }}" value="{{ f.value }}">
+          <input class="form-control" name="cfg_{{ f.key }}" value="{{ f.value }}" {% if f.secret %}type="password" autocomplete="new-password"{% endif %}>
+          {% if f.secret and f.configured %}<div class="va-help mt-1">Configured. Leave blank to keep the saved value.</div>{% endif %}
           {% if provider == "shiprocket" and f.key == "demo_mode" %}
             <div class="va-help mt-1">Use <code>true</code> for demo PDFs/flows in local testing.</div>
           {% endif %}
@@ -60,9 +61,30 @@
       {% endfor %}
     </div>
 
+    {% if provider == "shiprocket" %}
+      <div class="border rounded p-3 mt-3">
+        <div class="fw-semibold text-warning">SANDBOX / DEMO — NO REAL SHIPMENT</div>
+        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="sandbox_mode" value="1" id="sandboxMode" {% if shiprocket_sandbox_enabled %}checked{% endif %}><label class="form-check-label" for="sandboxMode">Enable read-only sandbox serviceability checks</label></div>
+        <label class="form-label va-form-label mt-2" for="sandboxApiBase">Sandbox API base URL</label>
+        <input class="form-control" id="sandboxApiBase" name="sandbox_api_base" value="{{ shiprocket_sandbox_api_base }}" placeholder="https://provider-issued-sandbox-host">
+        <div class="va-help mt-1">The server must independently allow this HTTPS host. Production hosts are rejected.</div>
+      </div>
+    {% endif %}
+
     <div class="d-flex justify-content-end gap-2 mt-3">
       <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-1"></i>Save</button>
     </div>
   </form>
+
+  {% if provider == "shiprocket" %}
+  <div class="va-panel p-3 mt-3" id="sandboxDemo">
+    <div class="va-section-title">Courier serviceability demo</div><div class="va-help mb-2">Read-only: authentication and courier availability only. It never creates an order, shipment, label, or pickup.</div>
+    <div class="row g-2"><div class="col-md-3"><label class="form-label">Pickup postcode</label><input class="form-control" id="srPickup" value="110030" inputmode="numeric"></div><div class="col-md-3"><label class="form-label">Delivery postcode</label><input class="form-control" id="srDelivery" value="122002" inputmode="numeric"></div><div class="col-md-3"><label class="form-label">Weight (kg)</label><input class="form-control" id="srWeight" value="2" inputmode="decimal"></div><div class="col-md-3"><label class="form-label">COD</label><select class="form-select" id="srCod"><option value="1">Yes</option><option value="0">No</option></select></div></div>
+    <button class="btn btn-outline-primary mt-3" type="button" id="srCheck">Check sandbox serviceability</button><div class="va-help mt-2" id="srResult" role="status"></div>
+  </div>
+  <script>
+  (() => { const b=document.getElementById('srCheck'), out=document.getElementById('srResult'); if(!b)return; const csrf=document.querySelector('[name=csrfmiddlewaretoken]').value; b.addEventListener('click', async () => { b.disabled=true; out.textContent='Checking sandbox…'; const d=new URLSearchParams({pickup_postcode:document.getElementById('srPickup').value,delivery_postcode:document.getElementById('srDelivery').value,weight:document.getElementById('srWeight').value,cod:document.getElementById('srCod').value}); try { const r=await fetch('{% url "vendor-shiprocket-sandbox-serviceability" vendor.subdomain %}',{method:'POST',headers:{'X-CSRFToken':csrf,'Content-Type':'application/x-www-form-urlencoded'},body:d}); const x=await r.json(); out.textContent=x.ok?(x.empty?'No courier was returned by the sandbox.':`${x.couriers.length} courier option(s) returned by sandbox.`):(x.message||'Sandbox check failed.'); } catch (_) { out.textContent='Sandbox request could not be completed.'; } finally { b.disabled=false; } }); })();
+  </script>
+  {% endif %}
 {% endblock %}
 

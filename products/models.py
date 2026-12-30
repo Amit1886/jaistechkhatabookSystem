@@ -81,6 +81,14 @@ class Product(models.Model):
                 return m.media_url
         except Exception:
             pass
+        # Fallback to authoritative commerce.Product master image
+        try:
+            from commerce.models import Product as CommerceProduct
+            cp = CommerceProduct.objects.filter(sku=self.sku).first()
+            if cp and getattr(cp, "image", None):
+                return cp.image.url
+        except Exception:
+            pass
         return "/static/images/placeholder.png"
 
 

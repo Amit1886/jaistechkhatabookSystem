@@ -450,3 +450,36 @@ def _import_price_list(owner, uploaded_file, updated_by=None) -> tuple[int, int,
             mapping.save()
 
     return created, updated, skipped
+
+
+@login_required
+def purchase_order_print(request, po_id):
+    """Render Vendor Purchase Order using Universal DocumentTemplateResolver (read-only)."""
+    from django.http import HttpResponse
+    from django.shortcuts import get_object_or_404
+    from commerce.models import Order
+    from printer_config.models import PrintDocumentType
+    from printer_config.services.document_resolver import (
+        DocumentContextBuilder,
+        DocumentTemplateRenderer,
+        DocumentTemplateResolver,
+    )
+
+    po = get_object_or_404(Order, id=po_id, owner=request.user)
+    tpl = DocumentTemplateResolver.resolve(document_category=PrintDocumentType.ORDER, user=request.user)
+    ctx = DocumentContextBuilder.build(
+        document_category=PrintDocumentType.ORDER,
+        document_obj=po,
+        party=getattr(po, "party", None),
+        extra={
+            "document_title": f"Purchase Order #{po.id}",
+            "order_number": getattr(po, "order_number", str(po.id)),
+            "total_amount": po.total_amount() if hasattr(po, "total_amount") else "0.00",
+        },
+    )
+    html = DocumentTemplateRenderer.render(
+        template_obj=tpl,
+        fallback_template="printer/purchase_voucher.html",
+        context=ctx,
+    )
+    return HttpResponse(html)

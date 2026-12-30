@@ -1,0 +1,426 @@
+{% extends "base.html" %}
+{% load static %}
+{% block pc_title %}CRM Deals{% endblock %}
+{% block content %}
+<div class="ds-page">
+<style>
+  .crm-page { min-height: calc(100vh - 200px); }
+  .crm-metric-card { border: 1px solid #e4e7eb; background: #fff; }
+  .crm-table thead th { background: #f8f9fa; border-bottom: 2px solid #e4e7eb; font-weight: 600; }
+  .crm-table tbody tr:hover { background-color: #f8f9fa; }
+  .crm-badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .025em; }
+  .crm-primary { color: #8b5cf6; }
+  .btn-purple { background-color: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+  .btn-purple:hover { background-color: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .text-purple { color: #8b5cf6 !important; }
+  .deal-value { font-weight: 700; color: #059669; }
+  .bg-purple { background-color: #8b5cf6 !important; }
+</style>
+<div class="crm-page py-4">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb breadcrumb-chevron mb-0">
+      <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'crm:dashboard' %}" class="text-decoration-none">CRM</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Deals</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-briefcase me-2 crm-primary"></i>CRM Deals</h1>
+      <p class="text-muted small mb-0">{% if total_count is not None %}{{ total_count }}{% else %}{{ deals|length }}{% endif %} deal{% if total_count is not None %}{{ total_count|pluralize:"s" }}{% else %}{{ deals|length|pluralize:"s" }}{% endif %} found</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button class="btn btn-purple btn-sm" data-bs-toggle="modal" data-bs-target="#newDealModal"><i class="bi bi-plus-lg me-1"></i>New Deal</button>
+      <a href="{% url 'crm:deals_kanban' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-columns-gap me-1"></i>Kanban</a>
+      <a href="{% url 'crm:pipeline_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-diagram-3 me-1"></i>Pipelines</a>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-3">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <a href="{% url 'crm:deals_list' %}" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Total Deals</span>
+          <i class="bi bi-briefcase-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_deals|default:deals|length }}</div>
+        <div class="ds-kpi-description">All Registered Sales Deals</div>
+      </a>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <a href="{% url 'crm:deals_list' %}?won=0" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Open Deals</span>
+          <i class="bi bi-hourglass-split ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.open_deals|default:0 }}</div>
+        <div class="ds-kpi-description">In-Flight Pipeline Opportunities</div>
+      </a>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Pipeline Value</span>
+        <i class="bi bi-graph-up-arrow ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">&#8377;{{ kpis.pipeline_value|floatformat:0 }}</div>
+      <div class="ds-kpi-description">Total Potential Deal Value</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <a href="{% url 'crm:deals_list' %}?won=1" class="text-decoration-none text-reset">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">Won Revenue</span>
+          <i class="bi bi-trophy-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">&#8377;{{ kpis.won_revenue|floatformat:0 }}</div>
+        <div class="ds-kpi-description">{{ kpis.won_deals|default:0 }} Successfully Closed Deals</div>
+      </a>
+    </div>
+  </div>
+
+  <!-- Quick Smart Views -->
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="text-muted fw-bold small me-1"><i class="bi bi-bookmark-star me-1 text-purple"></i>Quick Views:</span>
+    <a href="{% url 'crm:deals_list' %}" class="badge text-decoration-none {% if not won %}bg-purple text-white{% else %}bg-light text-dark border{% endif %} px-2 py-1">All Deals</a>
+    <a href="{% url 'crm:deals_list' %}?won=0" class="badge text-decoration-none {% if won == '0' %}bg-purple text-white{% else %}bg-light text-dark border{% endif %} px-2 py-1">Active Deals</a>
+    <a href="{% url 'crm:deals_list' %}?won=1" class="badge text-decoration-none {% if won == '1' %}bg-purple text-white{% else %}bg-light text-dark border{% endif %} px-2 py-1">Won Deals</a>
+  </div>
+
+  <div class="card crm-metric-card mb-3">
+    <div class="card-body">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold text-muted">Search Deals</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Search by deal title..." value="{{ q }}">
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold text-muted">Pipeline</label>
+          <select name="pipeline" class="form-select form-select-sm">
+            <option value="">All Pipelines</option>
+            {% for p in pipelines %}
+            <option value="{{ p.pk }}" {% if pipeline_id|default:"" == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold text-muted">Status</label>
+          <select name="won" class="form-select form-select-sm">
+            <option value="">All</option>
+            <option value="1" {% if won == "1" %}selected{% endif %}>Won</option>
+            <option value="0" {% if won == "0" %}selected{% endif %}>Active</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-purple btn-sm w-100"><i class="bi bi-funnel me-1"></i>Filter</button>
+        </div>
+        {% if q or pipeline_id or won %}
+        <div class="col-md-1">
+          <a href="{% url 'crm:deals_list' %}" class="btn btn-outline-secondary btn-sm w-100" title="Clear"><i class="bi bi-x-lg"></i></a>
+        </div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="card crm-metric-card">
+    <div class="card-body p-0">
+      {% if deals %}
+        <div class="table-responsive">
+          <table class="table crm-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th style="width:36px;">#</th>
+                <th>Deal</th>
+                <th>Pipeline</th>
+                <th>Stage</th>
+                <th>Customer</th>
+                <th class="text-end">Value</th>
+                <th>Close Date</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for deal in deals %}
+              <tr style="cursor:pointer;" onclick="toggleDealExpand({{ deal.pk }}, event)">
+                <td class="text-muted small">
+                  <i class="bi bi-chevron-right deal-expand-icon-{{ deal.pk }} text-muted me-1" style="font-size:0.75rem; transition: transform 0.2s;"></i>
+                  {{ deal.pk }}
+                </td>
+                <td>
+                  <div class="fw-semibold text-dark">{{ deal.title }}</div>
+                  {% if deal.description %}<div class="text-muted small" style="font-size:11px;">{{ deal.description|truncatewords:6 }}</div>{% endif %}
+                </td>
+                <td class="small">{{ deal.pipeline.name|default:"—" }}</td>
+                <td>
+                  <span class="badge crm-badge" style="background-color:rgba(139,92,246,.1);color:#8b5cf6;">{{ deal.stage.name|default:"—" }}</span>
+                </td>
+                <td>
+                  <a href="{% url 'crm:customer_360' deal.customer.pk %}" class="small text-decoration-none fw-semibold" onclick="event.stopPropagation()">
+                    {{ deal.customer.user.get_full_name|default:deal.customer.user.username }}
+                  </a>
+                </td>
+                <td class="text-end small deal-value">₹{{ deal.value|floatformat:0 }}</td>
+                <td class="small text-muted">{{ deal.expected_close_date|date:"M d, Y"|default:"—" }}</td>
+                <td>
+                  {% if deal.is_won %}
+                    <span class="badge crm-badge bg-success bg-opacity-10 text-success">Won</span>
+                  {% elif deal.is_lost %}
+                    <span class="badge crm-badge bg-danger bg-opacity-10 text-danger">Lost</span>
+                  {% else %}
+                    <span class="badge crm-badge bg-secondary bg-opacity-10">Active</span>
+                  {% endif %}
+                </td>
+                <td class="text-end" onclick="event.stopPropagation()">
+                  <div class="action-icon-group">
+                    <a href="{% url 'crm:customer_360' deal.customer.pk %}#deals" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Customer 360°" aria-label="View Customer 360°">
+                      <i class="bi bi-speedometer2"></i>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Expandable Inline Deal Details -->
+              <tr id="deal-expand-{{ deal.pk }}" class="d-none bg-light">
+                <td colspan="9" class="p-3">
+                  <div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:10px; border-left: 4px solid #8b5cf6 !important;">
+                    <div class="row g-3">
+                      <div class="col-md-4 border-end">
+                        <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-briefcase me-1 text-purple"></i>Deal Information</h6>
+                        <div class="small mb-1"><span class="text-muted">Title:</span> <strong>{{ deal.title }}</strong></div>
+                        <div class="small mb-1"><span class="text-muted">Value:</span> <strong class="text-success">₹{{ deal.value|floatformat:2 }}</strong></div>
+                        <div class="small mb-1"><span class="text-muted">Probability:</span> {{ deal.stage.probability|default:"—" }}%</div>
+                        <div class="small mb-1"><span class="text-muted">Expected Close:</span> {{ deal.expected_close_date|date:"d M Y"|default:"Open / TBD" }}</div>
+                      </div>
+                      <div class="col-md-4 border-end">
+                        <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-diagram-3 me-1 text-purple"></i>Pipeline Progress</h6>
+                        <div class="small mb-1"><span class="text-muted">Pipeline:</span> {{ deal.pipeline.name|default:"Standard Sales" }}</div>
+                        <div class="small mb-1"><span class="text-muted">Current Stage:</span> <span class="badge bg-purple text-white">{{ deal.stage.name|default:"Initial" }}</span></div>
+                        <div class="small mb-1"><span class="text-muted">Created:</span> {{ deal.created_at|date:"d M Y" }}</div>
+                        <div class="small mb-1"><span class="text-muted">Associated Customer:</span> {{ deal.customer.user.get_full_name|default:deal.customer.user.username }}</div>
+                      </div>
+                      <div class="col-md-4">
+                        <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-lightning-charge me-1 text-purple"></i>Commercial Actions</h6>
+                        <div class="d-flex flex-wrap gap-2">
+                          <a href="{% url 'crm:customer_360' deal.customer.pk %}" class="btn btn-sm btn-purple text-white"><i class="bi bi-speedometer2 me-1"></i>Customer 360°</a>
+                        </div>
+                        {% if deal.description %}
+                        <div class="small text-muted bg-light p-2 rounded mt-2 border">
+                          <strong>Deal Notes:</strong> {{ deal.description }}
+                        </div>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if is_paginated and page_obj %}
+        <div class="card-footer d-flex flex-wrap align-items-center justify-content-between p-3 border-top bg-white">
+          <div class="small text-muted mb-2 mb-sm-0">
+            Showing <strong>{{ page_obj.start_index }}</strong> to <strong>{{ page_obj.end_index }}</strong> of <strong>{{ paginator.count }}</strong> deals
+          </div>
+          <nav aria-label="Deal pagination">
+            <ul class="pagination pagination-sm mb-0">
+              <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                <a class="page-link" href="?page=1{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="First">&laquo; First</a>
+              </li>
+              <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                <a class="page-link" href="?page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="Previous">Prev</a>
+              </li>
+
+              {% for num in paginator.page_range %}
+                {% if num == page_obj.number %}
+                  <li class="page-item active" aria-current="page">
+                    <span class="page-link bg-purple border-purple text-white">{{ num }}</span>
+                  </li>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                  <li class="page-item">
+                    <a class="page-link" href="?page={{ num }}{% if extra_query %}&{{ extra_query }}{% endif %}">{{ num }}</a>
+                  </li>
+                {% elif num == 1 or num == paginator.num_pages %}
+                  <li class="page-item">
+                    <a class="page-link" href="?page={{ num }}{% if extra_query %}&{{ extra_query }}{% endif %}">{{ num }}</a>
+                  </li>
+                {% elif num == page_obj.number|add:'-3' or num == page_obj.number|add:'3' %}
+                  <li class="page-item disabled"><span class="page-link">…</span></li>
+                {% endif %}
+              {% endfor %}
+
+              <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                <a class="page-link" href="?page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ paginator.num_pages }}{% endif %}{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="Next">Next</a>
+              </li>
+              <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                <a class="page-link" href="?page={{ paginator.num_pages }}{% if extra_query %}&{{ extra_query }}{% endif %}" aria-label="Last">Last &raquo;</a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+        {% endif %}
+      {% else %}
+        <div class="p-5 text-center text-muted">
+          <i class="bi bi-briefcase fs-1 mb-2 d-block"></i>
+          <div class="fw-semibold mb-1">No deals found</div>
+          <p class="small mb-0">Try adjusting your search or filter criteria.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleDealExpand(dealId, event) {
+  if (event && event.target && (event.target.closest('a') || event.target.closest('button') || event.target.closest('form') || event.target.closest('input') || event.target.closest('select'))) {
+    return;
+  }
+  const expandRow = document.getElementById('deal-expand-' + dealId);
+  const icon = document.querySelector('.deal-expand-icon-' + dealId);
+  if (!expandRow) return;
+
+  const isHidden = expandRow.classList.contains('d-none');
+  if (isHidden) {
+    expandRow.classList.remove('d-none');
+    if (icon) icon.style.transform = 'rotate(90deg)';
+  } else {
+    expandRow.classList.add('d-none');
+    if (icon) icon.style.transform = 'rotate(0deg)';
+  }
+}
+</script>
+
+<!-- New Deal Modal -->
+<div class="modal fade" id="newDealModal" tabindex="-1" aria-labelledby="newDealModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;border-radius:12px 12px 0 0;">
+        <h5 class="modal-title fw-bold" id="newDealModalLabel"><i class="bi bi-briefcase-fill me-2"></i>Create New Deal</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div id="deal-form-alert" class="alert alert-danger d-none"></div>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold">Deal Title <span class="text-danger">*</span></label>
+            <input type="text" id="deal-title" class="form-control" placeholder="e.g. Annual Billing Suite Plan"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Customer <span class="text-danger">*</span></label>
+            <select id="deal-customer" class="form-select">
+              <option value="">Select Customer...</option>
+              {% for customer in all_customers %}
+              <option value="{{ customer.pk }}">{{ customer.user.get_full_name|default:customer.user.username }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Pipeline <span class="text-danger">*</span></label>
+            <select id="deal-pipeline" class="form-select" onchange="loadStages(this.value)">
+              <option value="">Select Pipeline...</option>
+              {% for p in pipelines %}
+              <option value="{{ p.pk }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
+            <select id="deal-stage" class="form-select">
+              <option value="">Select Stage...</option>
+              {% for p in pipelines %}
+              {% for s in p.stages.all %}
+              <option value="{{ s.pk }}" data-pipeline="{{ p.pk }}">{{ s.name }}</option>
+              {% endfor %}
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Deal Value (₹) <span class="text-danger">*</span></label>
+            <input type="number" id="deal-value" class="form-control" placeholder="0.00" min="0" step="0.01"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Expected Close Date</label>
+            <input type="date" id="deal-close-date" class="form-control"/>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Description / Notes</label>
+            <textarea id="deal-description" class="form-control" rows="3" placeholder="Optional notes about this deal..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-purple px-4" onclick="createDeal()"><i class="bi bi-check-circle me-1"></i>Create Deal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function loadStages(pipelineId) {
+  const stageSelect = document.getElementById('deal-stage');
+  const options = stageSelect.querySelectorAll('option[data-pipeline]');
+  options.forEach(opt => {
+    opt.style.display = opt.getAttribute('data-pipeline') === String(pipelineId) ? '' : 'none';
+  });
+  stageSelect.value = '';
+}
+
+function getCSRFToken() {
+  const cookies = document.cookie.split(';');
+  for (let c of cookies) {
+    c = c.trim();
+    if (c.startsWith('csrftoken=')) return c.substring('csrftoken='.length);
+  }
+  return '';
+}
+
+async function createDeal() {
+  const alert = document.getElementById('deal-form-alert');
+  alert.classList.add('d-none');
+  const title = document.getElementById('deal-title').value.trim();
+  const customer = document.getElementById('deal-customer').value;
+  const pipeline = document.getElementById('deal-pipeline').value;
+  const stage = document.getElementById('deal-stage').value;
+  const value = document.getElementById('deal-value').value || '0';
+  const closeDate = document.getElementById('deal-close-date').value || null;
+  const description = document.getElementById('deal-description').value.trim();
+
+  if (!title || !customer || !pipeline || !stage) {
+    alert.textContent = 'Please fill in all required fields (Title, Customer, Pipeline, Stage).';
+    alert.classList.remove('d-none');
+    return;
+  }
+
+  const payload = { title, customer: parseInt(customer), pipeline: parseInt(pipeline), stage: parseInt(stage), value: parseFloat(value) || 0, description };
+  if (closeDate) payload.expected_close_date = closeDate;
+
+  try {
+    const resp = await fetch('/crm/api/deals/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCSRFToken() },
+      body: JSON.stringify(payload)
+    });
+    if (resp.ok) {
+      const modal = bootstrap.Modal.getInstance(document.getElementById('newDealModal'));
+      if (modal) modal.hide();
+      window.location.reload();
+    } else {
+      const err = await resp.json();
+      alert.textContent = JSON.stringify(err);
+      alert.classList.remove('d-none');
+    }
+  } catch(e) {
+    alert.textContent = 'Network error. Please try again.';
+    alert.classList.remove('d-none');
+  }
+}
+</script>
+</div><!-- .ds-page -->
+{% endblock %}

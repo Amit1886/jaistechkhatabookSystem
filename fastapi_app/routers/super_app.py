@@ -3,8 +3,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
+
+from fastapi_app.dependencies.auth import current_access_user
 
 
 router = APIRouter(prefix="/super-app", tags=["super-app"])
@@ -84,24 +86,105 @@ def dashboard():
     }
 
 
+def _pos_checkout_authorized(user, *, tenant_id: str = "") -> bool:
+    """Authorize a sensitive POS checkout operation.
+
+    Uses the canonical APGS + ABAC-aware permission path
+    (``enterprise_control.services.user_can``) but adds a narrowly-scoped,
+    fail-closed ABAC re-check.  ``abac_narrow`` (called internally by
+    ``user_can``) fails *open* on evaluation errors, which is acceptable for
+    read/UI paths but not for a financial write operation like checkout.
+    """
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        return True
+    from enterprise_control.services import user_can
+
+    try:
+        if not user_can(user, "pos_create", seller=getattr(user, "seller", None)):
+            return False
+    except Exception:
+        return False
+    try:
+        from enterprise_control.abac_service import get_effective_abac_decision
+
+        decision = get_effective_abac_decision(
+            "allow",
+            user,
+            "pos_create",
+            seller=getattr(user, "seller", None),
+            seller_id=getattr(user, "seller_id", None),
+        )
+        return getattr(decision, "final_decision", "deny") == "allow"
+    except Exception:
+        return False
+
+
 @router.post("/pos/checkout")
-def checkout(payload: PosCheckoutRequest):
+def checkout(payload: PosCheckoutRequest, user=Depends(current_access_user)):
+    if not _pos_checkout_authorized(user, tenant_id=payload.tenant_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="forbidden")
     subtotal = sum(line.qty * line.price for line in payload.lines)
     tax = sum(line.qty * line.price * line.tax_rate for line in payload.lines)
-    total = subtotal + tax
+    total = round(subtotal + tax, 2)
+
+    if total <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Checkout total must be greater than zero.")
+
+    invoice_id = f"INV-{uuid4().hex[:8].upper()}"
+    offline_sync_token = uuid4().hex
+    gateway_data = {}
+
+    # Multi-tenant gateway routing resolution (if method is online/gateway)
+    method_lower = (payload.payment_method or "cash").lower()
+    online_providers = {"razorpay", "phonepe", "paytm", "payu", "cashfree", "gateway", "online"}
+
+    if method_lower in online_providers:
+        from decimal import Decimal
+        from payments.services.payment_orchestrator import UniversalPaymentOrchestrator
+        from payments.services.gateway_manager import GatewayNotConfiguredError, TenantResolutionError
+
+        preferred_provider = method_lower if method_lower in {"razorpay", "phonepe", "paytm", "payu", "cashfree"} else None
+        try:
+            checkout_res = UniversalPaymentOrchestrator.initiate_checkout(
+                amount=Decimal(str(total)),
+                preferred_provider=preferred_provider,
+                user=user,
+                channel="pos_mobile_fastapi",
+                customer_info={"customer_id": payload.customer_id, "terminal_id": payload.terminal_id},
+                idempotency_key=f"FASTAPI-POS-{payload.terminal_id}-{offline_sync_token}",
+            )
+            gateway_data = {
+                "transaction_id": checkout_res.get("transaction_id"),
+                "gateway_order_id": checkout_res.get("gateway_order_id"),
+                "provider": checkout_res.get("provider"),
+                "environment": checkout_res.get("environment"),
+                "payment_link": checkout_res.get("payment_link"),
+                "key_id": checkout_res.get("key_id"),
+                "form_params": checkout_res.get("form_params"),
+            }
+        except GatewayNotConfiguredError as g_err:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(g_err))
+        except TenantResolutionError as t_err:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(t_err))
+        except Exception as exc:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Gateway initiation error: {exc}")
+
     return {
         "ok": True,
-        "invoice_id": f"INV-{uuid4().hex[:8].upper()}",
+        "invoice_id": invoice_id,
         "tenant_id": payload.tenant_id,
         "business_id": payload.business_id,
         "store_id": payload.store_id,
         "terminal_id": payload.terminal_id,
         "subtotal": round(subtotal, 2),
         "tax": round(tax, 2),
-        "total": round(total, 2),
+        "total": total,
         "payment_method": payload.payment_method,
-        "offline_sync_token": uuid4().hex,
+        "offline_sync_token": offline_sync_token,
         "receipt": {"thermal": True, "qr_payment": payload.payment_method in {"upi", "qr"}},
+        "gateway": gateway_data if gateway_data else None,
     }
 
 

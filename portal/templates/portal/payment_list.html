@@ -2,21 +2,23 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-screen">
-  <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h3 class="mb-0">Payments</h3>
-        <div class="unified-subtitle">Recent payments linked to your invoices</div>
+        <h3 class="mb-0">Payments Received</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Settlements and payments recorded against your invoices</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'portal:invoice_list' %}" class="btn unified-btn-outline">Invoices</a>
+        <a href="{% url 'portal:invoice_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-receipt me-1"></i>Invoices
+        </a>
       </div>
     </div>
 
-    <div class="unified-body">
-      <div class="unified-table-wrap">
-        <table class="table unified-table">
+    <div class="ds-card-body p-0">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle">
           <thead>
             <tr>
               <th>Invoice</th>
@@ -30,15 +32,22 @@
             {% for p in payments %}
               <tr>
                 <td>
-                  <a href="{% url 'portal:invoice_detail' p.invoice.id %}">{{ p.invoice.number }}</a>
+                  <a href="{% url 'portal:invoice_detail' p.invoice.id %}" class="fw-bold text-decoration-none text-primary">
+                    {{ p.invoice.number }}
+                  </a>
                 </td>
-                <td>{{ p.method|default:"-" }}</td>
+                <td><span class="badge bg-light text-dark border">{{ p.method|default:"-" }}</span></td>
                 <td>{{ p.reference|default:"-" }}</td>
-                <td class="text-end fw-bold">{{ p.amount }}</td>
+                <td class="text-end fw-bold text-success">{{ p.amount }}</td>
                 <td>{{ p.created_at|date:"d M Y" }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="5" class="text-center text-muted">No payments found.</td></tr>
+              <tr>
+                <td colspan="5" class="text-center text-muted py-5">
+                  <i class="bi bi-cash-stack fs-1 text-secondary d-block mb-2"></i>
+                  No payments found.
+                </td>
+              </tr>
             {% endfor %}
           </tbody>
         </table>
@@ -47,4 +56,3 @@
   </div>
 </div>
 {% endblock %}
-

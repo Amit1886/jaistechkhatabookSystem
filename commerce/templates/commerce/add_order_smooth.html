@@ -3,21 +3,35 @@
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/add_order_busy.css' %}?v=20260302a">
-<script src="{% static 'js/add_order_pc_busy.js' %}?v=20260302a" defer></script>
+<link rel="stylesheet" href="{% static 'css/smart_page.css' %}">
+<link rel="stylesheet" href="{% static 'css/add_order_professional.css' %}?v=20261210d">
+<script defer src="{% static 'js/smart_page.js' %}"></script>
+<script src="{% static 'js/add_order_pc_busy.js' %}?v=20261212a" defer></script>
+<script defer src="{% static 'js/keyboard_sales_manager.js' %}"></script>
+
+<div class="smart-page-shell add-order-smart-shell p-0 mb-0"
+     data-smart-page
+     data-smart-mode="beginner"
+     data-billentra-sales-page
+     data-barcode-enabled="{{ allow_barcode_scanner|yesno:'true,false' }}">
+  {% include "core/components/smart_page_header.html" with page_title="Add Order" page_subtitle="Create a sales order with manual product entry or barcode/SKU scanning." %}
+  <div class="smart-helper-callout" data-smart-tier="beginner">
+    <strong>Quick start:</strong> Select the party, search products with F3, enter quantity and price, then save with F5. Barcode/SKU auto-entry is available in Advanced mode when enabled for your plan.
+  </div>
 
 {% if not parties or not products %}
 <div class="container-fluid py-3">
   <div class="alert alert-warning shadow-sm" style="border-left: 6px solid #f59e0b;">
-    <div class="fw-bold mb-1">Setup required for Add Order</div>
+    <div class="fw-bold mb-1"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Setup required for Add Order</div>
     <div class="small">
       {% if not parties %}No parties found for your account. {% endif %}
       {% if not products %}No products found for your account. {% endif %}
       Create them first to avoid a blank/empty order screen.
     </div>
     <div class="mt-2 d-flex gap-2 flex-wrap">
-      <a class="btn btn-sm btn-primary" href="{% url 'khataapp:add_party' %}">Add Party</a>
-      <a class="btn btn-sm btn-primary" href="{% url 'commerce:add_product' %}">Add Product</a>
-      <a class="btn btn-sm btn-dark" href="{% url 'commerce:order_list' %}">Open Orders</a>
+      <a class="btn btn-sm btn-primary" href="{% url 'khataapp:add_party' %}"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Add Party</a>
+      <a class="btn btn-sm btn-primary" href="{% url 'commerce:add_product' %}"><i class="bi bi-box-seam me-1" aria-hidden="true"></i>Add Product</a>
+      <a class="btn btn-sm btn-dark" href="{% url 'commerce:order_list' %}"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Open Orders</a>
     </div>
   </div>
 </div>
@@ -27,12 +41,15 @@
   <div class="card shadow-lg border-0 order-card" id="mainOrderCard">
     <div class="card-header bg-gradient-primary text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <h2 class="mb-0 fw-bold text-shadow">Add Order</h2>
-        <span class="badge bg-warning text-dark fw-bold">Busy Grid</span>
+        <h2 class="mb-0 fw-bold text-shadow"><i class="bi bi-cart-plus me-2" aria-hidden="true"></i>Add Order</h2>
+        <span class="badge bg-primary-subtle text-primary fw-bold">Sales Order</span>
+        {% if quotation %}
+          <span class="badge bg-light text-dark">From quotation {{ quotation.quotation_number }}</span>
+        {% endif %}
       </div>
     </div>
 
-    <form method="POST" action="{% url 'commerce:add_order' %}" id="orderForm" autocomplete="off">
+    <form method="POST" action="{% url 'commerce:add_order' %}" id="orderForm" autocomplete="off" {% if quotation %}data-quotation-conversion="true"{% endif %}>
       {% csrf_token %}
       <input type="hidden" name="submit_action" id="submitAction" value="">
       {% if quotation_id %}
@@ -40,15 +57,29 @@
       {% endif %}
 
       <div class="card-body" id="step-1">
+        {% if conversion_error %}
+          <div class="alert alert-danger" role="alert" aria-live="assertive" id="conversionError">
+            <strong>Order not saved.</strong> {{ conversion_error }}
+            <div class="small mt-1">Your entered values are retained below. Review the error details, correct the affected value when available, and retry.</div>
+          </div>
+        {% endif %}
+        <div class="alert alert-info py-2 d-none" id="orderSubmissionStatus" role="status" aria-live="polite">
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+          <span class="submission-status-text">Saving order. Please wait.</span>
+        </div>
         <div class="row g-3 align-items-end">
           <div class="col">
             <label class="form-label fw-bold">Party (F2)</label>
-            <select id="partySelect" name="party" class="form-select fw-bold" required>
+            <select id="partySelect" name="party" class="form-select fw-bold" required {% if quotation %}disabled aria-describedby="quotationPartyLockHelp"{% endif %}>
               <option value="">Select Party</option>
               {% for p in parties %}
               <option value="{{ p.id }}" {% if initial_party_id|stringformat:'s' == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name }}</option>
               {% endfor %}
             </select>
+            {% if quotation %}
+              <input type="hidden" name="party" value="{{ quotation.party_id }}">
+              <div id="quotationPartyLockHelp" class="form-text">The party is fixed to the source quotation.</div>
+            {% endif %}
             <div id="smartKhataCreditInfo" class="mt-2" style="display:none;">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="badge bg-light text-dark" id="smartKhataCreditBadge">Credit Score: -</span>
@@ -67,10 +98,9 @@
                 </div>
 
                 <div>
-                  <label class="form-label fw-bold">Sale Type</label>
+                  <label class="form-label fw-bold">Order Type</label>
                   <select id="orderType" name="order_type" class="form-select fw-bold" required>
-                    <option value="sale" {% if initial_order_type == 'sale' %}selected{% endif %}>Sales</option>
-                    <option value="purchase" {% if initial_order_type == 'purchase' %}selected{% endif %}>Purchase</option>
+                    <option value="sale" selected>Sales Order</option>
                   </select>
                 </div>
 
@@ -114,7 +144,7 @@
 
                 <div>
                   <label class="form-label fw-bold">Reference</label>
-                  <input type="text" name="reference" class="form-control fw-bold" placeholder="UTR / Ref no." aria-label="Reference">
+                  <input type="text" name="reference" class="form-control fw-bold" placeholder="UTR / Ref no." aria-label="Reference" value="{{ initial_reference|default:'' }}">
                 </div>
 
                 <div>
@@ -138,6 +168,32 @@
       </div>
 
       <div class="card-body" id="step-2">
+        <section id="addOrderScannerPanel" class="order-scan-panel" data-smart-tier="advanced" aria-label="Barcode scanner">
+          {% if allow_barcode_scanner %}
+          <div class="order-scan-panel-copy">
+            <div class="order-scan-icon" aria-hidden="true"><i class="bi bi-upc-scan"></i></div>
+            <div>
+              <label for="barcodeScannerInput" class="order-scan-title">Barcode scan</label>
+              <div class="order-scan-hint">Scan a product barcode or SKU to add it automatically. Press Enter if your scanner does not send it.</div>
+            </div>
+          </div>
+          <div class="order-scan-input-wrap">
+            <input id="barcodeScannerInput" class="form-control scanner-input" data-role="scanner" type="text"
+                   autocomplete="off" spellcheck="false" placeholder="Ready to scan barcode or SKU..." aria-describedby="orderBarcodeStatus" disabled>
+            <span class="order-scan-key" aria-hidden="true">ENTER</span>
+          </div>
+          <div id="orderBarcodeStatus" class="order-scan-status" role="status" aria-live="polite">Scanner ready when Advanced mode is active.</div>
+          {% else %}
+          <div class="order-scan-locked">
+            <i class="bi bi-lock-fill" aria-hidden="true"></i>
+            <div>
+              <strong>Barcode/SKU scanning is not enabled for this plan.</strong>
+              <span>Use the product search below to add items manually.</span>
+            </div>
+          </div>
+          {% endif %}
+        </section>
+
         <div class="table-responsive">
           <table class="table table-bordered align-middle shadow-lg" id="orderTable">
             <thead class="table-primary text-center fw-bold">
@@ -152,16 +208,19 @@
             <tbody id="orderBody">
               {% if initial_items %}
                 {% for it in initial_items %}
-                  <tr class="item-row">
+                  <tr class="item-row"{% if quotation %} data-source-quotation-line="{% if it.source_quotation_item_id %}true{% else %}false{% endif %}" data-source-tax="{{ it.tax|default:'0' }}"{% endif %}>
                     <td>
+                      {% if quotation %}
+                        <input type="hidden" name="source_quotation_item_id[]" value="{{ it.source_quotation_item_id }}">
+                      {% endif %}
                       <div class="card border-warning">
                         <div class="card-body p-2">
-                          <input type="text" class="form-control product-search mb-1 fw-bold" placeholder="Search Product (F3)" autocomplete="off" aria-label="Search product" value="{{ it.product_name }}">
+                          <input type="text" class="form-control product-search mb-1 fw-bold{% if conversion_error_field == 'product' and conversion_error_line == forloop.counter %} is-invalid{% endif %}" placeholder="Search Product (F3)" autocomplete="off" aria-label="Search product" value="{{ it.product_name }}" {% if conversion_error_field == 'product' and conversion_error_line == forloop.counter %}aria-invalid="true"{% endif %} {% if it.source_quotation_item_id %}readonly aria-readonly="true"{% endif %}>
                           <div class="product-dropdown dropdown-menu dropdown-hidden"></div>
                           <select name="product[]" class="form-select product d-none fw-bold" aria-label="Select Product">
                             <option value="">Select Product</option>
                             {% for prod in products %}
-                              <option value="{{ prod.id }}" data-price="{{ prod.price }}" data-unit="{{ prod.unit|default:'pcs' }}" data-stock="{{ prod.stock|default:0 }}" data-barcode="{{ prod.barcode|default:'' }}"
+                              <option value="{{ prod.id }}" data-price="{{ prod.price }}" data-unit="{{ prod.unit|default:'pcs' }}" data-stock="{{ prod.stock|default:0 }}" data-barcode="{{ prod.barcode|default:'' }}" data-sku="{{ prod.sku|default:'' }}"
                                       {% if prod.id == it.product_id %}selected{% endif %}>
                                 {{ prod.name }}
                               </option>
@@ -171,20 +230,27 @@
                             Compare Suppliers
                           </button>
                           <div class="small text-muted mt-1 supplier-recommendation" style="display:none;"></div>
+                          {% if quotation %}
+                            <div class="small text-muted mt-1 source-line-details text-break">
+                              {% if it.description %}<span>{{ it.description }}</span> · {% endif %}
+                              Unit: <strong>{{ it.unit|default:"-" }}</strong> · Tax: <strong>{{ it.tax|default:"0" }}%</strong>
+                              {% if it.source_quotation_item_id %}<span class="badge bg-light text-dark border ms-1">Quotation line #{{ it.source_quotation_item_id }}</span>{% endif %}
+                            </div>
+                          {% endif %}
                         </div>
                       </div>
                     </td>
                     <td>
                       <div class="card border-info">
                         <div class="card-body p-2">
-                          <input type="number" name="qty[]" class="form-control qty text-center fw-bold" value="{{ it.qty|default:1 }}" min="1" step="1" aria-label="Quantity">
+                          <input type="number" name="qty[]" class="form-control qty text-center fw-bold{% if conversion_error_field == 'qty' and conversion_error_line == forloop.counter %} is-invalid{% endif %}" value="{{ it.qty|default_if_none:1 }}" min="{% if quotation %}0.01{% else %}1{% endif %}" step="{% if quotation %}0.01{% else %}1{% endif %}" aria-label="Quantity" {% if conversion_error_field == 'qty' and conversion_error_line == forloop.counter %}aria-invalid="true" aria-describedby="conversionLineError{{ forloop.counter }}"{% endif %}>
                         </div>
                       </div>
                     </td>
                     <td>
                       <div class="card border-danger">
                         <div class="card-body p-2">
-                          <input type="number" name="price[]" class="form-control price text-end fw-bold" step="0.01" aria-label="Price" value="{{ it.rate|default_if_none:'' }}">
+                          <input type="number" name="price[]" class="form-control price text-end fw-bold{% if conversion_error_field == 'price' and conversion_error_line == forloop.counter %} is-invalid{% endif %}" step="0.01" {% if quotation %}min="0"{% endif %} aria-label="Price" value="{{ it.rate|default_if_none:'' }}" {% if conversion_error_field == 'price' and conversion_error_line == forloop.counter %}aria-invalid="true" aria-describedby="conversionLineError{{ forloop.counter }}"{% endif %}>
                         </div>
                       </div>
                     </td>
@@ -193,14 +259,23 @@
                         <div class="card-body p-2">
                           <input type="number" name="amount[]" class="form-control amount text-end fw-bold" step="0.01" min="0" readonly aria-label="Amount">
                           <input type="hidden" class="discount_percent" name="discount_percent[]" value="0">
-                          <input type="hidden" class="discount_amount" name="discount_amount[]" value="{{ it.discount|default:0 }}">
+                          {% if quotation %}
+                            <label class="small text-muted mb-0 w-100">Line discount
+                              <input type="number" class="form-control form-control-sm discount_amount{% if conversion_error_field == 'discount' and conversion_error_line == forloop.counter %} is-invalid{% endif %}" name="discount_amount[]" value="{{ it.discount|default_if_none:0 }}" min="0" step="0.01" aria-label="Discount amount" {% if conversion_error_field == 'discount' and conversion_error_line == forloop.counter %}aria-invalid="true" aria-describedby="conversionLineError{{ forloop.counter }}"{% endif %}>
+                            </label>
+                          {% else %}
+                            <input type="hidden" class="discount_amount" name="discount_amount[]" value="{{ it.discount|default_if_none:0 }}">
+                          {% endif %}
                         </div>
                       </div>
                     </td>
                     <td class="text-center">
-                      <button type="button" class="btn btn-danger btn-lg remove-btn fw-bold shadow">X</button>
+                      <button type="button" class="btn btn-danger btn-lg remove-btn fw-bold shadow" {% if it.source_quotation_item_id %}disabled aria-disabled="true" title="Required quotation source lines cannot be removed."{% endif %}>X</button>
                     </td>
                   </tr>
+                  {% if conversion_error and conversion_error_line == forloop.counter %}
+                    <tr class="table-danger"><td colspan="7"><span id="conversionLineError{{ forloop.counter }}" class="small">{{ conversion_error }}</span></td></tr>
+                  {% endif %}
                 {% endfor %}
               {% else %}
                 <tr class="item-row">
@@ -212,7 +287,7 @@
                         <select name="product[]" class="form-select product d-none fw-bold" aria-label="Select Product">
                           <option value="">Select Product</option>
                           {% for prod in products %}
-                          <option value="{{ prod.id }}" data-price="{{ prod.price }}" data-unit="{{ prod.unit|default:'pcs' }}" data-stock="{{ prod.stock|default:0 }}" data-barcode="{{ prod.barcode|default:'' }}">
+                          <option value="{{ prod.id }}" data-price="{{ prod.price }}" data-unit="{{ prod.unit|default:'pcs' }}" data-stock="{{ prod.stock|default:0 }}" data-barcode="{{ prod.barcode|default:'' }}" data-sku="{{ prod.sku|default:'' }}">
                             {{ prod.name }}
                           </option>
                           {% endfor %}
@@ -227,7 +302,7 @@
                   <td>
                     <div class="card border-info">
                       <div class="card-body p-2">
-                        <input type="number" name="qty[]" class="form-control qty text-center fw-bold" value="1" min="1" step="1" aria-label="Quantity">
+                        <input type="number" name="qty[]" class="form-control qty text-center fw-bold" value="1" min="{% if quotation %}0.01{% else %}1{% endif %}" step="{% if quotation %}0.01{% else %}1{% endif %}" aria-label="Quantity">
                       </div>
                     </div>
                   </td>
@@ -255,11 +330,22 @@
         </div>
 
         <div class="alert alert-info mt-2 mb-0 small">
-          Tips: F3 item, F4 add row, F9 discount, F8 sundry, F5 save.
+          <i class="bi bi-keyboard me-1" aria-hidden="true"></i>F2 party &middot; F3 item &middot; F4 add row &middot; F5 save &middot; F7 print &middot; F8 charges &middot; F9 discount &middot; F11 experience mode
         </div>
+        {% if quotation %}
+          <div class="alert alert-info mt-2 mb-0 small" role="note">
+            Source quotation lines are required and cannot be removed or replaced. Quantity, rate, and discount may be edited; source tax is fixed. Add extra lines with F4. “Save &amp; Skip Print/Share” saves the order and returns to its details; it does not skip order creation.
+          </div>
+          <div class="d-flex justify-content-end mt-3">
+            <button type="submit" class="btn btn-outline-secondary" name="skip_print_share" value="1">
+              <i class="bi bi-skip-forward me-1" aria-hidden="true"></i>Save &amp; Skip Print/Share
+            </button>
+          </div>
+        {% endif %}
       </div>
     </form>
   </div>
+</div>
 </div>
 
 <!-- Supplier Compare Modal (Purchase mode helper) -->
@@ -300,8 +386,18 @@
     </div>
   </div>
 </div>
+{% if request.GET.saved == "1" and request.GET.saved_id %}
+  {% url 'commerce:order_detail' request.GET.saved_id as ps_view %}
+  {% url 'commerce:order_list' as ps_list %}
+  {% include 'commerce/includes/post_save_action_modal.html' with post_save_view_url=ps_view post_save_list_url=ps_list %}
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
   <script src="{% static 'procurement/js/purchase_supplier_compare.js' %}" defer></script>
+{% if request.GET.saved == "1" and request.GET.saved_id %}
+  {% url 'commerce:order_detail' request.GET.saved_id as ps_view %}
+  {% url 'commerce:order_list' as ps_list %}
+  {% include 'commerce/includes/post_save_action_modal.html' with post_save_view_url=ps_view post_save_list_url=ps_list %}
+{% endif %}
 {% endblock %}

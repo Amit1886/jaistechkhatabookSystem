@@ -66,6 +66,7 @@ def _live_data(user) -> dict:
     customers = _customers(user)
     orders = _orders(user)
     notifications = _notifications(user)
+    crm = _crm_data(user)
     revenue = sum(_money(item.get("amount")) for item in invoices)
     return {
         "sales": {
@@ -84,10 +85,90 @@ def _live_data(user) -> dict:
         "recent_invoices": invoices[:8],
         "customers": customers,
         "orders": orders,
+        **crm,
         "notifications": notifications,
         "reports": _report_payload(user),
         "settings": _settings_payload(user),
     }
+
+
+def _crm_data(user) -> dict:
+    """Return the real CRM 360 collections consumed by the user dashboard."""
+    try:
+        from crm.models import CRMInteraction, Deal, FollowUp
+        from commerce.models import Payment, Quotation
+        from leads.models import Lead
+        from marketing.models import Campaign
+
+        company = getattr(getattr(user, "userprofile", None), "company", None)
+        lead_scope = Lead.objects.filter(company=company) if company else Lead.objects.filter(created_by=user)
+        lead_rows = lead_scope.select_related("assigned_to", "campaign", "crm_customer").order_by("-created_at")[:80]
+        leads = [
+            {
+                "id": row.id,
+                "name": row.name,
+                "mobile": row.mobile,
+                "email": row.email,
+                "source": row.get_source_display(),
+                "source_key": row.source,
+                "status": row.status,
+                "lead_stage": row.lead_stage,
+                "priority": row.priority,
+                "score": row.score,
+                "assigned_to": getattr(row.assigned_to, "username", "") if row.assigned_to_id else "",
+                "campaign": row.campaign.name if row.campaign_id else "",
+                "campaign_id": row.campaign_id,
+                "ad_set": row.ad_set,
+                "ad": row.ad,
+                "landing_page": row.landing_page,
+                "utm_source": row.utm_source,
+                "utm_medium": row.utm_medium,
+                "utm_campaign": row.utm_campaign,
+                "utm_content": row.utm_content,
+                "next_followup_at": row.next_followup_at.isoformat() if row.next_followup_at else None,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in lead_rows
+        ]
+
+        customer_ids = list(lead_scope.filter(crm_customer_id__isnull=False).values_list("crm_customer_id", flat=True)[:80])
+        deal_scope = Deal.objects.filter(customer_id__in=customer_ids) if customer_ids else Deal.objects.none()
+        deals = [
+            {"id": row.id, "title": row.title, "value": str(row.value), "stage": row.stage.name, "customer_id": row.customer_id, "is_won": row.is_won, "created_at": row.created_at.isoformat()}
+            for row in deal_scope.select_related("stage").order_by("-created_at")[:80]
+        ]
+        interaction_scope = CRMInteraction.objects.filter(lead__in=lead_scope) | CRMInteraction.objects.filter(customer_id__in=customer_ids)
+        interactions = [
+            {"id": row.id, "channel": row.channel, "subject": row.subject, "body": row.body, "status": row.status, "metadata": row.metadata, "created_at": row.created_at.isoformat()}
+            for row in interaction_scope.order_by("-created_at")[:100]
+        ]
+        followup_scope = FollowUp.objects.filter(customer_id__in=customer_ids)
+        followups = [
+            {"id": row.id, "title": row.title, "due_at": row.due_at.isoformat(), "completed_at": row.completed_at.isoformat() if row.completed_at else None}
+            for row in followup_scope.order_by("due_at")[:80]
+        ]
+        campaign_scope = Campaign.objects.filter(company=company) if company else Campaign.objects.filter(created_by=user)
+        campaigns = [{"id": row.id, "name": row.name, "channel": row.channel, "status": row.status} for row in campaign_scope.order_by("-created_at")[:40]]
+        quotation_rows = Quotation.objects.filter(created_by=user).order_by("-created_at")[:40]
+        payment_rows = Payment.objects.filter(invoice__order__owner=user, is_deleted=False).order_by("-created_at")[:40]
+        hot_lead = next((row for row in leads if row["score"] >= 81), leads[0] if leads else None)
+        return {
+            "leads": leads,
+            "deals": deals,
+            "interactions": interactions,
+            "followups": followups,
+            "quotations": [{"id": row.id, "number": row.quotation_number, "status": row.status, "amount": str(row.total_amount)} for row in quotation_rows],
+            "payments": [{"id": row.id, "amount": str(row.amount), "method": row.method, "created_at": row.created_at.isoformat()} for row in payment_rows],
+            "campaigns": campaigns,
+            "crm_insight": {
+                "score": hot_lead["score"] if hot_lead else 0,
+                "intent": "High" if hot_lead and hot_lead["score"] >= 61 else "Developing",
+                "next_action": "Schedule sales call" if hot_lead else "Capture the first lead",
+                "channel": "WhatsApp" if hot_lead and hot_lead["source_key"] in {"whatsapp", "whatsapp_click"} else "Phone / Email",
+            },
+        }
+    except Exception:
+        return {"leads": [], "deals": [], "interactions": [], "followups": [], "quotations": [], "payments": [], "campaigns": [], "crm_insight": {}}
 
 
 def _products(user) -> list[dict]:
@@ -188,14 +269,14 @@ def _notifications(user) -> list[dict]:
     try:
         from notifications.models import Notification
 
-        rows = Notification.objects.filter(user=user).order_by("-created_at")[:30]
+        rows = Notification.objects.filter(recipient=user).order_by("-created_at")[:30]
         return [
             {
                 "id": row.id,
                 "title": row.title,
-                "body": row.body,
-                "message": row.body,
-                "level": row.level,
+                "body": row.message,
+                "message": row.message,
+                "level": row.priority,
                 "read": bool(row.read_at),
                 "created_at": row.created_at.isoformat(),
             }

@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Real-Time Replenishment Center — Billentra ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+<style>
+  .kpi-card { border-radius: 10px; transition: transform 0.15s ease-in-out; }
+  .kpi-card:hover { transform: translateY(-2px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-lightning-charge text-warning me-2"></i>Real-Time Replenishment Center</h3>
+      <p class="text-muted small mb-0">Step 6: Event-driven inventory monitoring, threshold breach detection &amp; replenishment proposal queue.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <form method="post" action="{% url 'procurement:trigger_realtime_evaluation' %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-warning px-3 shadow-sm fw-semibold">
+          <i class="bi bi-arrow-repeat me-1"></i> Scan &amp; Evaluate All
+        </button>
+      </form>
+      <a href="{% url 'procurement:reorder_dashboard' %}" class="btn btn-outline-primary px-3">
+        <i class="bi bi-speedometer2 me-1"></i> Smart Reorder Hub
+      </a>
+      <a href="/accounts/dashboard/" class="btn btn-outline-secondary px-3">
+        <i class="bi bi-house me-1"></i> Main Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Grid -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card border-0 shadow-sm p-3 kpi-card bg-white border-start border-4 border-primary">
+        <div class="text-muted small fw-semibold text-uppercase">Active Proposals</div>
+        <div class="fs-4 fw-bold text-dark mt-1">{{ total_active }}</div>
+        <div class="text-muted small">Requiring Replenishment</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card border-0 shadow-sm p-3 kpi-card bg-white border-start border-4 border-danger">
+        <div class="text-muted small fw-semibold text-uppercase">Critical Shortages</div>
+        <div class="fs-4 fw-bold text-danger mt-1">{{ critical_count }}</div>
+        <div class="text-muted small">Safety Buffer Breached</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card border-0 shadow-sm p-3 kpi-card bg-white border-start border-4 border-danger">
+        <div class="text-muted small fw-semibold text-uppercase">Out of Stock</div>
+        <div class="fs-4 fw-bold text-danger mt-1">{{ out_of_stock_count }}</div>
+        <div class="text-muted small">Zero Physical Units</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card border-0 shadow-sm p-3 kpi-card bg-white border-start border-4 border-warning">
+        <div class="text-muted small fw-semibold text-uppercase">Pending Review</div>
+        <div class="fs-4 fw-bold text-warning-emphasis mt-1">{{ pending_review_count }}</div>
+        <div class="text-muted small">Awaiting Supervisor</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card border-0 shadow-sm p-3 kpi-card bg-white border-start border-4 border-success">
+        <div class="text-muted small fw-semibold text-uppercase">Resolved Today</div>
+        <div class="fs-4 fw-bold text-success mt-1">{{ resolved_today_count }}</div>
+        <div class="text-muted small">Covered by Orders/GRN</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card border-0 shadow-sm p-3 kpi-card bg-white border-start border-4 border-info">
+        <div class="text-muted small fw-semibold text-uppercase">Engine Status</div>
+        <div class="fs-5 fw-bold text-info mt-1"><i class="bi bi-broadcast me-1"></i> Live</div>
+        <div class="text-muted small">Step 5 Rule-Powered</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Active Proposals List -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-list-check me-2 text-primary"></i>Active Replenishment Proposals ({{ proposals|length }})
+          </h6>
+          <span class="badge bg-light text-dark border">Idempotent Queue</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase text-muted">
+              <tr>
+                <th>Code &amp; Product</th>
+                <th>Warehouse</th>
+                <th>Trigger Reason</th>
+                <th class="text-end">Effective / ROP</th>
+                <th class="text-end">Suggested Qty</th>
+                <th>Supplier</th>
+                <th>Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for prop in proposals %}
+              <tr>
+                <td>
+                  <div class="fw-bold text-dark">{{ prop.product.name }}</div>
+                  <small class="text-muted">{{ prop.proposal_code }}</small>
+                </td>
+                <td>
+                  <span class="badge bg-light text-dark border">{{ prop.warehouse.name|default:"All Warehouses" }}</span>
+                </td>
+                <td>
+                  <div class="small fw-semibold text-dark">{{ prop.trigger_condition }}</div>
+                  <small class="text-muted text-truncate d-block" style="max-width: 160px;" title="{{ prop.trigger_reason }}">
+                    {{ prop.trigger_reason }}
+                  </small>
+                </td>
+                <td class="text-end">
+                  <span class="fw-semibold {% if prop.effective_stock <= 0 %}text-danger{% else %}text-warning{% endif %}">
+                    {{ prop.effective_stock }}
+                  </span>
+                  <span class="text-muted small">/ {{ prop.reorder_point }}</span>
+                </td>
+                <td class="text-end fw-bold text-primary">
+                  {{ prop.suggested_quantity }}
+                  <small class="text-muted d-block" style="font-size:10px;">Est: ₹{{ prop.estimated_total_cost }}</small>
+                </td>
+                <td>
+                  <small class="text-dark fw-semibold">{{ prop.preferred_supplier.name|default:"Auto-resolve" }}</small>
+                </td>
+                <td>
+                  {% if prop.status == 'CRITICAL' or prop.trigger_condition == 'CRITICAL_SAFETY' %}
+                    <span class="badge bg-danger">Critical</span>
+                  {% elif prop.status == 'PENDING_REVIEW' %}
+                    <span class="badge bg-warning text-dark">Pending Review</span>
+                  {% elif prop.status == 'RESOLVED' %}
+                    <span class="badge bg-success">Resolved</span>
+                  {% else %}
+                    <span class="badge bg-info text-dark">{{ prop.status }}</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'procurement:proposal_detail' prop.id %}" class="btn btn-sm btn-outline-primary">
+                    Review
+                  </a>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="8" class="text-center py-5 text-muted">
+                  <i class="bi bi-shield-check text-success fs-1 d-block mb-2"></i>
+                  No active replenishment proposals. All stock thresholds are fully satisfied!
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Event Activity Feed -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
+          <i class="bi bi-activity text-danger me-2"></i>Real-Time Activity Feed
+        </h6>
+        <div class="d-flex flex-column gap-3">
+          {% for log in recent_logs %}
+          <div class="border-bottom pb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge {% if log.severity == 'CRITICAL' %}bg-danger{% elif log.severity == 'WARNING' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}" style="font-size: 10px;">
+                {{ log.event_type }}
+              </span>
+              <span class="text-muted small" style="font-size: 10px;">{{ log.created_at|date:"H:i:s" }}</span>
+            </div>
+            <div class="small fw-semibold text-dark">{{ log.product.name }}</div>
+            <p class="text-muted small mb-0" style="font-size: 11px;">{{ log.description }}</p>
+          </div>
+          {% empty %}
+          <div class="text-center py-4 text-muted small">
+            No activity logs recorded yet.
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

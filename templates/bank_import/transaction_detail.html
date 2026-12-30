@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Bank Transaction Details" %} #{{ txn.id }} — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- CRM Breadcrumb Bar -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Banking" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:consolidated_transactions' %}" class="text-decoration-none"><i class="bi bi-list-columns-reverse me-1"></i>{% trans "Transactions" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">#{{ txn.id }}</li>
+      </ol>
+    </nav>
+  </div>
+
+  {% include "core/includes/messages.html" %}
+
+  <div class="ds-card p-4 bg-white border rounded shadow-sm mx-auto" style="max-width: 950px;">
+    <!-- Header with Badges & Action Buttons -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 pb-3 mb-4 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <div class="p-3 {% if txn.transaction_type == 'credit' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} rounded-circle">
+          <i class="bi {% if txn.transaction_type == 'credit' %}bi-arrow-down-left{% else %}bi-arrow-up-right{% endif %} fs-3"></i>
+        </div>
+        <div>
+          <h4 class="fw-bold mb-1">
+            {% trans "Bank Transaction" %} #{{ txn.id }}
+            {% if txn.reconciliation_status == 'matched' %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 ms-2">{% trans "Matched & Reconciled" %}</span>
+            {% elif txn.reconciliation_status == 'under_review' %}
+              <span class="badge bg-warning-subtle text-warning border border-warning-subtle fs-6 ms-2">{% trans "Under Review" %}</span>
+            {% elif txn.reconciliation_status == 'ignored' %}
+              <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle fs-6 ms-2">{% trans "Ignored / Excluded" %}</span>
+            {% else %}
+              <span class="badge bg-info-subtle text-info border border-info-subtle fs-6 ms-2">{% trans "Unreconciled" %}</span>
+            {% endif %}
+          </h4>
+          <p class="text-muted mb-0 small">
+            <a href="{% url 'bank_import:bank_accounts_list' %}" class="fw-semibold text-decoration-none text-dark">{{ txn.account.connection.bank.name }}</a> &bull;
+            {% trans "Account:" %} <span class="font-monospace text-primary fw-bold">{{ txn.account.account_number_masked }}</span> &bull;
+            {% trans "Import Date:" %} {{ txn.created_at|date:"d M Y, H:i" }}
+          </p>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="/transactions/{{ txn.id }}/360/?type=bank_transaction" class="btn btn-primary btn-sm">
+          <i class="bi bi-search me-1"></i>{% trans "Transaction 360" %}
+        </a>
+        <a href="{% url 'bank_import:consolidated_transactions' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>{% trans "Back to List" %}
+        </a>
+        {% if not txn.matched_ledger_entry_id and txn.reconciliation_status != 'matched' %}
+          <a href="{% url 'bank_import:transaction_edit' txn.id %}" class="btn btn-brand-outline btn-sm">
+            <i class="bi bi-pencil me-1"></i>{% trans "Edit Permitted Fields" %}
+          </a>
+        {% endif %}
+        <a href="{% url 'bank_import:manual_match_action' txn.id %}" class="btn btn-brand btn-sm">
+          <i class="bi bi-check2-all me-1"></i>{% trans "Reconciliation Center" %}
+        </a>
+      </div>
+    </div>
+
+    <!-- Forensic Metric Cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="p-3 bg-light rounded border">
+          <span class="text-muted small fw-semibold d-block">{% trans "Movement Amount" %}</span>
+          <div class="h4 fw-bold mb-0 {% if txn.transaction_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+            {% if txn.transaction_type == 'credit' %}+{% else %}-{% endif %}₹{{ txn.amount|floatformat:2 }}
+          </div>
+          <small class="text-muted font-monospace">{{ txn.currency }}</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="p-3 bg-light rounded border">
+          <span class="text-muted small fw-semibold d-block">{% trans "Transaction Date" %}</span>
+          <div class="h5 fw-bold mb-0 text-dark">{{ txn.transaction_date|date:"d M Y" }}</div>
+          <small class="text-muted">{% trans "Value Date:" %} {{ txn.value_date|default:txn.transaction_date|date:"d M Y" }}</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="p-3 bg-light rounded border">
+          <span class="text-muted small fw-semibold d-block">{% trans "Reference / UTR" %}</span>
+          <div class="h6 fw-bold mb-0 text-primary font-monospace">{{ txn.reference_number|default:"N/A" }}</div>
+          <small class="text-muted">{% trans "Unique tracking key" %}</small>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="p-3 bg-light rounded border">
+          <span class="text-muted small fw-semibold d-block">{% trans "Running Balance" %}</span>
+          <div class="h5 fw-bold mb-0 text-dark font-monospace">
+            {% if txn.running_balance is not None %}₹{{ txn.running_balance|floatformat:2 }}{% else %}&mdash;{% endif %}
+          </div>
+          <small class="text-muted">{% trans "Bank statement balance" %}</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Narration and Details Box -->
+    <div class="mb-4">
+      <label class="form-label fw-bold text-dark small">{% trans "Bank Statement Narration" %}</label>
+      <div class="p-3 bg-light border rounded font-monospace small text-dark">
+        {{ txn.description }}
+      </div>
+    </div>
+
+    <!-- End-to-End Financial Lineage & Accounting Traceability (Step 73.15) -->
+    <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+      <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-diagram-3-fill text-primary me-2"></i>{% trans "End-to-End Financial Transaction Lineage" %}</h5>
+        <span class="badge {% if lineage.reconciliation.is_matched %}bg-success{% else %}bg-warning text-dark{% endif %} font-monospace">
+          {% if lineage.reconciliation.is_matched %}VERIFIED LINK{% else %}UNMATCHED / PENDING{% endif %}
+        </span>
+      </div>
+
+      <!-- Chain Visual Breadcrumb -->
+      <div class="p-3 mb-4 bg-light rounded border d-flex flex-wrap align-items-center gap-2 small">
+        <span class="badge bg-secondary">{% trans "Statement Feed" %}</span>
+        <i class="bi bi-chevron-right text-muted"></i>
+        {% if lineage.import_batch %}
+          <a href="{{ lineage.import_batch.url }}" class="fw-bold text-decoration-none text-primary">
+            <i class="bi bi-file-earmark-text me-1"></i>Batch #{{ lineage.import_batch.id }}
+          </a>
+        {% else %}
+          <span class="text-muted">{% trans "Direct API / Manual" %}</span>
+        {% endif %}
+        <i class="bi bi-chevron-right text-muted"></i>
+        <span class="fw-bold text-dark">Bank Txn #{{ txn.id }}</span>
+        <i class="bi bi-chevron-right text-muted"></i>
+        {% if lineage.ledger_transaction %}
+          <a href="{{ lineage.ledger_transaction.url }}" class="fw-bold text-decoration-none text-success">
+            <i class="bi bi-journal-check me-1"></i>Voucher #{{ lineage.ledger_transaction.id }} ({{ lineage.ledger_transaction.voucher_type|upper }})
+          </a>
+        {% else %}
+          <span class="badge bg-warning-subtle text-warning border border-warning">{% trans "Unposted to GL" %}</span>
+        {% endif %}
+        {% if lineage.source_documents %}
+          <i class="bi bi-chevron-right text-muted"></i>
+          {% for doc in lineage.source_documents %}
+            <a href="{{ doc.url }}" class="badge bg-info-subtle text-info border border-info text-decoration-none">
+              {{ doc.type }}: {{ doc.reference }}
+            </a>
+          {% endfor %}
+        {% endif %}
+      </div>
+
+      <!-- Lineage Subsections -->
+      <div class="row g-3">
+        <!-- 1. Accounting Impact & Journal Entries -->
+        <div class="col-md-6">
+          <div class="border rounded p-3 h-100 bg-white">
+            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-book text-primary me-2"></i>{% trans "General Ledger Double-Entry Postings" %}</h6>
+            {% if lineage.ledger_transaction %}
+              <div class="mb-2 small">
+                <strong>{% trans "Voucher:" %}</strong>
+                <a href="{{ lineage.ledger_transaction.url }}" class="fw-bold text-primary text-decoration-none ms-1">
+                  #{{ lineage.ledger_transaction.id }} ({{ lineage.ledger_transaction.voucher_type|upper }})
+                </a> &bull;
+                <span class="text-muted">{{ lineage.ledger_transaction.date }}</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered small mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>{% trans "Account" %}</th>
+                      <th class="text-end">{% trans "Debit" %}</th>
+                      <th class="text-end">{% trans "Credit" %}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for entry in lineage.journal_entries %}
+                    <tr>
+                      <td>
+                        <span class="fw-semibold">{{ entry.account_name }}</span>
+                        {% if entry.account_code %}<small class="text-muted d-block font-monospace">{{ entry.account_code }}</small>{% endif %}
+                      </td>
+                      <td class="text-end text-danger fw-bold">{% if entry.debit > 0 %}₹{{ entry.debit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                      <td class="text-end text-success fw-bold">{% if entry.credit > 0 %}₹{{ entry.credit|floatformat:2 }}{% else %}&mdash;{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="alert alert-warning small mb-0">
+                <i class="bi bi-shield-exclamation me-1"></i>{% trans "No ledger transaction created. Unmatched bank entry." %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 2. Connected Business Documents -->
+        <div class="col-md-6">
+          <div class="border rounded p-3 h-100 bg-white">
+            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-link-45deg text-success me-2"></i>{% trans "Linked Commercial Documents" %}</h6>
+            {% if lineage.source_documents %}
+              <div class="list-group list-group-flush small">
+                {% for doc in lineage.source_documents %}
+                  <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                    <div>
+                      <span class="badge bg-secondary me-1">{{ doc.type }}</span>
+                      <a href="{{ doc.url }}" class="fw-bold text-primary text-decoration-none">{{ doc.reference }}</a>
+                      {% if doc.party %}<small class="text-muted d-block">{{ doc.party }}</small>{% endif %}
+                    </div>
+                    <div class="text-end">
+                      <div class="fw-bold text-dark">₹{{ doc.amount|floatformat:2 }}</div>
+                      <span class="badge bg-light text-muted border">{{ doc.status }}</span>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="alert alert-light border small text-muted mb-0">
+                <i class="bi bi-info-circle me-1"></i>{% trans "No invoice, order or payment directly linked to this bank entry yet." %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Chronological Financial Activity Timeline -->
+      <div class="mt-4 pt-3 border-top">
+        <h6 class="fw-bold text-dark mb-3"><i class="bi bi-clock-history text-secondary me-2"></i>{% trans "Chronological Activity Timeline" %}</h6>
+        <div class="timeline position-relative ps-4" style="border-left: 2px solid #e2e8f0;">
+          {% for event in lineage.timeline %}
+            <div class="position-relative mb-3 ps-2">
+              <span class="badge {{ event.badge_class }} position-absolute" style="left: -18px; top: 0; transform: translateX(-50%); font-size: 0.65rem;">
+                {{ event.badge }}
+              </span>
+              <div class="fw-bold text-dark small">{{ event.title }}</div>
+              <div class="small text-muted">{{ event.description }}</div>
+              <div class="text-xs text-muted font-monospace" style="font-size: 0.72rem;">{{ event.timestamp }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Audit Trail & Forensics History -->
+    {% if audit_trail %}
+    <div class="mb-4">
+      <h6 class="fw-bold mb-2 text-dark"><i class="bi bi-clock-history text-secondary me-2"></i>{% trans "Forensic Audit Trail & History" %}</h6>
+      <div class="table-responsive border rounded">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>{% trans "Action" %}</th>
+              <th>{% trans "User" %}</th>
+              <th>{% trans "Timestamp" %}</th>
+              <th>{% trans "Reason / Details" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in audit_trail %}
+            <tr>
+              <td><span class="badge bg-secondary">{{ a.action|upper }}</span></td>
+              <td class="fw-semibold">{{ a.user }}</td>
+              <td class="small text-muted">{{ a.timestamp }}</td>
+              <td class="small">{{ a.reason|default:"-" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Danger Zone / Exclusion & Archival Actions -->
+    <div class="border-top pt-3 mt-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="small text-muted">
+          {% if txn.matched_ledger_entry_id or txn.reconciliation_status == 'matched' %}
+            <i class="bi bi-lock-fill text-danger me-1"></i><strong>{% trans "Protected Accounting Record:" %}</strong> {% trans "Destructive delete & BRS exclusion are disabled for posted ledger records." %}
+          {% else %}
+            <i class="bi bi-shield-check text-success me-1"></i>{% trans "Unmatched record eligible for audit-backed exclusion or archival." %}
+          {% endif %}
+        </div>
+        <div class="d-flex gap-2">
+          {% if not txn.matched_ledger_entry_id and txn.reconciliation_status != 'matched' %}
+            {% if is_excluded or txn.reconciliation_status == 'ignored' %}
+              <form method="post" action="{% url 'bank_import:transaction_exclude' txn.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="restore">
+                <input type="hidden" name="reason" value="User restored from excluded status">
+                <button type="submit" class="btn btn-outline-success btn-sm">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Restore to Active BRS" %}
+                </button>
+              </form>
+            {% else %}
+              <form method="post" action="{% url 'bank_import:transaction_exclude' txn.id %}" onsubmit="return confirm('{% trans 'Exclude this transaction from active BRS and operational views?' %}');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="exclude">
+                <input type="hidden" name="reason" value="User manual exclusion">
+                <button type="submit" class="btn btn-outline-warning btn-sm">
+                  <i class="bi bi-slash-circle me-1"></i>{% trans "Exclude from BRS" %}
+                </button>
+              </form>
+            {% endif %}
+
+            <form method="post" action="{% url 'bank_import:transaction_delete' txn.id %}" onsubmit="return confirm('{% trans 'Are you sure you want to safely archive this unposted statement transaction?' %}');">
+              {% csrf_token %}
+              <input type="hidden" name="delete_reason" value="Archived by user from detail view">
+              <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-trash me-1"></i>{% trans "Delete / Archive" %}
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

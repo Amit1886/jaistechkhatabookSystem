@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}App Marketplace — Billentra ERP{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-grid-3x3-gap me-1"></i>App Marketplace</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="mb-0"><i class="bi bi-grid-3x3-gap text-primary me-2"></i>Billentra App Marketplace</h3>
+      <small class="text-muted">Discover and integrate approved banking, accounting, payment, and CRM connectors</small>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'api_integrations:customer_connected_apps' %}" class="btn btn-outline-primary">
+        <i class="bi bi-check2-circle me-1"></i>Connected Apps ({{ installed_count }})
+      </a>
+      {% if is_admin %}
+      <a href="{% url 'api_integrations:admin_marketplace_manage' %}" class="btn btn-outline-danger">
+        <i class="bi bi-gear-wide-connected me-1"></i>Admin Marketplace Controls
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Category Pills Bar -->
+  <ul class="nav nav-pills mb-4 border-bottom pb-2">
+    <li class="nav-item">
+      <a class="nav-link {% if not selected_category %}active{% endif %}" href="{% url 'api_integrations:marketplace_catalog' %}">All Integrations</a>
+    </li>
+    {% for cat_val, cat_lbl in categories %}
+    <li class="nav-item">
+      <a class="nav-link {% if selected_category == cat_val %}active{% endif %}" href="{% url 'api_integrations:marketplace_catalog' %}?category={{ cat_val }}">
+        {{ cat_lbl }}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <!-- Apps Grid -->
+  <div class="row g-4">
+    {% for app in apps %}
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 border shadow-sm p-3">
+        <div class="d-flex align-items-start gap-3 mb-3">
+          <div class="p-3 bg-light rounded text-primary fs-3">
+            <i class="bi {{ app.icon_class }}"></i>
+          </div>
+          <div class="flex-grow-1">
+            <h5 class="mb-0 fw-bold">{{ app.name }}</h5>
+            <small class="text-muted">{{ app.provider_name }}</small>
+            <div class="mt-1">
+              <span class="badge bg-primary-subtle text-primary border">{{ app.get_category_display }}</span>
+              <span class="badge bg-light text-muted border">{{ app.pricing_display }}</span>
+            </div>
+          </div>
+        </div>
+        <p class="small text-muted flex-grow-1">{{ app.description }}</p>
+        <div class="border-top pt-3 d-flex justify-content-between align-items-center">
+          <small class="text-muted"><i class="bi bi-shield-check me-1"></i>{{ app.get_auth_method_display }}</small>
+          {% if app.id in installed_app_ids %}
+            <a href="{% url 'api_integrations:customer_toggle_app' app.app_id %}" class="btn btn-sm btn-outline-danger">
+              <i class="bi bi-x-circle me-1"></i>Disconnect
+            </a>
+          {% else %}
+            <a href="{% url 'api_integrations:customer_toggle_app' app.app_id %}" class="btn btn-sm btn-primary">
+              <i class="bi bi-plug me-1"></i>Connect
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-center py-5 text-muted">
+      <i class="bi bi-puzzle fs-2 d-block mb-2"></i>
+      No marketplace integrations found in this category.
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+

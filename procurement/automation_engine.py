@@ -11,6 +11,8 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from ledger.services.concurrency import run_with_sqlite_lock_retry, sqlite_acquire_write_lock
+
 from commerce.models import Invoice, Order, OrderItem, Product
 from khataapp.models import Party
 from procurement.models import (
@@ -540,7 +542,6 @@ def _qty_decimal_to_int(qty: Decimal) -> int:
         return max(int(q), 1)
 
 
-@transaction.atomic
 def approve_purchase_draft(*, draft: PurchaseDraft, auto_approved: bool = False, approved_by=None) -> Order:
     if not draft:
         raise ValueError("draft is required")
@@ -548,141 +549,162 @@ def approve_purchase_draft(*, draft: PurchaseDraft, auto_approved: bool = False,
         # Idempotent: already approved/posted.
         return draft.created_order
 
-    # Lock draft row to avoid double-post.
-    locked = PurchaseDraft.objects.select_for_update().select_related("supplier", "source").get(id=draft.id)
-    if locked.created_order_id:
-        return locked.created_order
+    def _approve_tx() -> Order:
+        with transaction.atomic():
+            # Promote SQLite lock immediately before inspecting draft status / created_order_id
+            sqlite_acquire_write_lock(
+                PurchaseDraft,
+                {"id": draft.id},
+                noop_update={"status": F("status")},
+            )
+            # Lock draft row to avoid double-post.
+            locked = PurchaseDraft.objects.select_for_update().select_related("supplier", "source").get(id=draft.id)
+            if locked.created_order_id:
+                return locked.created_order
+            if (locked.status or "").strip().lower() in {PurchaseDraft.Status.REJECTED, PurchaseDraft.Status.FAILED}:
+                raise ValueError(f"Cannot approve purchase draft #{locked.id} in '{locked.status}' status.")
 
-    supplier = locked.supplier or get_or_create_supplier(locked.owner, locked.supplier_name)
-    source_type = getattr(getattr(locked.source, "source_type", None), "value", None) or getattr(locked.source, "source_type", "") or "manual"
+            supplier = locked.supplier or get_or_create_supplier(locked.owner, locked.supplier_name)
+            source_type = getattr(getattr(locked.source, "source_type", None), "value", None) or getattr(locked.source, "source_type", "") or "manual"
 
-    order = Order.objects.create(
-        owner=locked.owner,
-        party=supplier,
-        order_type="PURCHASE",
-        status="completed",
-        invoice_number=(locked.invoice_number or None),
-        notes="Created by AR-CSSPS Purchase Automation",
-        order_source=str(source_type)[:30] or "Automation",
-        tax_percent=_to_decimal(locked.gst_rate, DECIMAL_ZERO),
-    )
+            order = Order.objects.create(
+                owner=locked.owner,
+                party=supplier,
+                order_type="PURCHASE",
+                status="completed",
+                invoice_number=(locked.invoice_number or None),
+                notes="Created by AR-CSSPS Purchase Automation",
+                order_source=str(source_type)[:30] or "Automation",
+                tax_percent=_to_decimal(locked.gst_rate, DECIMAL_ZERO),
+            )
 
-    rounding_warnings = []
-    for it in locked.items.select_related("matched_product").all().order_by("line_no", "id"):
-        qty_src = _to_decimal(it.normalized_quantity or it.quantity, DECIMAL_ZERO)
-        qty_int = _qty_decimal_to_int(qty_src)
-        if qty_src != Decimal(str(qty_int)):
-            rounding_warnings.append({"item_id": it.id, "from": str(qty_src), "to": str(qty_int)})
+            rounding_warnings = []
+            for it in locked.items.select_related("matched_product").all().order_by("line_no", "id"):
+                qty_src = _to_decimal(it.normalized_quantity or it.quantity, DECIMAL_ZERO)
+                qty_int = _qty_decimal_to_int(qty_src)
+                if qty_src != Decimal(str(qty_int)):
+                    rounding_warnings.append({"item_id": it.id, "from": str(qty_src), "to": str(qty_int)})
 
-        rate = _to_decimal(it.rate, DECIMAL_ZERO).quantize(Decimal("0.01"))
-        gst = _to_decimal(it.gst_rate, _to_decimal(locked.gst_rate, DECIMAL_ZERO)).quantize(Decimal("0.01"))
-        raw_name = (it.raw_name or "").strip()
+                rate = _to_decimal(it.rate, DECIMAL_ZERO).quantize(Decimal("0.01"))
+                gst = _to_decimal(it.gst_rate, _to_decimal(locked.gst_rate, DECIMAL_ZERO)).quantize(Decimal("0.01"))
+                raw_name = (it.raw_name or "").strip()
 
-        OrderItem.objects.create(
-            order=order,
-            product=it.matched_product,
-            raw_name=raw_name[:200],
-            qty=qty_int,
-            price=rate,
-            tax_percent=gst,
-        )
+                OrderItem.objects.create(
+                    order=order,
+                    product=it.matched_product,
+                    raw_name=raw_name[:200],
+                    qty=qty_int,
+                    price=rate,
+                    tax_percent=gst,
+                )
 
-    order.save()
-    invoice = Invoice.objects.create(order=order, gst_type=("GST" if _to_decimal(locked.gst_rate, DECIMAL_ZERO) > 0 else "NON_GST"))
+            order.save()
+            computed_total = DECIMAL_ZERO
+            try:
+                computed_total = _to_decimal(order.total_amount(), DECIMAL_ZERO)
+            except Exception:
+                computed_total = DECIMAL_ZERO
+            if computed_total <= DECIMAL_ZERO:
+                computed_total = _to_decimal(locked.total_amount, DECIMAL_ZERO)
 
-    # Self-learning: persist high-confidence supplier product aliases.
-    try:
-        if supplier and supplier.party_type == "supplier":
+            # Self-learning: persist high-confidence supplier product aliases.
+            try:
+                if supplier and supplier.party_type == "supplier":
+                    for it in locked.items.select_related("matched_product").all():
+                        if not it.matched_product_id:
+                            continue
+                        conf = _to_decimal(it.match_confidence, Decimal("0.0"))
+                        if conf < Decimal("0.850"):
+                            continue
+                        nm = _norm_text(it.raw_name)
+                        if not nm:
+                            continue
+                        alias, created = SupplierProductAlias.objects.get_or_create(
+                            owner=locked.owner,
+                            supplier=supplier,
+                            normalized_name=nm,
+                            defaults={
+                                "raw_name": (it.raw_name or "")[:200],
+                                "product_id": it.matched_product_id,
+                                "confidence": conf.quantize(Decimal("0.001")),
+                                "times_used": 1,
+                                "last_used_at": timezone.now(),
+                            },
+                        )
+                        if not created:
+                            SupplierProductAlias.objects.filter(id=alias.id).update(
+                                raw_name=(it.raw_name or "")[:200],
+                                product_id=it.matched_product_id,
+                                confidence=max(_to_decimal(alias.confidence, conf), conf).quantize(Decimal("0.001")),
+                                times_used=F("times_used") + 1,
+                                last_used_at=timezone.now(),
+                                updated_at=timezone.now(),
+                            )
+            except Exception:
+                logger.exception("Failed to persist supplier aliases for draft %s", locked.id)
+
+            locked.created_order = order
+            locked.auto_approved = bool(auto_approved)
+            locked.status = PurchaseDraft.Status.POSTED
+            if rounding_warnings:
+                locked.validation_warnings = (locked.validation_warnings or []) + [{"type": "qty_rounded", "items": rounding_warnings}]
+            locked.save(update_fields=["created_order", "auto_approved", "status", "validation_warnings", "updated_at"])
+
+            # Route Step 11 drafts into PurchaseInvoice verification/approval (NOT commerce.Invoice),
+            # so physical Stock IN happens via accept_grn() and financial GL via approve_and_post_financials().
+            invoice_rec = PurchaseInvoice.objects.create(
+                owner=locked.owner,
+                supplier=supplier,
+                invoice_number=locked.invoice_number,
+                invoice_date=locked.invoice_date,
+                invoice_total=computed_total.quantize(Decimal("0.01")),
+                source=locked.source,
+                draft=locked,
+                order=order,
+                status=PurchaseInvoice.Status.DRAFT,
+                metadata={"auto_approved": bool(auto_approved), "routing": "step11_purchase_invoice_verification"},
+            )
+
             for it in locked.items.select_related("matched_product").all():
-                if not it.matched_product_id:
-                    continue
-                conf = _to_decimal(it.match_confidence, Decimal("0.0"))
-                if conf < Decimal("0.850"):
-                    continue
-                nm = _norm_text(it.raw_name)
-                if not nm:
-                    continue
-                alias, created = SupplierProductAlias.objects.get_or_create(
+                PurchaseItem.objects.create(
+                    purchase_invoice=invoice_rec,
+                    product=it.matched_product,
+                    raw_name=(it.raw_name or "")[:200],
+                    qty=_to_decimal(it.normalized_quantity or it.quantity, DECIMAL_ZERO).quantize(Decimal("0.001")),
+                    unit=(it.normalized_unit or it.unit or "")[:30],
+                    rate=_to_decimal(it.rate, DECIMAL_ZERO).quantize(Decimal("0.01")),
+                    gst_rate=_to_decimal(it.gst_rate, DECIMAL_ZERO).quantize(Decimal("0.01")),
+                    amount=_to_decimal(it.amount, DECIMAL_ZERO).quantize(Decimal("0.01")),
+                )
+
+            try:
+                AITrainingLog.objects.create(
                     owner=locked.owner,
-                    supplier=supplier,
-                    normalized_name=nm,
-                    defaults={
-                        "raw_name": (it.raw_name or "")[:200],
-                        "product_id": it.matched_product_id,
-                        "confidence": conf.quantize(Decimal("0.001")),
-                        "times_used": 1,
-                        "last_used_at": timezone.now(),
+                    event_type=(AITrainingLog.EventType.AUTO_APPROVED if auto_approved else AITrainingLog.EventType.DRAFT_APPROVED),
+                    reference_type="procurement.PurchaseDraft",
+                    reference_id=locked.id,
+                    payload={
+                        "order_id": order.id,
+                        "purchase_invoice_id": invoice_rec.id,
+                        "invoice_id": None,
+                        "auto_approved": bool(auto_approved),
+                        "approved_by": getattr(approved_by, "id", None),
                     },
                 )
-                if not created:
-                    SupplierProductAlias.objects.filter(id=alias.id).update(
-                        raw_name=(it.raw_name or "")[:200],
-                        product_id=it.matched_product_id,
-                        confidence=max(_to_decimal(alias.confidence, conf), conf).quantize(Decimal("0.001")),
-                        times_used=F("times_used") + 1,
-                        last_used_at=timezone.now(),
+            except Exception:
+                pass
+
+            if locked.source_id:
+                try:
+                    InvoiceSource.objects.filter(id=locked.source_id).update(
+                        status=InvoiceSource.Status.PROCESSED,
+                        reference_type="commerce.Order",
+                        reference_id=order.id,
                         updated_at=timezone.now(),
                     )
-    except Exception:
-        logger.exception("Failed to persist supplier aliases for draft %s", locked.id)
+                except Exception:
+                    pass
 
-    locked.created_order = order
-    locked.auto_approved = bool(auto_approved)
-    locked.status = PurchaseDraft.Status.POSTED
-    if rounding_warnings:
-        locked.validation_warnings = (locked.validation_warnings or []) + [{"type": "qty_rounded", "items": rounding_warnings}]
-    locked.save(update_fields=["created_order", "auto_approved", "status", "validation_warnings", "updated_at"])
+            return order
 
-    invoice_rec = PurchaseInvoice.objects.create(
-        owner=locked.owner,
-        supplier=supplier,
-        invoice_number=locked.invoice_number,
-        invoice_date=locked.invoice_date,
-        invoice_total=_to_decimal(invoice.amount, DECIMAL_ZERO),
-        source=locked.source,
-        draft=locked,
-        order=order,
-        status=PurchaseInvoice.Status.POSTED,
-        metadata={"auto_approved": bool(auto_approved)},
-    )
-
-    for it in locked.items.select_related("matched_product").all():
-        PurchaseItem.objects.create(
-            purchase_invoice=invoice_rec,
-            product=it.matched_product,
-            raw_name=(it.raw_name or "")[:200],
-            qty=_to_decimal(it.normalized_quantity or it.quantity, DECIMAL_ZERO).quantize(Decimal("0.001")),
-            unit=(it.normalized_unit or it.unit or "")[:30],
-            rate=_to_decimal(it.rate, DECIMAL_ZERO).quantize(Decimal("0.01")),
-            gst_rate=_to_decimal(it.gst_rate, DECIMAL_ZERO).quantize(Decimal("0.01")),
-            amount=_to_decimal(it.amount, DECIMAL_ZERO).quantize(Decimal("0.01")),
-        )
-
-    try:
-        AITrainingLog.objects.create(
-            owner=locked.owner,
-            event_type=(AITrainingLog.EventType.AUTO_APPROVED if auto_approved else AITrainingLog.EventType.DRAFT_APPROVED),
-            reference_type="procurement.PurchaseDraft",
-            reference_id=locked.id,
-            payload={
-                "order_id": order.id,
-                "invoice_id": invoice.id,
-                "auto_approved": bool(auto_approved),
-                "approved_by": getattr(approved_by, "id", None),
-            },
-        )
-    except Exception:
-        pass
-
-    if locked.source_id:
-        try:
-            InvoiceSource.objects.filter(id=locked.source_id).update(
-                status=InvoiceSource.Status.PROCESSED,
-                reference_type="commerce.Order",
-                reference_id=order.id,
-                updated_at=timezone.now(),
-            )
-        except Exception:
-            pass
-
-    return order
+    return run_with_sqlite_lock_retry(_approve_tx)

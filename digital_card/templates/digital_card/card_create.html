@@ -1,0 +1,88 @@
+﻿{% extends "core/base_ui.html" %}
+
+{% block content %}
+<div class="container-fluid py-4 px-4" style="max-width: 760px;">
+    <div class="mb-4">
+        <a href="{% url 'digital_card:card_list' %}" class="btn btn-sm btn-link text-muted p-0 mb-2">
+            <i class="bi bi-arrow-left"></i> Back to Cards
+        </a>
+        <h2 class="h4 font-weight-bold text-dark">Create Digital Visiting Card</h2>
+        <p class="text-muted small">Initialize a digital card with automatic block registration and vCard generation.</p>
+    </div>
+
+    <div class="card shadow-sm border">
+        <div class="card-body p-4">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-4 rounded border bg-light p-3">
+                    <label class="form-label font-weight-bold">Create a card for</label>
+                    <select name="recipient_type" id="recipientType" class="form-select mb-2">
+                        <option value="manual">Myself / new manual profile</option><option value="customer">Existing customer</option><option value="dashboard_customer">Customer with dashboard</option><option value="supplier">Existing supplier</option><option value="agent">Existing staff / field agent</option><option value="vendor">My vendor/store profile</option>
+                    </select>
+                    <select name="recipient_id" id="recipientId" class="form-select"><option value="">Not needed for a manual profile</option></select>
+                    <div class="form-text">An ERP recipient has one synced profile and reusable card. Choosing the same recipient opens that card rather than creating a duplicate.</div>
+                </div>
+                <div class="mb-3">`r`n                    <label class="form-label font-weight-bold">Card Title</label>
+                    <input type="text" name="title" class="form-control" placeholder="e.g. Vikram Sharma - Senior Consultant" required>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label font-weight-bold">Display Name</label>
+                        <input type="text" name="display_name" class="form-control" value="{% firstof request.user.get_full_name request.user.username %}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label font-weight-bold">Profile Type</label>
+                        <select name="profile_type" class="form-select">
+                            <option value="personal">Personal Profile</option>
+                            <option value="business">Business Profile</option>
+                            <option value="employee">Employee / Staff</option>
+                            <option value="sales_agent">Sales Agent</option>
+                            <option value="vendor">Vendor / Supplier</option>
+                            <option value="customer">Customer</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label font-weight-bold">Professional Headline / Role</label>
+                    <input type="text" name="headline" class="form-control" placeholder="e.g. Sales Specialist @ JaisTech Retail">
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label font-weight-bold">Phone Number</label>
+                        <input type="text" name="phone" class="form-control" value="{{ request.user.mobile|default:'' }}" placeholder="+91 9876543210">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label font-weight-bold">Email</label>
+                        <input type="email" name="email" class="form-control" value="{{ request.user.email }}" placeholder="you@company.com">
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label font-weight-bold">Card Style & Theme</label>
+                    <select name="template_slug" class="form-select">
+                        {% for t in templates %}
+                        <option value="{{ t.slug }}">{{ t.name }} ({{ t.get_theme_mode_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{% url 'digital_card:card_list' %}" class="btn btn-light border"><i class="bi bi-x-circle me-1"></i>Cancel</a>
+                    <button type="submit" class="btn btn-primary px-4">Create & Customize</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+const recipientChoices={dashboard_customer:[{% for item in dashboard_customers %}{id:"{{ item.id }}",name:"{{ item.user.get_full_name|default:item.user.username|escapejs }}"},{% endfor %}],customer:[{% for item in customers %}{id:"{{ item.id }}",name:"{{ item.name|escapejs }}"},{% endfor %}],supplier:[{% for item in suppliers %}{id:"{{ item.id }}",name:"{{ item.name|escapejs }}"},{% endfor %}],agent:[{% for item in agents %}{id:"{{ item.id }}",name:"{{ item.user.get_full_name|default:item.user.username|escapejs }}"},{% endfor %}],vendor:[{% for item in vendors %}{id:"{{ item.id }}",name:"{{ item.name|escapejs }}"},{% endfor %}]};
+const recipientType=document.getElementById("recipientType"),recipientId=document.getElementById("recipientId");
+function updateRecipientChoices(){const choices=recipientChoices[recipientType.value]||[];recipientId.disabled=!choices.length;recipientId.innerHTML=choices.length?'<option value="">Choose a recipient</option>'+choices.map(item=>`<option value="${item.id}">${item.name}</option>`).join(""):'<option value="">Not needed for a manual profile</option>';}
+recipientType.addEventListener("change",updateRecipientChoices);updateRecipientChoices();
+</script>
+{% endblock %}
+
+

@@ -2,84 +2,192 @@
 {% block title %}Cash Book{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-report-screen" data-master-list-wrap>
-  <div class="unified-report-card">
-    <div class="unified-report-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+{% include "reports/includes/experience_mode_report_bar.html" with report_name="Cash Book" beginner_text="Opening Cash + Receipts minus Payments equals Closing Cash." %}
+<div class="container-fluid py-2 ds-page" data-export-scope data-master-list-wrap>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>Reports</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-cash-stack me-1"></i>Cash Book</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Cash Book</h3>
-        <div class="unified-subtitle">Cash transactions only</div>
+        <div class="ds-toolbar-subtitle text-muted small">Cash-in-hand register (cash receipts &amp; payments)</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#cashBookTable" data-export-name="cash_book">
+          <i class="bi bi-printer me-1"></i>Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#cashBookTable" data-export-name="cash_book">
+          <i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#cashBookTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>Print</button>
       </div>
     </div>
 
-    <div class="unified-report-body">
-      <div class="report-summary-grid">
-        <div class="report-summary-card">
-          <div class="label">Cash In</div>
-          <div class="value">{{ total_in }}</div>
+    <div class="ds-card-body p-0">
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Inflow (Receipts)</span>
+            <i class="bi bi-arrow-down-left-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ total_in|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Cash Receipts Inflow</div>
         </div>
-        <div class="report-summary-card">
-          <div class="label">Cash Out</div>
-          <div class="value">{{ total_out }}</div>
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total Outflow (Payments)</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ total_out|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Cash Outflow & Expenses</div>
         </div>
-        <div class="report-summary-card">
-          <div class="label">Balance</div>
-          <div class="value">{{ balance }}</div>
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Net Cash Balance</span>
+            <i class="bi bi-wallet2 ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value {% if balance >= 0 %}text-primary{% else %}text-danger{% endif %}">&#8377;{{ balance|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Verified In-Hand Cash</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Closing Status</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-info">{% if balance >= 0 %}Balanced{% else %}Deficit{% endif %}</div>
+          <div class="ds-kpi-description">Cash Register Posture</div>
         </div>
       </div>
 
-      <form class="unified-filter-row d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
-        <div class="flex-grow-1" style="min-width:220px;">
-          <label class="unified-label" for="cashSearch">Search</label>
-          <input id="cashSearch" data-master-search type="text" class="form-control" placeholder="Search party/notes">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:200px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="cashSearch">Search</label>
+          <input id="cashSearch" name="q" type="text" class="form-control" placeholder="Search party, notes, amount" value="{{ search_query|default:'' }}">
         </div>
-        <div style="min-width:160px;">
-          <label class="unified-label" for="fromDate">From</label>
+        <div style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="cashPartyFilter">Party</label>
+          <select id="cashPartyFilter" name="party" class="form-select">
+            <option value="">All Parties</option>
+            {% for p in parties %}
+              <option value="{{ p.id }}" {% if selected_party == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:140px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="cashTypeFilter">Type</label>
+          <select id="cashTypeFilter" name="type" class="form-select">
+            <option value="">All Types</option>
+            <option value="credit" {% if selected_type == 'credit' %}selected{% endif %}>In (Receipt)</option>
+            <option value="debit" {% if selected_type == 'debit' %}selected{% endif %}>Out (Payment)</option>
+          </select>
+        </div>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="fromDate">From</label>
           <input id="fromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
         </div>
-        <div style="min-width:160px;">
-          <label class="unified-label" for="toDate">To</label>
+        <div style="min-width:150px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="toDate">To</label>
           <input id="toDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
         </div>
         <div class="d-flex gap-2">
-          <button type="submit" class="btn unified-btn-primary">Apply</button>
-          <a class="btn unified-btn-outline" href="{% url 'reports:cash_book' %}">Reset</a>
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>Apply</button>
+          <a class="btn btn-brand-outline" href="{% url 'reports:cash_book' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
         </div>
       </form>
 
-      <div class="unified-table-wrap">
-        <table class="table unified-table" data-master-list data-page-size="15">
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="cashBookTable" data-master-list data-page-size="20">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Party</th>
-              <th>Type</th>
-              <th class="text-end">Amount</th>
+              <th style="min-width:90px;">Txn #</th>
+              <th style="min-width:110px;">Date</th>
+              <th style="min-width:180px;">Party</th>
+              <th style="min-width:100px;">Flow</th>
+              <th class="text-end" style="min-width:120px;">Amount</th>
               <th>Notes</th>
+              <th class="text-end" style="min-width:100px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for t in transactions %}
             <tr>
-              <td>{{ t.date|date:"d M Y" }}</td>
-              <td>{{ t.party.name }}</td>
+              <td>
+                <a href="{% url 'khataapp:transaction_view' t.id %}" class="fw-semibold text-decoration-none text-primary" title="Click to view Cash Transaction details">
+                  <i class="bi bi-receipt me-1"></i>#{{ t.id }}
+                </a>
+                <a href="/transactions/{{ t.id }}/360/?type=khata_transaction" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+                  360
+                </a>
+              </td>
+              <td>
+                <a href="/transactions/{{ t.id }}/360/?type=khata_transaction" class="text-decoration-none text-dark fw-bold" title="Click to view full transaction Kundali">
+                  <i class="bi bi-calendar-event me-1 text-primary"></i>{{ t.date|date:"d M Y" }}
+                </a>
+              </td>
+              <td>
+                <a href="{% url 'khataapp:party_view' t.party.id %}" class="fw-semibold text-decoration-none text-primary" title="Click to view Party Profile">
+                  <i class="bi bi-person me-1"></i>{{ t.party.name }}
+                </a>
+              </td>
               <td>
                 {% if t.txn_type == 'credit' %}
-                  <span class="badge bg-success">In</span>
+                  <button type="button" class="btn btn-sm btn-outline-success fw-bold clickable-source-btn" data-ref-type="khata_transaction" data-ref-id="{{ t.id }}" title="Click to view Cash Inflow provenance">
+                    <i class="bi bi-arrow-down-left me-1"></i>Cash In
+                  </button>
                 {% else %}
-                  <span class="badge bg-danger">Out</span>
+                  <button type="button" class="btn btn-sm btn-outline-danger fw-bold clickable-source-btn" data-ref-type="khata_transaction" data-ref-id="{{ t.id }}" title="Click to view Cash Outflow provenance">
+                    <i class="bi bi-arrow-up-right me-1"></i>Cash Out
+                  </button>
                 {% endif %}
               </td>
-              <td class="text-end fw-bold">{{ t.amount }}</td>
-              <td>{{ t.notes|default:"-" }}</td>
+              <td class="text-end fw-bold {% if t.txn_type == 'credit' %}text-success{% else %}text-danger{% endif %}">
+                <button type="button" class="btn btn-sm {% if t.txn_type == 'credit' %}btn-outline-success{% else %}btn-outline-danger{% endif %} fw-bold font-monospace clickable-source-btn" data-ref-type="khata_transaction" data-ref-id="{{ t.id }}" title="Click to view financial origin">
+                  {% if t.txn_type == 'credit' %}+{% else %}-{% endif %}&#8377;{{ t.amount|floatformat:2 }}
+                </button>
+              </td>
+              <td>
+                <a href="{% url 'khataapp:transaction_view' t.id %}" class="text-decoration-none text-muted" title="Click to view notes">
+                  {{ t.notes|default:"-" }}
+                </a>
+              </td>
+              <td class="text-end">
+                <div class="action-icon-group">
+                  <a href="{% url 'khataapp:transaction_view' t.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Transaction" aria-label="View Transaction">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{% url 'khataapp:transaction_edit' t.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="Edit Transaction" aria-label="Edit Transaction">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <form method="post" action="{% url 'khataapp:transaction_delete' t.id %}" onsubmit="return confirm('Delete this cash entry?')" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="Delete Cash Entry" aria-label="Delete Cash Entry">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="text-center">No cash entries.</td></tr>
+            <tr>
+              <td colspan="7" class="text-center py-4 text-muted">
+                <i class="bi bi-cash-stack display-6 d-block mb-2 text-secondary"></i>
+                No cash entries recorded for the selected criteria.
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
 
-      <div class="d-flex justify-content-end mt-2" data-master-pagination></div>
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
       {% include 'core/includes/document_action_bar.html' %}
     </div>
   </div>

@@ -2,27 +2,63 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid py-2 unified-list-screen" data-export-scope>
-  <div class="unified-list-card">
-    <div class="unified-list-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<div class="ds-page container-fluid py-2" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>{{ note_label|default:"Notes" }}</h3>
-        <div class="unified-subtitle">Draft → Post to apply stock + accounting reversal</div>
+        <div class="ds-toolbar-subtitle text-muted small">Draft → Post to apply stock + accounting reversal</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         {% if note_label == "Credit Notes" and erp_can_edit %}
-          <a href="{% url 'ledger:credit_note_create' %}" class="btn unified-btn-primary">New Credit Note</a>
+          <a href="{% url 'ledger:credit_note_create' %}" class="btn btn-brand">New Credit Note</a>
         {% elif note_label == "Debit Notes" and erp_can_edit %}
-          <a href="{% url 'ledger:debit_note_create' %}" class="btn unified-btn-primary">New Debit Note</a>
+          <a href="{% url 'ledger:debit_note_create' %}" class="btn btn-brand">New Debit Note</a>
         {% endif %}
-        <button type="button" class="btn unified-btn-outline" data-export="excel" data-export-table="#noteTable" data-export-name="notes">CSV</button>
-        <button type="button" class="btn unified-btn-outline" data-export="print" data-export-table="#noteTable" data-export-name="notes">Print</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#noteTable" data-export-name="notes">CSV</button>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#noteTable" data-export-name="notes">Print</button>
       </div>
     </div>
 
-    <div class="unified-list-body">
-      <div class="unified-table-wrap">
-        <table class="table unified-table" id="noteTable">
+    <div class="ds-card-body p-0">
+      <!-- Standardized Horizontal KPI Grid -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Total {{ note_label|default:"Notes" }}</span>
+            <i class="bi bi-file-earmark-diff ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ kpis.total_count }}</div>
+          <div class="ds-kpi-description">Adjustments & Return Entries</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Adjustment Value</span>
+            <i class="bi bi-currency-rupee ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">₹{{ kpis.total_amount|floatformat:2 }}</div>
+          <div class="ds-kpi-description">Ledger Reversal Total</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--info">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Classification</span>
+            <i class="bi bi-tag ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">{{ note_label|default:"Notes" }}</div>
+          <div class="ds-kpi-description">Party Return Document</div>
+        </div>
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">Audit Status</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">Active</div>
+          <div class="ds-kpi-description">GL Reconciliation Posture</div>
+        </div>
+      </div>
+
+      <div class="ds-table-wrap">
+        <table class="table ds-table" id="noteTable">
           <thead>
             <tr>
               <th>#</th>
@@ -52,7 +88,7 @@
                 </td>
                 <td class="text-end fw-bold">{{ n.total_amount }}</td>
                 <td class="text-end">
-                  <a class="btn unified-btn-outline btn-sm" href="{% url 'ledger:return_note_detail' n.id %}">View</a>
+                  <a class="btn btn-brand-outline btn-sm" href="{% url 'ledger:return_note_detail' n.id %}">View</a>
                 </td>
               </tr>
             {% empty %}

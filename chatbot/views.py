@@ -2,10 +2,10 @@ from django.http import JsonResponse, HttpResponseForbidden
 from django.views.decorators.csrf import csrf_exempt
 from .models import ChatFAQ, ChatMessage
 from .models import ChatbotFlow, ChatbotNode, ChatbotEdge
-from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib import admin
 from django.shortcuts import render, get_object_or_404
 from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
 import uuid
 import json
 
@@ -51,39 +51,24 @@ def chatbot_reply(request):
     return JsonResponse({"reply": smart_reply})
 
 
-# ---------------- Flow Builder (Admin) ----------------
-@staff_member_required(login_url="/superadmin/login/")
+# ---------------- Flow Builder (Dashboard) ----------------
+@login_required
 def flow_list(request):
-    if not (request.user.is_staff or request.user.has_perm("chatbot.can_manage_flows")):
-        return HttpResponseForbidden("Forbidden")
     flows = ChatbotFlow.objects.all().order_by("-created_at")
-    context = admin.site.each_context(request)
-    context.update({"flows": flows})
-    return render(request, "chatbot/flow_list.html", context)
+    return render(request, "chatbot/flow_list.html", {"flows": flows})
 
 
-@staff_member_required(login_url="/superadmin/login/")
+@login_required
 def flow_builder(request, flow_id):
-    if not (request.user.is_staff or request.user.has_perm("chatbot.can_manage_flows")):
-        return HttpResponseForbidden("Forbidden")
     flow = get_object_or_404(ChatbotFlow, id=flow_id)
     nodes = list(flow.nodes.values("node_id", "node_type", "data", "position_x", "position_y"))
     edges = list(flow.edges.values("source_id", "target_id", "condition_text", "is_default"))
-    context = admin.site.each_context(request)
-    context.update(
-        {
-            "flow": flow,
-            "nodes_json": json.dumps(nodes),
-            "edges_json": json.dumps(edges),
-        }
-    )
+    context = {"flow": flow, "nodes_json": json.dumps(nodes), "edges_json": json.dumps(edges)}
     return render(request, "chatbot/flow_builder.html", context)
 
 
-@staff_member_required(login_url="/superadmin/login/")
+@login_required
 def flow_create(request):
-    if not (request.user.is_staff or request.user.has_perm("chatbot.can_manage_flows")):
-        return HttpResponseForbidden("Forbidden")
     if request.method == "POST":
         name = request.POST.get("name") or f"Flow {uuid.uuid4().hex[:6].upper()}"
         flow = ChatbotFlow.objects.create(name=name, is_active=True)
@@ -92,11 +77,9 @@ def flow_create(request):
     return JsonResponse({"error": "POST required"}, status=405)
 
 
-@staff_member_required(login_url="/superadmin/login/")
+@login_required
 @require_POST
 def flow_save(request, flow_id):
-    if not (request.user.is_staff or request.user.has_perm("chatbot.can_manage_flows")):
-        return HttpResponseForbidden("Forbidden")
     flow = get_object_or_404(ChatbotFlow, id=flow_id)
 
     payload = json.loads(request.body.decode("utf-8"))

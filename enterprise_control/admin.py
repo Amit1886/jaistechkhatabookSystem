@@ -19,6 +19,7 @@ from .models import (
     ThemeConfig,
     UserWorkspace,
     Workspace,
+    ABACRule,
 )
 from .services import refresh_feature_mapping_status, sync_fastapi_routes, test_registered_api
 
@@ -374,3 +375,32 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ("action", "platform", "created_at")
     search_fields = ("action", "target", "actor__email", "actor__username")
     readonly_fields = ("actor", "action", "target", "platform", "ip_address", "metadata", "created_at")
+
+
+@admin.register(ABACRule)
+class ABACRuleAdmin(admin.ModelAdmin):
+    list_display = ("id", "permission_node", "effect", "target_summary", "seller", "priority", "is_active", "created_at")
+    list_filter = ("effect", "logic", "is_active", "seller", "permission_node")
+    search_fields = ("permission_node__key", "permission_node__label", "user__email", "role_template__key")
+    ordering = ("-priority", "id")
+    fieldsets = (
+        ("Target", {"fields": ("permission_node", "user", "role_template", "seller")}),
+        ("Policy", {"fields": ("effect", "logic", "priority", "is_active")}),
+        ("Conditions", {"fields": ("conditions",)}),
+        ("Audit", {"fields": ("created_by", "updated_by", "created_at", "updated_at"), "classes": ("collapse",)}),
+    )
+    readonly_fields = ("created_by", "updated_by", "created_at", "updated_at")
+
+    @admin.display(description="Target")
+    def target_summary(self, obj):
+        if obj.user_id:
+            return f"user: {obj.user}"
+        if obj.role_template_id:
+            return f"role: {obj.role_template}"
+        return "global"
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)

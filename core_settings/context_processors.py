@@ -9,13 +9,14 @@ def global_settings(request):
         request_host = (request.get_host() or "").split(":")[0].strip().lower()
     except Exception:
         request_host = ""
-    is_local_request = request_host in {"127.0.0.1", "localhost", "0.0.0.0"}
+    is_local_request = request_host in {"127.0.0.1", "localhost", "0.0.0.0", "testserver"}
     is_local_base_url = bool(getattr(settings, "IS_LOCAL_BASE_URL", False)) or is_local_request
     running_runserver = bool(getattr(settings, "RUNNING_RUNSERVER", False))
     desktop_mode = bool(getattr(settings, "DESKTOP_MODE", False))
+    lightweight_deployment = bool(getattr(settings, "LIGHTWEIGHT_DEPLOYMENT", False))
 
-    # When running locally (or desktop), prefer local vendor assets over CDN so UI works offline.
-    use_local_vendor_assets = bool(desktop_mode or running_runserver or is_local_base_url)
+    # When running locally, in testserver, lightweight dev or desktop, prefer local vendor assets so UI works offline.
+    use_local_vendor_assets = bool(desktop_mode or running_runserver or is_local_base_url or lightweight_deployment)
 
     user = getattr(request, "user", None)
     profile = None

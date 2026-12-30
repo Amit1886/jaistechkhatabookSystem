@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Purchase Order - {{ order.invoice_number|default:order.id }}</title>
+  <style>
+    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; font-size: 13px; line-height: 1.5; margin: 20px; }
+    .header { border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px; }
+    .title { font-size: 22px; font-weight: bold; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px; }
+    .meta-table, .items-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    .meta-table td { vertical-align: top; padding: 4px 8px; }
+    .items-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 11px; text-transform: uppercase; color: #475569; }
+    .items-table td { border: 1px solid #e2e8f0; padding: 8px 10px; }
+    .text-end { text-align: right; }
+    .fw-bold { font-weight: bold; }
+    .total-box { float: right; width: 320px; border-collapse: collapse; margin-top: 10px; }
+    .total-box td { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; }
+    .total-box tr.grand-total td { font-size: 15px; font-weight: bold; background: #f8fafc; border-top: 2px solid #0f172a; color: #0f172a; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-accepted { background: #dcfce7; color: #166534; }
+    .badge-rejected { background: #fee2e2; color: #991b1b; }
+    .notes-box { margin-top: 30px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <table style="width: 100%;">
+      <tr>
+        <td>
+          <div class="title">Purchase Order</div>
+          <div style="color: #64748b; font-size: 13px; margin-top: 4px;">PO #: <strong>{{ order.invoice_number|default:order.id }}</strong></div>
+          <div style="color: #64748b; font-size: 11px;">Issued Date: {{ order.created_at|date:"d M Y" }}</div>
+        </td>
+        <td style="text-align: right;">
+          <div style="font-size: 16px; font-weight: bold; color: #0f172a;">{{ owner.username|title }} Enterprises</div>
+          <div style="color: #64748b; font-size: 11px;">Status: 
+            {% if order.status == "accepted" %}<span class="badge badge-accepted">Accepted</span>
+            {% elif order.status == "rejected" %}<span class="badge badge-rejected">Declined</span>
+            {% else %}<span class="badge badge-pending">{{ order.status|title }}</span>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <table class="meta-table">
+    <tr>
+      <td style="width: 50%;">
+        <div style="font-weight: bold; color: #475569; text-transform: uppercase; font-size: 11px; margin-bottom: 4px;">Vendor / Supplier</div>
+        <div style="font-size: 14px; font-weight: bold;">{{ party.name }}</div>
+        <div>Contact: {{ party.mobile|default:"-" }}</div>
+        <div>Email: {{ party.email|default:"-" }}</div>
+        <div>Address: {{ party.address|default:"-" }}</div>
+      </td>
+      <td style="width: 50%;">
+        <div style="font-weight: bold; color: #475569; text-transform: uppercase; font-size: 11px; margin-bottom: 4px;">Delivery Destination</div>
+        <div style="font-size: 14px; font-weight: bold;">Warehouse: {{ order.warehouse.name|default:"Main Distribution Warehouse" }}</div>
+        <div>Expected Delivery: <strong>{{ order.payment_due_date|date:"d M Y"|default:"Immediate" }}</strong></div>
+        <div>Payment Terms: Net {{ party.credit_period|default:30 }} Days</div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="items-table">
+    <thead>
+      <tr>
+        <th style="width: 5%;">#</th>
+        <th style="width: 45%;">Item & Specifications</th>
+        <th style="width: 15%; text-align: right;">Quantity</th>
+        <th style="width: 15%; text-align: right;">Unit Rate (₹)</th>
+        <th style="width: 20%; text-align: right;">Line Total (₹)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>
+          <div class="fw-bold">{{ item.product.name }}</div>
+          <div style="font-size: 11px; color: #64748b;">SKU: {{ item.product.sku|default:"-" }}</div>
+        </td>
+        <td class="text-end fw-bold">{{ item.qty }}</td>
+        <td class="text-end">{{ item.price }}</td>
+        <td class="text-end fw-bold">{{ item.line_total }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5" style="text-align: center; color: #94a3b8; padding: 20px;">No line items found.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="total-box">
+    <tr>
+      <td>Subtotal:</td>
+      <td class="text-end">₹{{ order.subtotal_amount }}</td>
+    </tr>
+    {% if order.tax_amount %}
+    <tr>
+      <td>Taxes / Sundry:</td>
+      <td class="text-end">₹{{ order.tax_amount }}</td>
+    </tr>
+    {% endif %}
+    {% if order.discount_amount %}
+    <tr>
+      <td>Discounts:</td>
+      <td class="text-end">-₹{{ order.discount_amount }}</td>
+    </tr>
+    {% endif %}
+    <tr class="grand-total">
+      <td>Grand Total:</td>
+      <td class="text-end">₹{{ order.due_amount }}</td>
+    </tr>
+  </table>
+
+  <div style="clear: both;"></div>
+
+  {% if order.notes %}
+  <div class="notes-box">
+    <div style="font-weight: bold; font-size: 11px; text-transform: uppercase; color: #475569; margin-bottom: 4px;">Commercial Terms & Delivery Instructions</div>
+    <div style="white-space: pre-wrap; color: #334155;">{{ order.notes }}</div>
+  </div>
+  {% endif %}
+
+  <div style="margin-top: 40px; font-size: 11px; color: #94a3b8; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 10px;">
+    This is an authoritative computer-generated Purchase Order issued by JaisTech ERP / Billentra.
+  </div>
+</body>
+</html>

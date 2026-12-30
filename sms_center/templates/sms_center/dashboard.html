@@ -1,136 +1,495 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}SMS Center{% endblock %}
+{% block title %}SMS Communications Center — Billentra{% endblock %}
 
 {% block content %}
-  <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
-    <div>
-      <h3 class="mb-1">Google SMS System</h3>
-      <div class="text-muted">Templates, toggle, and logs</div>
-    </div>
-    <div class="d-flex gap-2">
-      <a class="btn btn-outline-secondary" href="/superadmin/sms_center/smstemplate/">Manage Templates (Admin)</a>
-      <a class="btn btn-outline-secondary" href="/superadmin/sms_center/smsprovidersettings/">Provider Settings (Admin)</a>
-      <a class="btn btn-outline-secondary" href="/superadmin/sms_center/smslog/">SMS Logs (Admin)</a>
+<div class="container-fluid py-3 ds-page">
+  <!-- Top Toolbar -->
+  <div class="ds-card mb-3">
+    <div class="ds-card-body">
+      <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="ds-toolbar-title">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1" style="font-size: 0.8rem;">
+              <li class="breadcrumb-item"><a href="{% url 'accounts:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
+              <li class="breadcrumb-item"><a href="{% url 'core_settings:dashboard' %}" class="text-decoration-none">Settings</a></li>
+              <li class="breadcrumb-item active" aria-current="page">SMS Center</li>
+            </ol>
+          </nav>
+          <h2 class="mb-0 fw-bold">SMS Communications Center</h2>
+          <p class="text-muted mb-0">Authoritative messaging gateway, credit wallet, recharge management, and audit telemetry.</p>
+        </div>
+        <div class="ds-toolbar-actions d-flex gap-2 align-items-center flex-wrap">
+          <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#rechargeModal">
+            <i class="bi bi-wallet2 me-1"></i> Recharge Credits
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#testSmsModal">
+            <i class="bi bi-send me-1"></i> Test Dispatch
+          </button>
+          <div class="btn-group" role="group" aria-label="SMS management">
+            <a href="{% url 'sms_center:template_list' %}" class="btn btn-outline-dark btn-sm"><i class="bi bi-file-earmark-text me-1"></i>Templates</a>
+            <a href="{% url 'sms_center:provider_list' %}" class="btn btn-outline-dark btn-sm"><i class="bi bi-broadcast me-1"></i>Providers</a>
+            <a href="#sms-history" class="btn btn-outline-dark btn-sm"><i class="bi bi-clock-history me-1"></i>Logs</a>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
+  <!-- Messages -->
   {% if messages %}
-    {% for m in messages %}
-      <div class="alert alert-{{ m.tags }} mb-2">{{ m }}</div>
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show mb-3" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
     {% endfor %}
   {% endif %}
 
-  <div class="card mb-4">
-    <div class="card-header">
-      <strong>Company Settings</strong>
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Central Wallet</span>
+        <i class="bi bi-wallet2 ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">&#8377;{{ central_balance_rupees|floatformat:2 }}</div>
+      <div class="ds-kpi-description">Capacity: ~{{ estimated_sms_capacity }} SMS (@{{ sms_rate_paise }}p)</div>
     </div>
-    <div class="card-body">
-      <form method="post" class="d-flex align-items-center gap-3 flex-wrap">
-        {% csrf_token %}
-        <div class="form-check form-switch">
-          {{ form.auto_sms_send }}
-          <label class="form-check-label" for="{{ form.auto_sms_send.id_for_label }}">Auto SMS Send</label>
+
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Legacy SMS Credits</span>
+        <i class="bi bi-chat-left-dots ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ metrics.balance_credits }} <span class="fs-6 fw-normal text-muted">credits</span></div>
+      <div class="ds-kpi-description">Purchased: {{ metrics.purchased_credits }} | Refunded: {{ metrics.refunded_credits }}</div>
+    </div>
+
+    <div class="ds-kpi-card ds-kpi-card--info">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Delivery Rate</span>
+        <i class="bi bi-check-all ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ metrics.delivery_rate }}</div>
+      <div class="ds-kpi-description">Delivered: {{ metrics.sent_count }} / Total: {{ metrics.total_sms }}</div>
+    </div>
+
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">Gateway Status</span>
+        <i class="bi bi-broadcast ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">{{ provider_settings.get_provider_display|default:"Fast2SMS" }}</div>
+      <div class="ds-kpi-description">Sender ID: {{ provider_settings.sender_id|default:"Default" }}</div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <!-- Auto SMS Toggle & Configuration -->
+    <div class="col-12 col-lg-4">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-header bg-white border-0 py-3">
+          <h5 class="mb-0 fw-bold">System Automation</h5>
+          <small class="text-muted">Global dispatch triggers for orders and invoices</small>
         </div>
-        <button type="submit" class="btn btn-primary">Save</button>
+        <div class="card-body">
+          <form method="post" action="{% url 'sms_center:dashboard' %}">
+            {% csrf_token %}
+            <div class="form-check form-switch mb-3">
+              {{ form.auto_sms_send }}
+              <label class="form-check-label fw-semibold" for="{{ form.auto_sms_send.id_for_label }}">
+                Automatic Order &amp; Invoice SMS
+              </label>
+              <div class="form-text">
+                Automatically send transactional SMS upon order creation, invoice generation, and billing events.
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">
+              <i class="bi bi-save me-1"></i> Update Trigger Setting
+            </button>
+          </form>
+
+          <hr class="my-3">
+
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-semibold">Rate Per SMS</div>
+              <small class="text-muted">Standard 160-char segment</small>
+            </div>
+            <span class="badge bg-light text-dark border px-2 py-1 fs-6">₹0.20 / SMS</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active SMS Credit Packages -->
+    <div class="col-12 col-lg-8">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="mb-0 fw-bold">SMS Credit Packages</h5>
+            <small class="text-muted">Select an authoritative bundle to recharge your balance</small>
+          </div>
+          <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#rechargeModal">
+            View All Packs
+          </button>
+        </div>
+        <div class="card-body pt-0">
+          <div class="row g-2">
+            {% for pkg in credit_packages %}
+              <div class="col-12 col-md-6">
+                <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between hover-shadow">
+                  <div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <strong class="text-dark">{{ pkg.name }}</strong>
+                      <span class="badge bg-primary text-white">{{ pkg.credits }} Credits</span>
+                    </div>
+                    <div class="text-muted small mb-2">{{ pkg.description }}</div>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-end pt-2 border-top">
+                    <div>
+                      <span class="fs-5 fw-bold text-primary">₹{{ pkg.total_price }}</span>
+                      <small class="text-muted d-block" style="font-size:0.75rem;">(Incl. 18% GST)</small>
+                    </div>
+                    <form method="post" action="{% url 'sms_center:recharge_confirm' %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="order_number" value="MOCK-{{ pkg.id }}">
+                      <input type="hidden" name="package_id" value="{{ pkg.id }}">
+                      <button type="button" class="btn btn-sm btn-outline-primary select-package-btn" data-pkg-id="{{ pkg.id }}" data-pkg-name="{{ pkg.name }}" data-pkg-price="{{ pkg.total_price }}" data-pkg-credits="{{ pkg.credits }}">
+                        Buy Pack
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            {% empty %}
+              <div class="col-12 text-center py-4 text-muted">
+                No active packages defined. Configure in Admin.
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMS Transaction History & Audit Log -->
+  <div id="sms-history" class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-header bg-white border-0 py-3">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <h5 class="mb-0 fw-bold">SMS Transaction History &amp; Delivery Log</h5>
+          <small class="text-muted">Authoritative ledger of dispatches, segment credits, status, and recipient masking</small>
+        </div>
+        <!-- Filter Controls -->
+        <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+          <select name="status" class="form-select form-select-sm" style="width: 140px;" onchange="this.form.submit()">
+            <option value="">All Statuses</option>
+            <option value="sent" {% if selected_status == "sent" %}selected{% endif %}>Sent</option>
+            <option value="delivered" {% if selected_status == "delivered" %}selected{% endif %}>Delivered</option>
+            <option value="failed" {% if selected_status == "failed" %}selected{% endif %}>Failed</option>
+            <option value="skipped" {% if selected_status == "skipped" %}selected{% endif %}>Skipped</option>
+          </select>
+          <input type="text" name="q" class="form-control form-control-sm" placeholder="Search mobile or text..." value="{{ search_query }}" style="width: 200px;">
+          <button type="submit" class="btn btn-outline-secondary btn-sm">Filter</button>
+          {% if selected_status or search_query %}
+            <a href="{% url 'sms_center:dashboard' %}" class="btn btn-outline-danger btn-sm">Reset</a>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive ds-table-wrap">
+        <table class="table table-hover ds-table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Date &amp; Time</th>
+              <th>Requesting User</th>
+              <th>Recipient Mobile</th>
+              <th>Template Type</th>
+              <th>Message Content</th>
+              <th>Credits</th>
+              <th>Status</th>
+              <th>Refund</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for l in page_obj.object_list %}
+              <tr>
+                <td class="text-nowrap small">{{ l.timestamp|date:"Y-m-d H:i" }}</td>
+                <td>
+                  {% if l.user %}
+                    <span class="fw-semibold text-dark">{{ l.user.username }}</span>
+                    {% if l.user.is_superuser %}
+                      <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill ms-1" style="font-size: 0.7rem;">Admin</span>
+                    {% else %}
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-1" style="font-size: 0.7rem;">Tenant</span>
+                    {% endif %}
+                  {% else %}
+                    <span class="text-muted small">System Auto</span>
+                  {% endif %}
+                </td>
+                <td><code>{{ l.masked_mobile }}</code></td>
+                <td>
+                  {% if l.template %}
+                    <span class="badge bg-light text-dark border">{{ l.template.get_template_type_display }}</span>
+                  {% else %}
+                    <span class="text-muted small">-</span>
+                  {% endif %}
+                </td>
+                <td style="max-width: 280px;" class="text-truncate" title="{{ l.message }}">
+                  {{ l.message|default:"-" }}
+                </td>
+                <td>
+                  <span class="badge bg-light text-dark border">{{ l.credits_deducted }} cr</span>
+                </td>
+                <td>
+                  {% if l.status == "sent" or l.status == "delivered" %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">
+                      {{ l.status|title }}
+                    </span>
+                  {% elif l.status == "failed" %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill">
+                      Failed
+                    </span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill">
+                      {{ l.status|title }}
+                    </span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if l.refund_status == "refunded" %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill" style="font-size: 0.7rem;">Refunded</span>
+                  {% else %}
+                    <span class="text-muted">-</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="8" class="text-center py-4 text-muted">
+                  <i class="bi bi-inbox fs-2 d-block mb-1"></i>
+                  No SMS records matching your criteria.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      {% if page_obj.has_other_pages %}
+        <div class="d-flex justify-content-between align-items-center p-3 border-top">
+          <small class="text-muted">
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} total records)
+          </small>
+          <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&status={{ selected_status }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Previous</a>
+              </li>
+            {% endif %}
+            <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+            {% if page_obj.has_next %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&status={{ selected_status }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Next</a>
+              </li>
+            {% endif %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Wallet Ledger History -->
+  <div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-bold">Recent Wallet Transactions</h5>
+      <small class="text-muted">Authoritative credit deposits, dispatches, and failure reimbursements</small>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive ds-table-wrap">
+        <table class="table table-hover ds-table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Date</th>
+              <th>Transaction Type</th>
+              <th>Reference</th>
+              <th>Credits Amount</th>
+              <th>Balance After</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in wallet_transactions %}
+              <tr>
+                <td class="small">{{ tx.created_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                  <span class="badge bg-light text-dark border">{{ tx.get_tx_type_display }}</span>
+                </td>
+                <td><small class="font-monospace">{{ tx.reference|default:"-" }}</small></td>
+                <td>
+                  {% if tx.credits > 0 %}
+                    <span class="text-success fw-bold">+{{ tx.credits }} cr</span>
+                  {% else %}
+                    <span class="text-danger fw-bold">{{ tx.credits }} cr</span>
+                  {% endif %}
+                </td>
+                <td><span class="fw-semibold">{{ tx.balance_after }} cr</span></td>
+                <td class="small text-muted">{{ tx.description|default:"-" }}</td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="6" class="text-center py-3 text-muted">No recent wallet transactions.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recharge Modal -->
+<div class="modal fade" id="rechargeModal" tabindex="-1" aria-labelledby="rechargeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold" id="rechargeModalLabel">Recharge SMS Credits</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="{% url 'sms_center:recharge_confirm' %}">
+        {% csrf_token %}
+        <div class="modal-body">
+          <p class="text-muted small">Select an SMS package. Credits will be attributed immediately upon confirmed settlement.</p>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Select Credit Package</label>
+            <select name="package_id" id="modalPackageSelect" class="form-select" required>
+              {% for pkg in credit_packages %}
+                <option value="{{ pkg.id }}" data-price="{{ pkg.total_price }}" data-credits="{{ pkg.credits }}">
+                  {{ pkg.name }} — {{ pkg.credits }} Credits (₹{{ pkg.total_price }} incl GST)
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="border rounded-3 p-3 bg-light mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Payment Gateway:</span>
+              <strong class="text-dark">Razorpay Secure</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Settlement Mode:</span>
+              <span class="badge bg-success-subtle text-success">Instant Verified</span>
+            </div>
+          </div>
+          <input type="hidden" name="order_number" id="modalOrderNumber" value="ORD-AUTO">
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-shield-check me-1"></i> Proceed to Pay &amp; Recharge
+          </button>
+        </div>
       </form>
     </div>
   </div>
+</div>
 
-  <div class="card mb-4">
-    <div class="card-header">
-      <strong>SMS Templates</strong>
-    </div>
-    <div class="card-body table-responsive">
-      <table class="table table-sm align-middle">
-        <thead>
-          <tr>
-            <th>Title</th>
-            <th>Type</th>
-            <th>Enabled</th>
-            <th>Image URL</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for t in templates %}
-            <tr>
-              <td>{{ t.title }}</td>
-              <td><span class="badge bg-secondary">{{ t.template_type }}</span></td>
-              <td>
-                {% if t.enabled %}
-                  <span class="badge bg-success">Yes</span>
-                {% else %}
-                  <span class="badge bg-danger">No</span>
-                {% endif %}
-              </td>
-              <td class="text-truncate" style="max-width:320px;">{{ t.image_url|default:"-" }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="4" class="text-muted">No templates yet. Add from Admin.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+<!-- Test Dispatch Modal -->
+<div class="modal fade" id="testSmsModal" tabindex="-1" aria-labelledby="testSmsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold" id="testSmsModalLabel">Send Interactive Test SMS</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="testSmsForm">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Recipient Mobile</label>
+            <input type="text" name="mobile" class="form-control" placeholder="10-digit mobile number" required>
+            <div class="form-text">Numbers are stored and masked according to privacy guidelines.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Message Text</label>
+            <textarea name="message" class="form-control" rows="3" placeholder="Hello from Billentra SMS Gateway..." required></textarea>
+            <div class="form-text">Standard GSM SMS: 160 chars = 1 credit. Unicode SMS: 70 chars = 1 credit.</div>
+          </div>
+          <div id="testSmsAlert" class="alert d-none"></div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="testSmsSubmitBtn">
+            <i class="bi bi-send me-1"></i> Send Test Message
+          </button>
+        </div>
+      </form>
     </div>
   </div>
+</div>
+{% endblock %}
 
-  <div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <strong>SMS Logs</strong>
-      <div class="text-muted">Showing latest (page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})</div>
-    </div>
-    <div class="card-body table-responsive">
-      <table class="table table-sm align-middle">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Mobile</th>
-            <th>Status</th>
-            <th>Template</th>
-            <th>Message</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for l in page_obj.object_list %}
-            <tr>
-              <td class="text-nowrap">{{ l.timestamp }}</td>
-              <td class="text-nowrap">{{ l.mobile }}</td>
-              <td>
-                {% if l.status == "sent" %}
-                  <span class="badge bg-success">sent</span>
-                {% elif l.status == "failed" %}
-                  <span class="badge bg-danger">failed</span>
-                {% else %}
-                  <span class="badge bg-secondary">skipped</span>
-                {% endif %}
-              </td>
-              <td>{{ l.template.title|default:"-" }}</td>
-              <td class="text-truncate" style="max-width:520px;">{{ l.message }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="5" class="text-muted">No logs yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  // Test SMS form submission via AJAX
+  const testForm = document.getElementById("testSmsForm");
+  const testAlert = document.getElementById("testSmsAlert");
+  const testBtn = document.getElementById("testSmsSubmitBtn");
 
-      <nav class="d-flex justify-content-between align-items-center">
-        <div class="text-muted">Total: {{ page_obj.paginator.count }}</div>
-        <ul class="pagination mb-0">
-          {% if page_obj.has_previous %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>
-          {% else %}
-            <li class="page-item disabled"><span class="page-link">Previous</span></li>
-          {% endif %}
+  if (testForm) {
+    testForm.addEventListener("submit", function(e) {
+      e.preventDefault();
+      testBtn.disabled = true;
+      testBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sending...';
+      testAlert.className = "alert d-none";
 
-          <li class="page-item disabled"><span class="page-link">{{ page_obj.number }}</span></li>
+      const formData = new FormData(testForm);
+      fetch("{% url 'sms_center:test_dispatch' %}", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": formData.get("csrfmiddlewaretoken"),
+        },
+        body: formData,
+      })
+      .then(r => r.json())
+      .then(data => {
+        testBtn.disabled = false;
+        testBtn.innerHTML = '<i class="bi bi-send me-1"></i> Send Test Message';
+        if (data.ok) {
+          testAlert.className = "alert alert-success";
+          testAlert.textContent = data.message || "SMS sent successfully!";
+          setTimeout(() => location.reload(), 1200);
+        } else {
+          testAlert.className = "alert alert-danger";
+          testAlert.textContent = data.error || "Failed to send SMS.";
+        }
+      })
+      .catch(err => {
+        testBtn.disabled = false;
+        testBtn.innerHTML = '<i class="bi bi-send me-1"></i> Send Test Message';
+        testAlert.className = "alert alert-danger";
+        testAlert.textContent = "Network error occurred.";
+      });
+    });
+  }
 
-          {% if page_obj.has_next %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
-          {% else %}
-            <li class="page-item disabled"><span class="page-link">Next</span></li>
-          {% endif %}
-        </ul>
-      </nav>
-    </div>
-  </div>
+  // Package select handling
+  document.querySelectorAll(".select-package-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+      const pkgId = this.dataset.pkgId;
+      const select = document.getElementById("modalPackageSelect");
+      if (select) {
+        select.value = pkgId;
+        const modal = new bootstrap.Modal(document.getElementById("rechargeModal"));
+        modal.show();
+      }
+    });
+  });
+});
+</script>
 {% endblock %}

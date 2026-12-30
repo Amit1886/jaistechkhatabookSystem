@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Bank Book" %} — Billentra ERP{% endblock %}
+
+{% block content %}
+{% include "reports/includes/experience_mode_report_bar.html" with report_name="Bank Book" beginner_text="Opening Bank + Deposits minus Withdrawals equals Closing Bank." %}
+<div class="ds-page container-fluid py-2" data-export-scope data-master-list-wrap>
+  <!-- Standard CRM Breadcrumb -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:all_transactions' %}" class="text-decoration-none"><i class="bi bi-graph-up me-1"></i>{% trans "Reports" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-bank me-1"></i>{% trans "Bank Book" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ds-card">
+    <!-- Header & Actions -->
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h3 class="mb-0">{% trans "Bank Book" %}</h3>
+          {% if selected_account %}
+            <span class="badge bg-primary-subtle text-primary border border-primary">{{ selected_account.name }}</span>
+          {% endif %}
+        </div>
+        <div class="ds-toolbar-subtitle text-muted small">
+          {% trans "Bank account transaction register, verified deposits, withdrawals, and ledger balances" %}
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'bank_import:connected_dashboard' %}" class="btn btn-brand" id="btnConnectedBanking">
+          <i class="bi bi-bank me-1"></i>{% trans "Connected Banking" %}
+        </a>
+        <a href="{% url 'bank_import:bank_accounts_list' %}" class="btn btn-brand-outline" id="btnBankAccounts">
+          <i class="bi bi-wallet2 me-1"></i>{% trans "Bank Accounts" %}
+        </a>
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#bankBookTable" data-export-name="bank_book">
+          <i class="bi bi-printer me-1"></i>{% trans "Print" %}
+        </button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#bankBookTable" data-export-name="bank_book">
+          <i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}
+        </button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#bankBookTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "Print" %}
+        </button>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <!-- KPI Metric Cards for Bank Book (Standardized ds-kpi-grid) -->
+      <div class="ds-kpi-grid p-3 pb-0">
+        <div class="ds-kpi-card ds-kpi-card--primary">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Opening Balance" %}</span>
+            <i class="bi bi-calendar-event ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value">&#8377;{{ opening_balance|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Start of Period Ledger" %}</div>
+        </div>
+
+        <div class="ds-kpi-card ds-kpi-card--success">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Deposits" %}</span>
+            <i class="bi bi-arrow-down-left-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-success">&#8377;{{ total_deposits|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Inflow & Credits" %}</div>
+        </div>
+
+        <div class="ds-kpi-card ds-kpi-card--danger">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Total Withdrawals" %}</span>
+            <i class="bi bi-arrow-up-right-circle ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-danger">&#8377;{{ total_withdrawals|floatformat:2 }}</div>
+          <div class="ds-kpi-description">{% trans "Debits & Outflow" %}</div>
+        </div>
+
+        <div class="ds-kpi-card ds-kpi-card--indigo">
+          <div class="ds-kpi-header">
+            <span class="ds-kpi-title">{% trans "Closing Bank Balance" %}</span>
+            <i class="bi bi-shield-check ds-kpi-icon"></i>
+          </div>
+          <div class="ds-kpi-value text-primary">&#8377;{{ closing_balance|floatformat:2 }}</div>
+          <div class="ds-kpi-description text-primary">{% trans "Verified Ledger Position" %}</div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mx-3 mb-3 p-3 border rounded bg-light" method="get">
+        <div style="min-width:200px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bankAccountSelect">{% trans "Bank Account" %}</label>
+          <select id="bankAccountSelect" name="account_id" class="form-select">
+            {% for acc in bank_accounts %}
+              <option value="{{ acc.id }}" {% if selected_account and selected_account.id == acc.id %}selected{% endif %}>
+                {{ acc.name }} (Code: {{ acc.code }})
+              </option>
+            {% empty %}
+              <option value="">{% trans "No Bank Accounts Found" %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bankFromDate">{% trans "From Date" %}</label>
+          <input id="bankFromDate" name="from" type="date" class="form-control" value="{{ date_from|date:'Y-m-d'|default:'' }}">
+        </div>
+        <div style="min-width:160px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bankToDate">{% trans "To Date" %}</label>
+          <input id="bankToDate" name="to" type="date" class="form-control" value="{{ date_to|date:'Y-m-d'|default:'' }}">
+        </div>
+        <div class="flex-grow-1" style="min-width:180px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="bankSearch">{% trans "Search" %}</label>
+          <input id="bankSearch" name="q" type="text" class="form-control" placeholder="{% trans 'Search ref, narration, party' %}" value="{{ search_query }}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Filter" %}</button>
+          <a href="{% url 'reports:bank_book' %}" class="btn btn-brand-outline">{% trans "Reset" %}</a>
+        </div>
+      </form>
+
+      <!-- Bank Transactions Table -->
+      <div class="px-3 mb-4">
+        <div class="ds-table-wrap table-responsive border rounded bg-white">
+          <table class="table ds-table align-middle mb-0" id="bankBookTable" data-master-list data-page-size="25">
+            <thead class="table-light">
+              <tr>
+                <th style="min-width:110px;">{% trans "Date" %}</th>
+                <th style="min-width:130px;">{% trans "Voucher / Ref" %}</th>
+                <th style="min-width:180px;">{% trans "Particulars / Party" %}</th>
+                <th style="min-width:120px;">{% trans "Voucher Type" %}</th>
+                <th class="text-end text-success" style="min-width:130px;">{% trans "Deposit (Dr)" %}</th>
+                <th class="text-end text-danger" style="min-width:130px;">{% trans "Withdrawal (Cr)" %}</th>
+                <th class="text-end" style="min-width:140px;">{% trans "Balance" %}</th>
+                <th>{% trans "Narration" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- Opening Balance Row -->
+              <tr class="table-light fw-semibold">
+                <td>{{ date_from|date:"d M Y"|default:"Beginning" }}</td>
+                <td>-</td>
+                <td><strong>{% trans "Opening Balance B/F" %}</strong></td>
+                <td><span class="badge bg-secondary">{% trans "OPENING" %}</span></td>
+                <td class="text-end">-</td>
+                <td class="text-end">-</td>
+                <td class="text-end fw-bold text-dark">&#8377;{{ opening_balance|floatformat:2 }}</td>
+                <td class="text-muted small">{% trans "Opening balance as of start period" %}</td>
+              </tr>
+              {% for e in entries %}
+              <tr>
+                <td>
+                  <a href="{% url 'universal_transaction_360' e.transaction_id %}?type=ledger_transaction" class="fw-bold text-dark text-decoration-none" title="Click to view Transaction 360">
+                    <i class="bi bi-calendar-event me-1 text-primary"></i>{{ e.date|date:"d M Y" }}
+                  </a>
+                </td>
+                <td>
+                  <a href="{% url 'ledger:receipt' %}?reference_type=ledger.LedgerTransaction&reference_id={{ e.transaction_id }}" class="fw-semibold text-primary text-decoration-none" title="Click to view Voucher receipt">
+                    {{ e.reference_no|default:e.id }}
+                  </a>
+                  <a href="{% url 'universal_transaction_360' e.transaction_id %}?type=ledger_transaction" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+                    360
+                  </a>
+                </td>
+                <td>
+                  {% if e.party_id %}
+                    <a href="{% url 'khataapp:party_view' e.party_id %}" class="fw-semibold text-primary text-decoration-none" title="Click to view Party ledger">
+                      <i class="bi bi-person me-1"></i>{{ e.party }}
+                    </a>
+                  {% else %}
+                    <span class="fw-semibold text-dark">{{ e.party }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <a href="{% url 'universal_transaction_360' e.transaction_id %}?type=ledger_transaction" class="badge bg-light text-dark border text-decoration-none" title="Click to view Voucher details">
+                    {{ e.voucher_type|upper }}
+                  </a>
+                </td>
+                <td class="text-end fw-bold text-success">
+                  {% if e.deposit > 0 %}
+                    <button type="button" class="btn btn-sm btn-outline-success fw-bold clickable-source-btn" data-ref-type="ledger_transaction" data-ref-id="{{ e.transaction_id }}" title="Click to inspect Credit/Deposit source provenance">
+                      <i class="bi bi-arrow-down-left me-1"></i>&#8377;{{ e.deposit|floatformat:2 }}
+                    </button>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td class="text-end fw-bold text-danger">
+                  {% if e.withdrawal > 0 %}
+                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold clickable-source-btn" data-ref-type="ledger_transaction" data-ref-id="{{ e.transaction_id }}" title="Click to inspect Debit/Withdrawal provenance">
+                      <i class="bi bi-arrow-up-right me-1"></i>&#8377;{{ e.withdrawal|floatformat:2 }}
+                    </button>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td class="text-end fw-bold {% if e.balance >= 0 %}text-primary{% else %}text-danger{% endif %}">
+                  &#8377;{{ e.balance|floatformat:2 }}
+                </td>
+                <td class="text-muted small">{{ e.narration|default:"-" }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="8" class="text-center py-4 text-muted">
+                  {% trans "No bank entries recorded for the selected criteria." %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            <!-- Closing Balance Footer -->
+            <tfoot class="table-light fw-bold">
+              <tr>
+                <td colspan="4" class="text-end">{% trans "Total / Closing Balance:" %}</td>
+                <td class="text-end text-success">&#8377;{{ total_deposits|floatformat:2 }}</td>
+                <td class="text-end text-danger">&#8377;{{ total_withdrawals|floatformat:2 }}</td>
+                <td class="text-end text-primary">&#8377;{{ closing_balance|floatformat:2 }}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end p-2" data-master-pagination></div>
+      {% include 'core/includes/document_action_bar.html' %}
+    </div>
+  </div>
+</div>
+{% endblock %}

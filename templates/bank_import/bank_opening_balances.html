@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}{% trans "Bank Opening Balance Management — Billentra ERP" %}{% endblock %}
+
+{% block content %}
+<div class="ds-page container-fluid py-2">
+  <!-- Breadcrumbs -->
+  <div class="ds-breadcrumb-bar mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item"><a href="{% url 'accounts:role_dashboard' %}" class="text-decoration-none"><i class="bi bi-speedometer2 me-1"></i>{% trans "Dashboard" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:connected_dashboard' %}" class="text-decoration-none"><i class="bi bi-bank me-1"></i>{% trans "Connected Finance" %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'bank_import:bank_reconciliation' %}" class="text-decoration-none"><i class="bi bi-check2-all me-1"></i>{% trans "Reconciliation" %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page"><i class="bi bi-shield-lock me-1"></i>{% trans "Opening Balance Control" %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Header Banner -->
+  <div class="ds-card p-4 mb-4 bg-white border rounded shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-shield-check text-primary me-2"></i>{% trans "Bank Account Opening Balance & Documentary Evidence Control" %}</h4>
+        <p class="text-muted mb-0 small">
+          {% trans "Audited control workspace to establish, verify, and approve historical opening bank balances. In compliance with statutory audit standards, no balancing adjustments are created without bank certificates." %}
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'bank_import:bank_reconciliation_statement' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-file-earmark-spreadsheet me-1"></i>{% trans "View BRS Statement" %}
+        </a>
+        <a href="{% url 'bank_import:bank_reconciliation' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i>{% trans "Back to Reconciliation" %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+  <div class="ds-kpi-grid mb-4">
+    <div class="ds-kpi-card ds-kpi-card--primary">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Connected Accounts" %}</span>
+        <i class="bi bi-wallet2 ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value">{{ kpis.total_accounts|default:accounts.count }}</div>
+      <div class="ds-kpi-description">{% trans "Active Bank Feed Accounts" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--success">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Audited & Approved" %}</span>
+        <i class="bi bi-patch-check-fill ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-success">{{ kpis.verified_balances|default:0 }}</div>
+      <div class="ds-kpi-description">{% trans "Verified with Official Certificates" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--warning">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Pending Audit" %}</span>
+        <i class="bi bi-hourglass-split ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-warning">{{ kpis.pending_audit|default:0 }}</div>
+      <div class="ds-kpi-description">{% trans "Draft or Awaiting Evidence" %}</div>
+    </div>
+    <div class="ds-kpi-card ds-kpi-card--indigo">
+      <div class="ds-kpi-header">
+        <span class="ds-kpi-title">{% trans "Approved Opening Sum" %}</span>
+        <i class="bi bi-currency-rupee ds-kpi-icon"></i>
+      </div>
+      <div class="ds-kpi-value text-primary">&#8377;{{ kpis.total_opening_balance|floatformat:2 }}</div>
+      <div class="ds-kpi-description">{% trans "Total Baseline Opening Capital" %}</div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Add / Upload Opening Balance Form -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i>{% trans "Record Bank Opening Balance" %}</h5>
+        </div>
+        <div class="card-body p-3">
+          <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label small fw-bold">{% trans "Target Bank Account" %} <span class="text-danger">*</span></label>
+              <select name="account_id" class="form-select form-select-sm" required>
+                <option value="">{% trans "-- Select Bank Account --" %}</option>
+                {% for acc in accounts %}
+                <option value="{{ acc.id }}">{{ acc.connection.bank.name }} - {{ acc.account_number_masked }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold">{% trans "Opening Balance Amount (₹)" %} <span class="text-danger">*</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">₹</span>
+                <input type="number" step="0.01" name="opening_balance" class="form-control" placeholder="e.g. 240500.00" required>
+              </div>
+              <small class="text-muted">{% trans "Exact closing balance as on cut-off date." %}</small>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold">{% trans "Effective Cut-Off Date" %} <span class="text-danger">*</span></label>
+              <input type="date" name="effective_date" class="form-control form-control-sm" required>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold">{% trans "Document / Audit Reference" %}</label>
+              <input type="text" name="document_reference" class="form-control form-control-sm" placeholder="e.g. REF-AUDIT-2026-HDFC-001">
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold">{% trans "Bank Certificate / Statement Evidence" %}</label>
+              <input type="file" name="source_document" class="form-control form-control-sm" accept=".pdf,.png,.jpg,.jpeg">
+              <small class="text-muted">{% trans "Upload bank certificate or signed statement PDF." %}</small>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold">{% trans "Audit Notes & Explanation" %}</label>
+              <textarea name="notes" rows="3" class="form-control form-control-sm" placeholder="{% trans 'Describe the source of this balance and explanation for historical variance...' %}"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-sm w-100">
+              <i class="bi bi-save me-1"></i>{% trans "Save Opening Balance Record" %}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Audit Register Table -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0 fw-bold"><i class="bi bi-journal-text text-primary me-2"></i>{% trans "Opening Balance Audit Register" %}</h5>
+          <span class="badge bg-light text-dark border">{{ records.count }} {% trans "Record(s)" %}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light small">
+                <tr>
+                  <th>{% trans "Account" %}</th>
+                  <th>{% trans "Effective Date" %}</th>
+                  <th>{% trans "Balance (₹)" %}</th>
+                  <th>{% trans "Evidence Document" %}</th>
+                  <th>{% trans "Status" %}</th>
+                  <th>{% trans "Actions" %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in records %}
+                <tr>
+                  <td>
+                    <strong>{{ r.account.connection.bank.name }}</strong>
+                    <div class="small text-muted">{{ r.account.account_number_masked }}</div>
+                  </td>
+                  <td>{{ r.effective_date|date:"d M Y" }}</td>
+                  <td class="fw-bold text-primary">₹{{ r.opening_balance|floatformat:2 }}</td>
+                  <td>
+                    {% if r.source_document %}
+                      <a href="{{ r.source_document.url }}" target="_blank" class="btn btn-xs btn-outline-success">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "View Doc" %}
+                      </a>
+                    {% else %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning small">
+                        <i class="bi bi-exclamation-triangle me-1"></i>{% trans "Missing File" %}
+                      </span>
+                    {% endif %}
+                    {% if r.document_reference %}
+                      <div class="small text-muted font-monospace">{{ r.document_reference }}</div>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if r.status == 'approved' %}
+                      <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>{% trans "Approved" %}</span>
+                    {% elif r.status == 'draft' %}
+                      <span class="badge bg-secondary"><i class="bi bi-pencil me-1"></i>{% trans "Draft" %}</span>
+                    {% elif r.status == 'submitted' %}
+                      <span class="badge bg-info text-dark"><i class="bi bi-clock me-1"></i>{% trans "Submitted" %}</span>
+                    {% else %}
+                      <span class="badge bg-danger">{{ r.status }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if r.status != 'approved' and r.status != 'rejected' %}
+                      <div class="btn-group btn-group-sm">
+                        <a href="{% url 'bank_import:approve_opening_balance' r.id %}" class="btn btn-outline-success">
+                          <i class="bi bi-check2-circle me-1"></i>{% trans "Approve" %}
+                        </a>
+                        <a href="{% url 'bank_import:reject_opening_balance' r.id %}" class="btn btn-outline-danger" onclick="return confirm('Reject this opening balance evidence submission?');">
+                          <i class="bi bi-x-circle me-1"></i>{% trans "Reject" %}
+                        </a>
+                      </div>
+                    {% elif r.status == 'approved' %}
+                      <span class="text-success small fw-semibold"><i class="bi bi-lock me-1"></i>{% trans "Locked & Approved" %}</span>
+                    {% else %}
+                      <span class="text-danger small fw-semibold"><i class="bi bi-x-octagon me-1"></i>{% trans "Rejected" %}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="6" class="text-center py-4 text-muted">
+                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                    {% trans "No bank opening balance records found. Record opening balance with certificate to resolve discrepancies." %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

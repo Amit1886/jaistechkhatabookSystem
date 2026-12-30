@@ -1,0 +1,330 @@
+{% load static %}
+<div class="notification-bell-container">
+        <button id="notificationBell" class="notification-bell-btn" type="button"
+                aria-expanded="auto" aria-label="Notifications">
+        <span class="notification-bell-icon {% if unread_count > 0 %}topbar-bell-ringing{% endif %}">
+            <i class="bi {% if unread_count > 0 %}bi-bell-fill{% else %}bi-bell{% endif %}"></i>
+        </span>
+        <span class="notification-badge" style="{% if unread_count <= 0 %}display:none;{% endif %}">{{ unread_count }}</span>
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end notification-dropdown" id="notificationDropdown"
+         style="max-height: 400px; overflow-y: auto; min-width: 320px;">
+        <div class="notification-dropdown-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Notifications</h6>
+                {% if unread_count > 0 %}
+                    <a href="{% url 'smart_dashboard:mark_all_notifications_read' %}"
+                       class="text-small text-decoration-none mark-all-read-link"
+                       data-confirm="Mark all as read?">
+                        Mark all read
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if recent_notifications %}
+            <div class="notification-list">
+                {% for notif in recent_notifications %}
+                    <div class="notification-item {% if notif.read_at is None %}unread{% endif %}">
+                        <div class="notification-item-body">
+                            <div class="notification-title">{{ notif.title|default:"Notification" }}</div>
+                            {% if notif.message %}
+                                <div class="notification-text">{{ notif.message|truncatechars:100 }}</div>
+                            {% endif %}
+                            <div class="notification-time">
+                                {{ notif.created_at|date:"M d, Y g:i A" }}
+                            </div>
+                        </div>
+                        {% if notif.read_at is None %}
+                            <form method="post" action="{% url 'smart_dashboard:mark_notification_read' notif.id %}"
+                                  class="mark-read-form d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="mark-read-btn" title="Mark as read">
+                                    <i class="bi bi-check"></i>
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="notification-footer">
+                <a href="{% url 'smart_dashboard:notification_center' %}" class="notification-view-all">
+                    <i class="bi bi-list-ul"></i> View all notifications
+                </a>
+            </div>
+        {% else %}
+            <div class="notification-empty">
+                <div class="text-center py-4">
+                    <i class="bi bi-bell-slash" style="font-size: 2rem; color: #9ca3af;"></i>
+                    <p class="text-muted mt-2 mb-0">No notifications yet</p>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+@keyframes topbarBellRing {
+    0% { transform: rotate(0); }
+    10% { transform: rotate(14deg); }
+    20% { transform: rotate(-14deg); }
+    30% { transform: rotate(12deg); }
+    40% { transform: rotate(-12deg); }
+    50% { transform: rotate(8deg); }
+    60% { transform: rotate(-8deg); }
+    70% { transform: rotate(4deg); }
+    80% { transform: rotate(-4deg); }
+    90% { transform: rotate(2deg); }
+    100% { transform: rotate(0); }
+}
+
+.topbar-bell-ringing {
+    display: inline-block;
+    transform-origin: top center;
+    animation: topbarBellRing 1.4s ease-in-out infinite;
+}
+
+.notification-bell-container {
+    position: relative;
+    display: inline-block;
+}
+
+.notification-bell-btn {
+    position: relative;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 8px 12px;
+    border-radius: 10px;
+    color: #0f172a;
+    transition: all 0.2s ease;
+}
+
+.notification-bell-btn:hover {
+    background: rgba(15, 118, 110, 0.08);
+}
+
+.notification-bell-icon {
+    font-size: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.notification-badge {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    background: #ef4444;
+    color: white;
+    border-radius: 999px;
+    padding: 2px 7px;
+    font-size: 10px;
+    font-weight: 700;
+    min-width: 18px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(239, 68, 68, 0.4);
+}
+
+.notification-dropdown {
+    border: none;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
+    border-radius: 14px;
+}
+
+.notification-dropdown-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e5e7eb;;
+    background: #f8fafc;
+}
+
+.notification-dropdown-header h6 {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.notification-list {
+    padding: 0;
+}
+
+.notification-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    position: relative;
+    transition: background 0.2s ease;
+}
+
+.notification-item:hover {
+    background: #f8fafc;
+}
+
+.notification-item.unread {
+    background: rgba(15, 118, 110, 0.04);
+}
+
+.notification-item-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.notification-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 2px;
+}
+
+.notification-text {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.notification-time {
+    font-size: 11px;
+    color: #94a3a4;
+    margin-top: 4px;
+}
+
+.mark-read-form {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+}
+
+.mark-read-btn {
+    background: transparent;
+    border: none;
+    color: #94a3a4;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 2px 4px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.notification-item:hover .mark-read-btn {
+    opacity: 1;
+}
+
+.notification-footer {
+    padding: 10px 16px;
+    border-top: 1px solid #e5e7eb;
+    background: #f8fafc;
+}
+
+.notification-view-all {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f766e;
+    text-decoration: none;
+}
+
+.notification-view-all:hover {
+    color: #0284c7;
+}
+
+body.dark .notification-bell-btn {
+    color: #e5e7eb;
+}
+
+body.dark .notification-badge {
+    background: #f87171;
+}
+
+body.dark .notification-dropdown {
+    background: #1f2937;
+    border-color: #374151;
+    color: #e5e7eb;
+}
+
+body.dark .notification-dropdown-header {
+    background: #111827;
+    border-color: #374151;
+}
+
+body.dark .notification-item:hover,
+body.dark .notification-item.unread {
+    background: #111827;
+}
+
+body.dark .notification-item {
+    border-color: #374151;
+}
+
+body.dark .notification-time {
+    color: #6b7280;
+}
+
+body.dark .notification-footer {
+    background: #111827;
+    border-color: #374151;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const bell = document.getElementById('notificationBell');
+    const dropdown = document.getElementById('notificationDropdown');
+    if (bell && dropdown) {
+        bell.addEventListener('click', function(e) {
+            e.stopPropagation();
+            dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
+        });
+        document.addEventListener('click', function(e) {
+            if (dropdown.style.display === 'block' && !dropdown.contains(e.target) && e.target !== bell) {
+                dropdown.style.display = 'none';
+            }
+        });
+    }
+
+    const markAllLinks = document.querySelectorAll('.mark-all-read-link');
+    markAllLinks.forEach(function(link) {
+        link.addEventListener('click', function(e) {
+            if (!confirm('Mark all notifications as read?')) {
+                e.preventDefault();
+            }
+        });
+    });
+
+    function syncTopbarBell() {
+        fetch('/dashboard/notifications/api/')
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                const count = data.unread_count || 0;
+                const badge = document.querySelector('#notificationBell .notification-badge');
+                const iconWrap = document.querySelector('#notificationBell .notification-bell-icon');
+                const icon = iconWrap ? iconWrap.querySelector('i') : null;
+
+                if (badge) {
+                    badge.textContent = count;
+                    badge.style.display = count > 0 ? '' : 'none';
+                }
+                if (iconWrap) {
+                    if (count > 0) {
+                        iconWrap.classList.add('topbar-bell-ringing');
+                        if (icon) {
+                            icon.className = 'bi bi-bell-fill';
+                            icon.style.color = '#ea580c';
+                        }
+                    } else {
+                        iconWrap.classList.remove('topbar-bell-ringing');
+                        if (icon) {
+                            icon.className = 'bi bi-bell';
+                            icon.style.color = '';
+                        }
+                    }
+                }
+            })
+            .catch(function() {});
+    }
+
+    syncTopbarBell();
+    setInterval(syncTopbarBell, 30000);
+});
+</script>

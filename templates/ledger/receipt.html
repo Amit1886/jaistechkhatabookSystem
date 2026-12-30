@@ -1,19 +1,20 @@
 {% extends "core/pc_universal.html" %}
 {% load static %}
+{% load i18n %}
 
-{% block title %}Receipt{% endblock %}
+{% block title %}{% trans "Receipt" %}{% endblock %}
 
 {% block pc_badges %}
+  {{ studio_layout_css|safe }}
   {% if gst_enabled %}
-    <span class="badge bg-success">GST</span>
+    <span class="badge bg-success">{% trans "GST" %}</span>
   {% else %}
-    <span class="badge bg-secondary">Non-GST</span>
+    <span class="badge bg-secondary">{% trans "Non-GST" %}</span>
   {% endif %}
 {% endblock %}
 
 {% block pc_actions %}
-  <a href="{{ pdf_url }}" class="btn btn-outline-light btn-sm fw-bold">Receipt PDF</a>
-  <button type="button" class="btn btn-outline-light btn-sm fw-bold" onclick="window.print()">Receipt</button>
+  {% include "core/components/universal_print_bar.html" with pdf_url=pdf_url %}
 {% endblock %}
 
 {% block extra_css %}
@@ -117,28 +118,28 @@
 {% block pc_content %}
   <div class="receipt-meta-grid">
     <div class="receipt-meta-card">
-      <div class="label">Voucher Type</div>
+      <div class="label">{% trans "Voucher Type" %}</div>
       <div class="value">{{ voucher_type|default:"-" }}</div>
     </div>
     <div class="receipt-meta-card">
-      <div class="label">Reference</div>
+      <div class="label">{% trans "Reference" %}</div>
       <div class="value">{{ reference_no }}</div>
     </div>
     <div class="receipt-meta-card">
-      <div class="label">Date</div>
+      <div class="label">{% trans "Date" %}</div>
       <div class="value">{{ txn.date|date:"d M Y" }}</div>
     </div>
   </div>
 
-  <div class="unified-table-wrap" style="background: transparent; border: 0; padding: 0;">
+  <div class="ds-table-wrap" style="background: transparent; border: 0; padding: 0;">
     <table class="receipt-table">
       <thead>
         <tr>
-          <th style="width:70px;">S.No</th>
-          <th style="width:70px;">D/C</th>
-          <th>Party</th>
-          <th style="width:160px;">Debit/Credit</th>
-          <th>Short Narration</th>
+          <th style="width:70px;">{% trans "S.No" %}</th>
+          <th style="width:70px;">{% trans "D/C" %}</th>
+          <th>{% trans "Party" %}</th>
+          <th style="width:160px;">{% trans "Debit/Credit" %}</th>
+          <th>{% trans "Short Narration" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -156,8 +157,8 @@
   </div>
 
   <div class="receipt-totals">
-    <div class="receipt-total-pill">Total Debit: {{ total_debit }}</div>
-    <div class="receipt-total-pill">Total Credit: {{ total_credit }}</div>
+    <div class="receipt-total-pill">{% trans "Total Debit" %}: {{ total_debit }}</div>
+    <div class="receipt-total-pill">{% trans "Total Credit" %}: {{ total_credit }}</div>
   </div>
 
   {% if txn.narration %}

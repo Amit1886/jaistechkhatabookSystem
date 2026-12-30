@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}GRN {{ grn.grn_number }} — Billentra Procurement{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 px-md-4 py-3">
+
+  {% if messages %}
+  <div class="mb-3" id="grnMessages">
+    {% for message in messages %}
+    <div class="alert {% if 'error' in message.tags %}alert-danger{% elif message.tags == 'warning' %}alert-warning{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} alert-dismissible fade show shadow-sm mb-2" role="alert">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi {% if 'error' in message.tags %}bi-exclamation-octagon-fill{% elif message.tags == 'warning' %}bi-exclamation-triangle-fill{% elif message.tags == 'success' %}bi-check-circle-fill{% else %}bi-info-circle-fill{% endif %}"></i>
+        <span>{{ message }}</span>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <a href="{% url 'procurement:grn_list' %}" class="text-decoration-none small text-muted">
+        <i class="bi bi-arrow-left me-1"></i> Back to Goods Receipts
+      </a>
+      <h3 class="fw-bold mb-0 text-dark mt-1">
+        <i class="bi bi-box-seam text-primary me-2"></i>{{ grn.grn_number }}
+        {% if grn.status == 'accepted' %}
+        <span class="badge bg-success fs-6 ms-2">Accepted</span>
+        {% elif grn.status == 'partially_accepted' %}
+        <span class="badge bg-warning text-dark fs-6 ms-2">Partially Accepted</span>
+        {% elif grn.status == 'inspected' %}
+        <span class="badge bg-info text-dark fs-6 ms-2">Inspected</span>
+        {% elif grn.status == 'draft' %}
+        <span class="badge bg-secondary fs-6 ms-2">Draft</span>
+        {% elif grn.status == 'rejected' %}
+        <span class="badge bg-danger fs-6 ms-2">Rejected</span>
+        {% endif %}
+      </h3>
+      <p class="text-muted small mb-0">Delivery Challan: <strong>{{ grn.challan_number|default:"N/A" }}</strong> | Supplier: <strong>{{ grn.supplier.name }}</strong></p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if grn.status == 'draft' or grn.status == 'submitted' %}
+      <a href="{% url 'procurement:grn_inspection' grn.id %}" class="btn btn-info text-white shadow-sm">
+        <i class="bi bi-clipboard-check me-1"></i> Perform QA Inspection
+      </a>
+      {% endif %}
+
+      {% if grn.status == 'inspected' and not grn.is_stock_posted %}
+      <button type="button" id="grnAcceptTriggerBtn" class="btn btn-success shadow-sm" data-bs-toggle="modal" data-bs-target="#grnAcceptConfirmModal">
+        <i class="bi bi-box-arrow-in-down me-1"></i> Accept &amp; Post Physical Stock
+      </button>
+      {% endif %}
+
+      {% if grn.is_stock_posted %}
+      <a href="{% url 'procurement:three_way_match_dashboard' %}" class="btn btn-primary shadow-sm">
+        <i class="bi bi-check2-all me-1"></i> Proceed to 3-Way Match
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Step 11B-2 Ownership Clarity Strip -->
+  {% if grn.status == 'inspected' and not grn.is_stock_posted %}
+  <div class="alert alert-info border-0 shadow-sm mb-3 py-2 px-3" id="grnOwnershipNotice">
+    <div class="d-flex align-items-start gap-2 small">
+      <i class="bi bi-info-circle-fill text-info mt-1"></i>
+      <div>
+        <strong>Step 1 — Sirf Physical Stock IN:</strong> Accept karne par sirf warehouse inventory (Stock IN + Batch) update hogi. <strong>Supplier Financial Khata / GL Voucher abhi post nahi hoga</strong> — financial entry agle step mein <strong>3-Way Match Bill Approval</strong> par post hogi.
+      </div>
+    </div>
+  </div>
+  {% elif grn.is_stock_posted %}
+  <div class="alert alert-success border-0 shadow-sm mb-3 py-2 px-3" id="grnStockPostedNotice">
+    <div class="d-flex align-items-start gap-2 small">
+      <i class="bi bi-check-circle-fill text-success mt-1"></i>
+      <div>
+        <strong>Physical Stock IN Complete (GL Not Posted Yet):</strong> Accepted maal warehouse mein jud chuka hai (<code>StockLedger</code> posted). Ab Supplier Bill aur Financial GL Voucher post karne ke liye <strong>3-Way Match</strong> par jaayein.
+      </div>
+    </div>
+  </div>
+  {% elif grn.status == 'rejected' %}
+  <div class="alert alert-danger border-0 shadow-sm mb-3 py-2 px-3" id="grnRejectedNotice">
+    <div class="d-flex align-items-start gap-2 small">
+      <i class="bi bi-x-octagon-fill text-danger mt-1"></i>
+      <div>
+        <strong>GRN Rejected (0 Physical Stock &amp; 0 GL):</strong> Accepted quantity 0 hone ke kaaran warehouse mein koi stock ya financial voucher post nahi hua hai.
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if grn.status == 'inspected' and not grn.is_stock_posted %}
+  <div class="modal fade" id="grnAcceptConfirmModal" tabindex="-1" aria-labelledby="grnAcceptConfirmModalLabel" aria-hidden="true" style="z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered">
+      <form id="grnAcceptForm" method="post" action="{% url 'procurement:grn_accept' grn.id %}" class="modal-content bg-white border-0 shadow">
+        {% csrf_token %}
+        <div class="modal-header bg-success text-white">
+          <h5 class="modal-title fw-bold" id="grnAcceptConfirmModalLabel">
+            <i class="bi bi-box-arrow-in-down me-2"></i>Confirm Physical Stock IN
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            Aap <strong>{{ grn.grn_number }}</strong> accept karne ja rahe hain. Yeh step sirf warehouse mein physical stock (aur batch) post karega.
+          </p>
+          <div class="border rounded p-3 bg-light small mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Supplier:</span>
+              <strong>{{ grn.supplier.name }}</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Warehouse Stock IN:</span>
+              <span class="badge bg-success">Yes (Accepted Qty)</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Supplier Financial GL Voucher:</span>
+              <span class="badge bg-secondary">None (0 — 3-Way Match par hoga)</span>
+            </div>
+          </div>
+          <div class="alert alert-warning small py-2 mb-0">
+            <i class="bi bi-shield-exclamation me-1"></i> Post hone ke baad stock entry automatically dobara repeat nahi hogi.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" id="grnAcceptSubmitBtn" class="btn btn-success">
+            <i class="bi bi-check2-circle me-1"></i> Confirm &amp; Post Physical Stock
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var modalEl = document.getElementById('grnAcceptConfirmModal');
+      if (modalEl && modalEl.parentNode !== document.body) {
+        document.body.appendChild(modalEl);
+      }
+      var form = document.getElementById('grnAcceptForm');
+      var btn = document.getElementById('grnAcceptSubmitBtn');
+      if (form && btn) {
+        form.addEventListener('submit', function () {
+          if (btn.disabled) { return false; }
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Posting Physical Stock...';
+        });
+      }
+    })();
+  </script>
+  {% endif %}
+
+  <!-- Key Info Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
+        <div class="text-muted small fw-semibold text-uppercase">Purchase Order</div>
+        <div class="fw-bold fs-5 text-dark mt-1">
+          <a href="{% url 'commerce:order_detail' grn.purchase_order_id %}" class="text-decoration-none">
+            PO #{{ grn.purchase_order_id }}
+          </a>
+        </div>
+        <div class="text-muted small">Status: {{ grn.purchase_order.status }}</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
+        <div class="text-muted small fw-semibold text-uppercase">Receiving Warehouse</div>
+        <div class="fw-bold fs-5 text-dark mt-1">{{ grn.warehouse.name }}</div>
+        <div class="text-muted small">Stock Ledger Target</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
+        <div class="text-muted small fw-semibold text-uppercase">Logistics & Transporter</div>
+        <div class="fw-bold fs-6 text-dark mt-1">{{ grn.transporter_name|default:"Direct Delivery" }}</div>
+        <div class="text-muted small">Vehicle: {{ grn.vehicle_number|default:"N/A" }} | LR: {{ grn.lr_number|default:"N/A" }}</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm p-3 rounded-3 bg-white">
+        <div class="text-muted small fw-semibold text-uppercase">Stock Recognition</div>
+        <div class="mt-1">
+          {% if grn.is_stock_posted %}
+          <span class="badge bg-success-subtle text-success fs-6 border border-success">
+            <i class="bi bi-check-circle-fill me-1"></i> Posted
+          </span>
+          <div class="text-muted small mt-1">{{ grn.stock_posted_at|date:"d M Y, H:i" }}</div>
+          {% else %}
+          <span class="badge bg-warning-subtle text-warning fs-6 border border-warning">
+            <i class="bi bi-hourglass-split me-1"></i> Pending Inspection
+          </span>
+          <div class="text-muted small mt-1">Zero inventory impact</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Line Items Received -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-list-check text-secondary me-2"></i>Received Line Items</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Product Name</th>
+            <th class="text-center">Ordered</th>
+            <th class="text-center">Received</th>
+            <th class="text-center">Accepted</th>
+            <th class="text-center">Rejected</th>
+            <th class="text-center">Damaged</th>
+            <th class="text-center">Short</th>
+            <th>Batch / Lot</th>
+            <th>Mfg / Expiry</th>
+            <th class="text-end pe-3">Unit Valuation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td class="ps-3">
+              <div class="fw-semibold">{{ item.product.name }}</div>
+              <div class="text-muted small">SKU: {{ item.product.sku|default:"N/A" }}</div>
+            </td>
+            <td class="text-center fw-bold">{{ item.ordered_quantity }}</td>
+            <td class="text-center fw-bold text-primary">{{ item.received_quantity }}</td>
+            <td class="text-center fw-bold text-success">{{ item.accepted_quantity }}</td>
+            <td class="text-center fw-bold text-danger">{{ item.rejected_quantity }}</td>
+            <td class="text-center fw-bold text-warning">{{ item.damaged_quantity }}</td>
+            <td class="text-center fw-bold text-muted">{{ item.short_quantity }}</td>
+            <td>
+              {% if item.batch_number %}
+              <span class="badge bg-secondary-subtle text-secondary">{{ item.batch_number }}</span>
+              {% else %}
+              <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if item.expiry_date %}
+              <div class="small">Exp: <span class="fw-semibold text-danger">{{ item.expiry_date|date:"d M Y" }}</span></div>
+              {% endif %}
+              {% if item.manufacturing_date %}
+              <div class="small text-muted">Mfg: {{ item.manufacturing_date|date:"d M Y" }}</div>
+              {% endif %}
+              {% if not item.expiry_date and not item.manufacturing_date %}
+              <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3 fw-bold">₹{{ item.unit_cost }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Associated Batches Created -->
+  {% if batches %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-tags text-secondary me-2"></i>Associated Inventory Batches</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Batch Code</th>
+            <th>Batch Number</th>
+            <th>Product</th>
+            <th>Available Quantity</th>
+            <th>Expiry Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in batches %}
+          <tr>
+            <td class="ps-3 fw-semibold"><a href="{% url 'procurement:batch_detail' b.id %}">{{ b.batch_code }}</a></td>
+            <td><code>{{ b.batch_number }}</code></td>
+            <td>{{ b.product.name }}</td>
+            <td class="fw-bold text-success">{{ b.available_quantity }}</td>
+            <td>{{ b.expiry_date|date:"d M Y"|default:"N/A" }}</td>
+            <td><span class="badge bg-success">{{ b.get_status_display }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Associated 3-Way Matches -->
+  {% if matches %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-check2-all text-secondary me-2"></i>Three-Way Matching Reconciliations</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Match Code</th>
+            <th>Supplier Invoice</th>
+            <th>Match Status</th>
+            <th>Net Variance</th>
+            <th>Financial Posting</th>
+            <th class="text-end pe-3">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in matches %}
+          <tr>
+            <td class="ps-3 fw-semibold"><a href="{% url 'procurement:match_detail' m.id %}">{{ m.match_code }}</a></td>
+            <td>Inv #{{ m.supplier_invoice.invoice_number }}</td>
+            <td><span class="badge bg-info text-dark">{{ m.get_status_display }}</span></td>
+            <td>₹{{ m.net_variance }}</td>
+            <td>
+              {% if m.is_posted %}
+              <span class="badge bg-success">Posted (Voucher #{{ m.ledger_transaction_id }})</span>
+              {% else %}
+              <span class="badge bg-secondary">Unposted</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-3">
+              <a href="{% url 'procurement:match_detail' m.id %}" class="btn btn-sm btn-outline-primary">View Match</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

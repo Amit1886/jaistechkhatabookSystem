@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}WhatsApp Hub | Integration Dashboard{% endblock %}
+
+{% block content %}
+<style>
+:root {
+  --hub-green: #25d366; --hub-teal: #128c7e; --hub-dark: #0a1628;
+  --hub-border: rgba(255,255,255,0.08); --hub-glass: rgba(255,255,255,0.04);
+  --hub-accent: #25d366; --hub-radius: 16px;
+}
+.hub-shell { min-height:100vh; background:linear-gradient(135deg,#0a1628 0%,#0d1f3c 50%,#0a1a2e 100%); color:#e2e8f0; font-family:'Inter','Segoe UI',sans-serif; }
+.hub-header { background:rgba(10,22,40,0.95); border-bottom:1px solid var(--hub-border); backdrop-filter:blur(12px); padding:18px 24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; position:sticky; top:0; z-index:100; }
+.hub-header-brand { display:flex; align-items:center; gap:12px; }
+.hub-logo { width:42px; height:42px; background:linear-gradient(135deg,#25d366,#128c7e); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; box-shadow:0 4px 15px rgba(37,211,102,0.35); }
+.hub-title { font-size:1.25rem; font-weight:700; color:#f1f5f9; margin:0; }
+.hub-subtitle { font-size:0.78rem; color:#64748b; margin:0; }
+.hub-header-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.hub-card { background:var(--hub-glass); border:1px solid var(--hub-border); border-radius:var(--hub-radius); backdrop-filter:blur(10px); padding:20px; transition:border-color .2s,box-shadow .2s; }
+.hub-card:hover { border-color:rgba(37,211,102,0.25); box-shadow:0 4px 24px rgba(37,211,102,0.08); }
+.hub-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.hub-badge-success { background:rgba(37,211,102,0.15); color:#4ade80; border:1px solid rgba(37,211,102,0.3); }
+.hub-badge-info    { background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); }
+.hub-badge-warning { background:rgba(251,191,36,0.15); color:#fbbf24; border:1px solid rgba(251,191,36,0.3); }
+.hub-badge-danger  { background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); }
+.hub-badge-secondary { background:rgba(100,116,139,0.15); color:#94a3b8; border:1px solid rgba(100,116,139,0.3); }
+.hub-badge-dark { background:rgba(30,41,59,0.5); color:#64748b; border:1px solid rgba(100,116,139,0.2); }
+.hub-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; margin-bottom:20px; }
+.hub-kpi { background:var(--hub-glass); border:1px solid var(--hub-border); border-radius:14px; padding:18px; text-align:center; transition:border-color .2s; }
+.hub-kpi:hover { border-color:rgba(37,211,102,0.3); }
+.hub-kpi-icon { font-size:26px; margin-bottom:6px; }
+.hub-kpi-value { font-size:1.9rem; font-weight:800; color:#f1f5f9; line-height:1; }
+.hub-kpi-label { font-size:0.72rem; color:#64748b; text-transform:uppercase; letter-spacing:.05em; margin-top:4px; }
+.hub-section-title { font-size:0.82rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:#64748b; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+.hub-section-title::after { content:''; flex:1; height:1px; background:var(--hub-border); }
+.hub-provider-card { background:var(--hub-glass); border:1px solid var(--hub-border); border-radius:14px; padding:16px 20px; cursor:pointer; transition:border-color .2s,background .2s,transform .15s; position:relative; overflow:hidden; }
+.hub-provider-card:hover { border-color:rgba(37,211,102,0.35); background:rgba(37,211,102,0.04); transform:translateY(-2px); }
+.hub-provider-card.is-active { border-color:var(--hub-accent); background:rgba(37,211,102,0.06); }
+.hub-provider-card.is-active::before { content:''; position:absolute; top:0; left:0; width:3px; height:100%; background:linear-gradient(to bottom,#25d366,#128c7e); border-radius:3px 0 0 3px; }
+.hub-provider-name { font-weight:600; font-size:0.95rem; color:#f1f5f9; }
+.hub-provider-phone { font-size:0.8rem; color:#94a3b8; margin-top:2px; }
+.hub-provider-meta { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.hub-btn { display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:10px; font-size:0.82rem; font-weight:600; cursor:pointer; border:none; transition:all .18s; text-decoration:none; }
+.hub-btn-primary { background:linear-gradient(135deg,#25d366,#128c7e); color:#fff; box-shadow:0 2px 12px rgba(37,211,102,0.3); }
+.hub-btn-primary:hover { filter:brightness(1.1); transform:translateY(-1px); color:#fff; }
+.hub-btn-outline { background:transparent; color:#94a3b8; border:1px solid var(--hub-border); }
+.hub-btn-outline:hover { background:var(--hub-glass); color:#f1f5f9; border-color:rgba(255,255,255,0.15); }
+.hub-btn-danger { background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); }
+.hub-btn-danger:hover { background:rgba(239,68,68,0.25); }
+.hub-btn-warning { background:rgba(251,191,36,0.12); color:#fbbf24; border:1px solid rgba(251,191,36,0.3); }
+.hub-btn-warning:hover { background:rgba(251,191,36,0.22); }
+.hub-btn-sm { padding:5px 11px; font-size:0.76rem; border-radius:8px; }
+.hub-detail-row { display:flex; justify-content:space-between; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--hub-border); gap:12px; }
+.hub-detail-row:last-child { border-bottom:none; }
+.hub-detail-key { font-size:0.78rem; color:#64748b; flex-shrink:0; }
+.hub-detail-val { font-size:0.82rem; color:#e2e8f0; text-align:right; word-break:break-all; }
+.hub-caps { display:flex; flex-wrap:wrap; gap:6px; }
+.hub-cap-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; background:rgba(37,211,102,0.1); border:1px solid rgba(37,211,102,0.2); border-radius:999px; font-size:11px; color:#4ade80; font-weight:600; }
+.hub-audit-row { padding:10px 14px; border-radius:10px; background:var(--hub-glass); border:1px solid var(--hub-border); margin-bottom:8px; display:flex; align-items:flex-start; gap:12px; transition:border-color .15s; }
+.hub-audit-row:hover { border-color:rgba(37,211,102,0.2); }
+.hub-audit-icon { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+.hub-audit-icon-ok   { background:rgba(37,211,102,0.15); color:#4ade80; }
+.hub-audit-icon-fail { background:rgba(239,68,68,0.15); color:#f87171; }
+.hub-audit-icon-warn { background:rgba(251,191,36,0.12); color:#fbbf24; }
+.hub-audit-event { font-size:0.82rem; font-weight:600; color:#e2e8f0; }
+.hub-audit-meta  { font-size:0.73rem; color:#64748b; margin-top:2px; }
+.hub-skeleton { background:linear-gradient(90deg,rgba(255,255,255,0.05) 25%,rgba(255,255,255,0.1) 50%,rgba(255,255,255,0.05) 75%); background-size:200% 100%; animation:shimmer 1.5s infinite; border-radius:8px; height:14px; }
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+.hub-spinner { width:20px; height:20px; border:2px solid rgba(37,211,102,0.3); border-top-color:#25d366; border-radius:50%; animation:spin .7s linear infinite; display:inline-block; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.hub-health-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:5px; }
+.hub-health-dot-ok    { background:#25d366; box-shadow:0 0 6px #25d366; animation:pulse-dot 2s infinite; }
+.hub-health-dot-warn  { background:#fbbf24; box-shadow:0 0 6px #fbbf24; }
+.hub-health-dot-error { background:#f87171; box-shadow:0 0 6px #f87171; }
+.hub-health-dot-idle  { background:#64748b; }
+@keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.5} }
+.hub-grid { display:grid; grid-template-columns:340px 1fr; gap:20px; }
+@media(max-width:1024px){ .hub-grid { grid-template-columns:1fr; } }
+.hub-text-muted { color:#64748b; font-size:0.8rem; }
+.hub-divider { border:none; border-top:1px solid var(--hub-border); margin:16px 0; }
+.hub-empty { text-align:center; padding:40px 20px; color:#64748b; }
+.hub-empty i { font-size:40px; margin-bottom:12px; opacity:.4; }
+.rotating { animation:spin .7s linear infinite; }
+.hub-toast-container { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+.hub-toast { background:#1e293b; border:1px solid var(--hub-border); border-radius:12px; padding:12px 18px; min-width:280px; display:flex; align-items:center; gap:10px; font-size:0.82rem; animation:slideInUp .25s ease; box-shadow:0 8px 32px rgba(0,0,0,0.4); }
+@keyframes slideInUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+.hub-toast-success { border-left:3px solid #25d366; }
+.hub-toast-danger  { border-left:3px solid #f87171; }
+.hub-toast-warning { border-left:3px solid #fbbf24; }
+.w-100 { width:100%; } .justify-content-center { justify-content:center; }
+.mb-2 { margin-bottom:8px; } .mb-3 { margin-bottom:12px; } .mb-4 { margin-bottom:16px; }
+.mt-1 { margin-top:4px; } .mt-2 { margin-top:8px; } .mt-4 { margin-top:16px; }
+.me-2 { margin-right:8px; } .d-block { display:block; }
+</style>
+
+<!-- Toast container -->
+<div class="hub-toast-container" id="hubToastContainer"></div>
+
+<div class="hub-shell">
+  <!-- HEADER -->
+  <div class="hub-header">
+    <div class="hub-header-brand">
+      <div class="hub-logo"><i class="bi bi-whatsapp"></i></div>
+      <div>
+        <div class="hub-title">WhatsApp Hub</div>
+        <div class="hub-subtitle">Integration &amp; Provider Management Dashboard</div>
+      </div>
+    </div>
+    <div class="hub-header-actions">
+      <a href="{% url 'whatsapp:campaign_reports' %}" class="hub-btn hub-btn-outline"><i class="bi bi-bar-chart-line"></i> Campaign Reports</a>
+      <a href="{% url 'whatsapp:control_center' %}" class="hub-btn hub-btn-outline"><i class="bi bi-layout-sidebar"></i> Control Center</a>
+      <a href="{% url 'whatsapp:setup_wizard' %}" class="hub-btn hub-btn-outline"><i class="bi bi-magic"></i> Setup Wizard</a>
+      <button class="hub-btn hub-btn-primary" onclick="HubApp.refresh()"><i class="bi bi-arrow-clockwise" id="globalRefreshIcon"></i> Refresh</button>
+    </div>
+  </div>
+
+  <div style="padding:24px">
+    <!-- KPI Row -->
+    <div class="hub-kpi-grid">
+      <div class="hub-kpi">
+        <div class="hub-kpi-icon">📱</div>
+        <div class="hub-kpi-value" id="kpiAccounts">{{ account_count }}</div>
+        <div class="hub-kpi-label">Accounts</div>
+      </div>
+      <div class="hub-kpi">
+        <div class="hub-kpi-icon">{% if active_account %}<span style="color:#25d366">●</span>{% else %}<span style="color:#64748b">●</span>{% endif %}</div>
+        <div class="hub-kpi-value" id="kpiActiveProvider" style="font-size:1rem;margin-top:6px">
+          {% if active_account %}{{ active_account.get_provider_display }}{% else %}None{% endif %}
+        </div>
+        <div class="hub-kpi-label">Active Provider</div>
+      </div>
+      <div class="hub-kpi">
+        <div class="hub-kpi-icon">📞</div>
+        <div class="hub-kpi-value" style="font-size:0.95rem;margin-top:4px" id="kpiPhone">
+          {% if active_account and active_account.phone_number %}{{ active_account.phone_number }}{% else %}—{% endif %}
+        </div>
+        <div class="hub-kpi-label">Active Number</div>
+      </div>
+      <div class="hub-kpi">
+        <div class="hub-kpi-icon">🏥</div>
+        <div class="hub-kpi-value" id="kpiHealthStatus" style="font-size:1rem;margin-top:4px">—</div>
+        <div class="hub-kpi-label">Health Status</div>
+      </div>
+      <div class="hub-kpi">
+        <div class="hub-kpi-icon">🕐</div>
+        <div class="hub-kpi-value" id="kpiLastHealth" style="font-size:0.85rem;margin-top:6px">
+          {% if active_account and active_account.last_health_check_at %}{{ active_account.last_health_check_at|date:"d M H:i" }}{% else %}—{% endif %}
+        </div>
+        <div class="hub-kpi-label">Last Health Check</div>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="hub-grid">
+      <!-- LEFT: Provider List -->
+      <div>
+        <div class="hub-section-title"><i class="bi bi-layers"></i> Registered Providers</div>
+        <div id="hubProvidersList">
+          {% if not accounts %}
+            <div class="hub-empty">
+              <i class="bi bi-whatsapp d-block"></i>
+              <div>No WhatsApp accounts configured yet.</div>
+              <a href="{% url 'whatsapp:setup_wizard' %}" class="hub-btn hub-btn-primary" style="margin-top:14px;display:inline-flex"><i class="bi bi-plus-circle"></i> Connect Provider</a>
+            </div>
+          {% else %}
+            {% for account in accounts %}
+            <div class="hub-provider-card {% if account.is_active_provider %}is-active{% endif %} mb-3" data-account-id="{{ account.id }}" onclick="HubApp.selectAccount('{{ account.id }}')">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start">
+                <div>
+                  <div class="hub-provider-name">{{ account.label|default:"(No label)" }}</div>
+                  <div class="hub-provider-phone">{% if account.phone_number %}{{ account.phone_number }}{% else %}<span style="color:#475569">No number</span>{% endif %}</div>
+                </div>
+                <span class="hub-badge {% if account.status == 'active' %}hub-badge-success{% elif account.status == 'connected' %}hub-badge-info{% elif account.status == 'error' %}hub-badge-danger{% elif account.status == 'connecting' or account.status == 'paused' %}hub-badge-warning{% else %}hub-badge-secondary{% endif %}">
+                  <i class="bi {% if account.status == 'active' %}bi-check-circle-fill{% elif account.status == 'connected' %}bi-wifi{% elif account.status == 'error' %}bi-exclamation-triangle-fill{% elif account.status == 'connecting' %}bi-arrow-repeat rotating{% else %}bi-wifi-off{% endif %}"></i>
+                  {{ account.get_status_display }}
+                </span>
+              </div>
+              <div class="hub-provider-meta">
+                <span class="hub-badge hub-badge-secondary"><i class="bi bi-broadcast"></i> {{ account.get_provider_display }}</span>
+                {% if account.is_active_provider %}<span class="hub-badge hub-badge-success"><i class="bi bi-lightning-fill"></i> Sending</span>{% endif %}
+              </div>
+            </div>
+            {% endfor %}
+            <a href="{% url 'whatsapp:setup_wizard' %}" class="hub-btn hub-btn-outline w-100 justify-content-center mt-1"><i class="bi bi-plus-circle"></i> Add Provider</a>
+          {% endif %}
+        </div>
+
+        <div class="hub-section-title mt-4"><i class="bi bi-plugin"></i> Hub Registry</div>
+        <div id="hubRegistryList">
+          <div class="hub-skeleton mb-2" style="height:50px"></div>
+          <div class="hub-skeleton mb-2" style="height:50px"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Detail Panel -->
+      <div>
+        <div class="hub-section-title"><i class="bi bi-broadcast-pin"></i> Active Provider</div>
+        <div class="hub-card mb-4" id="activeProviderPanel">
+          {% if active_account %}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+            <div>
+              <div style="font-size:1.05rem;font-weight:700;color:#f1f5f9">{{ active_account.label|default:"(No label)" }}</div>
+              <div class="hub-text-muted">{{ active_account.get_provider_display }}</div>
+            </div>
+            <span class="hub-badge hub-badge-success"><i class="bi bi-lightning-fill"></i> Active — Sending</span>
+          </div>
+          <div class="hub-detail-row"><div class="hub-detail-key">Phone Number</div><div class="hub-detail-val">{% if active_account.phone_number %}{{ active_account.phone_number }}{% else %}—{% endif %}</div></div>
+          <div class="hub-detail-row"><div class="hub-detail-key">Status</div><div class="hub-detail-val"><span class="hub-health-dot {% if active_account.status == 'active' %}hub-health-dot-ok{% elif active_account.status == 'error' %}hub-health-dot-error{% elif active_account.status == 'connecting' or active_account.status == 'paused' %}hub-health-dot-warn{% else %}hub-health-dot-idle{% endif %}"></span>{{ active_account.get_status_display }}</div></div>
+          <div class="hub-detail-row"><div class="hub-detail-key">Last Health Check</div><div class="hub-detail-val">{% if active_account.last_health_check_at %}{{ active_account.last_health_check_at|date:"d M Y H:i" }}{% else %}Never{% endif %}</div></div>
+          <div class="hub-detail-row"><div class="hub-detail-key">Health Detail</div><div class="hub-detail-val" style="font-size:0.75rem">{% if active_account.health_check_detail %}{{ active_account.health_check_detail|truncatechars:120 }}{% else %}—{% endif %}</div></div>
+          <div class="hub-detail-row"><div class="hub-detail-key">Capabilities</div><div class="hub-detail-val"><div class="hub-caps" id="activeCapabilities"><div class="hub-skeleton" style="width:80px"></div></div></div></div>
+          <div class="hub-detail-row"><div class="hub-detail-key">Config Valid</div><div class="hub-detail-val" id="activeConfigValid"><div class="hub-skeleton" style="width:60px"></div></div></div>
+          <hr class="hub-divider">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="hub-btn hub-btn-outline hub-btn-sm" onclick="HubApp.runHealthCheck('{{ active_account.id }}')" id="hcBtn-{{ active_account.id }}"><i class="bi bi-activity"></i> Health Check</button>
+            <button class="hub-btn hub-btn-warning hub-btn-sm" onclick="HubApp.pauseProvider('{{ active_account.id }}')"><i class="bi bi-pause-circle"></i> Pause</button>
+            <button class="hub-btn hub-btn-danger hub-btn-sm" onclick="HubApp.deactivateProvider('{{ active_account.id }}')"><i class="bi bi-stop-circle"></i> Deactivate</button>
+          </div>
+          {% else %}
+          <div class="hub-empty"><i class="bi bi-broadcast d-block"></i><div>No active provider.</div><div class="hub-text-muted mt-2">Select an account and click Activate to start sending.</div></div>
+          {% endif %}
+        </div>
+
+        <div class="hub-section-title"><i class="bi bi-card-checklist"></i> Selected Account</div>
+        <div class="hub-card mb-4" id="selectedAccountPanel">
+          <div class="hub-empty" id="selectedAccountEmpty"><i class="bi bi-cursor d-block"></i><div>Click an account on the left to manage it.</div></div>
+          <div id="selectedAccountContent" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+              <div><div id="selAccLabel" style="font-size:1rem;font-weight:700;color:#f1f5f9">—</div><div id="selAccProvider" class="hub-text-muted">—</div></div>
+              <span id="selAccStatusBadge" class="hub-badge hub-badge-secondary">—</span>
+            </div>
+            <div id="selAccDetails"></div>
+            <hr class="hub-divider">
+            <div style="display:flex;gap:8px;flex-wrap:wrap" id="selAccActions"></div>
+          </div>
+        </div>
+
+        <div class="hub-section-title"><i class="bi bi-clock-history"></i> Switch Audit Log</div>
+        <div id="auditLogSection">
+          {% if recent_logs %}{% for log in recent_logs %}
+          <div class="hub-audit-row">
+            <div class="hub-audit-icon {% if log.status == 'success' %}hub-audit-icon-ok{% elif log.status == 'failed' %}hub-audit-icon-fail{% else %}hub-audit-icon-warn{% endif %}"><i class="bi {% if log.status == 'success' %}bi-check{% elif log.status == 'failed' %}bi-x{% else %}bi-dash{% endif %}"></i></div>
+            <div class="hub-audit-body">
+              <div class="hub-audit-event">{{ log.event_type|title }}{% if log.from_account and log.to_account %} — {{ log.from_account.get_provider_display }} → {{ log.to_account.get_provider_display }}{% elif log.to_account %} — → {{ log.to_account.get_provider_display }}{% elif log.from_account %} — {{ log.from_account.get_provider_display }} →{% endif %}</div>
+              <div class="hub-audit-meta">{{ log.created_at|date:"d M Y H:i" }}{% if log.status == 'failed' %} · <span style="color:#f87171">Failed</span>{% elif log.status == 'success' %} · <span style="color:#4ade80">Success</span>{% endif %}{% if log.idempotency_key %} · <span style="font-family:monospace;font-size:0.7rem">{{ log.idempotency_key|truncatechars:18 }}</span>{% endif %}</div>
+            </div>
+          </div>
+          {% endfor %}
+          <button class="hub-btn hub-btn-outline w-100 justify-content-center mt-2" onclick="HubApp.loadFullAuditLog()"><i class="bi bi-arrow-down-circle"></i> Load More</button>
+          {% else %}
+          <div class="hub-audit-row">
+            <div class="hub-audit-icon hub-audit-icon-ok"><i class="bi bi-check-all"></i></div>
+            <div class="hub-audit-body"><div class="hub-audit-event">No provider switches recorded yet.</div><div class="hub-audit-meta">Audit entries appear here after provider activations.</div></div>
+          </div>
+          {% endif %}
+          <div id="auditLogMore"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Switch Modal -->
+<div class="modal fade" id="hubSwitchModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="background:#1e293b;border:1px solid rgba(255,255,255,0.1);border-radius:18px">
+      <div class="modal-header" style="border-color:rgba(255,255,255,0.08)">
+        <h5 class="modal-title" style="color:#f1f5f9"><i class="bi bi-lightning-charge me-2" style="color:#25d366"></i>Activate Provider</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body"><p style="color:#94a3b8;font-size:0.88rem">Activating will <strong style="color:#f1f5f9">atomically switch</strong> all outbound messages to the selected account. The previous provider is paused.</p><div id="switchModalBody">Loading…</div></div>
+      <div class="modal-footer" style="border-color:rgba(255,255,255,0.08)">
+        <button class="hub-btn hub-btn-outline" data-bs-dismiss="modal">Cancel</button>
+        <button class="hub-btn hub-btn-primary" id="switchModalConfirmBtn"><i class="bi bi-lightning-charge"></i> Confirm Activation</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATUS_META = {{ status_meta_json|safe }};
+const HUB_API = '/api/v1/whatsapp/hub/';
+const CSRF_TOKEN = '{{ csrf_token }}';
+async function apiGet(p){return fetch(HUB_API+p,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>r.json());}
+async function apiPost(p,b={}){return fetch(HUB_API+p,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF_TOKEN,'X-Requested-With':'XMLHttpRequest'},body:JSON.stringify(b)}).then(r=>r.json());}
+function statusBadgeHtml(s){const m=STATUS_META[s]||{color:'secondary',icon:'bi-question-circle',label:s};return `<span class="hub-badge hub-badge-${m.color}"><i class="bi ${m.icon}"></i> ${m.label}</span>`;}
+function toast(msg,type='success'){const el=document.createElement('div');el.className=`hub-toast hub-toast-${type}`;const ic=type==='success'?'✅':type==='danger'?'❌':'⚠️';el.innerHTML=`<span>${ic}</span><span>${msg}</span>`;document.getElementById('hubToastContainer').appendChild(el);setTimeout(()=>el.remove(),5000);}
+const HubApp={
+  _selectedId:null,_accountsData:[],
+  async loadRegistry(){try{const d=await apiGet('providers/');const el=document.getElementById('hubRegistryList');if(!d.providers||!d.providers.length){el.innerHTML='<div class="hub-text-muted">No adapters registered.</div>';return;}el.innerHTML=d.providers.map(p=>`<div class="hub-card mb-2" style="padding:12px 16px"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-weight:600;font-size:0.88rem;color:#e2e8f0">${p.display_name}</div><div style="font-size:0.73rem;color:#64748b;font-family:monospace">${p.provider_key}</div></div><span class="hub-badge hub-badge-success"><i class="bi bi-check-circle-fill"></i> Registered</span></div><div class="hub-caps mt-2">${(p.capabilities||[]).map(c=>`<span class="hub-cap-chip"><i class="bi bi-check2"></i>${c}</span>`).join('')}</div></div>`).join('');}catch(e){document.getElementById('hubRegistryList').innerHTML='<div class="hub-text-muted">Could not load registry.</div>';}},
+  async loadConfigs(){try{const d=await apiGet('configs/');this._accountsData=d.configs||[];const active=this._accountsData.find(c=>c.is_active_provider);if(active){const capEl=document.getElementById('activeCapabilities');if(capEl)capEl.innerHTML=(active.capabilities||[]).length?active.capabilities.map(c=>`<span class="hub-cap-chip"><i class="bi bi-check2"></i>${c}</span>`).join(''):'<span class="hub-text-muted">None</span>';const cvEl=document.getElementById('activeConfigValid');if(cvEl)cvEl.innerHTML=active.configuration_valid?'<span class="hub-badge hub-badge-success"><i class="bi bi-shield-check"></i> Valid</span>':'<span class="hub-badge hub-badge-danger"><i class="bi bi-shield-x"></i> Invalid</span>';const kpi=document.getElementById('kpiHealthStatus');if(kpi){const sm=STATUS_META[active.status]||{};kpi.textContent=sm.label||active.status;kpi.style.fontSize='0.9rem';kpi.style.marginTop='6px';}}if(this._selectedId)this._renderSelectedAccount(this._selectedId);}catch(e){}},
+  selectAccount(id){this._selectedId=id;document.querySelectorAll('.hub-provider-card').forEach(c=>c.classList.remove('is-active'));const card=document.querySelector(`[data-account-id="${id}"]`);if(card){card.classList.add('is-active');card.scrollIntoView({behavior:'smooth',block:'nearest'});}this._renderSelectedAccount(id);},
+  _renderSelectedAccount(id){const account=this._accountsData.find(a=>a.id===id);const emptyEl=document.getElementById('selectedAccountEmpty');const contentEl=document.getElementById('selectedAccountContent');if(!account){if(emptyEl)emptyEl.style.display='';if(contentEl)contentEl.style.display='none';return;}if(emptyEl)emptyEl.style.display='none';if(contentEl)contentEl.style.display='';document.getElementById('selAccLabel').textContent=account.label||'(No label)';document.getElementById('selAccProvider').textContent=account.provider_display||account.provider;document.getElementById('selAccStatusBadge').outerHTML=`<span id="selAccStatusBadge">${statusBadgeHtml(account.status)}</span>`;document.getElementById('selAccDetails').innerHTML=`<div class="hub-detail-row"><div class="hub-detail-key">Phone</div><div class="hub-detail-val">${account.phone_number||'—'}</div></div><div class="hub-detail-row"><div class="hub-detail-key">Status</div><div class="hub-detail-val">${statusBadgeHtml(account.status)}</div></div><div class="hub-detail-row"><div class="hub-detail-key">Is Active Provider</div><div class="hub-detail-val">${account.is_active_provider?'<span class="hub-badge hub-badge-success"><i class="bi bi-lightning-fill"></i> Yes</span>':'<span class="hub-badge hub-badge-secondary">No</span>'}</div></div><div class="hub-detail-row"><div class="hub-detail-key">Config Valid</div><div class="hub-detail-val">${account.configuration_valid?'<span class="hub-badge hub-badge-success"><i class="bi bi-shield-check"></i> Valid</span>':'<span class="hub-badge hub-badge-danger"><i class="bi bi-shield-x"></i> Invalid</span>'}</div></div><div class="hub-detail-row"><div class="hub-detail-key">Last Health Check</div><div class="hub-detail-val">${account.last_health_check_at?new Date(account.last_health_check_at).toLocaleString():'Never'}</div></div><div class="hub-detail-row"><div class="hub-detail-key">Capabilities</div><div class="hub-detail-val"><div class="hub-caps">${(account.capabilities||[]).map(c=>`<span class="hub-cap-chip"><i class="bi bi-check2"></i>${c}</span>`).join('')||'<span class="hub-text-muted">—</span>'}</div></div></div>`;document.getElementById('selAccActions').innerHTML=`<button class="hub-btn hub-btn-outline hub-btn-sm" onclick="HubApp.runHealthCheck('${id}')"><i class="bi bi-activity"></i> Health Check</button>${!account.is_active_provider?`<button class="hub-btn hub-btn-primary hub-btn-sm" onclick="HubApp.openSwitchModal('${id}')"><i class="bi bi-lightning-charge"></i> Activate</button>`:''} ${account.is_active_provider?`<button class="hub-btn hub-btn-warning hub-btn-sm" onclick="HubApp.pauseProvider('${id}')"><i class="bi bi-pause-circle"></i> Pause</button><button class="hub-btn hub-btn-danger hub-btn-sm" onclick="HubApp.deactivateProvider('${id}')"><i class="bi bi-stop-circle"></i> Deactivate</button>`:''}`;},
+  async runHealthCheck(id){toast('Running health check…','warning');const btn=document.getElementById(`hcBtn-${id}`);if(btn)btn.disabled=true;try{const d=await apiPost(`configs/${id}/healthcheck/`);if(d.ok){toast(`Health check passed: ${d.status_label||'OK'}`,'success');}else{toast(`Health check failed: ${d.detail||d.error||'Unknown error'}`,'danger');}await this.loadConfigs();}catch(e){toast('Health check request failed.','danger');}finally{if(btn)btn.disabled=false;}},
+  openSwitchModal(id){const account=this._accountsData.find(a=>a.id===id);const bodyEl=document.getElementById('switchModalBody');const confirmBtn=document.getElementById('switchModalConfirmBtn');if(account){bodyEl.innerHTML=`<div class="hub-card" style="margin-bottom:0"><div style="font-weight:600;color:#f1f5f9;margin-bottom:4px">${account.label||'(No label)'}</div><div class="hub-text-muted">${account.provider_display||account.provider}</div><div class="hub-text-muted">${account.phone_number||'No number'}</div><div class="mt-2">${statusBadgeHtml(account.status)}</div>${!account.configuration_valid?'<div class="hub-badge hub-badge-danger mt-2"><i class="bi bi-exclamation-triangle"></i> Config invalid — activation may fail.</div>':''}</div>`;confirmBtn.onclick=()=>this.activateProvider(id);}const modal=new bootstrap.Modal(document.getElementById('hubSwitchModal'));modal.show();},
+  async activateProvider(id){const modal=bootstrap.Modal.getInstance(document.getElementById('hubSwitchModal'));if(modal)modal.hide();toast('Activating provider…','warning');try{const d=await apiPost(`configs/${id}/activate/`);if(d.ok){toast('Provider activated!','success');setTimeout(()=>window.location.reload(),1200);}else{toast(`Activation failed: ${d.message||d.error||'Unknown error'}`,'danger');}}catch(e){toast('Activation request failed.','danger');}},
+  async pauseProvider(id){toast('Pausing provider…','warning');try{const d=await apiPost(`configs/${id}/pause/`);if(d.ok){toast('Provider paused.','success');await this.loadConfigs();}else{toast(`Pause failed: ${d.message||d.error}`,'danger');}}catch(e){toast('Pause request failed.','danger');}},
+  async deactivateProvider(id){if(!confirm('Deactivate this provider? Outbound messages will stop.'))return;toast('Deactivating provider…','warning');try{const d=await apiPost(`configs/${id}/deactivate/`);if(d.ok){toast('Provider deactivated.','success');setTimeout(()=>window.location.reload(),900);}else{toast(`Deactivation failed: ${d.message||d.error}`,'danger');}}catch(e){toast('Deactivation request failed.','danger');}},
+  async loadFullAuditLog(){try{const d=await apiGet('audit/?limit=50');const el=document.getElementById('auditLogMore');if(!d.results||!d.results.length){el.innerHTML='<div class="hub-text-muted text-center py-2">No more entries.</div>';return;}el.innerHTML=d.results.map(log=>`<div class="hub-audit-row"><div class="hub-audit-icon ${log.status==='success'?'hub-audit-icon-ok':log.status==='failed'?'hub-audit-icon-fail':'hub-audit-icon-warn'}"><i class="bi ${log.status==='success'?'bi-check':log.status==='failed'?'bi-x':'bi-dash'}"></i></div><div class="hub-audit-body"><div class="hub-audit-event">${(log.event_type||'').replace(/_/g,' ')} — ${log.from_label||log.from_provider||'—'} → ${log.to_label||log.to_provider||'—'}</div><div class="hub-audit-meta">${new Date(log.created_at).toLocaleString()}${log.status==='failed'?' · <span style="color:#f87171">Failed</span>':log.status==='success'?' · <span style="color:#4ade80">Success</span>':''}</div></div></div>`).join('');}catch(e){document.getElementById('auditLogMore').innerHTML='<div class="hub-text-muted">Could not load audit log.</div>';}},
+  async refresh(){const icon=document.getElementById('globalRefreshIcon');if(icon)icon.classList.add('rotating');await Promise.all([this.loadRegistry(),this.loadConfigs()]);if(icon)icon.classList.remove('rotating');toast('Dashboard refreshed.','success');},
+  init(){this.loadRegistry();this.loadConfigs();const firstCard=document.querySelector('.hub-provider-card[data-account-id]');if(firstCard){const id=firstCard.getAttribute('data-account-id');if(id)setTimeout(()=>this.selectAccount(id),400);}setInterval(()=>this.loadConfigs(),60000);}
+};
+document.addEventListener('DOMContentLoaded',()=>HubApp.init());
+</script>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Credit Note {{ credit_note.number }} | Billentra{% endblock %}
+{% block content %}
+<div class="container py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-1">Credit Note {{ credit_note.number }}</h1>
+      <span class="badge bg-secondary text-uppercase">{{ credit_note.status }}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'commerce:credit_note_print' credit_note.id %}" class="btn btn-outline-dark btn-sm" target="_blank">Print Preview</a>
+      <a href="{% url 'commerce:credit_note_print' credit_note.id %}?format=pdf" class="btn btn-outline-primary btn-sm">Download PDF</a>
+      {% if credit_note.status == 'draft' %}
+      <form method="post" action="{% url 'commerce:credit_note_action' credit_note.id 'submit' %}" class="d-inline">{% csrf_token %}<button class="btn btn-info btn-sm">Submit</button></form>
+      {% endif %}
+      {% if credit_note.status == 'draft' or credit_note.status == 'submitted' %}
+      <form method="post" action="{% url 'commerce:credit_note_action' credit_note.id 'approve' %}" class="d-inline">{% csrf_token %}<button class="btn btn-success btn-sm">Approve & Post</button></form>
+      <form method="post" action="{% url 'commerce:credit_note_action' credit_note.id 'reject' %}" class="d-inline">{% csrf_token %}<button class="btn btn-warning btn-sm">Reject</button></form>
+      {% endif %}
+      {% if credit_note.status != 'cancelled' %}
+      <form method="post" action="{% url 'commerce:credit_note_action' credit_note.id 'cancel' %}" class="d-inline">{% csrf_token %}<button class="btn btn-danger btn-sm">Cancel / Reverse</button></form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card card-body mb-3">
+    <div class="row g-3">
+      <div class="col-md-4"><strong>Party:</strong> {{ credit_note.party.name }}</div>
+      <div class="col-md-4"><strong>Invoice:</strong> {% if credit_note.invoice %}{{ credit_note.invoice.number }}{% else %}N/A{% endif %}</div>
+      <div class="col-md-4"><strong>Date:</strong> {{ credit_note.created_at|date:"Y-m-d H:i" }}</div>
+      <div class="col-md-4"><strong>Base Amount:</strong> {{ credit_note.amount }}</div>
+      <div class="col-md-4"><strong>Tax Amount:</strong> {{ credit_note.tax_amount }}</div>
+      <div class="col-md-4"><strong>Net Credit:</strong> {{ net_total }}</div>
+      <div class="col-12"><strong>Reason:</strong> {{ credit_note.reason|default:"-" }}</div>
+    </div>
+  </div>
+  <div class="card card-body">
+    <h2 class="h6 mb-2">Accounting Ledger Postings</h2>
+    {% for txn in gl_txns %}
+    <div class="mb-2">
+      <div class="small text-muted">{{ txn.voucher_type|upper }} | {{ txn.reference_no }} | Total Debit: {{ txn.total_debit }} | Total Credit: {{ txn.total_credit }}</div>
+      <table class="table table-sm table-bordered mt-1">
+        <thead><tr><th>Line</th><th>Account</th><th>Description</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr></thead>
+        <tbody>
+          {% for e in txn.entries.all %}
+          <tr><td>{{ e.line_no }}</td><td>{{ e.account.name }}</td><td>{{ e.description }}</td><td class="text-end">{{ e.debit }}</td><td class="text-end">{{ e.credit }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% empty %}
+    <p class="text-muted mb-0">No ledger postings yet (Credit Note must be approved).</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

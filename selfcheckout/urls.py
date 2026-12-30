@@ -39,4 +39,6 @@ urlpatterns = [
     path("<uuid:session_key>/items/<int:item_id>/update/", views.update_item, name="update_item"),
     path("<uuid:session_key>/items/<int:item_id>/remove/", views.remove_cart_item, name="remove_item"),
     path("<uuid:session_key>/pay/", views.pay, name="pay"),
+    path("<uuid:session_key>/payment-status/", views.payment_status, name="payment_status"),
+    path("<uuid:session_key>/receipt/print/", views.selfcheckout_receipt_print, name="selfcheckout_receipt_print"),
 ]

@@ -2,14 +2,50 @@
 {% block content %}
 <div class="container-fluid py-2 unified-screen">
   <div class="unified-card">
-    <div class="unified-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <h3>Customer Profile</h3>
-        <div class="unified-subtitle">{{ party.name }} • Smart Khata</div>
+        <div class="ds-toolbar-subtitle text-muted small">{{ party.name }} • Smart Khata</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'smart_khata:customer_list' %}" class="btn unified-btn-outline">Back</a>
-        <a href="{% url 'smart_khata:reminder_logs' %}?q={{ party.name|urlencode }}" class="btn unified-btn-outline">Reminder Logs</a>
+        <a href="{% url 'smart_khata:customer_list' %}" class="btn btn-brand-outline">Back</a>
+        <a href="{% url 'smart_khata:reminder_logs' %}?q={{ party.name|urlencode }}" class="btn btn-brand-outline">Reminder Logs</a>
+      </div>
+    </div>
+
+    <!-- Step 73.23: Standardized Horizontal KPI Cards (ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">TOTAL TRANSACTIONS</span>
+          <i class="bi bi-receipt ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_txns|default:0 }}</div>
+        <div class="ds-kpi-description">Recorded customer transactions</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">TOTAL JAMA / CREDIT</span>
+          <i class="bi bi-arrow-down-left-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">&#8377;{{ kpis.total_credit|floatformat:2 }}</div>
+        <div class="ds-kpi-description">Payments & credits received</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--danger">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">TOTAL UDHAR / DEBIT</span>
+          <i class="bi bi-arrow-up-right-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-danger">&#8377;{{ kpis.total_debit|floatformat:2 }}</div>
+        <div class="ds-kpi-description">Sales & debits given</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">CURRENT CLOSING BALANCE</span>
+          <i class="bi bi-wallet2 ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">&#8377;{{ kpis.closing_balance|floatformat:2 }}</div>
+        <div class="ds-kpi-description">Net outstanding customer balance</div>
       </div>
     </div>
 
@@ -60,9 +96,9 @@
 
       <div class="unified-section mt-2">
         <h5 class="mb-1">Outstanding Invoices</h5>
-        <div class="unified-subtitle">Unpaid invoices with outstanding balance</div>
-        <div class="unified-table-wrap mt-2">
-          <table class="table unified-table">
+        <div class="ds-toolbar-subtitle text-muted small">Unpaid invoices with outstanding balance</div>
+        <div class="ds-table-wrap mt-2">
+          <table class="table ds-table">
             <thead>
               <tr>
                 <th>Invoice</th>
@@ -89,9 +125,9 @@
                 <td class="text-end fw-bold">{{ row.outstanding|floatformat:2 }}</td>
                 <td class="text-end">
                   {% if row.invoice.payment_link %}
-                    <a href="{{ row.invoice.payment_link }}" class="btn unified-btn-outline btn-sm" target="_blank">Pay Now</a>
+                    <a href="{{ row.invoice.payment_link }}" class="btn btn-brand-outline btn-sm" target="_blank">Pay Now</a>
                   {% endif %}
-                  <button type="button" class="btn unified-btn-outline btn-sm" data-send-reminder data-invoice-id="{{ row.invoice.id }}">Send Reminder</button>
+                  <button type="button" class="btn btn-brand-outline btn-sm" data-send-reminder data-invoice-id="{{ row.invoice.id }}">Send Reminder</button>
                 </td>
               </tr>
               {% empty %}
@@ -105,9 +141,9 @@
       <div class="unified-grid cols-2 mt-2">
         <div class="unified-section">
           <h6 class="mb-1">Payment Behavior</h6>
-          <div class="unified-subtitle">Last 20 paid invoices</div>
-          <div class="unified-table-wrap mt-2">
-            <table class="table unified-table">
+          <div class="ds-toolbar-subtitle text-muted small">Last 20 paid invoices</div>
+          <div class="ds-table-wrap mt-2">
+            <table class="table ds-table">
               <thead>
                 <tr>
                   <th>Invoice</th>
@@ -134,9 +170,9 @@
 
         <div class="unified-section">
           <h6 class="mb-1">Reminder History</h6>
-          <div class="unified-subtitle">Last 20 reminders</div>
-          <div class="unified-table-wrap mt-2">
-            <table class="table unified-table">
+          <div class="ds-toolbar-subtitle text-muted small">Last 20 reminders</div>
+          <div class="ds-table-wrap mt-2">
+            <table class="table ds-table">
               <thead>
                 <tr>
                   <th>Date</th>

@@ -1,52 +1,102 @@
-{% extends "core/pc_universal.html" %}
+{% extends 'base.html' %}
+{% block title %}Checklist Operations - Billentra{% endblock %}
 
-{% block title %}Checklist System{% endblock %}
-
-{% block pc_content %}
-  <div class="unified-section">
-    <h5 class="mb-2">Create Checklist</h5>
-    <form method="post" class="row g-2">
-      {% csrf_token %}
-      <div class="col-md-4">{{ form.title }}</div>
-      <div class="col-md-3">{{ form.due_date }}</div>
-      <div class="col-md-3">{{ form.status }}</div>
-      <div class="col-md-12">{{ form.notes }}</div>
-      <div class="col-md-3">
-        <button class="btn unified-btn-primary" type="submit">Save</button>
+{% block content %}
+<div class="container-fluid py-2 ds-page">
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Financial Closing &amp; Compliance Checklists</h3>
+        <div class="ds-toolbar-subtitle text-muted small">Periodic audit, tax filing, and verification operational workflows</div>
       </div>
-    </form>
-  </div>
+    </div>
 
-  <div class="unified-section">
-    <h5 class="mb-2">My Checklists</h5>
-    <div class="unified-table-wrap">
-      <table class="table unified-table">
-        <thead>
-          <tr>
-            <th>Title</th>
-            <th>Status</th>
-            <th>Due</th>
-            <th class="text-end">Items</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for c in checklists %}
-            <tr>
-              <td>{{ c.title }}</td>
-              <td>{{ c.status|title }}</td>
-              <td>{{ c.due_date|date:"Y-m-d"|default:"-" }}</td>
-              <td class="text-end">{{ c.items.count }}</td>
-              <td class="text-end">
-                <a class="btn unified-btn-outline" href="{% url 'reports:checklist_detail' c.id %}">Open</a>
-              </td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="5" class="text-center text-muted py-4">No checklists yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="ds-card-body p-0">
+      <!-- Create Checklist Card -->
+      <div class="p-3 border-bottom bg-light">
+        <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle me-1"></i>Create New Operational Checklist</h5>
+        <form method="post" class="row g-2">
+          {% csrf_token %}
+          <div class="col-md-4">
+            <label class="form-label fw-semibold small text-muted">Title</label>
+            {{ form.title }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small text-muted">Due Date</label>
+            {{ form.due_date }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small text-muted">Status</label>
+            {{ form.status }}
+          </div>
+          <div class="col-md-12">
+            <label class="form-label fw-semibold small text-muted">Notes / Scope</label>
+            {{ form.notes }}
+          </div>
+          <div class="col-md-3 mt-3">
+            <button class="btn btn-brand" type="submit">
+              <i class="bi bi-save me-1"></i>Create Checklist
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Checklist Register -->
+      <div class="p-3">
+        <h5 class="fw-bold mb-3">Active &amp; Completed Checklists</h5>
+        <div class="ds-table-wrap table-responsive">
+          <table class="table ds-table align-middle" data-master-list data-page-size="15">
+            <thead>
+              <tr>
+                <th style="min-width:200px;">Checklist Title</th>
+                <th style="min-width:120px;">Due Date</th>
+                <th style="min-width:100px;">Status</th>
+                <th style="min-width:120px;">Progress</th>
+                <th style="min-width:140px;">Created</th>
+                <th class="text-end" style="min-width:110px;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in checklists %}
+              <tr>
+                <td class="fw-semibold">
+                  <a href="{% url 'reports:checklist_detail' c.id %}" class="text-decoration-none">
+                    {{ c.title }}
+                  </a>
+                  {% if c.notes %}
+                    <div class="small text-muted text-truncate" style="max-width:300px;">{{ c.notes }}</div>
+                  {% endif %}
+                </td>
+                <td>{{ c.due_date|date:"d M Y"|default:"-" }}</td>
+                <td>
+                  <span class="badge {% if c.status == 'completed' %}bg-success{% elif c.status == 'in_progress' %}bg-primary{% else %}bg-warning text-dark{% endif %}">
+                    {{ c.status|title }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge bg-light text-dark font-monospace">
+                    {{ c.items.count }} items
+                  </span>
+                </td>
+                <td class="small text-muted">{{ c.created_at|date:"d M Y, H:i" }}</td>
+                <td class="text-end">
+                  <div class="action-icon-group">
+                  <a href="{% url 'reports:checklist_detail' c.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Tasks" aria-label="View Tasks">
+                    <i class="bi bi-card-checklist"></i>
+                  </a>
+                </div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">No checklists created yet. Create one above to manage operational tasks.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
+</div>
 {% endblock %}
-

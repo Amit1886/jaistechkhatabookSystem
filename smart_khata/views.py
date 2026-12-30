@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -45,6 +45,20 @@ def customer_list(request):
 @login_required
 def customer_profile(request, party_id: int):
     party = get_object_or_404(Party, id=int(party_id), owner=request.user, party_type="customer")
+
+    # Step 73.23: Standardized Horizontal KPI metrics for Khata Customer Detail
+    txns_qs = party.transactions.filter(is_deleted=False)
+    kpi_txns_count = txns_qs.count()
+    kpi_total_credit = txns_qs.filter(txn_type="credit").aggregate(s=Sum("amount"))["s"] or Decimal("0.00")
+    kpi_total_debit = txns_qs.filter(txn_type="debit").aggregate(s=Sum("amount"))["s"] or Decimal("0.00")
+    # Closing balance calculated using standard accounting logic (credit - debit)
+    kpi_closing_balance = kpi_total_credit - kpi_total_debit
+    kpis = {
+        "total_txns": kpi_txns_count,
+        "total_credit": kpi_total_credit,
+        "total_debit": kpi_total_debit,
+        "closing_balance": kpi_closing_balance,
+    }
 
     score_res = update_party_credit_metrics(party)
     behaviors = (
@@ -93,6 +107,7 @@ def customer_profile(request, party_id: int):
         "smart_khata/customer_profile.html",
         {
             "party": party,
+            "kpis": kpis,
             "score": score_res,
             "behaviors": behaviors,
             "reminders": reminders,

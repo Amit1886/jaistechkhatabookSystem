@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}Replenishment Proposal {{ proposal.proposal_code }} — Billentra ERP{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3" style="max-width: 1000px;">
+
+  <div class="mb-4">
+    <a href="{% url 'procurement:replenishment_center' %}" class="text-decoration-none text-muted small">
+      <i class="bi bi-arrow-left me-1"></i> Back to Replenishment Center
+    </a>
+    <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
+      <div>
+        <h3 class="fw-bold mb-0 text-dark">
+          <i class="bi bi-file-earmark-text text-primary me-2"></i>Replenishment Proposal: {{ proposal.proposal_code }}
+        </h3>
+        <p class="text-muted small mb-0">Triggered by {{ proposal.trigger_condition }} at {{ proposal.created_at|date:"d M Y H:i:s" }}</p>
+      </div>
+      <div>
+        <a href="/procurement/compare-rates/?product_id={{ proposal.product.id }}&proposal_id={{ proposal.id }}&qty={{ proposal.suggested_quantity }}{% if proposal.warehouse %}&warehouse_id={{ proposal.warehouse.id }}{% endif %}" class="btn btn-outline-primary me-2">
+          <i class="bi bi-diagram-3-fill me-1"></i> Compare Suppliers (Step 7)
+        </a>
+        <span class="badge {% if proposal.status == 'RESOLVED' %}bg-success{% elif proposal.status == 'CRITICAL' %}bg-danger{% else %}bg-primary{% endif %} px-3 py-2 fs-6">
+          {{ proposal.status }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Snapshot Metrics Grid -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+        <div class="text-muted small fw-semibold">TARGET PRODUCT &amp; LOCATION</div>
+        <div class="fs-5 fw-bold text-dark mt-1">{{ proposal.product.name }}</div>
+        <div class="text-muted small">SKU: {{ proposal.product.sku|default:"-" }}</div>
+        <div class="text-muted small">Warehouse: {{ proposal.warehouse.name|default:"All Warehouses" }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+        <div class="text-muted small fw-semibold">EFFECTIVE INVENTORY VS ROP</div>
+        <div class="fs-5 fw-bold {% if proposal.effective_stock <= 0 %}text-danger{% else %}text-warning{% endif %} mt-1">
+          {{ proposal.effective_stock }} / ROP {{ proposal.reorder_point }}
+        </div>
+        <div class="text-muted small">Phys: {{ proposal.physical_stock }} | In: +{{ proposal.incoming_stock }} | Res: -{{ proposal.reserved_stock }}</div>
+        <div class="text-muted small">Safety Buffer: {{ proposal.safety_stock }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+        <div class="text-muted small fw-semibold">SUGGESTED REPLENISHMENT</div>
+        <div class="fs-4 fw-bold text-primary mt-1">{{ proposal.suggested_quantity }} Units</div>
+        <div class="text-muted small">Est. Cost: ₹{{ proposal.estimated_total_cost }}</div>
+        <div class="text-muted small">Supplier: {{ proposal.preferred_supplier.name|default:"Auto-resolve" }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reason Alert -->
+  <div class="alert alert-warning border-0 shadow-sm mb-4">
+    <h6 class="fw-bold mb-1"><i class="bi bi-exclamation-triangle me-1"></i> Trigger Reason &amp; Algorithmic Analysis:</h6>
+    <p class="mb-0 small">{{ proposal.trigger_reason }}</p>
+  </div>
+
+  <!-- Action Controls -->
+  <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Proposal Actions &amp; Lifecycle Review</h6>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{% url 'procurement:proposal_update_status' proposal.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="READY_FOR_ACTION">
+        <button type="submit" class="btn btn-primary btn-sm px-3" {% if proposal.status == 'READY_FOR_ACTION' or not proposal.is_active %}disabled{% endif %}>
+          <i class="bi bi-check-circle me-1"></i> Mark Ready for Action
+        </button>
+      </form>
+      <form method="post" action="{% url 'procurement:proposal_update_status' proposal.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="ON_HOLD">
+        <button type="submit" class="btn btn-warning btn-sm px-3" {% if proposal.status == 'ON_HOLD' or not proposal.is_active %}disabled{% endif %}>
+          <i class="bi bi-pause-circle me-1"></i> Place on Hold
+        </button>
+      </form>
+      <form method="post" action="{% url 'procurement:proposal_update_status' proposal.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="DISMISSED">
+        <button type="submit" class="btn btn-outline-danger btn-sm px-3" {% if not proposal.is_active %}disabled{% endif %}>
+          <i class="bi bi-x-circle me-1"></i> Dismiss Proposal
+        </button>
+      </form>
+      <a href="{% url 'procurement:reorder_calculation_detail' proposal.product_id %}" class="btn btn-outline-secondary btn-sm px-3">
+        <i class="bi bi-calculator me-1"></i> Explain Step 5 Formula
+      </a>
+      <a href="{% url 'procurement:rfq_create' %}" class="btn btn-outline-info btn-sm px-3">
+        <i class="bi bi-plus-lg me-1"></i> Handoff: Initiate RFQ
+      </a>
+    </div>
+  </div>
+
+  <!-- Audit & Activity Trail -->
+  <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Activity &amp; Event History</h6>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light small text-muted">
+          <tr>
+            <th>Time</th>
+            <th>Event</th>
+            <th>Severity</th>
+            <th>Impact</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="small">{{ log.created_at|date:"d M H:i:s" }}</td>
+            <td class="fw-semibold small">{{ log.event_type }}</td>
+            <td>
+              <span class="badge {% if log.severity == 'CRITICAL' %}bg-danger{% elif log.severity == 'WARNING' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">
+                {{ log.severity }}
+              </span>
+            </td>
+            <td class="small fw-semibold">{{ log.quantity_impact }}</td>
+            <td class="small text-muted">{{ log.description }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-3 text-muted small">No historical activity logs recorded.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

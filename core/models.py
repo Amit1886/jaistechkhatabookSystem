@@ -136,3 +136,101 @@ class OfflineSyncConflict(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+
+
+class DocumentSequenceDefinition(models.Model):
+    """
+    Centralized, enterprise-grade document and entity sequence definition.
+    Supports tenant isolation, company prefix, branch prefix, financial year resetting,
+    sequence padding, custom separators, and void/cancellation tracking.
+    """
+    SERIES_RESET_CHOICES = (
+        ("never", "Never Reset (Continuous)"),
+        ("financial_year", "Reset Yearly (Indian FY: April-March)"),
+        ("calendar_year", "Reset Yearly (Calendar Year: Jan-Dec)"),
+        ("monthly", "Reset Monthly"),
+    )
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="document_sequences",
+        db_index=True,
+    )
+    doc_type = models.CharField(
+        max_length=60,
+        db_index=True,
+        help_text="Document or entity type, e.g., 'invoice', 'purchase_order', 'supplier', 'journal_voucher', 'payment'",
+    )
+    prefix = models.CharField(max_length=30, default="", blank=True)
+    company_code = models.CharField(max_length=20, default="", blank=True)
+    branch_code = models.CharField(max_length=20, default="", blank=True)
+    financial_year = models.CharField(max_length=20, default="", blank=True, db_index=True)
+    separator = models.CharField(max_length=5, default="-")
+    padding = models.PositiveSmallIntegerField(default=5)
+    current_number = models.PositiveIntegerField(default=0)
+    reset_policy = models.CharField(max_length=20, choices=SERIES_RESET_CHOICES, default="financial_year")
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("doc_type", "financial_year")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "doc_type", "company_code", "branch_code", "financial_year"],
+                name="unique_owner_doctype_scope_fy_seq",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.doc_type} ({self.prefix or 'NO-PREFIX'}) - FY:{self.financial_year or 'GLOBAL'} - #{self.current_number}"
+
+
+class DocumentSequenceAllocation(models.Model):
+    """
+    Audit log of every allocated document or entity number.
+    Ensures that once a number is assigned, it cannot be reassigned even if voided.
+    """
+    STATUS_CHOICES = (
+        ("allocated", "Allocated (Active)"),
+        ("voided", "Voided / Cancelled"),
+        ("reallocated", "Reallocated (Approved Migration)"),
+    )
+
+    sequence_def = models.ForeignKey(
+        DocumentSequenceDefinition,
+        on_delete=models.CASCADE,
+        related_name="allocations",
+    )
+    allocated_number = models.PositiveIntegerField(db_index=True)
+    formatted_code = models.CharField(max_length=120, db_index=True)
+    target_content_type = models.CharField(max_length=120, blank=True, default="")
+    target_object_id = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="allocated", db_index=True)
+    cancellation_reason = models.TextField(blank=True, default="")
+    allocated_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    allocated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="document_sequence_allocations",
+    )
+
+    class Meta:
+        ordering = ("-allocated_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sequence_def", "allocated_number"],
+                name="unique_seq_def_allocated_num",
+            ),
+            models.UniqueConstraint(
+                fields=["sequence_def", "formatted_code"],
+                name="unique_seq_def_formatted_code",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.formatted_code} ({self.status})"
+

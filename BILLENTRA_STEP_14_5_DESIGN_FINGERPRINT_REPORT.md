@@ -1,0 +1,23 @@
+# BILLENTRA STEP 14.5 — DESIGN FINGERPRINT REPORT
+
+Verified **20/20** seeded `PrintTemplate` records in `db.sqlite3` (`cat=order_slip`, `UNIQUE_HTML_FINGERPRINTS: 20`):
+- `ID=178` `billentra-est-corporate-professional` (`fp=52172409b6ce`)
+- `ID=179` `billentra-est-modern-gst` (`fp=82c095d90967`)
+- `ID=180` `billentra-est-classic-business` (`fp=9ced4e48c255`)
+- `ID=181` `billentra-est-minimal-elegant` (`fp=b8bb501b236a`)
+- `ID=182` `billentra-est-retail-estimate` (`fp=b1b629903be0`)
+- `ID=183` `billentra-est-wholesale-estimate` (`fp=8d25cfad0175`)
+- `ID=184` `billentra-est-construction-boq` (`fp=c3e3f49bc8a2`)
+- `ID=185` `billentra-est-service-estimate` (`fp=1689ae38a3a6`)
+- `ID=186` `billentra-est-premium-executive` (`fp=1159e3ca6825`)
+- `ID=187` `billentra-est-compact-business` (`fp=2b47316ab745`)
+- `ID=188` `billentra-est-product-catalogue` (`fp=d160468b5ae2`)
+- `ID=189` `billentra-est-detailed-project-cost` (`fp=d83f6ca39d9b`)
+- `ID=190` `billentra-est-contractor-labour-material` (`fp=d02043db1ea3`)
+- `ID=191` `billentra-est-elegant-color-header` (`fp=eb62e3e9e4f4`)
+- `ID=192` `billentra-est-professional-bw` (`fp=277cd4b7cfd8`)
+- `ID=193` `billentra-est-modern-sidebar` (`fp=d8a79a1b94bc`)
+- `ID=194` `billentra-est-traditional-indian` (`fp=f5d73480ceb7`)
+- `ID=195` `billentra-est-detailed-tax-breakdown` (`fp=9b80d0a9c1dc`)
+- `ID=196` `billentra-est-image-product-showcase` (`fp=0fa97a77f634`)
+- `ID=197` `billentra-est-multipage-proposal` (`fp=1cc2d0dedade`)

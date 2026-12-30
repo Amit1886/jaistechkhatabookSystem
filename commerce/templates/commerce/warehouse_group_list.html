@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block content %}
+<div class="container-fluid py-2 ds-page unified-list-screen" data-export-scope>
+  <div class="ds-card">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>{% trans "Material Centre Group Master" %}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">{% trans "Grouped by regional hub, territory & location" %}</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'commerce:warehouse_list' %}" class="btn btn-brand-outline">
+          <i class="bi bi-building me-1"></i>{% trans "Material Centres" %}
+        </a>
+        {% if erp_can_edit %}
+          <a href="{% url 'commerce:warehouse_create' %}" class="btn btn-brand">
+            <i class="bi bi-plus-lg me-1"></i>{% trans "Add Material Centre" %}
+          </a>
+        {% endif %}
+        <button type="button" class="btn btn-brand-outline" data-export="print" data-export-table="#mcGroupTable" data-export-name="material_centre_groups">
+          <i class="bi bi-printer me-1"></i>{% trans "Print" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="excel" data-export-table="#mcGroupTable" data-export-name="material_centre_groups">
+          <i class="bi bi-file-earmark-excel me-1"></i>{% trans "Excel" %}</button>
+        <button type="button" class="btn btn-brand-outline" data-export="pdf" data-export-table="#mcGroupTable">
+          <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "PDF" %}</button>
+      </div>
+    </div>
+
+    <!-- Top Horizontal KPI Cards (Standardized ds-kpi-grid) -->
+    <div class="ds-kpi-grid px-3 pt-3">
+      <div class="ds-kpi-card ds-kpi-card--primary">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Total Groups" %}</span>
+          <i class="bi bi-geo-alt-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value">{{ kpis.total_groups|default:groups|length }}</div>
+        <div class="ds-kpi-description">{% trans "Regional Material Centre Groups" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--info">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Material Centres" %}</span>
+          <i class="bi bi-building ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.total_centers|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Total Operating Warehouses" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--success">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Active Hubs" %}</span>
+          <i class="bi bi-check-circle-fill ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-success">{{ kpis.active_centers|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Operational Storage Facilities" %}</div>
+      </div>
+      <div class="ds-kpi-card ds-kpi-card--indigo">
+        <div class="ds-kpi-header">
+          <span class="ds-kpi-title">{% trans "Aggregate Capacity" %}</span>
+          <i class="bi bi-boxes ds-kpi-icon"></i>
+        </div>
+        <div class="ds-kpi-value text-primary">{{ kpis.total_capacity|default:0 }}</div>
+        <div class="ds-kpi-description">{% trans "Total Metric Storage Units" %}</div>
+      </div>
+    </div>
+
+    <div class="ds-card-body p-0">
+      <form class="ds-filter-bar d-flex flex-wrap gap-2 align-items-end mb-2" method="get">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <label class="form-label fw-semibold mb-1 small text-muted" for="grpQ">{% trans "Search Groups / Centres" %}</label>
+          <input id="grpQ" name="q" value="{{ q }}" type="text" class="form-control" placeholder="{% trans 'Search zone or location...' %}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-funnel me-1"></i>{% trans "Apply" %}</button>
+          <a href="{% url 'commerce:warehouse_group_list' %}" class="btn btn-brand-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>{% trans "Reset" %}</a>
+        </div>
+      </form>
+
+      <div class="ds-table-wrap table-responsive">
+        <table class="table ds-table align-middle" id="mcGroupTable">
+          <thead>
+            <tr>
+              <th>{% trans "Material Centre Group (Zone)" %}</th>
+              <th class="text-center">{% trans "Total Centres" %}</th>
+              <th class="text-end">{% trans "Aggregate Capacity" %}</th>
+              <th>{% trans "Contained Facilities" %}</th>
+              <th class="text-end">{% trans "Actions" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for g in groups %}
+            <tr>
+              <td class="fw-semibold">
+                <a href="{% url 'commerce:warehouse_list' %}?q={{ g.group_name|urlencode }}" class="text-decoration-none text-dark">
+                  <i class="bi bi-folder2-open text-primary me-2"></i>{{ g.group_name }}
+                </a>
+              </td>
+              <td class="text-center">
+                <span class="badge bg-primary rounded-pill">{{ g.center_count }}</span>
+              </td>
+              <td class="text-end fw-semibold">{{ g.total_capacity }} {% trans "units" %}</td>
+              <td>
+                <div class="d-flex gap-1 flex-wrap">
+                  {% for c in g.centers %}
+                    <a href="{% url 'commerce:warehouse_view' c.id %}" class="badge bg-light text-dark border text-decoration-none">
+                      <i class="bi bi-geo-alt me-1 text-muted"></i>{{ c.name }}
+                    </a>
+                  {% empty %}
+                    <span class="text-muted small">{% trans "None" %}</span>
+                  {% endfor %}
+                </div>
+              </td>
+              <td class="text-end">
+                <div class="action-icon-group">
+                  <a href="{% url 'commerce:warehouse_list' %}?q={{ g.group_name|urlencode }}" class="btn btn-outline-primary btn-sm action-icon-btn" title="{% trans 'View Centres' %}" aria-label="{% trans 'View Centres' %}">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">{% trans "No Material Centre Groups found." %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-end mt-2 p-2">
+        {% include "core/includes/ajax_pagination.html" with page_obj=page_obj %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

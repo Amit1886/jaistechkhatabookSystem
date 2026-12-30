@@ -22,6 +22,11 @@ from khataapp.forms import SupplierPaymentForm
 from khataapp.services.supplier_services import SupplierService
 
 from billing.services import user_has_feature
+from saas.utils.permissions import (
+    LEGACY_PERMISSION_MISSING,
+    LEGACY_PERMISSION_TRUTHY,
+    legacy_permission_value,
+)
 from .models import ContactMessage, FieldAgent, LoginLink, OfflineMessage
 from .forms import FieldAgentForm
 from .forms import PartyForm
@@ -123,6 +128,27 @@ def transaction_list(request):
     paginator = Paginator(qs, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
 
+    all_user_txns = Transaction.objects.filter(party__owner=request.user, is_deleted=False)
+    total_txns_count = all_user_txns.count()
+    credit_txns_count = all_user_txns.filter(txn_type="credit").count()
+    debit_txns_count = all_user_txns.filter(txn_type="debit").count()
+    sums = all_user_txns.aggregate(
+        c_sum=Sum(Case(When(txn_type="credit", then=F("amount")), default=Value(0), output_field=DecimalField())),
+        d_sum=Sum(Case(When(txn_type="debit", then=F("amount")), default=Value(0), output_field=DecimalField())),
+    )
+    total_credit_val = sums["c_sum"] or Decimal("0.00")
+    total_debit_val = sums["d_sum"] or Decimal("0.00")
+    net_movement_val = total_credit_val - total_debit_val
+
+    kpis = {
+        "total_txns": total_txns_count,
+        "credit_count": credit_txns_count,
+        "debit_count": debit_txns_count,
+        "total_credit": total_credit_val,
+        "total_debit": total_debit_val,
+        "net_movement": net_movement_val,
+    }
+
     context = {
         "transactions": page_obj.object_list,
         "page_obj": page_obj,
@@ -131,6 +157,7 @@ def transaction_list(request):
         "mode": txn_mode,
         "date_from": date_from,
         "date_to": date_to,
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -187,7 +214,10 @@ def transaction_edit(request, id):
 
 @login_required
 def transaction_view(request, id):
-    txn = get_object_or_404(Transaction.objects.select_related("party"), id=id, party__owner=request.user, is_deleted=False)
+    if request.user.is_superuser:
+        txn = get_object_or_404(Transaction.objects.select_related("party"), id=id, is_deleted=False)
+    else:
+        txn = get_object_or_404(Transaction.objects.select_related("party"), id=id, party__owner=request.user, is_deleted=False)
     return render(request, "khataapp/transaction_view.html", {"txn": txn})
 
 @login_required
@@ -204,21 +234,48 @@ def transaction_delete(request, id):
 
 @login_required
 def add_party(request):
+    fixed_party_type = (request.GET.get("type") or "").strip().lower()
+    if fixed_party_type not in {"customer", "supplier"}:
+        fixed_party_type = None
+    return _party_form_view(request, fixed_party_type=fixed_party_type)
+
+
+@login_required
+def add_customer(request):
+    return redirect("crm:customer_create")
+
+
+@login_required
+def add_supplier(request):
+    return _party_form_view(request, fixed_party_type="supplier")
+
+
+def _party_form_view(request, fixed_party_type=None):
     if not erp_can_edit(request.user):
         messages.error(request, "Permission denied: view-only role cannot add parties.")
         return redirect("khataapp:party_list")
 
     if request.method == "POST":
-        form = PartyForm(request.POST)
+        form = PartyForm(request.POST, fixed_party_type=fixed_party_type)
         if form.is_valid():
             party = form.save(commit=False)
             party.owner = request.user
             party.save()
+            messages.success(request, f"{party.get_party_type_display()} saved successfully.")
             return redirect("khataapp:party_list")
     else:
-        form = PartyForm()
+        form = PartyForm(
+            fixed_party_type=fixed_party_type,
+            initial={"party_type": fixed_party_type} if fixed_party_type else None,
+        )
 
-    return render(request, "khataapp/add_party.html", {"form": form})
+    party_label = fixed_party_type.title() if fixed_party_type else "Party"
+    return render(request, "khataapp/add_party.html", {
+        "form": form,
+        "page_title": f"Add {party_label}",
+        "page_subtitle": f"{party_label} identity, contact, tax and account details.",
+        "submit_label": f"Save {party_label}",
+    })
 
 @login_required
 def party_list(request):
@@ -262,6 +319,50 @@ def party_list(request):
     paginator = Paginator(qs, 15)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
 
+    # Standardized KPI aggregation scoped to current filter context
+    base_parties = Party.objects.filter(owner=request.user)
+    if party_type in {"customer", "supplier"}:
+        filtered_parties = base_parties.filter(party_type=party_type)
+    else:
+        filtered_parties = base_parties
+
+    total_parties_count = filtered_parties.count()
+    active_parties_count = filtered_parties.filter(is_active=True).count()
+    customer_count = base_parties.filter(party_type="customer").count()
+    supplier_count = base_parties.filter(party_type="supplier").count()
+
+    # Calculate net receivable / payable for the filtered parties
+    totals = filtered_parties.aggregate(
+        total_credit=Sum(
+            Case(
+                When(transactions__txn_type="credit", transactions__is_deleted=False, then=F("transactions__amount")),
+                default=Value(0),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            )
+        ),
+        total_debit=Sum(
+            Case(
+                When(transactions__txn_type="debit", transactions__is_deleted=False, then=F("transactions__amount")),
+                default=Value(0),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            )
+        ),
+    )
+    total_credit = totals["total_credit"] or Decimal("0.00")
+    total_debit = totals["total_debit"] or Decimal("0.00")
+    net_party_balance = total_credit - total_debit
+
+    kpis = {
+        "total_parties": total_parties_count,
+        "active_parties": active_parties_count,
+        "customer_count": customer_count,
+        "supplier_count": supplier_count,
+        "total_credit": total_credit,
+        "total_debit": total_debit,
+        "net_balance": net_party_balance,
+        "party_type": party_type,
+    }
+
     context = {
         "parties": page_obj.object_list,
         "page_obj": page_obj,
@@ -270,6 +371,7 @@ def party_list(request):
         "status": status,
         "date_from": date_from,
         "date_to": date_to,
+        "kpis": kpis,
     }
 
     if request.GET.get("ajax") == "1":
@@ -281,11 +383,10 @@ def party_list(request):
 
 @login_required
 def party_view(request, party_id):
-    if not erp_can_delete(request.user):
-        messages.error(request, "Permission denied: only Admin can delete.")
-        return redirect("khataapp:party_list")
-
-    party = get_object_or_404(Party, id=party_id, owner=request.user)
+    if request.user.is_superuser:
+        party = get_object_or_404(Party, id=party_id)
+    else:
+        party = get_object_or_404(Party, id=party_id, owner=request.user)
     txns = party.transactions.all().order_by("-date", "-id")[:50]
 
     smart_khata = None
@@ -350,12 +451,213 @@ def party_view(request, party_id):
         except Exception:
             smart_khata = None
 
+    from commerce.models import Order as CommerceOrder
+    from printer_config.services.document_resolver import build_financial_breakdown
+    party_orders = CommerceOrder.objects.filter(party=party, owner=party.owner).prefetch_related("items").order_by("-created_at")[:25]
+    order_breakdowns = [
+        {"order_id": o.id, "created_at": o.created_at, **build_financial_breakdown(order=o)}
+        for o in party_orders
+    ]
+    from decimal import Decimal
+    from ledger.models import LedgerEntry
+    le_agg = LedgerEntry.objects.filter(party=party, party__owner=party.owner).aggregate(
+        d_sum=Sum("debit"),
+        c_sum=Sum("credit"),
+    )
+    le_debit = le_agg.get("d_sum") or Decimal("0.00")
+    le_credit = le_agg.get("c_sum") or Decimal("0.00")
+    if le_debit == 0 and le_credit == 0 and txns.exists():
+        tx_agg = txns.aggregate(
+            c_sum=Sum(Case(When(txn_type="credit", then=F("amount")), default=Value(0), output_field=DecimalField())),
+            d_sum=Sum(Case(When(txn_type="debit", then=F("amount")), default=Value(0), output_field=DecimalField())),
+        )
+        le_debit = tx_agg.get("d_sum") or Decimal("0.00")
+        le_credit = tx_agg.get("c_sum") or Decimal("0.00")
     context = {
         "party": party,
         "transactions": txns,
         "smart_khata": smart_khata,
+        "order_breakdowns": order_breakdowns,
+        "total_debit": le_debit,
+        "total_credit": le_credit,
+        "net_balance": le_debit - le_credit,
     }
+    if request.GET.get("statement") == "1":
+        from django.http import HttpResponse
+        from django.utils.html import escape
+        from printer_config.services.layout_engine import render_pdf_page_css
+        rows_html = "".join(
+            f"<tr><td>#{ob['order_id']}</td><td>{escape(ob['created_at'].strftime('%d %b %Y') if ob['created_at'] else '-')}</td>"
+            f"<td style='text-align:right;'>{ob['gross_subtotal']}</td>"
+            f"<td style='text-align:right;'>-{ob['total_discount']}</td>"
+            f"<td style='text-align:right;'>{ob['tax_amount']}</td>"
+            f"<td style='text-align:right;font-weight:bold;'>{ob['net_payable']}</td>"
+            f"<td style='text-align:right;'>{ob['amount_received']}</td>"
+            f"<td style='text-align:right;'>{ob['balance_due']}</td></tr>"
+            for ob in order_breakdowns
+        ) or "<tr><td colspan='8'>No orders found.</td></tr>"
+        from decimal import Decimal
+        from ledger.models import LedgerEntry
+        ledger_entries = list(
+            LedgerEntry.objects.filter(party=party, party__owner=party.owner)
+            .select_related("account", "transaction")
+            .order_by("created_at", "id")
+        )
+        txn_rows = []
+        running = Decimal("0.00")
+        tot_dr = Decimal("0.00")
+        tot_cr = Decimal("0.00")
+        if ledger_entries:
+            for le in ledger_entries:
+                dr = Decimal(str(le.debit or 0)).quantize(Decimal("0.01"))
+                cr = Decimal(str(le.credit or 0)).quantize(Decimal("0.01"))
+                tot_dr += dr
+                tot_cr += cr
+                running = (running + dr - cr).quantize(Decimal("0.01"))
+                tdate = getattr(le, "created_at", None)
+                tdate_s = tdate.strftime("%d %b %Y") if tdate else "-"
+                ref_type = getattr(le.transaction, "reference_type", None) or ""
+                ref_id = getattr(le.transaction, "reference_id", None) or ""
+                ref_label = f"{ref_type} #{ref_id}".strip() if ref_type else (le.description or "-")
+                txn_rows.append(
+                    f"<tr><td>{escape(tdate_s)}</td><td>{escape(ref_label)}</td>"
+                    f"<td style='text-align:right;'>{dr}</td><td style='text-align:right;'>{cr}</td>"
+                    f"<td style='text-align:right;font-weight:bold;'>{running}</td></tr>"
+                )
+        else:
+            for t in txns:
+                amt = Decimal(str(getattr(t, "amount", 0) or 0)).quantize(Decimal("0.01"))
+                ttype = str(getattr(t, "txn_type", "") or "").lower()
+                dr = amt if ttype in {"debit", "dr", "sale", "invoice"} else Decimal("0.00")
+                cr = amt if ttype in {"credit", "cr", "payment", "receipt"} else Decimal("0.00")
+                tot_dr += dr
+                tot_cr += cr
+                running = (running + dr - cr).quantize(Decimal("0.01"))
+                tdate = getattr(t, "date", None) or getattr(t, "created_at", None)
+                tdate_s = tdate.strftime("%d %b %Y") if tdate else "-"
+                desc = escape(str(getattr(t, "notes", None) or getattr(t, "description", None) or getattr(t, "txn_type", "-")))
+                txn_rows.append(
+                    f"<tr><td>{escape(tdate_s)}</td><td>{desc}</td>"
+                    f"<td style='text-align:right;'>{dr}</td><td style='text-align:right;'>{cr}</td>"
+                    f"<td style='text-align:right;font-weight:bold;'>{running}</td></tr>"
+                )
+        txn_tbody = "".join(txn_rows) or "<tr><td colspan='5'>No ledger transactions found.</td></tr>"
+        from django.utils import timezone
+        from printer_config.models import PrintDocumentType
+        from printer_config.services.document_resolver import (
+            DocumentContextBuilder,
+            DocumentTemplateRenderer,
+            DocumentTemplateResolver,
+        )
+        comp = DocumentContextBuilder.build(document_category="report_layout", user=request.user).get("company")
+        tpl_obj = DocumentTemplateResolver.resolve(document_category=PrintDocumentType.REPORT_LAYOUT, user=request.user)
+        if tpl_obj:
+            stmt_ctx = DocumentContextBuilder.build(
+                document_category=PrintDocumentType.REPORT_LAYOUT,
+                user=request.user,
+                extra={
+                    "party": party,
+                    "customer": party,
+                    "document_title": "Customer Statement",
+                    "document_number": f"STMT-{party.id}",
+                    "document_date": timezone.localtime(timezone.now()),
+                    "items": ledger_entries if ledger_entries else txns,
+                    "order_breakdowns": order_breakdowns,
+                    "total_debit": tot_dr,
+                    "total_credit": tot_cr,
+                    "closing_balance": running,
+                    "total_amount": running,
+                    "grand_total": running,
+                },
+            )
+            stmt_html = DocumentTemplateRenderer.render(
+                template_obj=tpl_obj,
+                fallback_template="",
+                context=stmt_ctx,
+            )
+            if stmt_html and "Accounting Transactions" not in stmt_html:
+                extra_tables = (
+                    f"<h3>Order Financial Breakdown</h3>"
+                    f"<table><thead><tr><th>Order</th><th>Date</th><th>Gross</th><th>Discount</th><th>Tax</th><th>Net</th><th>Paid</th><th>Due</th></tr></thead>"
+                    f"<tbody>{rows_html}</tbody></table>"
+                    f"<h3>Accounting Transactions</h3>"
+                    f"<table><thead><tr><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead>"
+                    f"<tbody>{txn_tbody}</tbody></table>"
+                    f"<p style='text-align:right;font-weight:bold;margin-top:10px;'>Total Debit: {tot_dr} | Total Credit: {tot_cr} | Closing Balance: {running}</p>"
+                )
+                stmt_html = stmt_html.replace("</body>", extra_tables + "</body>") if "</body>" in stmt_html else (stmt_html + extra_tables)
+        else:
+            stmt_html = None
+        if not stmt_html:
+            comp_name = escape(str(getattr(comp, "company_name", None) or getattr(comp, "name", None) or (comp.get("company_name") if isinstance(comp, dict) else "") or "Billentra"))
+            comp_gstin = escape(str(getattr(comp, "gstin", None) or (comp.get("gstin") if isinstance(comp, dict) else "") or ""))
+            gen_ts = escape(timezone.localtime(timezone.now()).strftime("%d %b %Y, %I:%M %p"))
+            party_mob = escape(str(getattr(party, "mobile", None) or getattr(party, "phone", None) or "-"))
+            gstin_html = f"<br><span style='font-size:11px;'>GSTIN: {comp_gstin}</span>" if comp_gstin else ""
+            stmt_html = (
+                f"<!DOCTYPE html><html><head><meta charset='utf-8'>{render_pdf_page_css('a4')}"
+                f"<style>body{{font-family:Inter,sans-serif;font-size:12px;color:#0f172a;}}table{{width:100%;border-collapse:collapse;margin-top:10px;}}th,td{{border:1px solid #cbd5e1;padding:6px;}}th{{background:#f1f5f9;text-align:left;}}</style>"
+                f"</head><body>"
+                f"<div style='display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px;'>"
+                f"<div><strong style='font-size:16px;'>{comp_name}</strong>{gstin_html}</div>"
+                f"<div style='text-align:right;'><strong>Customer Statement</strong><br><span style='font-size:11px;'>Generated: {gen_ts}</span></div></div>"
+                f"<p><strong>Customer:</strong> {escape(party.name)} | <strong>Mobile:</strong> {party_mob} | <strong>Party ID:</strong> #{party.id}</p>"
+                f"<h3>Order Financial Breakdown</h3>"
+                f"<table><thead><tr><th>Order</th><th>Date</th><th>Gross</th><th>Discount</th><th>Tax</th><th>Net</th><th>Paid</th><th>Due</th></tr></thead>"
+                f"<tbody>{rows_html}</tbody></table>"
+                f"<h3>Accounting Transactions</h3>"
+                f"<table><thead><tr><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead>"
+                f"<tbody>{txn_tbody}</tbody></table>"
+                f"<p style='text-align:right;font-weight:bold;margin-top:10px;'>Total Debit: {tot_dr} | Total Credit: {tot_cr} | Closing Balance: {running}</p>"
+                f"</body></html>"
+            )
+        if (request.GET.get("format") or "").lower() == "pdf":
+            import io
+            from xhtml2pdf import pisa
+            buf = io.BytesIO()
+            pisa.CreatePDF(stmt_html, dest=buf)
+            resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
+            resp["Content-Disposition"] = f'inline; filename="statement_party_{party.id}.pdf"'
+            return resp
+        return HttpResponse(stmt_html)
     return render(request, "khataapp/party_view.html", context)
+
+
+@login_required
+@require_POST
+def create_party_payment_link(request, party_id):
+    """Create/reuse a secure invoice link that staff can share on any channel."""
+    party = get_object_or_404(Party, id=party_id, owner=request.user)
+    invoice_id = request.POST.get("invoice_id")
+    try:
+        invoice_id = int(invoice_id)
+    except (TypeError, ValueError):
+        messages.error(request, "Choose a valid outstanding invoice.")
+        return redirect("khataapp:party_view", party_id=party.id)
+
+    from commerce.models import Invoice
+    from portal.models import PaymentLink
+    from portal.views import secrets_token
+
+    invoice = get_object_or_404(
+        Invoice.objects.select_related("order"), id=invoice_id, order__owner=request.user, order__party=party
+    )
+    existing = PaymentLink.objects.filter(
+        invoice=invoice, status__in=[PaymentLink.Status.CREATED, PaymentLink.Status.OPENED]
+    ).order_by("-created_at", "-id").first()
+    link = existing or PaymentLink.objects.create(
+        owner=request.user,
+        invoice=invoice,
+        token=secrets_token(),
+        amount=invoice.amount or Decimal("0.00"),
+        provider="gateway",
+        expires_at=timezone.now() + timedelta(days=7),
+    )
+    payment_url = request.build_absolute_uri(reverse("portal:pay", args=[link.token]))
+    invoice.payment_link = payment_url
+    invoice.save(update_fields=["payment_link"])
+    messages.success(request, "Secure payment link is ready. Share it by WhatsApp, SMS, email, or copy it manually.")
+    return redirect("khataapp:party_view", party_id=party.id)
 
 @login_required
 def edit_party(request, party_id):
@@ -374,9 +676,13 @@ def edit_party(request, party_id):
     else:
         form = PartyForm(instance=party)
 
+    party_label = party.get_party_type_display()
     return render(request, "khataapp/add_party.html", {
         "form": form,
-        "party": party
+        "party": party,
+        "page_title": f"Edit {party_label}",
+        "page_subtitle": f"Update {party_label.lower()} details while retaining existing linked records.",
+        "submit_label": f"Save {party_label}",
     })
 
 @login_required
@@ -414,34 +720,48 @@ def supplier_dashboard(request):
 
 @login_required
 def supplier_detail(request, supplier_id):
-    """Detailed view of a supplier's transactions and outstanding amounts"""
+    """
+    Step 3: Advanced Enterprise Supplier 360° Workspace.
+    Provides complete multi-tab operational and financial visibility:
+    Overview, Products & Rate List, Purchase History, Payments & Advances,
+    Outstanding & Aging, Authoritative Ledger, Related Documents & Timeline.
+    """
+    from khataapp.services.supplier_360_service import Supplier360Service
+
     supplier = get_object_or_404(Party, id=supplier_id, owner=request.user, party_type='supplier')
 
-    # Get outstanding orders
+    profile_data = Supplier360Service.get_supplier_profile_data(supplier, request.user)
+    kpis = Supplier360Service.calculate_supplier_kpis(supplier)
+    products = Supplier360Service.get_supplier_products(supplier)
+    purchases = Supplier360Service.get_purchase_history(supplier, limit=50)
+    payments = Supplier360Service.get_payments_and_advances(supplier, limit=50)
+    aging_data = Supplier360Service.get_outstanding_and_aging(supplier)
+    ledger_entries = Supplier360Service.get_authoritative_ledger(supplier)
+    timeline_events = Supplier360Service.get_supplier_timeline(supplier, limit=30)
+
+    # Legacy compatibility structures
     outstanding_orders = Order.objects.filter(
         party=supplier,
         order_type='PURCHASE',
         due_amount__gt=0
     ).order_by('payment_due_date')
 
-    # Get payment history
-    payments = SupplierPayment.objects.filter(
+    legacy_payments = SupplierPayment.objects.filter(
         supplier=supplier
     ).select_related('order').order_by('-payment_date')
 
-    # Get supplier summary
-    suppliers_data = SupplierService.get_supplier_summary(request.user)
-    summary = next((s for s in suppliers_data if s['id'] == supplier.id), {})
-
-    # Get ledger
-    ledger = SupplierService.get_supplier_ledger(supplier)
-
     context = {
         'supplier': supplier,
+        'profile': profile_data,
+        'kpis': kpis,
+        'products': products,
+        'purchases': purchases,
+        'payments_list': payments,
+        'aging': aging_data,
+        'ledger_entries': ledger_entries,
+        'timeline': timeline_events,
         'outstanding_orders': outstanding_orders,
-        'payments': payments,
-        'summary': summary,
-        'ledger': ledger,
+        'payments': legacy_payments,
         'today': timezone.now().date(),
         'due_soon_date': timezone.now().date() + timedelta(days=7),
     }
@@ -562,13 +882,15 @@ def _truthy_post(value):
 def _perm_state(user, key, default=False):
     if not user:
         return bool(default)
-    canonical = key.replace(".", "_")
+    # N1: same shared read path as `User.has_permission`, so a stored key is
+    # recognised in both the dotted and the underscored spelling and an
+    # explicit False is reported as "off" rather than falling through.
     try:
         blob = getattr(user, "permissions_json", None) or {}
         if isinstance(blob, dict):
-            for candidate in (key, canonical):
-                if candidate in blob:
-                    return blob.get(candidate) in {True, 1, "1", "true", "yes", "on"}
+            v = legacy_permission_value(blob, key)
+            if v is not LEGACY_PERMISSION_MISSING:
+                return v in LEGACY_PERMISSION_TRUTHY
     except Exception:
         pass
     try:
@@ -710,7 +1032,19 @@ def field_agent_list(request):
         return render(request, "khataapp/agent_locked.html")
 
     agents = FieldAgent.objects.filter(owner=request.user).select_related("user")
-    return render(request, "khataapp/agent_list.html", {"agents": agents})
+    total_agents = agents.count()
+    collectors_count = agents.filter(role="collector").count()
+    staff_count = agents.filter(role="staff").count()
+    assigned_parties_total = sum(a.assigned_parties.count() for a in agents)
+
+    kpis = {
+        "total_agents": total_agents,
+        "collectors": collectors_count,
+        "staff": staff_count,
+        "assigned_parties": assigned_parties_total,
+    }
+
+    return render(request, "khataapp/agent_list.html", {"agents": agents, "kpis": kpis})
 
 
 @login_required
@@ -800,34 +1134,48 @@ def field_agent_generate_link(request, agent_id):
 
 @login_required
 def supplier_detail(request, supplier_id):
-    """Detailed view of a supplier's transactions and outstanding amounts"""
+    """
+    Step 3: Advanced Enterprise Supplier 360° Workspace.
+    Provides complete multi-tab operational and financial visibility:
+    Overview, Products & Rate List, Purchase History, Payments & Advances,
+    Outstanding & Aging, Authoritative Ledger, Related Documents & Timeline.
+    """
+    from khataapp.services.supplier_360_service import Supplier360Service
+
     supplier = get_object_or_404(Party, id=supplier_id, owner=request.user, party_type='supplier')
 
-    # Get outstanding orders
+    profile_data = Supplier360Service.get_supplier_profile_data(supplier, request.user)
+    kpis = Supplier360Service.calculate_supplier_kpis(supplier)
+    products = Supplier360Service.get_supplier_products(supplier)
+    purchases = Supplier360Service.get_purchase_history(supplier, limit=50)
+    payments = Supplier360Service.get_payments_and_advances(supplier, limit=50)
+    aging_data = Supplier360Service.get_outstanding_and_aging(supplier)
+    ledger_entries = Supplier360Service.get_authoritative_ledger(supplier)
+    timeline_events = Supplier360Service.get_supplier_timeline(supplier, limit=30)
+
+    # Legacy compatibility structures
     outstanding_orders = Order.objects.filter(
         party=supplier,
         order_type='PURCHASE',
         due_amount__gt=0
     ).order_by('payment_due_date')
 
-    # Get payment history
-    payments = SupplierPayment.objects.filter(
+    legacy_payments = SupplierPayment.objects.filter(
         supplier=supplier
     ).select_related('order').order_by('-payment_date')
 
-    # Get supplier summary
-    suppliers_data = SupplierService.get_supplier_summary(request.user)
-    summary = next((s for s in suppliers_data if s['id'] == supplier.id), {})
-
-    # Get ledger
-    ledger = SupplierService.get_supplier_ledger(supplier)
-
     context = {
         'supplier': supplier,
+        'profile': profile_data,
+        'kpis': kpis,
+        'products': products,
+        'purchases': purchases,
+        'payments_list': payments,
+        'aging': aging_data,
+        'ledger_entries': ledger_entries,
+        'timeline': timeline_events,
         'outstanding_orders': outstanding_orders,
-        'payments': payments,
-        'summary': summary,
-        'ledger': ledger,
+        'payments': legacy_payments,
         'today': timezone.now().date(),
         'due_soon_date': timezone.now().date() + timedelta(days=7),
     }

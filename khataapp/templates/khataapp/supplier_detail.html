@@ -1,182 +1,789 @@
 {% extends "base.html" %}
-{% load static math_filters %}
+{% load static math_filters i18n %}
 
-{% block title %}{{ supplier.name }} - Supplier Details{% endblock %}
+{% block title %}{{ profile.name }} ({{ profile.code }}) — Supplier 360° Workspace{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/ds_system.css' %}?v=20261029a">
+<style>
+  .supplier-360-header {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .supplier-avatar-box {
+    width: 64px;
+    height: 64px;
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    color: #ffffff;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 700;
+  }
+  .kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  }
+  .kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+  }
+  .kpi-meta {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-top: 4px;
+  }
+  .nav-tabs-360 {
+    border-bottom: 2px solid #e2e8f0;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .nav-tabs-360 .nav-link {
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: #64748b;
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 10px 16px;
+    border-radius: 0;
+    transition: all 0.15s ease;
+  }
+  .nav-tabs-360 .nav-link:hover {
+    color: #0284c7;
+    border-bottom-color: #cbd5e1;
+  }
+  .nav-tabs-360 .nav-link.active {
+    color: #0284c7;
+    border-bottom-color: #0284c7;
+    background: transparent;
+  }
+  .table-360 th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .table-360 td {
+    font-size: 0.85rem;
+    vertical-align: middle;
+  }
+  .aging-badge {
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .timeline-360 {
+    position: relative;
+    padding-left: 24px;
+  }
+  .timeline-360::before {
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background: #e2e8f0;
+  }
+  .timeline-360-item {
+    position: relative;
+    margin-bottom: 20px;
+  }
+  .timeline-360-dot {
+    position: absolute;
+    left: -24px;
+    top: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #0284c7;
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="card">
-    <div class="card-header">
-      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-        <h4 class="card-title mb-0">{{ supplier.name }}</h4>
-        <div class="d-flex gap-2 flex-wrap">
-          <a href="{% url 'khataapp:supplier_dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
-          <a href="{% url 'khataapp:add_supplier_payment' %}?supplier={{ supplier.id }}" class="btn btn-success">Add Payment</a>
+<div class="container-fluid px-4 py-3">
+
+  <!-- TOP BREADCRUMB & WORKSPACE NAVIGATION -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item"><a href="{% url 'khataapp:supplier_dashboard' %}" class="text-decoration-none">Suppliers</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ profile.name }}</li>
+      </ol>
+    </nav>
+    <div class="d-flex gap-2">
+      <a href="{% url 'khataapp:supplier_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to List
+      </a>
+      <a href="{% url 'khataapp:edit_party' party_id=supplier.id %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-pencil me-1"></i>Edit Supplier
+      </a>
+      <a href="{% url 'khataapp:add_supplier_payment' %}?supplier={{ supplier.id }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-cash me-1"></i>Record Payment
+      </a>
+    </div>
+  </div>
+
+  <!-- SUPPLIER 360 HEADER CARD -->
+  <div class="supplier-360-header">
+    <div class="row align-items-center g-3">
+      <div class="col-auto">
+        <div class="supplier-avatar-box">
+          {{ profile.name|slice:":2"|upper }}
         </div>
       </div>
-    </div>
-    <div class="card-body">
-      <div class="row mb-4 g-3">
-        <div class="col-lg-6">
-          <h5>Supplier Information</h5>
-          <table class="table table-sm">
-            <tr><td><strong>Name:</strong></td><td>{{ supplier.name }}</td></tr>
-            <tr><td><strong>Mobile:</strong></td><td>{{ supplier.mobile|default:"N/A" }}</td></tr>
-            <tr><td><strong>Email:</strong></td><td>{{ supplier.email|default:"N/A" }}</td></tr>
-            <tr><td><strong>GST:</strong></td><td>{{ supplier.gst|default:"N/A" }}</td></tr>
-            <tr><td><strong>Credit Period:</strong></td><td>{{ supplier.credit_period }} days</td></tr>
-            <tr><td><strong>Opening Balance:</strong></td><td>&#8377;{{ supplier.opening_balance|floatformat:2 }}</td></tr>
-            <tr>
-              <td><strong>Status:</strong></td>
-              <td>
-                <span class="badge bg-{% if supplier.is_active %}success{% else %}secondary{% endif %}">
-                  {% if supplier.is_active %}Active{% else %}Inactive{% endif %}
-                </span>
-              </td>
-            </tr>
-          </table>
+      <div class="col">
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+          <h3 class="fw-bold mb-0 text-dark">{{ profile.name }}</h3>
+          <span class="badge bg-light text-primary border font-monospace">{{ profile.code }}</span>
+          <span class="badge bg-{% if profile.is_active %}success{% else %}secondary{% endif %}">
+            {% if profile.is_active %}Active{% else %}Inactive{% endif %}
+          </span>
+          {% if kpis.supplier_rating %}
+          <span class="badge bg-warning text-dark"><i class="bi bi-star-fill text-warning me-1"></i>{{ kpis.supplier_rating }}/5.0</span>
+          {% endif %}
         </div>
+        <div class="text-muted small d-flex flex-wrap gap-3">
+          {% if profile.mobile %}<span><i class="bi bi-telephone me-1"></i>{{ profile.mobile }}</span>{% endif %}
+          {% if profile.email %}<span><i class="bi bi-envelope me-1"></i>{{ profile.email }}</span>{% endif %}
+          {% if profile.gst %}<span><i class="bi bi-receipt me-1"></i>GSTIN: <strong class="text-dark">{{ profile.gst }}</strong></span>{% endif %}
+          {% if profile.pan %}<span><i class="bi bi-card-text me-1"></i>PAN: <strong class="text-dark">{{ profile.pan }}</strong></span>{% endif %}
+          <span><i class="bi bi-calendar-check me-1"></i>Credit: <strong>{{ profile.credit_period }} days</strong></span>
+        </div>
+      </div>
+      <div class="col-lg-auto text-lg-end border-start ps-lg-4">
+        <div class="small text-muted mb-1">Net Outstanding Payable</div>
+        <div class="h3 fw-bold text-{% if kpis.outstanding_payable > 0 %}danger{% else %}success{% endif %} mb-0">
+          ₹{{ kpis.outstanding_payable|floatformat:2 }}
+        </div>
+        {% if kpis.advance_balance > 0 %}
+        <div class="small text-info mt-1">
+          <i class="bi bi-wallet2 me-1"></i>Advance Held: ₹{{ kpis.advance_balance|floatformat:2 }}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI SUMMARY ROW -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-md-3 col-xl-2">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Purchased</div>
+        <div class="kpi-value text-primary">₹{{ kpis.total_purchase_value|floatformat:0 }}</div>
+        <div class="kpi-meta">{{ kpis.total_purchase_invoices }} orders / bills</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3 col-xl-2">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Paid</div>
+        <div class="kpi-value text-success">₹{{ kpis.total_payments_made|floatformat:0 }}</div>
+        <div class="kpi-meta">Last: {{ kpis.last_payment_date|default:"None" }}</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3 col-xl-2">
+      <div class="kpi-card">
+        <div class="kpi-label">Outstanding Due</div>
+        <div class="kpi-value text-{% if kpis.outstanding_payable > 0 %}danger{% else %}secondary{% endif %}">
+          ₹{{ kpis.outstanding_payable|floatformat:0 }}
+        </div>
+        <div class="kpi-meta">Overdue: ₹{{ kpis.overdue_payables|floatformat:0 }}</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3 col-xl-2">
+      <div class="kpi-card">
+        <div class="kpi-label">Advance Balance</div>
+        <div class="kpi-value text-info">₹{{ kpis.advance_balance|floatformat:0 }}</div>
+        <div class="kpi-meta">Available to adjust</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3 col-xl-2">
+      <div class="kpi-card">
+        <div class="kpi-label">Supplied Items</div>
+        <div class="kpi-value text-dark">{{ kpis.supplier_product_count }}</div>
+        <div class="kpi-meta">{{ kpis.active_products_count }} active SKUs</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3 col-xl-2">
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Order Value</div>
+        <div class="kpi-value text-secondary">₹{{ kpis.average_purchase_value|floatformat:0 }}</div>
+        <div class="kpi-meta">Qty: {{ kpis.total_quantity_purchased|floatformat:0 }} units</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORKSPACE TABS -->
+  <ul class="nav nav-tabs nav-tabs-360" id="supplier360Tabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#tab-overview" type="button" role="tab">
+        <i class="bi bi-grid-1x2 me-1"></i>Overview
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="products-tab" data-bs-toggle="tab" data-bs-target="#tab-products" type="button" role="tab">
+        <i class="bi bi-box-seam me-1"></i>Products & Rate List <span class="badge bg-light text-dark ms-1">{{ products|length }}</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="purchases-tab" data-bs-toggle="tab" data-bs-target="#tab-purchases" type="button" role="tab">
+        <i class="bi bi-receipt me-1"></i>Purchase History <span class="badge bg-light text-dark ms-1">{{ purchases|length }}</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="payments-tab" data-bs-toggle="tab" data-bs-target="#tab-payments" type="button" role="tab">
+        <i class="bi bi-cash-stack me-1"></i>Payments & Advances <span class="badge bg-light text-dark ms-1">{{ payments_list|length }}</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="aging-tab" data-bs-toggle="tab" data-bs-target="#tab-aging" type="button" role="tab">
+        <i class="bi bi-hourglass-split me-1"></i>Outstanding & Aging
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="ledger-tab" data-bs-toggle="tab" data-bs-target="#tab-ledger" type="button" role="tab">
+        <i class="bi bi-journal-bookmark me-1"></i>Supplier Ledger <span class="badge bg-light text-dark ms-1">{{ ledger_entries|length }}</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="timeline-tab" data-bs-toggle="tab" data-bs-target="#tab-timeline" type="button" role="tab">
+        <i class="bi bi-clock-history me-1"></i>Activity Timeline
+      </button>
+    </li>
+  </ul>
+
+  <!-- TAB PANES -->
+  <div class="tab-content" id="supplier360TabContent">
+
+    <!-- TAB A: OVERVIEW -->
+    <div class="tab-pane fade show active" id="tab-overview" role="tabpanel">
+      <div class="row g-4">
+        <!-- Profile info -->
         <div class="col-lg-6">
-          <h5>Summary</h5>
-          <div class="row g-2">
-            <div class="col-md-6">
-              <div class="card bg-primary text-white">
-                <div class="card-body text-center">
-                  <h6>&#8377;{{ summary.total_purchase|default:0|floatformat:2 }}</h6>
-                  <small>Total Purchased</small>
-                </div>
-              </div>
+          <div class="card h-100 border-0 shadow-sm">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-info-circle text-primary me-2"></i>Supplier Master Details</h6>
+              <a href="{% url 'khataapp:edit_party' party_id=supplier.id %}" class="btn btn-xs btn-outline-secondary">Edit</a>
             </div>
-            <div class="col-md-6">
-              <div class="card bg-success text-white">
-                <div class="card-body text-center">
-                  <h6>&#8377;{{ summary.total_paid|default:0|floatformat:2 }}</h6>
-                  <small>Total Paid</small>
-                </div>
-              </div>
-            </div>
-            <div class="col-12">
-              <div class="card bg-warning text-dark">
-                <div class="card-body text-center">
-                  <h6>&#8377;{{ summary.outstanding_amount|default:0|floatformat:2 }}</h6>
-                  <small>Outstanding Amount</small>
-                </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-sm table-borderless align-middle mb-0">
+                  <tbody>
+                    <tr><td class="text-muted" style="width: 35%;">Supplier Name:</td><td class="fw-bold text-dark">{{ profile.name }}</td></tr>
+                    <tr><td class="text-muted">Unique Code:</td><td><span class="badge bg-light text-dark font-monospace border">{{ profile.code }}</span></td></tr>
+                    <tr><td class="text-muted">Status:</td><td><span class="badge bg-{% if profile.is_active %}success{% else %}secondary{% endif %}">{% if profile.is_active %}Active{% else %}Inactive{% endif %}</span></td></tr>
+                    <tr><td class="text-muted">Address:</td><td>{{ profile.address|default:"Not specified" }}{% if profile.address_2 %}, {{ profile.address_2 }}{% endif %}</td></tr>
+                    <tr><td class="text-muted">State / Country:</td><td>{{ profile.state|default:"N/A" }} ({{ profile.country }}) - {{ profile.pincode }}</td></tr>
+                    <tr><td class="text-muted">Opening Balance:</td><td class="font-monospace">₹{{ profile.opening_balance|floatformat:2 }}</td></tr>
+                    <tr><td class="text-muted">Credit Period:</td><td>{{ profile.credit_period }} days</td></tr>
+                    <tr>
+                      <td class="text-muted">Bank Details:</td>
+                      <td>
+                        {% if profile.bank_name %}
+                          <strong>{{ profile.bank_name }}</strong><br>
+                          <span class="text-muted small">A/C:</span> <code class="text-dark">{{ profile.bank_account_number_masked }}</code><br>
+                          <span class="text-muted small">IFSC:</span> <code class="text-dark">{{ profile.bank_ifsc }}</code>
+                        {% else %}
+                          <span class="text-muted small">No bank account mapped</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="mb-4">
-        <h5>Outstanding Purchase Orders</h5>
-        <div class="table-responsive">
-          <table class="table table-striped align-middle">
-            <thead>
-              <tr>
-                <th>Order #</th>
-                <th>Invoice #</th>
-                <th>Purchase Date</th>
-                <th>Total Amount</th>
-                <th>Paid Amount</th>
-                <th>Outstanding</th>
-                <th>Due Date</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for order in outstanding_orders %}
-              <tr>
-                <td>{{ order.id }}</td>
-                <td>{{ order.invoice_number|default:"N/A" }}</td>
-                <td>{{ order.created_at|date }}</td>
-                <td>&#8377;{{ order.total_amount|floatformat:2 }}</td>
-                <td>&#8377;{{ order.total_amount|sub:order.due_amount|floatformat:2 }}</td>
-                <td>&#8377;{{ order.due_amount|floatformat:2 }}</td>
-                <td>{{ order.payment_due_date|date|default:"N/A" }}</td>
-                <td>
-                  {% if order.payment_due_date and order.payment_due_date < today %}
-                    <span class="badge bg-danger">Overdue</span>
-                  {% elif order.payment_due_date and order.payment_due_date <= due_soon_date %}
-                    <span class="badge bg-warning text-dark">Due Soon</span>
-                  {% else %}
-                    <span class="badge bg-success">Active</span>
-                  {% endif %}
-                </td>
-                <td><a href="{% url 'khataapp:add_supplier_payment' %}?order={{ order.id }}" class="btn btn-sm btn-success">Pay</a></td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="9" class="text-center">No outstanding orders</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="mb-4">
-        <h5>Payment History</h5>
-        <div class="table-responsive">
-          <table class="table table-striped align-middle">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Order</th>
-                <th>Amount</th>
-                <th>Payment Mode</th>
-                <th>Reference</th>
-                <th>Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for payment in payments %}
-              <tr>
-                <td>{{ payment.payment_date|date }}</td>
-                <td>{{ payment.order.id }} ({{ payment.order.invoice_number|default:"N/A" }})</td>
-                <td>&#8377;{{ payment.amount|floatformat:2 }}</td>
-                <td>{{ payment.get_payment_mode_display }}</td>
-                <td>{{ payment.reference|default:"N/A" }}</td>
-                <td>{{ payment.notes|default:"N/A" }}</td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="6" class="text-center">No payment history</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div>
-        <h5>Supplier Ledger</h5>
-        <div class="table-responsive">
-          <table class="table table-striped align-middle">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Description</th>
-                <th>Debit</th>
-                <th>Credit</th>
-                <th>Balance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for entry in ledger %}
-              <tr>
-                <td>{{ entry.date|date }}</td>
-                <td>{{ entry.type|title }}</td>
-                <td>{{ entry.description }}</td>
-                <td>&#8377;{{ entry.debit|floatformat:2 }}</td>
-                <td>&#8377;{{ entry.credit|floatformat:2 }}</td>
-                <td>&#8377;{{ entry.balance|floatformat:2 }}</td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="6" class="text-center">No ledger entries</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <!-- Recent Purchases Quick View -->
+        <div class="col-lg-6">
+          <div class="card h-100 border-0 shadow-sm">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-receipt text-primary me-2"></i>Recent Purchases</h6>
+              <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('purchases-tab').click();">View All</button>
+            </div>
+            <div class="card-body p-0">
+              {% if purchases %}
+              <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Order #</th>
+                      <th>Date</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for p in purchases|slice:":6" %}
+                    <tr>
+                      <td>
+                        <a href="{{ p.url }}" class="fw-bold text-dark text-decoration-none">{{ p.order_number }}</a>
+                        <div class="small text-muted">{{ p.invoice_number }}</div>
+                      </td>
+                      <td>{{ p.date }}</td>
+                      <td class="fw-bold font-monospace">₹{{ p.total_amount|floatformat:2 }}</td>
+                      <td>
+                        <span class="badge bg-{% if p.payment_status == 'PAID' %}success{% elif p.payment_status == 'PARTIAL' %}warning text-dark{% else %}danger{% endif %} small">
+                          {{ p.payment_status }}
+                        </span>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% else %}
+              <div class="text-center py-5 text-muted">
+                <i class="bi bi-cart-x fs-1 opacity-50 mb-2"></i>
+                <div>No purchase bills recorded for this supplier.</div>
+              </div>
+              {% endif %}
+            </div>
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- TAB B: PRODUCTS & RATE LIST -->
+    <div class="tab-pane fade" id="tab-products" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-box-seam text-primary me-2"></i>Supplied Products & Contract Rates</h6>
+          <a href="/procurement/supplier-products/" class="btn btn-xs btn-outline-primary">Manage Mappings</a>
+        </div>
+        <div class="card-body p-0">
+          {% if products %}
+          <div class="table-responsive">
+            <table class="table table-hover table-360 align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>SKU</th>
+                  <th>Contract Rate</th>
+                  <th>Prev Rate</th>
+                  <th>Change %</th>
+                  <th>MOQ</th>
+                  <th>Delivery Days</th>
+                  <th>Available Stock</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for prod in products %}
+                <tr>
+                  <td>
+                    <div class="fw-bold text-dark">{{ prod.product_name }}</div>
+                    {% if prod.slabs %}
+                    <span class="badge bg-light text-secondary border small">{{ prod.slabs|length }} Volume Slabs</span>
+                    {% endif %}
+                  </td>
+                  <td><code>{{ prod.sku|default:"N/A" }}</code></td>
+                  <td class="fw-bold text-primary font-monospace">₹{{ prod.current_rate|floatformat:2 }}</td>
+                  <td class="text-muted font-monospace">{% if prod.previous_rate %}₹{{ prod.previous_rate|floatformat:2 }}{% else %}—{% endif %}</td>
+                  <td>
+                    {% if prod.rate_change_pct %}
+                      <span class="badge bg-{% if prod.rate_change_pct > 0 %}danger{% else %}success{% endif %}">
+                        {% if prod.rate_change_pct > 0 %}+{% endif %}{{ prod.rate_change_pct }}%
+                      </span>
+                    {% else %}
+                      <span class="text-muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ prod.moq|default:"1" }}</td>
+                  <td>{{ prod.delivery_days|default:"—" }} days</td>
+                  <td>
+                    <span class="badge bg-{% if prod.available_stock > 0 %}soft-success text-success{% else %}soft-danger text-danger{% endif %}">
+                      {{ prod.available_stock|floatformat:0 }} units
+                    </span>
+                  </td>
+                  <td>
+                    <span class="badge bg-{% if prod.is_active %}success{% else %}secondary{% endif %}">
+                      {% if prod.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-box-seam fs-1 opacity-50 mb-2"></i>
+            <div>No catalog items mapped to this supplier.</div>
+            <div class="small mt-1">Map products to track rates and purchase history.</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB C: PURCHASE HISTORY -->
+    <div class="tab-pane fade" id="tab-purchases" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-receipt text-primary me-2"></i>Purchase Bills & Orders</h6>
+        </div>
+        <div class="card-body p-0">
+          {% if purchases %}
+          <div class="table-responsive">
+            <table class="table table-hover table-360 align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Order / Bill #</th>
+                  <th>Bill Date</th>
+                  <th>Due Date</th>
+                  <th>Items / Qty</th>
+                  <th>Bill Amount</th>
+                  <th>Paid</th>
+                  <th>Outstanding Due</th>
+                  <th>Payment Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for pur in purchases %}
+                <tr>
+                  <td>
+                    <a href="{{ pur.url }}" class="fw-bold text-dark text-decoration-none">{{ pur.order_number }}</a>
+                    <div class="small text-muted">{{ pur.invoice_number }}</div>
+                  </td>
+                  <td>{{ pur.date }}</td>
+                  <td>{{ pur.due_date|default:"—" }}</td>
+                  <td>{{ pur.items_count }} items / {{ pur.total_quantity|floatformat:0 }} units</td>
+                  <td class="fw-bold font-monospace">₹{{ pur.total_amount|floatformat:2 }}</td>
+                  <td class="text-success font-monospace">₹{{ pur.paid_amount|floatformat:2 }}</td>
+                  <td class="text-danger font-monospace">₹{{ pur.due_amount|floatformat:2 }}</td>
+                  <td>
+                    <span class="badge bg-{% if pur.payment_status == 'PAID' %}success{% elif pur.payment_status == 'PARTIAL' %}warning text-dark{% else %}danger{% endif %}">
+                      {{ pur.payment_status }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="btn-group btn-group-sm">
+                      <a href="{{ pur.url }}" class="btn btn-outline-secondary" title="View Order Details"><i class="bi bi-eye"></i></a>
+                      <a href="{{ pur.bill_url }}" class="btn btn-outline-secondary" title="View Supplier Bill"><i class="bi bi-file-earmark-text"></i></a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-receipt fs-1 opacity-50 mb-2"></i>
+            <div>No purchase transactions recorded yet.</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB D: PAYMENTS & ADVANCES -->
+    <div class="tab-pane fade" id="tab-payments" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-cash-stack text-primary me-2"></i>Supplier Payments & Advance Register</h6>
+          <a href="{% url 'khataapp:add_supplier_payment' %}?supplier={{ supplier.id }}" class="btn btn-xs btn-primary">Record Payment</a>
+        </div>
+        <div class="card-body p-0">
+          {% if payments_list %}
+          <div class="table-responsive">
+            <table class="table table-hover table-360 align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Voucher #</th>
+                  <th>Payment Date</th>
+                  <th>Type</th>
+                  <th>Mode</th>
+                  <th>Amount</th>
+                  <th>Ref / UTR</th>
+                  <th>Linked Order</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for pay in payments_list %}
+                <tr>
+                  <td>
+                    <a href="{{ pay.receipt_url }}" class="fw-bold text-dark text-decoration-none">{{ pay.payment_code }}</a>
+                  </td>
+                  <td>{{ pay.date }}</td>
+                  <td>
+                    {% if pay.is_advance %}
+                      <span class="badge bg-info text-dark">Advance Payment</span>
+                      {% if pay.advance_balance > 0 %}
+                        <div class="small text-muted mt-1">Bal: ₹{{ pay.advance_balance|floatformat:2 }}</div>
+                      {% endif %}
+                    {% else %}
+                      <span class="badge bg-light text-dark border">Bill Settlement</span>
+                    {% endif %}
+                  </td>
+                  <td><span class="badge bg-light text-secondary border text-uppercase">{{ pay.payment_mode }}</span></td>
+                  <td class="fw-bold text-success font-monospace">₹{{ pay.amount|floatformat:2 }}</td>
+                  <td>
+                    {% if pay.utr_number %}
+                      <code>{{ pay.utr_number }}</code>
+                    {% elif pay.reference %}
+                      <span class="small text-muted">{{ pay.reference }}</span>
+                    {% else %}
+                      <span class="text-muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if pay.order_id %}
+                      <a href="/commerce/orders/{{ pay.order_id }}/" class="badge bg-light text-primary border text-decoration-none">
+                        {{ pay.order_code }}
+                      </a>
+                    {% else %}
+                      <span class="text-muted small">Direct / General</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <a href="{{ pay.receipt_url }}" class="btn btn-xs btn-outline-secondary" title="View Payment Receipt">
+                      <i class="bi bi-receipt"></i>
+                    </a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-cash-coin fs-1 opacity-50 mb-2"></i>
+            <div>No payments recorded for this supplier.</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB E: OUTSTANDING & AGING -->
+    <div class="tab-pane fade" id="tab-aging" role="tabpanel">
+      <div class="row g-3 mb-4">
+        <div class="col-md-2">
+          <div class="kpi-card border-success">
+            <div class="kpi-label text-success">Current (Not Due)</div>
+            <div class="kpi-value text-success">₹{{ aging.buckets.current|floatformat:0 }}</div>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div class="kpi-card border-warning">
+            <div class="kpi-label text-warning">1–30 Days</div>
+            <div class="kpi-value text-warning">₹{{ aging.buckets.1_30|floatformat:0 }}</div>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div class="kpi-card border-warning">
+            <div class="kpi-label text-warning">31–60 Days</div>
+            <div class="kpi-value text-warning">₹{{ aging.buckets.31_60|floatformat:0 }}</div>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div class="kpi-card border-danger">
+            <div class="kpi-label text-danger">61–90 Days</div>
+            <div class="kpi-value text-danger">₹{{ aging.buckets.61_90|floatformat:0 }}</div>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div class="kpi-card border-danger">
+            <div class="kpi-label text-danger">&gt; 90 Days</div>
+            <div class="kpi-value text-danger">₹{{ aging.buckets.above_90|floatformat:0 }}</div>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div class="kpi-card border-primary">
+            <div class="kpi-label text-primary">Total Payable</div>
+            <div class="kpi-value text-primary">₹{{ aging.total_outstanding|floatformat:0 }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-hourglass-split text-primary me-2"></i>Invoice-Wise Outstanding & Overdue Analysis</h6>
+        </div>
+        <div class="card-body p-0">
+          {% if aging.invoices %}
+          <div class="table-responsive">
+            <table class="table table-hover table-360 align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Bill #</th>
+                  <th>Bill Date</th>
+                  <th>Due Date</th>
+                  <th>Total Amount</th>
+                  <th>Due Amount</th>
+                  <th>Overdue Days</th>
+                  <th>Aging Bucket</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for inv in aging.invoices %}
+                <tr>
+                  <td>
+                    <a href="{{ inv.url }}" class="fw-bold text-dark text-decoration-none">{{ inv.order_code }}</a>
+                    <div class="small text-muted">{{ inv.invoice_number }}</div>
+                  </td>
+                  <td>{{ inv.bill_date }}</td>
+                  <td>{{ inv.due_date }}</td>
+                  <td class="font-monospace">₹{{ inv.total_amount|floatformat:2 }}</td>
+                  <td class="fw-bold font-monospace text-danger">₹{{ inv.due_amount|floatformat:2 }}</td>
+                  <td>
+                    {% if inv.overdue_days > 0 %}
+                      <span class="badge bg-danger">{{ inv.overdue_days }} days</span>
+                    {% else %}
+                      <span class="badge bg-success">On time</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="aging-badge bg-light text-dark border">{{ inv.aging_category }}</span>
+                  </td>
+                  <td>
+                    <a href="{% url 'khataapp:add_supplier_payment' %}?supplier={{ supplier.id }}" class="btn btn-xs btn-outline-primary">
+                      Pay Due
+                    </a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-check-circle fs-1 text-success mb-2"></i>
+            <div class="fw-bold text-dark">No Outstanding Invoices</div>
+            <div class="small">All supplier purchase bills are settled in full.</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB F: SUPPLIER LEDGER -->
+    <div class="tab-pane fade" id="tab-ledger" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-journal-bookmark text-primary me-2"></i>Supplier Statement of Account (Ledger)</h6>
+          <a href="{% url 'khataapp:supplier_outstanding_ledger' supplier_id=supplier.id %}" class="btn btn-xs btn-outline-secondary">Print / Export Ledger</a>
+        </div>
+        <div class="card-body p-0">
+          {% if ledger_entries %}
+          <div class="table-responsive">
+            <table class="table table-hover table-360 align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Voucher #</th>
+                  <th>Particulars</th>
+                  <th>Reference</th>
+                  <th class="text-end">Debit (Paid)</th>
+                  <th class="text-end">Credit (Billed)</th>
+                  <th class="text-end">Running Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="table-light">
+                  <td>—</td>
+                  <td><code>OPENING</code></td>
+                  <td><em>Opening Balance</em></td>
+                  <td>—</td>
+                  <td class="text-end">—</td>
+                  <td class="text-end">—</td>
+                  <td class="text-end fw-bold font-monospace">₹{{ profile.opening_balance|floatformat:2 }}</td>
+                </tr>
+                {% for row in ledger_entries %}
+                <tr>
+                  <td>{{ row.date }}</td>
+                  <td>
+                    <a href="{{ row.document_url }}" class="badge bg-light text-primary border text-decoration-none">
+                      {{ row.voucher_no }}
+                    </a>
+                  </td>
+                  <td>{{ row.description }}</td>
+                  <td><code class="text-muted">{{ row.reference }}</code></td>
+                  <td class="text-end font-monospace text-success">{% if row.debit > 0 %}₹{{ row.debit|floatformat:2 }}{% else %}—{% endif %}</td>
+                  <td class="text-end font-monospace text-danger">{% if row.credit > 0 %}₹{{ row.credit|floatformat:2 }}{% else %}—{% endif %}</td>
+                  <td class="text-end fw-bold font-monospace">₹{{ row.running_balance|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-journal-text fs-1 opacity-50 mb-2"></i>
+            <div>No ledger transactions recorded yet.</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB G: ACTIVITY TIMELINE -->
+    <div class="tab-pane fade" id="tab-timeline" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history text-primary me-2"></i>Supplier Event Audit Trail</h6>
+        </div>
+        <div class="card-body">
+          {% if timeline %}
+          <div class="timeline-360">
+            {% for evt in timeline %}
+            <div class="timeline-360-item">
+              <div class="timeline-360-dot"></div>
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge bg-light text-dark border">{{ evt.date|date:"d M Y, H:i"|default:evt.date }}</span>
+                <span class="badge {{ evt.badge }}">{{ evt.event_type }}</span>
+                <a href="{{ evt.document_url }}" class="fw-bold text-dark text-decoration-none small">
+                  {{ evt.document_id }}
+                </a>
+              </div>
+              <div class="text-secondary small">{{ evt.description }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-clock fs-1 opacity-50 mb-2"></i>
+            <div>No timeline events logged for this supplier.</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
   </div>
 </div>
 {% endblock %}

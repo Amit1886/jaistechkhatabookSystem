@@ -1,50 +1,93 @@
 {% for o in orders %}
 <tr>
-  <td>#{{ o.id }}</td>
+  <td>
+    <a href="{% url 'commerce:order_detail' o.id %}" class="fw-semibold text-decoration-none text-primary" title="Click to view Commercial Order">#{{ o.id }}</a>
+    <a href="/transactions/{{ o.id }}/360/?type=order" class="badge bg-light text-primary border ms-1 text-decoration-none" title="Transaction 360">
+      360
+    </a>
+  </td>
   <td class="fw-semibold">
-    {{ o.party.name }}
+    {% if o.party %}
+      <a href="{% url 'khataapp:party_view' o.party.id %}" class="text-decoration-none text-dark fw-semibold" title="Click to view Customer Party ledger">
+        <i class="bi bi-person me-1 text-muted"></i>{{ o.party.name }}
+      </a>
+    {% else %}
+      <span class="text-muted">-</span>
+    {% endif %}
     {% if o.order_source %}
       <div class="text-muted small">{{ o.order_source }}</div>
     {% endif %}
   </td>
   <td>
     {% if o.order_type|upper == "SALE" %}
-      <span class="badge bg-success">Sale</span>
+      <button type="button" class="ds-badge ds-badge-purple clickable-source-btn btn btn-sm py-0 px-2" data-ref-type="order" data-ref-id="{{ o.id }}" title="Click to inspect Sales Order provenance">Sale</button>
     {% else %}
-      <span class="badge bg-warning text-dark">Purchase</span>
+      <button type="button" class="ds-badge ds-badge-warning clickable-source-btn btn btn-sm py-0 px-2" data-ref-type="order" data-ref-id="{{ o.id }}" title="Click to inspect Purchase Order provenance">Purchase</button>
     {% endif %}
   </td>
   <td>
-    {% if o.status|lower == "accepted" %}
-      <span class="badge bg-success">Accepted</span>
-    {% elif o.status|lower == "partial" %}
-      <span class="badge bg-warning text-dark">Partial</span>
-    {% elif o.status|lower == "pending" %}
-      <span class="badge bg-warning text-dark">Pending</span>
-    {% elif o.status|lower == "completed" %}
-      <span class="badge bg-success">Completed</span>
-    {% elif o.status|lower == "rejected" %}
-      <span class="badge bg-danger">Rejected</span>
-    {% else %}
-      <span class="badge bg-secondary">{{ o.status }}</span>
-    {% endif %}
+    <button type="button" class="badge bg-light text-dark border clickable-source-btn btn btn-sm py-0 px-2" data-ref-type="order" data-ref-id="{{ o.id }}" title="Click to inspect status provenance">
+      {{ o.status|title }}
+    </button>
   </td>
-  <td class="text-end fw-bold">{{ o.list_total|default:o.items_subtotal|default:0 }}</td>
-  <td>{{ o.created_at|date:"d M Y" }}</td>
+  <td class="text-end fw-bold">
+    <button type="button" class="btn btn-sm btn-outline-primary fw-bold font-monospace clickable-source-btn py-0 px-2" data-ref-type="order" data-ref-id="{{ o.id }}" title="Click to view financial breakdown">
+      ₹{{ o.list_total|default:o.items_subtotal|default:0|floatformat:2 }}
+    </button>
+  </td>
+  <td>
+    <a href="/transactions/{{ o.id }}/360/?type=order" class="text-decoration-none text-dark" title="Click to view Order Kundali">
+      <i class="bi bi-calendar-event me-1 text-primary"></i>{{ o.created_at|date:"d M Y" }}
+    </a>
+  </td>
   <td class="text-end">
-    <div class="dropdown">
-      <button type="button" class="btn unified-btn-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown">Actions</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'commerce:view_order' o.id %}">View</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:order_detail' o.id %}">Details</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:sales_voucher_create' %}?order_id={{ o.id }}">Create Voucher</a></li>
-        <li><a class="dropdown-item" href="{% url 'commerce:add_invoice' %}?order={{ o.id }}">Create Invoice</a></li>
-        <li><hr class="dropdown-divider"></li>
-        {% if o.status|lower == "pending" %}
-          <li><a class="dropdown-item text-success" href="{% url 'commerce:order_action' o.id 'accept' %}">Accept</a></li>
-          <li><a class="dropdown-item text-danger" href="{% url 'commerce:order_action' o.id 'reject' %}">Reject</a></li>
+    <div class="action-icon-group">
+      <a href="{% url 'commerce:view_order' o.id %}" class="btn btn-outline-primary btn-sm action-icon-btn" title="View Order" aria-label="View Order">
+        <i class="bi bi-eye"></i>
+      </a>
+      <a href="{% url 'commerce:order_detail' o.id %}" class="btn btn-outline-secondary btn-sm action-icon-btn" title="Full Details" aria-label="Full Details">
+        <i class="bi bi-card-checklist"></i>
+      </a>
+      <a href="/transactions/{{ o.id }}/360/?type=order" class="btn btn-outline-secondary btn-sm action-icon-btn" title="Transaction 360" aria-label="Transaction 360">
+        <i class="bi bi-search"></i>
+      </a>
+      {% if o.order_type|upper == "PURCHASE" %}
+        {% if o.status|lower in "pending,draft" %}
+          <a href="{% url 'commerce:purchase_order_edit' o.id %}" class="btn btn-outline-warning btn-sm action-icon-btn" title="Edit Purchase Order" aria-label="Edit Purchase Order">
+            <i class="bi bi-pencil"></i>
+          </a>
         {% endif %}
-      </ul>
+      {% else %}
+        <a href="{% url 'commerce:sales_voucher_create' %}?order_id={{ o.id }}" class="btn btn-outline-info btn-sm action-icon-btn" title="Create Voucher" aria-label="Create Voucher">
+          <i class="bi bi-file-earmark-plus"></i>
+        </a>
+        <a href="{% url 'commerce:add_invoice' %}?order={{ o.id }}" class="btn btn-outline-success btn-sm action-icon-btn" title="Create Invoice" aria-label="Create Invoice">
+          <i class="bi bi-receipt"></i>
+        </a>
+      {% endif %}
+      {% if o.status|lower == "pending" %}
+        {% if o.order_type|upper == "PURCHASE" %}
+          <form method="POST" action="{% url 'commerce:order_action' o.id 'accept' %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-success btn-sm action-icon-btn" title="Accept Order" aria-label="Accept Order" onclick="return confirm('Accept this Purchase Order?');">
+              <i class="bi bi-check-circle"></i>
+            </button>
+          </form>
+          <form method="POST" action="{% url 'commerce:order_action' o.id 'reject' %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm action-icon-btn" title="Reject Order" aria-label="Reject Order" onclick="return confirm('Reject this Purchase Order?');">
+              <i class="bi bi-x-circle"></i>
+            </button>
+          </form>
+        {% else %}
+          <a href="{% url 'commerce:order_action' o.id 'accept' %}" class="btn btn-outline-success btn-sm action-icon-btn" title="Accept Order" aria-label="Accept Order">
+            <i class="bi bi-check-circle"></i>
+          </a>
+          <a href="{% url 'commerce:order_action' o.id 'reject' %}" class="btn btn-outline-danger btn-sm action-icon-btn" title="Reject Order" aria-label="Reject Order">
+            <i class="bi bi-x-circle"></i>
+          </a>
+        {% endif %}
+      {% endif %}
     </div>
   </td>
 </tr>

@@ -1,115 +1,178 @@
 {% extends "storefront/vendor_admin_shell.html" %}
+{% load static %}
+
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/ds_system.css' %}">
+{% endblock %}
+
 {% block vendor_content %}
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <div>
-      <div class="muted small">Listing</div>
-      <h3 class="fw-bold m-0">{{ listing.product.name }}</h3>
-      <div class="muted small mt-1">SKU: {{ listing.product.sku }} {% if inv_qty is not None %}· Stock: {{ inv_qty }}{% endif %}</div>
+<div class="ds-page">
+  <div class="ds-card" style="max-width: 950px; margin: 0 auto;">
+    <div class="ds-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h3>Edit Listing: {{ listing.product.name }}</h3>
+        <div class="ds-toolbar-subtitle text-muted small">
+          SKU: <code>{{ listing.product.sku }}</code>
+          {% if inv_qty is not None %}&bull; Stock: <strong>{{ inv_qty }}</strong>{% endif %}
+        </div>
+      </div>
+      <div class="ds-toolbar-actions d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'vendor-product-detail' vendor.subdomain listing.id %}">
+          <i class="bi bi-eye me-1"></i>View Details
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'vendor-products' vendor.subdomain %}">
+          <i class="bi bi-arrow-left me-1"></i>Back
+        </a>
+        {% if listing.is_online %}
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'store-product-detail' vendor.subdomain listing.product.slug %}" target="_blank" rel="noopener">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Preview Store
+          </a>
+        {% endif %}
+      </div>
     </div>
-    <div class="d-flex gap-2">
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'vendor-products' vendor.subdomain %}">Back</a>
-      <a class="btn btn-outline-primary btn-sm" href="{% url 'store-product-detail' vendor.subdomain listing.product.slug %}" target="_blank" rel="noopener">Preview</a>
-    </div>
-  </div>
 
-  <div class="card product-card shadow-soft mb-3">
-    <div class="card-body">
-      <div class="fw-bold mb-2">Images & Videos</div>
-      <div class="muted small mb-2">Upload product images/videos for the storefront gallery.</div>
+    <div class="ds-card-body p-4">
+      <!-- Media Gallery Management Section -->
+      <div class="mb-4 pb-4 border-bottom">
+        <h5 class="fw-bold mb-2"><i class="bi bi-images me-2"></i>Product Media Gallery</h5>
+        <div class="text-muted small mb-3">Upload high-resolution product photos and promotional videos for your storefront.</div>
 
-      <div class="row g-2 mb-3">
-        {% for m in listing.product.media.all|slice:":12" %}
-          <div class="col-6 col-md-3">
-            <div class="card-soft p-2 h-100">
-              {% if m.media_type == "video" %}
-                <video src="{{ m.media.url }}" controls style="width:100%;border-radius:10px;max-height:140px;"></video>
-              {% else %}
-                <img src="{{ m.media.url }}" alt="{{ m.alt_text }}" style="width:100%;border-radius:10px;max-height:140px;object-fit:cover;">
-              {% endif %}
-              <form method="post" action="{% url 'vendor-product-media-delete' vendor.subdomain listing.id m.id %}" class="mt-2">
-                {% csrf_token %}
-                <button class="btn btn-sm btn-outline-danger w-100" type="submit">
-                  <i class="bi bi-trash me-1"></i>Delete
+        <div class="row g-2 mb-3">
+          {% for m in listing.product.media.all|slice:":12" %}
+            <div class="col-6 col-md-3">
+              <div class="border rounded p-2 h-100 bg-light text-center">
+                {% if m.media_type == "video" %}
+                  <video src="{{ m.media.url }}" controls style="width:100%; border-radius:8px; max-height:120px;"></video>
+                {% else %}
+                  <img src="{{ m.media.url }}" alt="{{ m.alt_text }}" style="width:100%; border-radius:8px; max-height:120px; object-fit:cover;">
+                {% endif %}
+                <form method="post" action="{% url 'vendor-product-media-delete' vendor.subdomain listing.id m.id %}" class="mt-2">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-danger w-100" type="submit">
+                    <i class="bi bi-trash me-1"></i>Delete
+                  </button>
+                </form>
+              </div>
+            </div>
+          {% empty %}
+            <div class="col-12">
+              <div class="alert alert-secondary mb-0 small">No media uploaded yet for this product.</div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <form method="post" action="{% url 'vendor-product-media-upload-images' vendor.subdomain listing.id %}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
+              {% csrf_token %}
+              <div class="fw-semibold small mb-2"><i class="bi bi-image me-1"></i>Upload Images</div>
+              <input class="form-control form-control-sm" type="file" name="media_files" multiple accept="image/*">
+              <input class="form-control form-control-sm mt-2" name="alt_text" placeholder="Alt text / description">
+              <div class="d-flex justify-content-end mt-2">
+                <button class="btn btn-brand btn-sm" type="submit">
+                  <i class="bi bi-cloud-arrow-up me-1"></i>Upload Images
                 </button>
+              </div>
+            </form>
+          </div>
+          <div class="col-12 col-md-6">
+            <form method="post" action="{% url 'vendor-product-media-upload-videos' vendor.subdomain listing.id %}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
+              {% csrf_token %}
+              <div class="fw-semibold small mb-2"><i class="bi bi-camera-video me-1"></i>Upload Video</div>
+              <input class="form-control form-control-sm" type="file" name="media_files" multiple accept="video/*">
+              <input class="form-control form-control-sm mt-2" name="alt_text" placeholder="Video caption">
+              <div class="d-flex justify-content-end mt-2">
+                <button class="btn btn-brand btn-sm" type="submit">
+                  <i class="bi bi-cloud-arrow-up me-1"></i>Upload Video
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Listing Configuration Form -->
+      <form method="post">
+        {% csrf_token %}
+        <h5 class="fw-bold mb-3"><i class="bi bi-sliders me-2"></i>Listing Configuration</h5>
+        
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="form-check p-3 border rounded bg-light">
+              {{ form.is_online }}
+              <label class="form-check-label fw-semibold ms-2" for="{{ form.is_online.id_for_label }}">
+                Show on store (Online / Published)
+              </label>
+              <div class="text-muted small ms-4">Turn ON to make this product visible in your public storefront.</div>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="form-check p-3 border rounded bg-light">
+              {{ form.is_featured }}
+              <label class="form-check-label fw-semibold ms-2" for="{{ form.is_featured.id_for_label }}">
+                Mark as Featured Product
+              </label>
+              <div class="text-muted small ms-4">Highlights this product on store homepage and promotional carousels.</div>
+            </div>
+          </div>
+
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold text-muted">Custom Display Title (optional)</label>
+            {{ form.title }}
+            <div class="text-muted small mt-1">Leave empty to use catalog name: <em>{{ listing.product.name }}</em></div>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Store Price Override (optional)</label>
+            {{ form.price_override }}
+            <div class="text-muted small mt-1">Leave empty to use B2C price: <strong>₹{{ listing.product.b2c_price }}</strong></div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label small fw-semibold text-muted">Custom Description</label>
+            {{ form.description }}
+            <div class="text-muted small mt-1">Leave empty to use catalog description.</div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+          <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteListingModal">
+            <i class="bi bi-trash me-1"></i>Delete Listing
+          </button>
+          <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary" href="{% url 'vendor-products' vendor.subdomain %}">Cancel</a>
+            <button class="btn btn-brand px-4" type="submit">
+              <i class="bi bi-save me-1"></i>Save Changes
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Delete Modal -->
+      <div class="modal fade" id="deleteListingModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle me-2"></i>Confirm Listing Deletion</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              Are you sure you want to remove <strong>{{ listing.product.name }}</strong> from your store?
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+              <form method="post" action="{% url 'vendor-product-delete' vendor.subdomain listing.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">Delete</button>
               </form>
             </div>
           </div>
-        {% empty %}
-          <div class="col-12">
-            <div class="alert alert-secondary mb-0">No media uploaded yet.</div>
-          </div>
-        {% endfor %}
+        </div>
       </div>
 
-      <div class="row g-2">
-        <div class="col-12 col-lg-6">
-          <form method="post" action="{% url 'vendor-product-media-upload-images' vendor.subdomain listing.id %}" enctype="multipart/form-data" class="card-soft p-3 h-100">
-            {% csrf_token %}
-            <div class="fw-semibold mb-1">Upload Images</div>
-            <input class="form-control" type="file" name="media_files" multiple accept="image/*">
-            <input class="form-control mt-2" name="alt_text" placeholder="Alt text (optional)">
-            <div class="d-flex justify-content-end mt-2">
-              <button class="btn btn-outline-primary" type="submit"><i class="bi bi-cloud-arrow-up me-1"></i>Upload</button>
-            </div>
-          </form>
-        </div>
-        <div class="col-12 col-lg-6">
-          <form method="post" action="{% url 'vendor-product-media-upload-videos' vendor.subdomain listing.id %}" enctype="multipart/form-data" class="card-soft p-3 h-100">
-            {% csrf_token %}
-            <div class="fw-semibold mb-1">Upload Videos</div>
-            <input class="form-control" type="file" name="media_files" multiple accept="video/*">
-            <input class="form-control mt-2" name="alt_text" placeholder="Alt text (optional)">
-            <div class="muted small mt-1">MP4 recommended.</div>
-            <div class="d-flex justify-content-end mt-2">
-              <button class="btn btn-outline-primary" type="submit"><i class="bi bi-cloud-arrow-up me-1"></i>Upload</button>
-            </div>
-          </form>
-        </div>
-      </div>
-      </div>
     </div>
   </div>
-
-  <form method="post" class="card product-card shadow-soft">
-    {% csrf_token %}
-    <div class="card-body">
-      <div class="row g-3">
-        <div class="col-12">
-          <div class="form-check">
-            {{ form.is_online }} <label class="form-check-label" for="{{ form.is_online.id_for_label }}">Show on store (Online)</label>
-          </div>
-          <div class="muted small mt-1">Turn this ON to make the product visible on your e-commerce store.</div>
-        </div>
-
-        <div class="col-12">
-          <label class="form-label">Title (optional)</label>
-          {{ form.title }}
-          <div class="muted small mt-1">If empty, store uses billing product name.</div>
-        </div>
-
-        <div class="col-12">
-          <label class="form-label">Description</label>
-          {{ form.description }}
-        </div>
-
-        <div class="col-12 col-lg-4">
-          <label class="form-label">Price override (optional)</label>
-          {{ form.price_override }}
-          <div class="muted small mt-1">If empty, store uses billing B2C price.</div>
-        </div>
-
-        <div class="col-12 col-lg-4">
-          <label class="form-label">Featured</label>
-          <div class="form-check">
-            {{ form.is_featured }} <label class="form-check-label" for="{{ form.is_featured.id_for_label }}">Mark as featured</label>
-          </div>
-        </div>
-      </div>
-
-      <div class="d-flex justify-content-end gap-2 mt-4">
-        <a class="btn btn-outline-secondary" href="{% url 'vendor-products' vendor.subdomain %}">Cancel</a>
-        <button class="btn btn-primary" type="submit">Save</button>
-      </div>
-    </div>
-  </form>
+</div>
 {% endblock %}

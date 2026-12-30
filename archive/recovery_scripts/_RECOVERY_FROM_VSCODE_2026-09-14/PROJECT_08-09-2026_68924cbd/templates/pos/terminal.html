@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Universal POS{% endblock %}
+
+{% block extra_css %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/pos_terminal.css' %}?v=20260511a">
+{% endblock %}
+
+{% block content %}
+<div class="pos-shell" data-pos-shell>
+  <form style="display:none;">{% csrf_token %}</form>
+  <header class="pos-head">
+    <div>
+      <div class="pos-kicker">Universal POS</div>
+      <h2>Touch Billing Counter</h2>
+      <div class="pos-user-strip">
+        <span class="pos-online-dot"></span>
+        <strong>User, {{ demo_user_display.name|default:"Demotest3" }}</strong>
+        <span>{{ demo_user_display.role|default:"User" }}</span>
+        <span>{{ demo_user_display.business_name|default:"Main Branch" }}</span>
+        <span>Last login: {{ demo_user_display.last_login|date:"d M H:i"|default:"Current session" }}</span>
+      </div>
+    </div>
+    <div class="pos-head-actions">
+      <select id="pos-price-mode" class="pos-select" aria-label="Price mode">
+        <option value="retail">Retail</option>
+        <option value="wholesale">Wholesale</option>
+        <option value="b2b">B2B</option>
+      </select>
+      <button class="pos-chip" type="button" id="pos-fullscreen">Kiosk</button>
+      <button class="pos-chip" type="button" id="pos-hardware">Hardware</button>
+      <button class="pos-chip" type="button" id="pos-voice">Voice</button>
+      <button class="pos-chip" type="button" id="pos-designer">Design</button>
+      <span class="pos-status" id="pos-status">Ready</span>
+    </div>
+  </header>
+
+  <section class="pos-grid">
+    <div class="pos-catalog-panel">
+      <div class="pos-scan-row">
+        <input id="barcode-input" class="pos-scan-input" autocomplete="off" placeholder="Scan barcode, QR, SKU or product name">
+        <button class="pos-primary" type="button" id="pos-search-btn">Search</button>
+      </div>
+
+      <div class="pos-shortcuts">
+        <button type="button" data-pos-action="add-custom">F1 Add</button>
+        <button type="button" data-pos-action="qty">F2 Qty</button>
+        <button type="button" data-pos-action="discount">F3 Discount</button>
+        <button type="button" data-pos-action="customer">F4 Customer</button>
+        <button type="button" data-pos-action="hold" class="warn">F5 Hold</button>
+        <button type="button" data-pos-action="retrieve" class="warn">F6 Retrieve</button>
+        <button type="button" data-pos-action="payment">F7 Pay</button>
+        <button type="button" data-pos-action="print">F8 Print</button>
+        <button type="button" data-pos-action="clear" class="danger">Esc Clear</button>
+      </div>
+
+      <div class="pos-category-strip" id="pos-categories"></div>
+      <div class="pos-product-grid" id="pos-products" aria-live="polite"></div>
+    </div>
+
+    <aside class="pos-cart-panel">
+      <div class="pos-cart-title">
+        <div>
+          <h3>Current Bill</h3>
+          <span id="pos-customer-label">Walk-in Customer</span>
+        </div>
+        <button type="button" class="pos-link-btn" data-pos-action="customer">Change</button>
+      </div>
+
+      <div class="pos-cart-items" id="line-items"></div>
+
+      <div class="pos-summary">
+        <div><span>Items</span><strong id="pos-item-count">0</strong></div>
+        <div><span>Subtotal</span><strong id="pos-subtotal">0.00</strong></div>
+        <div><span>Discount</span><strong id="pos-discount">0.00</strong></div>
+        <div><span>GST</span><strong id="pos-tax">0.00</strong></div>
+        <div class="grand"><span>Total</span><strong id="total">0.00</strong></div>
+      </div>
+
+      <div class="pos-payment-buttons">
+        <button type="button" data-pay-mode="cash" class="active">Cash</button>
+        <button type="button" data-pay-mode="upi">UPI</button>
+        <button type="button" data-pay-mode="card">Card</button>
+        <button type="button" data-pay-mode="split">Split</button>
+      </div>
+
+      <div class="pos-cart-actions">
+        <button class="pos-secondary" type="button" id="sync-btn">Sync</button>
+        <button class="pos-secondary" type="button" data-pos-action="hold">Hold</button>
+        <button class="pos-primary" type="button" id="pay-btn">Checkout</button>
+        <button class="pos-secondary" type="button" id="print-btn">Print</button>
+      </div>
+      <div class="pos-central-links" id="pos-central-links" hidden></div>
+    </aside>
+  </section>
+
+  <section class="pos-bottom">
+    <div class="pos-held">
+      <div class="pos-section-title">Held Bills</div>
+      <div id="pos-held-list" class="pos-held-list"></div>
+    </div>
+    <div class="pos-device-strip">
+      <span class="enabled">Barcode</span>
+      <span class="enabled">QR</span>
+      <span class="enabled">Thermal Print</span>
+      <span class="enabled">Offline Queue</span>
+      <span class="enabled">Touch</span>
+      <span class="enabled">PWA Ready</span>
+    </div>
+  </section>
+</div>
+
+<div class="pos-modal" id="pos-modal" hidden>
+  <div class="pos-modal-card">
+    <div class="pos-modal-head">
+      <h3 id="pos-modal-title">POS</h3>
+      <button type="button" id="pos-modal-close">Close</button>
+    </div>
+    <div id="pos-modal-body"></div>
+  </div>
+</div>
+
+<audio id="scan-sound" src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAA"></audio>
+{% endblock %}
+
+{% block extra_js %}
+  {{ block.super }}
+  <script src="{% static 'js/pos_terminal.js' %}?v=20260511a"></script>
+{% endblock %}
