@@ -17,6 +17,7 @@ from content_studio.channel_runtime import (
     assign_channel_screen_design,
     unassign_channel_screen_design,
     resolve_channel_screen_design,
+    _run_with_sqlite_lock_retry,
 )
 from printer_config.models import PrintTemplate
 
@@ -87,13 +88,18 @@ def get_assignment_status(target: str, user=None) -> dict[str, Any]:
     if target_type == "channel":
         resolved = resolve_channel_screen_design(effective, user=user)
         proj = resolved.get("project") if isinstance(resolved, dict) else None
+        proj_id = (
+            proj.get("id")
+            if isinstance(proj, dict)
+            else getattr(proj, "id", None)
+        )
         return {
             "success": True,
             "target": raw,
             "target_type": "channel",
             "effective_target": effective,
-            "assigned_project_id": getattr(proj, "id", None),
-            "status": "assigned" if proj else "unassigned",
+            "assigned_project_id": proj_id,
+            "status": "assigned" if proj_id else "unassigned",
             "error": None,
         }
 
@@ -115,8 +121,14 @@ def get_assignment_status(target: str, user=None) -> dict[str, Any]:
     }
 
 
-@transaction.atomic
 def assign_design_to_target(target: str, design_project_id: int, user=None) -> dict[str, Any]:
+    def _op():
+        with transaction.atomic():
+            return _assign_design_to_target_tx(target, design_project_id, user=user)
+    return _run_with_sqlite_lock_retry(_op)
+
+
+def _assign_design_to_target_tx(target: str, design_project_id: int, user=None) -> dict[str, Any]:
     _require_authenticated(user)
     raw, target_type, effective = _normalize_target(target)
 
@@ -147,6 +159,8 @@ def assign_design_to_target(target: str, design_project_id: int, user=None) -> d
         raise PermissionError("You do not have permission to assign this DesignProject.")
 
     if target_type == "channel":
+        if project.owner_id != getattr(user, "id", None):
+            raise PermissionError("Only the project owner may assign a channel screen design.")
         prev = get_assignment_status(raw, user=user).get("assigned_project_id")
         assign_channel_screen_design(effective, project.id, user)
         return {
@@ -186,8 +200,14 @@ def assign_design_to_target(target: str, design_project_id: int, user=None) -> d
     }
 
 
-@transaction.atomic
 def unassign_design_from_target(target: str, user=None) -> dict[str, Any]:
+    def _op():
+        with transaction.atomic():
+            return _unassign_design_from_target_tx(target, user=user)
+    return _run_with_sqlite_lock_retry(_op)
+
+
+def _unassign_design_from_target_tx(target: str, user=None) -> dict[str, Any]:
     _require_authenticated(user)
     raw, target_type, effective = _normalize_target(target)
 
