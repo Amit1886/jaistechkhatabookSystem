@@ -17,6 +17,7 @@ from content_studio.channel_runtime import (
     assign_channel_screen_design,
     unassign_channel_screen_design,
     resolve_channel_screen_design,
+    _run_with_sqlite_lock_retry,
 )
 from printer_config.models import PrintTemplate
 
@@ -120,8 +121,14 @@ def get_assignment_status(target: str, user=None) -> dict[str, Any]:
     }
 
 
-@transaction.atomic
 def assign_design_to_target(target: str, design_project_id: int, user=None) -> dict[str, Any]:
+    def _op():
+        with transaction.atomic():
+            return _assign_design_to_target_tx(target, design_project_id, user=user)
+    return _run_with_sqlite_lock_retry(_op)
+
+
+def _assign_design_to_target_tx(target: str, design_project_id: int, user=None) -> dict[str, Any]:
     _require_authenticated(user)
     raw, target_type, effective = _normalize_target(target)
 
@@ -193,8 +200,14 @@ def assign_design_to_target(target: str, design_project_id: int, user=None) -> d
     }
 
 
-@transaction.atomic
 def unassign_design_from_target(target: str, user=None) -> dict[str, Any]:
+    def _op():
+        with transaction.atomic():
+            return _unassign_design_from_target_tx(target, user=user)
+    return _run_with_sqlite_lock_retry(_op)
+
+
+def _unassign_design_from_target_tx(target: str, user=None) -> dict[str, Any]:
     _require_authenticated(user)
     raw, target_type, effective = _normalize_target(target)
 
