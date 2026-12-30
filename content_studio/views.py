@@ -1327,8 +1327,9 @@ def assign_channel_screen_view(request, pk):
     except PermissionError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=403)
     except OperationalError as exc:
+        from django.db import connection
         msg = str(exc).lower()
-        if "locked" in msg or "busy" in msg:
+        if connection.vendor == "sqlite" and ("locked" in msg or "busy" in msg):
             logger.warning("SQLite lock exhaustion during legacy channel assignment for project=%s channel=%s", pk, channel)
             return JsonResponse({
                 "ok": False,
@@ -1417,8 +1418,9 @@ def unified_assignment_mutate_view(request):
     except PermissionError as exc:
         return JsonResponse({"success": False, "error": str(exc)}, status=403)
     except OperationalError as exc:
+        from django.db import connection
         msg = str(exc).lower()
-        if "locked" in msg or "busy" in msg:
+        if connection.vendor == "sqlite" and ("locked" in msg or "busy" in msg):
             logger.warning("SQLite lock exhaustion during unified assignment mutation for target=%s", target)
             return JsonResponse({
                 "success": False,

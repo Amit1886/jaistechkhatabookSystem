@@ -96,14 +96,14 @@ def resolve_channel_screen_design(
 
 def _run_with_sqlite_lock_retry(fn, max_retries: int = 4, base_delay: float = 0.05):
     import time
-    from django.db import OperationalError
+    from django.db import connection, OperationalError
 
     for attempt in range(max_retries + 1):
         try:
             return fn()
         except OperationalError as exc:
             msg = str(exc).lower()
-            if ("locked" not in msg and "busy" not in msg) or attempt >= max_retries:
+            if connection.vendor != "sqlite" or ("locked" not in msg and "busy" not in msg) or attempt >= max_retries:
                 raise
             time.sleep(base_delay * (2 ** attempt))
 
