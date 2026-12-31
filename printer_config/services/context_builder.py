@@ -222,7 +222,16 @@ def _commerce_order_context(order) -> dict:
             }
         )
 
-    grand_total = order.total_amount()
+    grand_total = Decimal(order.total_amount() or 0)
+    paid_total = Decimal("0.00")
+    try:
+        inv = getattr(order, "invoice", None)
+    except Exception:
+        inv = None
+    if inv is not None and hasattr(inv, "payments"):
+        for p in inv.payments.filter(is_deleted=False):
+            paid_total += Decimal(p.amount or 0)
+    balance_total = max(Decimal("0.00"), grand_total - paid_total)
     return {
         "document": {
             "number": f"CO-{order.pk}",
@@ -245,8 +254,8 @@ def _commerce_order_context(order) -> dict:
             "tax": _money(order.tax_amount),
             "shipping": "0.00",
             "grand_total": _money(grand_total),
-            "paid": _money((grand_total or Decimal("0.00")) - (order.due_amount or Decimal("0.00"))),
-            "balance": _money(order.due_amount),
+            "paid": _money(paid_total),
+            "balance": _money(balance_total),
         },
         "qr_value": f"CO-{order.pk}",
         "barcode_value": f"CO-{order.pk}",
@@ -257,21 +266,84 @@ def _commerce_order_context(order) -> dict:
 def _commerce_invoice_context(invoice) -> dict:
     order = invoice.order
     payload = _commerce_order_context(order)
+    payload.setdefault("document", {})
     payload["document"]["number"] = invoice.number
     payload["document"]["type"] = PrintDocumentType.INVOICE
     payload["document"]["status"] = invoice.status
-    payload["totals"]["grand_total"] = _money(invoice.amount)
+    grand_total = Decimal(invoice.amount or 0)
+    paid_total = Decimal("0.00")
+    latest_payment = None
+    if hasattr(invoice, "payments"):
+        payments_qs = invoice.payments.filter(is_deleted=False).order_by("-created_at", "-id")
+        for p in payments_qs:
+            paid_total += Decimal(p.amount or 0)
+            if latest_payment is None:
+                latest_payment = p
+    balance_total = max(Decimal("0.00"), grand_total - paid_total)
+    payload.setdefault("totals", {})
+    order_total = Decimal(order.total_amount() or 0) if order else grand_total
+    if grand_total != order_total:
+        payload["totals"]["subtotal"] = _money(grand_total)
+        payload["totals"]["discount"] = "0.00"
+        payload["totals"]["tax"] = "0.00"
+        payload.setdefault("metadata", {})
+        payload["metadata"]["order_total"] = _money(order_total)
+        payload["metadata"]["amount_mismatch"] = True
+    payload["totals"]["grand_total"] = _money(grand_total)
+    payload["totals"]["paid"] = _money(paid_total)
+    payload["totals"]["balance"] = _money(balance_total)
     payload["qr_value"] = invoice.number
     payload["barcode_value"] = invoice.number
+    # Dynamic Payment QR (own-UPI mode using owner profile UPI ID & outstanding balance)
+    owner = getattr(order, "owner", None) if order is not None else None
+    owner_profile = (
+        getattr(owner, "userprofile", None)
+        or getattr(owner, "businessprofile", None)
+        or getattr(owner, "profile", None)
+    ) if owner is not None else None
+    upi_id = (getattr(owner_profile, "upi_id", "") or "").strip()
+    payee_name = (
+        getattr(owner_profile, "business_name", "")
+        or getattr(owner_profile, "company_name", "")
+        or getattr(owner, "first_name", "")
+        or getattr(owner, "username", "")
+        or "Billentra"
+    ).strip()
+    is_upi_qr = bool(upi_id and balance_total > Decimal("0.00") and (invoice.status or "").lower() != "cancelled")
+    if is_upi_qr:
+        from urllib.parse import urlencode
+
+        params = {
+            "pa": upi_id,
+            "pn": payee_name,
+            "am": f"{balance_total:.2f}",
+            "cu": "INR",
+            "tr": invoice.number,
+            "tn": f"Invoice {invoice.number}",
+        }
+        payload["qr_value"] = f"upi://pay?{urlencode(params)}"
+    payload.setdefault("payment", {})
     payload["payment"]["status"] = invoice.status
+    if latest_payment is not None:
+        payload["payment"]["mode"] = getattr(latest_payment, "method", "") or ""
+        payload["payment"]["reference"] = getattr(latest_payment, "reference", "") or ""
+    payload.setdefault("metadata", {})
     payload["metadata"]["source"] = "commerce.invoice"
+    payload["metadata"]["upi_qr_active"] = is_upi_qr
+    payload["metadata"]["upi_auto_confirm"] = False
     return payload
 
 
 def _sales_voucher_context(voucher) -> dict:
     items = []
+    subtotal = Decimal("0.00")
+    tax_total = Decimal("0.00")
     for row in voucher.items.select_related("product").all():
-        amount = Decimal(row.qty or 0) * Decimal(row.rate or 0)
+        line_base = Decimal(row.qty or 0) * Decimal(row.rate or 0)
+        gst_rate = Decimal(getattr(row, "gst_rate", 0) or 0)
+        line_tax = (line_base * gst_rate) / Decimal("100")
+        subtotal += line_base
+        tax_total += line_tax
         items.append(
             {
                 "name": getattr(row.product, "name", "Item"),
@@ -281,11 +353,14 @@ def _sales_voucher_context(voucher) -> dict:
                 "unit": getattr(row.product, "unit", "Nos"),
                 "price": _money(row.rate),
                 "discount": "0.00",
-                "tax": _money(row.gst_rate),
-                "amount": _money(amount),
+                "tax": _money(gst_rate),
+                "amount": _money(line_base),
             }
         )
 
+    grand_total = Decimal(voucher.total_amount or 0)
+    if grand_total == Decimal("0.00") and (subtotal > 0 or tax_total > 0):
+        grand_total = subtotal + tax_total
     number = f"SV-{voucher.invoice_no}"
     return {
         "document": {
@@ -304,13 +379,13 @@ def _sales_voucher_context(voucher) -> dict:
         },
         "items": items,
         "totals": {
-            "subtotal": _money(voucher.total_amount),
+            "subtotal": _money(subtotal),
             "discount": "0.00",
-            "tax": "0.00",
+            "tax": _money(tax_total),
             "shipping": "0.00",
-            "grand_total": _money(voucher.total_amount),
-            "paid": _money(voucher.total_amount),
-            "balance": "0.00",
+            "grand_total": _money(grand_total),
+            "paid": "0.00",
+            "balance": _money(grand_total),
         },
         "qr_value": number,
         "barcode_value": number,
@@ -413,7 +488,8 @@ def _note_context(obj: Any, doc_label: str) -> dict:
 
     amount = Decimal(str(getattr(obj, "amount", 0) or 0))
     tax = Decimal(str(getattr(obj, "tax_amount", 0) or 0))
-    subtotal = max(Decimal("0.00"), amount - tax)
+    subtotal = amount
+    grand_total = amount + tax
     party = getattr(obj, "party", None)
     created = getattr(obj, "created_at", None)
     return {
@@ -433,9 +509,9 @@ def _note_context(obj: Any, doc_label: str) -> dict:
             "discount": "0.00",
             "tax": f"{tax:.2f}",
             "shipping": "0.00",
-            "grand_total": f"{amount:.2f}",
+            "grand_total": f"{grand_total:.2f}",
             "paid": "0.00",
-            "balance": f"{amount:.2f}",
+            "balance": f"{grand_total:.2f}",
         },
     }
 
@@ -489,6 +565,280 @@ def _source_context(source_model: str, source_id: Any) -> dict:
 
             obj = CreditNote.objects.select_related("party").get(pk=source_id)
             return _note_context(obj, "CN")
+
+        if source in {"commerce.payment"}:
+            from commerce.models import Payment
+
+            obj = Payment.objects.select_related("invoice__order__party").get(pk=source_id)
+            inv = obj.invoice
+            order = getattr(inv, "order", None)
+            party = getattr(order, "party", None)
+            number = f"PAY-{obj.pk}"
+            amt = _money(obj.amount)
+            return {
+                "document": {
+                    "number": number,
+                    "type": "payment_receipt",
+                    "date": obj.created_at.date().isoformat() if obj.created_at else "",
+                    "status": "paid" if not obj.is_deleted else "deleted",
+                    "due_date": "",
+                },
+                "customer": {
+                    "name": getattr(party, "name", ""),
+                    "address": getattr(party, "address", ""),
+                    "phone": getattr(party, "mobile", ""),
+                    "email": getattr(party, "email", ""),
+                    "tax_id": getattr(party, "gst", ""),
+                },
+                "items": [],
+                "totals": {
+                    "subtotal": amt,
+                    "discount": "0.00",
+                    "tax": "0.00",
+                    "shipping": "0.00",
+                    "grand_total": amt,
+                    "paid": amt,
+                    "balance": "0.00",
+                },
+                "payment": {
+                    "mode": obj.method or "",
+                    "reference": obj.reference or "",
+                    "status": "success" if not obj.is_deleted else "deleted",
+                    "paid_at": obj.created_at.isoformat() if obj.created_at else "",
+                },
+                "qr_value": number,
+                "barcode_value": number,
+                "metadata": {"source": "commerce.payment", "invoice_number": getattr(inv, "number", "")},
+            }
+
+        if source in {"procurement.purchaseinvoice", "purchase_invoice"}:
+            from procurement.models import PurchaseInvoice
+
+            obj = PurchaseInvoice.objects.select_related("supplier", "order").get(pk=source_id)
+            order = obj.order
+            supplier = obj.supplier
+            grand_total = Decimal(obj.invoice_total or 0)
+            if order is not None:
+                subtotal = Decimal(order.subtotal_amount() or 0)
+                discount = Decimal(order.discount_amount or 0)
+                tax = Decimal(order.tax_amount or 0)
+            else:
+                subtotal = grand_total
+                discount = Decimal("0.00")
+                tax = Decimal("0.00")
+            number = obj.invoice_number or f"PI-{obj.pk}"
+            return {
+                "document": {
+                    "number": number,
+                    "type": "purchase_invoice",
+                    "date": obj.invoice_date.isoformat() if obj.invoice_date else "",
+                    "status": obj.status or "",
+                    "due_date": "",
+                },
+                "customer": {
+                    "name": getattr(supplier, "name", ""),
+                    "address": getattr(supplier, "address", ""),
+                    "phone": getattr(supplier, "mobile", ""),
+                    "email": getattr(supplier, "email", ""),
+                    "tax_id": getattr(supplier, "gst", ""),
+                },
+                "items": [],
+                "totals": {
+                    "subtotal": _money(subtotal),
+                    "discount": _money(discount),
+                    "tax": _money(tax),
+                    "shipping": "0.00",
+                    "grand_total": _money(grand_total),
+                    "paid": "0.00",
+                    "balance": _money(grand_total),
+                },
+                "qr_value": number,
+                "barcode_value": number,
+                "metadata": {"source": "procurement.purchaseinvoice"},
+            }
+
+        if source in {"commerce.deliverychallan", "delivery_challan"}:
+            from commerce.models import DeliveryChallan
+
+            obj = DeliveryChallan.objects.select_related("party", "sales_order", "invoice").prefetch_related("items").get(pk=source_id)
+            party = obj.party
+            items = [
+                {
+                    "name": it.description,
+                    "sku": it.sku or "",
+                    "barcode": "",
+                    "qty": it.dispatched_qty,
+                    "unit": it.unit or "PCS",
+                    "price": "0.00",
+                    "discount": "0.00",
+                    "tax": "0.00",
+                    "amount": "0.00",
+                }
+                for it in obj.items.all()
+            ]
+            number = obj.challan_number or f"DC-{obj.pk}"
+            return {
+                "document": {
+                    "number": number,
+                    "type": "delivery_challan",
+                    "date": obj.challan_date.isoformat() if obj.challan_date else "",
+                    "status": obj.status or "",
+                    "due_date": "",
+                    "notes": obj.notes or "",
+                },
+                "customer": {
+                    "name": getattr(party, "name", ""),
+                    "address": obj.delivery_address or getattr(party, "address", ""),
+                    "phone": getattr(party, "mobile", ""),
+                    "email": getattr(party, "email", ""),
+                    "tax_id": getattr(party, "gst", ""),
+                },
+                "items": items,
+                "transport": {
+                    "vehicle_no": obj.vehicle_number or "",
+                    "driver_name": obj.transporter_name or "",
+                    "lr_no": "",
+                    "e_way_bill_no": "",
+                },
+                "totals": {
+                    "subtotal": "0.00",
+                    "discount": "0.00",
+                    "tax": "0.00",
+                    "shipping": "0.00",
+                    "grand_total": "0.00",
+                    "paid": "0.00",
+                    "balance": "0.00",
+                },
+                "qr_value": number,
+                "barcode_value": number,
+                "metadata": {
+                    "source": "commerce.deliverychallan",
+                    "sales_order_id": obj.sales_order_id,
+                    "invoice_number": getattr(obj.invoice, "number", "") if obj.invoice_id else "",
+                },
+            }
+
+        if source in {"commerce.transportreceipt", "transport_receipt"}:
+            from commerce.models import TransportReceipt
+
+            obj = TransportReceipt.objects.select_related("party", "challan", "sales_order", "invoice").get(pk=source_id)
+            party = obj.party
+            freight = Decimal(obj.freight_amount or 0)
+            number = obj.receipt_number or f"TR-{obj.pk}"
+            return {
+                "document": {
+                    "number": number,
+                    "type": "transport_receipt",
+                    "date": obj.dispatch_date.isoformat() if obj.dispatch_date else "",
+                    "status": obj.status or "",
+                    "due_date": obj.expected_delivery_date.isoformat() if obj.expected_delivery_date else "",
+                    "notes": obj.goods_description or "",
+                },
+                "customer": {
+                    "name": getattr(party, "name", ""),
+                    "address": obj.destination_address or getattr(party, "address", ""),
+                    "phone": getattr(party, "mobile", ""),
+                    "email": getattr(party, "email", ""),
+                    "tax_id": getattr(party, "gst", ""),
+                },
+                "items": [],
+                "transport": {
+                    "vehicle_no": obj.vehicle_number or "",
+                    "driver_name": obj.driver_name or "",
+                    "lr_no": obj.lr_number or "",
+                    "e_way_bill_no": "",
+                },
+                "totals": {
+                    "subtotal": "0.00",
+                    "discount": "0.00",
+                    "tax": "0.00",
+                    "shipping": _money(freight),
+                    "grand_total": _money(freight),
+                    "paid": "0.00",
+                    "balance": _money(freight),
+                },
+                "qr_value": number,
+                "barcode_value": number,
+                "metadata": {
+                    "source": "commerce.transportreceipt",
+                    "transporter_name": obj.transporter_name or "",
+                    "freight_paid_by": obj.freight_paid_by or "",
+                    "package_count": obj.package_count,
+                    "weight_kg": str(obj.weight_kg),
+                    "challan_id": obj.challan_id,
+                    "sales_order_id": obj.sales_order_id,
+                    "invoice_number": getattr(obj.invoice, "number", "") if obj.invoice_id else "",
+                },
+            }
+
+        if source in {"ledger.party_statement", "party_statement", "khataapp.party"}:
+            from khataapp.models import Party
+            from ledger.models import LedgerEntry
+
+            party = Party.objects.get(pk=source_id)
+            entries = LedgerEntry.objects.filter(party=party).order_by("created_at", "id")
+            opening = Decimal("0.00")
+            running = opening
+            total_debit = Decimal("0.00")
+            total_credit = Decimal("0.00")
+            items = []
+            for e in entries:
+                debit = Decimal(e.debit or 0)
+                credit = Decimal(e.credit or 0)
+                total_debit += debit
+                total_credit += credit
+                running = running + debit - credit
+                items.append(
+                    {
+                        "name": e.description or f"Entry #{e.pk}",
+                        "sku": f"TXN-{e.transaction_id}" if e.transaction_id else "",
+                        "barcode": "",
+                        "qty": 1,
+                        "unit": "",
+                        "price": _money(debit),
+                        "discount": "0.00",
+                        "tax": _money(credit),
+                        "amount": _money(running),
+                    }
+                )
+            closing = opening + total_debit - total_credit
+            number = f"STMT-{party.pk}"
+            return {
+                "document": {
+                    "number": number,
+                    "type": "party_statement",
+                    "date": timezone.localdate().isoformat(),
+                    "status": "generated",
+                    "due_date": "",
+                },
+                "customer": {
+                    "name": getattr(party, "name", ""),
+                    "address": getattr(party, "address", ""),
+                    "phone": getattr(party, "mobile", ""),
+                    "email": getattr(party, "email", ""),
+                    "tax_id": getattr(party, "gst", ""),
+                },
+                "items": items,
+                "totals": {
+                    "subtotal": _money(total_debit),
+                    "discount": _money(total_credit),
+                    "tax": "0.00",
+                    "shipping": "0.00",
+                    "grand_total": _money(closing),
+                    "paid": _money(total_credit),
+                    "balance": _money(closing),
+                },
+                "qr_value": number,
+                "barcode_value": number,
+                "metadata": {
+                    "source": "ledger.party_statement",
+                    "opening_balance": _money(opening),
+                    "total_debit": _money(total_debit),
+                    "total_credit": _money(total_credit),
+                    "closing_balance": _money(closing),
+                    "entry_count": len(items),
+                },
+            }
 
         if source in {"commerce.debitnote", "debitnote", "debit_note"}:
             from commerce.models import DebitNote

@@ -243,6 +243,12 @@ def download_invoice(request, order_id):
     fb = build_financial_breakdown(order=order)
     discount_amount = fb["total_discount"] if fb else discount
 
+    paid = Decimal("0.00")
+    if invoice is not None and hasattr(invoice, "payments"):
+        for p in invoice.payments.filter(is_deleted=False):
+            paid += Decimal(p.amount or 0)
+    balance = max(Decimal("0.00"), total - paid)
+
     context = {
         "order": order,
         "party": order.party,
@@ -253,6 +259,8 @@ def download_invoice(request, order_id):
         "sundry": sundry,
         "tax": tax,
         "total": total,
+        "paid": paid,
+        "balance": balance,
         "is_gst": is_gst,
         "cgst": cgst,
         "sgst": sgst,
@@ -269,7 +277,8 @@ def download_invoice(request, order_id):
 
     is_quotation = "/quotations/" in (request.path or "")
     doc_type = "quotation" if is_quotation else "sales_order"
-    central = _render_central_design(doc_type, "order", order.id, request.user, as_pdf=True)
+    source_model = "order" if is_quotation else "commerce.order"
+    central = _render_central_design(doc_type, source_model, order.id, request.user, as_pdf=True)
     if central is not None:
         _, pdf_bytes = central
         if pdf_bytes:
@@ -318,7 +327,7 @@ def _render_central_design(document_type: str, source_model: str, source_id: int
         return None
 
     ctx = build_document_context(document_type, source_model=source_model, source_id=source_id, user=user)
-    html_str, _ = CanvasToPrintAdapter(pt).render_html(ctx)
+    html_str, _ = CanvasToPrintAdapter(pt).render_html(ctx, for_browser=not as_pdf)
     if not as_pdf:
         return html_str, None
     buf = BytesIO()
@@ -3282,7 +3291,8 @@ def _get_issuer_profile(user):
 def sales_voucher_print(request, invoice_no):
     context = _build_sales_voucher_context(request, invoice_no)
     as_pdf = (request.GET.get("format") or "").lower() == "pdf"
-    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    doc_category = (request.GET.get("doc_category") or "invoice").strip().lower()
+    central = _render_central_design(doc_category, "invoice", invoice.id, request.user, as_pdf=as_pdf)
     if central is not None:
         html_str, pdf_bytes = central
         if as_pdf:
@@ -3715,7 +3725,8 @@ def invoice_print(request, invoice_id):
     }
 
     as_pdf = (request.GET.get("format") or "").lower() == "pdf"
-    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    doc_category = (request.GET.get("doc_category") or "invoice").strip().lower()
+    central = _render_central_design(doc_category, "invoice", invoice.id, request.user, as_pdf=as_pdf)
     if central is not None:
         html_str, pdf_bytes = central
         if as_pdf:
@@ -5050,7 +5061,7 @@ def purchase_order_print(request, order_id):
         owner=request.user,
         order_type="purchase",
     )
-    central = _render_central_design("purchase_order", "order", po.id, request.user, as_pdf=True)
+    central = _render_central_design("purchase_order", "commerce.order", po.id, request.user, as_pdf=True)
     if central is not None:
         _, pdf_bytes = central
         if pdf_bytes:
@@ -5067,6 +5078,12 @@ def purchase_order_print(request, order_id):
         rows_html += f"<tr><td>{idx}</td><td>{pname}</td><td>{qty}</td><td>{price}</td><td>{amt}</td></tr>"
     if not rows_html:
         rows_html = "<tr><td colspan='5'>No items</td></tr>"
+    subtotal = (po.subtotal_amount() or Decimal("0.00")).quantize(Decimal("0.01"))
+    discount = (po.discount_amount or Decimal("0.00")).quantize(Decimal("0.01"))
+    tax = (po.tax_amount or Decimal("0.00")).quantize(Decimal("0.01"))
+    grand_total = (po.total_amount() or Decimal("0.00")).quantize(Decimal("0.01"))
+    paid = Decimal("0.00")
+    outstanding_payable = max(Decimal("0.00"), grand_total - paid).quantize(Decimal("0.01"))
     html = f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
 body {{ font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #111; }}
@@ -5081,7 +5098,14 @@ td, th {{ border: 1px solid #ccc; padding: 6px 8px; text-align: left; }}
   <tr><th>S No.</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>
   {rows_html}
 </table>
-<p><strong>Total:</strong> {po.total_amount()}</p>
+<table style="width:45%; margin-left:auto;">
+  <tr><td>Subtotal</td><td style="text-align:right;">{subtotal}</td></tr>
+  <tr><td>Discount</td><td style="text-align:right;">{discount}</td></tr>
+  <tr><td>Tax</td><td style="text-align:right;">{tax}</td></tr>
+  <tr><td><strong>Grand Total</strong></td><td style="text-align:right;"><strong>{grand_total}</strong></td></tr>
+  <tr><td>Paid</td><td style="text-align:right;">{paid}</td></tr>
+  <tr><td><strong>Outstanding Payable</strong></td><td style="text-align:right;"><strong>{outstanding_payable}</strong></td></tr>
+</table>
 </body></html>"""
     buf = io.BytesIO()
     pisa.CreatePDF(io.BytesIO(html.encode("utf-8")), dest=buf)
@@ -5295,7 +5319,8 @@ def sales_return_print(request, return_id):
     ctx = {"sales_return": sr, "paper": paper}
 
     as_pdf = (request.GET.get("format") or "").lower() == "pdf"
-    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    doc_category = (request.GET.get("doc_category") or "invoice").strip().lower()
+    central = _render_central_design(doc_category, "invoice", invoice.id, request.user, as_pdf=as_pdf)
     if central is not None:
         html_str, pdf_bytes = central
         if as_pdf:
@@ -5541,7 +5566,8 @@ def purchase_return_print(request, return_id):
     ctx = {"purchase_return": pr, "paper": paper}
 
     as_pdf = (request.GET.get("format") or "").lower() == "pdf"
-    central = _render_central_design("invoice", "invoice", invoice.id, request.user, as_pdf=as_pdf)
+    doc_category = (request.GET.get("doc_category") or "invoice").strip().lower()
+    central = _render_central_design(doc_category, "invoice", invoice.id, request.user, as_pdf=as_pdf)
     if central is not None:
         html_str, pdf_bytes = central
         if as_pdf:
@@ -6390,7 +6416,7 @@ def payment_receipt_print(request, payment_id):
         if (order and getattr(order, "order_type", "") == "purchase")
         else "customer_payment_receipt"
     )
-    central = _render_central_design(doc_type, "payment", payment.id, request.user, as_pdf=True)
+    central = _render_central_design(doc_type, "commerce.payment", payment.id, request.user, as_pdf=True)
     if central is not None:
         _, pdf_bytes = central
         if pdf_bytes:

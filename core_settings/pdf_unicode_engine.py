@@ -67,17 +67,20 @@ def get_indic_font_bold_name() -> str:
     return "Helvetica-Bold"
 
 
-def get_static_font_css() -> str:
+def get_static_font_css(for_browser: bool = False) -> str:
     """
-    Returns @font-face CSS block for HTML templates rendering via xhtml2pdf.
+    Returns @font-face CSS block for HTML templates (browser static URL or xhtml2pdf filesystem path).
     """
     font_path = STATIC_FONTS_DIR / "UniversalIndic.ttc"
     if font_path.exists():
-        normalized_path = str(font_path).replace("\\", "/") + "#0"
+        if for_browser:
+            font_url = "/static/fonts/UniversalIndic.ttc#0"
+        else:
+            font_url = str(font_path).replace("\\", "/") + "#0"
         return f"""
         @font-face {{
             font-family: 'UniversalIndic';
-            src: url('{normalized_path}');
+            src: url('{font_url}');
         }}
         body, table, th, td, p, h1, h2, h3, h4, h5, h6 {{
             font-family: 'UniversalIndic', sans-serif;
