@@ -67,10 +67,77 @@ def get_indic_font_bold_name() -> str:
     return "Helvetica-Bold"
 
 
+_PRINT_FONTS_REGISTERED = False
+
+
+def register_print_fonts() -> list[str]:
+    """
+    Directly registers Arial, Georgia, and Courier New TTF families with ReportLab
+    (bypassing xhtml2pdf @font-face temporary-file copying on Windows).
+    Idempotent and safe when font files are absent on non-Windows environments.
+    """
+    global _PRINT_FONTS_REGISTERED
+    if _PRINT_FONTS_REGISTERED:
+        return []
+    win_fonts = Path("C:/Windows/Fonts")
+    families = {
+        "Arial": {
+            "normal": ("Arial", "arial.ttf"),
+            "bold": ("Arial-Bold", "arialbd.ttf"),
+            "italic": ("Arial-Italic", "ariali.ttf"),
+            "boldItalic": ("Arial-BoldItalic", "arialbi.ttf"),
+        },
+        "Georgia": {
+            "normal": ("Georgia", "georgia.ttf"),
+            "bold": ("Georgia-Bold", "georgiab.ttf"),
+            "italic": ("Georgia-Italic", "georgiai.ttf"),
+            "boldItalic": ("Georgia-BoldItalic", "georgiaz.ttf"),
+        },
+        "Courier New": {
+            "normal": ("CourierNew", "cour.ttf"),
+            "bold": ("CourierNew-Bold", "courbd.ttf"),
+            "italic": ("CourierNew-Italic", "couri.ttf"),
+            "boldItalic": ("CourierNew-BoldItalic", "courbi.ttf"),
+        },
+    }
+    registered = []
+    for fam, variants in families.items():
+        fam_kwargs = {}
+        for key, (internal_name, fname) in variants.items():
+            candidate = STATIC_FONTS_DIR / fname
+            if not candidate.exists():
+                candidate = win_fonts / fname
+            if not candidate.exists():
+                continue
+            try:
+                if internal_name not in pdfmetrics.getRegisteredFontNames():
+                    pdfmetrics.registerFont(TTFont(internal_name, str(candidate)))
+                fam_kwargs[key] = internal_name
+                registered.append(internal_name)
+            except Exception as e:
+                logger.warning("Could not register print font %s: %s", internal_name, e)
+        if "normal" in fam_kwargs:
+            try:
+                pdfmetrics.registerFontFamily(
+                    fam,
+                    normal=fam_kwargs["normal"],
+                    bold=fam_kwargs.get("bold", fam_kwargs["normal"]),
+                    italic=fam_kwargs.get("italic", fam_kwargs["normal"]),
+                    boldItalic=fam_kwargs.get("boldItalic", fam_kwargs.get("bold", fam_kwargs["normal"])),
+                )
+            except Exception as e:
+                logger.warning("Could not register font family %s: %s", fam, e)
+    _PRINT_FONTS_REGISTERED = True
+    return registered
+
+
 def get_static_font_css(for_browser: bool = False) -> str:
     """
     Returns @font-face CSS block for HTML templates (browser static URL or xhtml2pdf filesystem path).
+    When for_browser=False, directly registers print TTF families with ReportLab.
     """
+    if not for_browser:
+        register_print_fonts()
     font_path = STATIC_FONTS_DIR / "UniversalIndic.ttc"
     if font_path.exists():
         if for_browser:

@@ -93,7 +93,7 @@
       });
       document.getElementById("versionPreviewClose")?.addEventListener("click", () => document.getElementById("versionPreviewWrap")?.classList.add("d-none"));
       </script>
-      <div id="easyDesignerPanel" class="d-none position-fixed bottom-0 start-0 m-3 p-3 bg-white border rounded shadow-sm" style="width:290px;z-index:1040;">
+      <div id="easyDesignerPanel" class="d-none position-fixed bottom-0 start-0 m-3 p-3 bg-white border rounded shadow" style="width:290px;max-height:80vh;overflow-y:auto;z-index:1060;pointer-events:auto;">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong class="small">Easy Designer</strong>
           <button type="button" class="btn-close btn-sm" id="easyPanelClose" aria-label="Close"></button>
@@ -110,13 +110,43 @@
             <option value="Courier New">Courier New</option>
           </select>
         </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="easyPaperSize">Paper Size Preview</label>
+          <select class="form-select form-select-sm" id="easyPaperSize">
+            <option value="a4">A4 (210 × 297 mm)</option>
+            <option value="a5">A5 (148 × 210 mm)</option>
+            <option value="80mm">Thermal 80mm</option>
+            <option value="58mm">Thermal 58mm</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="easyFontSize">Base Font Size: <span id="easyFontSizeVal">13</span>px</label>
+          <input type="range" class="form-range" id="easyFontSize" min="10" max="24" step="1" value="13">
+        </div>
         <div class="form-check form-switch mb-1">
           <input class="form-check-input" type="checkbox" id="easyShowHeader" checked>
           <label class="form-check-label small" for="easyShowHeader">Show Header Elements</label>
         </div>
-        <div class="form-check form-switch">
+        <div class="form-check form-switch mb-1">
           <input class="form-check-input" type="checkbox" id="easyShowFooter" checked>
           <label class="form-check-label small" for="easyShowFooter">Show Footer Elements</label>
+        </div>
+        <div class="form-check form-switch mb-1">
+          <input class="form-check-input" type="checkbox" id="easyShowQr" checked>
+          <label class="form-check-label small" for="easyShowQr">Show QR Code</label>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="easyQrMode">QR Code Mode</label>
+          <select class="form-select form-select-sm" id="easyQrMode">
+            <option value="dynamic_upi">Dynamic UPI (Invoice Balance)</option>
+            <option value="static_upi">Static UPI (Merchant Only)</option>
+            <option value="invoice_reference">Invoice Reference Only</option>
+          </select>
+        </div>
+        <div class="small mb-1">
+          <a href="{% url 'accounts:edit_profile' %}" target="_blank" rel="noopener" class="text-decoration-none">
+            <i class="bi bi-qr-code me-1"></i>Configure Merchant UPI ID
+          </a>
         </div>
         <hr class="my-2">
         <button type="button" class="btn btn-outline-primary btn-sm w-100" onclick="document.querySelector('[data-panel-target=&quot;leftPanel&quot;]')?.click()">
@@ -128,6 +158,7 @@
         const easyBtn = document.getElementById("modeEasyBtn");
         const proBtn = document.getElementById("modeProBtn");
         const panel = document.getElementById("easyDesignerPanel");
+        if (panel && panel.parentElement !== document.body) document.body.appendChild(panel);
         const setMode = (isEasy) => {
           panel?.classList.toggle("d-none", !isEasy);
           easyBtn?.classList.toggle("btn-dark", isEasy);
@@ -141,18 +172,64 @@
         proBtn?.addEventListener("click", () => setMode(false));
         document.getElementById("easyPanelClose")?.addEventListener("click", () => setMode(false));
         document.getElementById("easyBgColor")?.addEventListener("input", (e) => {
-          const bg = document.getElementById("bgColor");
-          if (bg) { bg.value = e.target.value; bg.dispatchEvent(new Event("change", { bubbles: true })); }
+          if (window.StudioEasyBridge) window.StudioEasyBridge.setBackgroundColor(e.target.value);
         });
-        document.getElementById("easyFontFamily")?.addEventListener("change", (e) => {
-          if (window.StudioEasyBridge) window.StudioEasyBridge.setFontFamily(e.target.value);
-        });
+        const easyFontFamilyEl = document.getElementById("easyFontFamily");
+        if (easyFontFamilyEl) {
+          const applyFontFamily = (val) => {
+            if (window.StudioEasyBridge) window.StudioEasyBridge.setFontFamily(val);
+          };
+          easyFontFamilyEl.addEventListener("change", (e) => applyFontFamily(e.target.value));
+          window.addEventListener("load", () => {
+            if (window.jQuery) {
+              window.jQuery(easyFontFamilyEl)
+                .off("select2:select.easyFontFamily")
+                .on("select2:select.easyFontFamily", (e) => applyFontFamily(e.params?.data?.id || easyFontFamilyEl.value));
+            }
+          });
+        }
         document.getElementById("easyShowHeader")?.addEventListener("change", (e) => {
           if (window.StudioEasyBridge) window.StudioEasyBridge.setRegionVisibility("header", e.target.checked);
         });
         document.getElementById("easyShowFooter")?.addEventListener("change", (e) => {
           if (window.StudioEasyBridge) window.StudioEasyBridge.setRegionVisibility("footer", e.target.checked);
         });
+        const easyPaperSizeEl = document.getElementById("easyPaperSize");
+        if (easyPaperSizeEl) {
+          const applyPaperSize = (val) => {
+            if (window.StudioEasyBridge) window.StudioEasyBridge.setPaperSize(val);
+          };
+          easyPaperSizeEl.addEventListener("change", (e) => applyPaperSize(e.target.value));
+          window.addEventListener("load", () => {
+            if (window.jQuery) {
+              window.jQuery(easyPaperSizeEl)
+                .off("select2:select.easyPaperSize")
+                .on("select2:select.easyPaperSize", (e) => applyPaperSize(e.params?.data?.id || easyPaperSizeEl.value));
+            }
+          });
+        }
+        document.getElementById("easyFontSize")?.addEventListener("input", (e) => {
+          const v = document.getElementById("easyFontSizeVal");
+          if (v) v.textContent = e.target.value;
+          if (window.StudioEasyBridge) window.StudioEasyBridge.setBaseFontSize(e.target.value);
+        });
+        document.getElementById("easyShowQr")?.addEventListener("change", (e) => {
+          if (window.StudioEasyBridge) window.StudioEasyBridge.setQrVisibility(e.target.checked);
+        });
+        const easyQrModeEl = document.getElementById("easyQrMode");
+        if (easyQrModeEl) {
+          const applyQrMode = (val) => {
+            if (window.StudioEasyBridge) window.StudioEasyBridge.setQrMode(val);
+          };
+          easyQrModeEl.addEventListener("change", (e) => applyQrMode(e.target.value));
+          window.addEventListener("load", () => {
+            if (window.jQuery) {
+              window.jQuery(easyQrModeEl)
+                .off("select2:select.easyQrMode")
+                .on("select2:select.easyQrMode", (e) => applyQrMode(e.params?.data?.id || easyQrModeEl.value));
+            }
+          });
+        }
       })();
       </script>
       <div class="btn-group btn-group-sm" id="channelAssignGroup">

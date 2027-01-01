@@ -60,7 +60,7 @@
     if (type === "shape") { const node=document.createElement("div");node.className="shape-el";node.style.background=style.fill || "#2563eb";node.style.border=style.stroke ? `${style.stroke_width || 2}px solid ${style.stroke}` : "none";node.style.borderRadius=style.shape === "circle" ? "50%" : `${style.border_radius || 0}px`;box.append(node);return; }
     if (type === "line") { const node=document.createElement("div");node.className="line-el";node.style.height=`${style.stroke_width || 4}px`;node.style.background=style.color || "#111827";box.append(node);return; }
     if (type === "frame") { const node=document.createElement("div");node.className="frame-el";node.style.border=`${style.stroke_width || 4}px solid ${style.stroke || "#111827"}`;node.style.borderRadius=`${style.border_radius || 0}px`;box.append(node);return; }
-    if (type === "qr") { const node=document.createElement("img");node.className="el-img";node.alt="QR code";node.src=`${cfg.qrUrl}?data=${encodeURIComponent(el.content || "https://jaistech.local")}&size=${Math.max(el.width, el.height)}`;box.append(node);return; }
+    if (type === "qr") { const wrap=document.createElement("div");wrap.style.cssText="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;";const node=document.createElement("img");node.className="el-img";node.style.maxHeight="calc(100% - 14px)";node.style.objectFit="contain";node.alt="QR code";node.src=`${cfg.qrUrl}?data=${encodeURIComponent(el.content || "https://jaistech.local")}&size=${Math.max(el.width, el.height)}`;const modeLabels={dynamic_upi:"Dynamic UPI",static_upi:"Static UPI",invoice_reference:"Invoice Reference"};const badge=document.createElement("div");badge.textContent=modeLabels[style.qr_mode]||"Dynamic UPI";badge.style.cssText="font-size:9px;line-height:1.1;color:#374151;background:#f3f4f6;border-radius:3px;padding:1px 4px;margin-top:2px;white-space:nowrap;";wrap.append(node,badge);box.append(wrap);return; }
     if (type === "icon") { const node=document.createElement("span");node.className="icon-el";const icon=icons.find((i) => i.name === el.content);const markup=safeSvg(icon?.svg_content || el.content);if(markup)node.innerHTML=markup;else node.textContent="★";box.append(node); }
   }
   function point(event) { const rect = frame.getBoundingClientRect(); return {x:(event.clientX - rect.left)/zoom,y:(event.clientY - rect.top)/zoom}; }
@@ -154,30 +154,81 @@
     }, {once: true});
   }
   window.StudioEasyBridge = {
+    setBackgroundColor(color) {
+      if (!color) return;
+      change(() => { project.background_color = color; });
+    },
     setFontFamily(font) {
       if (!font) return;
       change(() => elements.filter((el) => el.element_type === "text").forEach((el) => { styleOf(el).font_family = font; }));
     },
+    setBaseFontSize(px) {
+      const sz = Number(px);
+      if (!sz || sz < 8 || sz > 72) return;
+      change(() => elements.filter((el) => el.element_type === "text").forEach((el) => { styleOf(el).font_size = sz; }));
+    },
+    setPaperSize(size) {
+      const dims = { a4: [794, 1123], a5: [559, 794], "80mm": [302, 720], "58mm": [219, 600] };
+      const d = dims[size];
+      if (!d) return;
+      change(() => { project.width = d[0]; project.height = d[1]; });
+    },
+    setQrVisibility(visible) {
+      change(() => elements.filter((el) => el.element_type === "qr").forEach((el) => { styleOf(el).hidden = !visible; }));
+    },
+    setQrMode(mode) {
+      if (!["dynamic_upi", "static_upi", "invoice_reference"].includes(mode)) return;
+      change(() => elements.filter((el) => el.element_type === "qr").forEach((el) => { styleOf(el).qr_mode = mode; }));
+    },
     setRegionVisibility(region, visible) {
       const h = Number(project.height || 1123);
+      const headerMax = Math.round(h * 0.16);
+      const footerMin = Math.round(h * 0.80);
       change(() => elements.forEach((el) => {
         const y = Number(el.y || 0);
-        if ((region === "header" && y < 180) || (region === "footer" && y > h - 220)) {
+        const explicit = styleOf(el).region;
+        const match = explicit ? explicit === region : ((region === "header" && y < headerMax) || (region === "footer" && y > footerMin));
+        if (match) {
           styleOf(el).hidden = !visible;
         }
       }));
     },
     syncEasyControls() {
       const h = Number(project.height || 1123);
-      const headerEls = elements.filter((el) => Number(el.y || 0) < 180);
-      const footerEls = elements.filter((el) => Number(el.y || 0) > h - 220);
+      const w = Number(project.width || 794);
+      const headerMax = Math.round(h * 0.16);
+      const footerMin = Math.round(h * 0.80);
+      const headerEls = elements.filter((el) => styleOf(el).region ? styleOf(el).region === "header" : Number(el.y || 0) < headerMax);
+      const footerEls = elements.filter((el) => styleOf(el).region ? styleOf(el).region === "footer" : Number(el.y || 0) > footerMin);
+      const qrEls = elements.filter((el) => el.element_type === "qr");
       const hdrCb = $("easyShowHeader");
       const ftrCb = $("easyShowFooter");
+      const qrCb = $("easyShowQr");
       if (hdrCb && headerEls.length) hdrCb.checked = !headerEls.some((el) => styleOf(el).hidden === true);
       if (ftrCb && footerEls.length) ftrCb.checked = !footerEls.some((el) => styleOf(el).hidden === true);
+      if (qrCb && qrEls.length) qrCb.checked = !qrEls.some((el) => styleOf(el).hidden === true);
+      const qrModeSel = $("easyQrMode");
+      if (qrModeSel && qrEls.length) qrModeSel.value = styleOf(qrEls[0]).qr_mode || "dynamic_upi";
+      const bgEl = $("easyBgColor");
+      if (bgEl && project.background_color) bgEl.value = project.background_color;
       const firstText = elements.find((el) => el.element_type === "text" && styleOf(el).font_family);
       const fontSel = $("easyFontFamily");
       if (fontSel && firstText) fontSel.value = styleOf(firstText).font_family;
+      const sizedText = elements.find((el) => el.element_type === "text" && styleOf(el).font_size);
+      const fontSizeEl = $("easyFontSize");
+      const fontSizeVal = $("easyFontSizeVal");
+      if (fontSizeEl && sizedText) {
+        const sz = Math.round(Number(styleOf(sizedText).font_size));
+        fontSizeEl.value = String(sz);
+        if (fontSizeVal) fontSizeVal.textContent = String(sz);
+      }
+      const paperSel = $("easyPaperSize");
+      if (paperSel) {
+        if (w <= 240) paperSel.value = "58mm";
+        else if (w <= 340) paperSel.value = "80mm";
+        else if (w <= 600) paperSel.value = "a5";
+        else paperSel.value = "a4";
+      }
     }
   };
   history=[snapshot()];historyIndex=0;bind();setupMobilePanels();render();window.StudioEasyBridge.syncEasyControls();setTimeout(zoomFit,0);checkDraftRecovery();
