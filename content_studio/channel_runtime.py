@@ -94,32 +94,58 @@ def resolve_channel_screen_design(
     return serialize_project_scene(project)
 
 
+def _run_with_sqlite_lock_retry(fn, max_retries: int = 4, base_delay: float = 0.05):
+    import time
+    from django.db import connection, OperationalError
+
+    for attempt in range(max_retries + 1):
+        try:
+            return fn()
+        except OperationalError as exc:
+            msg = str(exc).lower()
+            if connection.vendor != "sqlite" or ("locked" not in msg and "busy" not in msg) or attempt >= max_retries:
+                raise
+            time.sleep(base_delay * (2 ** attempt))
+
+
 def assign_channel_screen_design(channel: str, project_id: int, user) -> Any:
     """Assign a user-owned DesignProject to a channel screen, preserving unrelated metadata."""
     if channel not in CHANNEL_CATEGORY_PREFIXES:
         raise ValueError(f"Unsupported channel: {channel}")
     if user is None or not getattr(user, "is_authenticated", False):
         raise PermissionError("Authentication required")
+    from django.db import transaction
     from content_studio.models import DesignProject
 
-    project = DesignProject.objects.get(pk=project_id, owner=user)
-    meta = dict(project.metadata or {})
-    meta["channel_assignment"] = channel
-    project.metadata = meta
-    project.save(update_fields=["metadata", "updated_at"])
-    return project
+    with transaction.atomic():
+        project = DesignProject.objects.get(pk=project_id, owner=user)
+        for stale in DesignProject.objects.filter(
+            owner=user, metadata__channel_assignment=channel
+        ).exclude(pk=project.pk):
+            stale_meta = dict(stale.metadata or {})
+            stale_meta.pop("channel_assignment", None)
+            stale.metadata = stale_meta
+            stale.save(update_fields=["metadata", "updated_at"])
+
+        meta = dict(project.metadata or {})
+        meta["channel_assignment"] = channel
+        project.metadata = meta
+        project.save(update_fields=["metadata", "updated_at"])
+        return project
 
 
 def unassign_channel_screen_design(channel: str, project_id: int, user) -> Any:
     """Remove channel assignment from a user-owned DesignProject, preserving unrelated metadata."""
     if user is None or not getattr(user, "is_authenticated", False):
         raise PermissionError("Authentication required")
+    from django.db import transaction
     from content_studio.models import DesignProject
 
-    project = DesignProject.objects.get(pk=project_id, owner=user)
-    meta = dict(project.metadata or {})
-    if meta.get("channel_assignment") == channel:
-        meta.pop("channel_assignment", None)
-        project.metadata = meta
-        project.save(update_fields=["metadata", "updated_at"])
-    return project
+    with transaction.atomic():
+        project = DesignProject.objects.get(pk=project_id, owner=user)
+        for p in DesignProject.objects.filter(owner=user, metadata__channel_assignment=channel):
+            p_meta = dict(p.metadata or {})
+            p_meta.pop("channel_assignment", None)
+            p.metadata = p_meta
+            p.save(update_fields=["metadata", "updated_at"])
+        return project

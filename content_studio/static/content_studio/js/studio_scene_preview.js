@@ -118,7 +118,25 @@
       node.alt = "QR code";
       const qrBase = options.qrUrl || "/studio/qr/";
       node.src = `${qrBase}?data=${encodeURIComponent(el.content || "https://jaistech.local")}&size=${Math.max(Number(el.width) || 64, Number(el.height) || 64)}`;
-      box.appendChild(node);
+      if (options.readonly) {
+        box.appendChild(node);
+        return;
+      }
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;";
+      node.style.maxHeight = "calc(100% - 14px)";
+      node.style.objectFit = "contain";
+      const modeLabels = {
+        dynamic_upi: "Dynamic UPI",
+        static_upi: "Static UPI",
+        invoice_reference: "Invoice Reference",
+      };
+      const badge = document.createElement("div");
+      badge.className = "qr-mode-badge";
+      badge.textContent = modeLabels[style.qr_mode] || "Dynamic UPI";
+      badge.style.cssText = "font-size:9px;line-height:1.1;color:#374151;background:#f3f4f6;border-radius:3px;padding:1px 4px;margin-top:2px;white-space:nowrap;";
+      wrap.append(node, badge);
+      box.appendChild(wrap);
       return;
     }
 

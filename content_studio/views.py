@@ -1306,24 +1306,38 @@ from django.views.decorators.http import require_POST as _require_POST
 @_login_required
 @_require_POST
 def assign_channel_screen_view(request, pk):
+    from django.db import OperationalError
     from django.http import JsonResponse
     from content_studio.channel_runtime import (
         assign_channel_screen_design,
         unassign_channel_screen_design,
+        _run_with_sqlite_lock_retry,
     )
 
     channel = (request.POST.get("channel") or "").strip().lower()
     action = (request.POST.get("action") or "assign").strip().lower()
     try:
         if action == "unassign":
-            proj = unassign_channel_screen_design(channel, pk, request.user)
+            proj = _run_with_sqlite_lock_retry(lambda: unassign_channel_screen_design(channel, pk, request.user))
             return JsonResponse({"ok": True, "action": "unassign", "channel": channel, "project_id": proj.id})
-        proj = assign_channel_screen_design(channel, pk, request.user)
+        proj = _run_with_sqlite_lock_retry(lambda: assign_channel_screen_design(channel, pk, request.user))
         return JsonResponse({"ok": True, "action": "assign", "channel": channel, "project_id": proj.id})
     except ValueError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
     except PermissionError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=403)
+    except OperationalError as exc:
+        from django.db import connection
+        msg = str(exc).lower()
+        if connection.vendor == "sqlite" and ("locked" in msg or "busy" in msg):
+            logger.warning("SQLite lock exhaustion during legacy channel assignment for project=%s channel=%s", pk, channel)
+            return JsonResponse({
+                "ok": False,
+                "error": "database_temporarily_unavailable",
+                "message": "Database is temporarily busy. Please try again.",
+                "retryable": True,
+            }, status=503)
+        raise
     except Exception:
         return JsonResponse({"ok": False, "error": "Project not found or inaccessible"}, status=404)
 
@@ -1372,6 +1386,7 @@ def unified_assignment_status_view(request):
 @_login_required
 @_require_POST
 def unified_assignment_mutate_view(request):
+    from django.db import OperationalError
     from django.http import JsonResponse
     from content_studio.models import DesignProject
     from content_studio.unified_assignment import assign_design_to_target, unassign_design_from_target
@@ -1402,3 +1417,15 @@ def unified_assignment_mutate_view(request):
         return JsonResponse({"success": False, "error": str(exc)}, status=400)
     except PermissionError as exc:
         return JsonResponse({"success": False, "error": str(exc)}, status=403)
+    except OperationalError as exc:
+        from django.db import connection
+        msg = str(exc).lower()
+        if connection.vendor == "sqlite" and ("locked" in msg or "busy" in msg):
+            logger.warning("SQLite lock exhaustion during unified assignment mutation for target=%s", target)
+            return JsonResponse({
+                "success": False,
+                "error": "database_temporarily_unavailable",
+                "message": "Database is temporarily busy. Please try again.",
+                "retryable": True,
+            }, status=503)
+        raise

@@ -192,13 +192,56 @@ class CanvasToPrintAdapter:
             border = html.escape(str(style_json.get("border") or "1px solid #d1d5db"))
             return f"<div style='{box_style}border:{border};'></div>"
 
-        if el_type in ("qr", "barcode", "icon", "svg"):
+        if el_type == "qr":
+            qr_mode = str(style_json.get("qr_mode") or "dynamic_upi").strip().lower()
+            raw_val = (el.content or "").strip()
+            if qr_mode == "invoice_reference":
+                val = str((context.get("document") or {}).get("number") or context.get("barcode_value") or raw_val).strip()
+            elif qr_mode == "static_upi":
+                upi = str(style_json.get("upi_id") or (context.get("metadata") or {}).get("upi_id") or "").strip()
+                if upi:
+                    from urllib.parse import urlencode
+                    val = f"upi://pay?{urlencode({'pa': upi, 'cu': 'INR'})}"
+                else:
+                    val = str((context.get("document") or {}).get("number") or raw_val).strip()
+            else:
+                val = self._substitute_placeholders(raw_val, context).strip()
+                if not val or val == raw_val:
+                    val = str(context.get("qr_value") or "").strip()
+            if val:
+                try:
+                    from printer_config.services.template_renderer import _generate_qr_data_uri
+
+                    data_uri = _generate_qr_data_uri(val)
+                    if data_uri:
+                        label = "Scan &amp; Pay (UPI)" if val.startswith("upi://") else ""
+                        label_html = (
+                            f"<div style='font-size:7px;text-align:center;color:#374151;margin-top:2px;'>{label}</div>"
+                            if label
+                            else ""
+                        )
+                        return (
+                            f"<div style='{box_style}text-align:center;'>"
+                            f"<img src='{data_uri}' alt='QR' style='width:100%;height:auto;max-height:100%;object-fit:contain;display:block;margin:0 auto;' />"
+                            f"{label_html}</div>"
+                        )
+                except Exception:
+                    pass
+            return f"<div style='{box_style}border:1px dashed #9ca3af;padding:2px;font-size:9px;'>[QR: {html.escape(val)}]</div>"
+
+        if el_type in ("barcode", "icon", "svg"):
             val = self._substitute_placeholders(el.content or "", context)
             return f"<div style='{box_style}border:1px dashed #9ca3af;padding:2px;font-size:9px;'>[{el_type.upper()}: {val}]</div>"
 
         return ""
 
-    def render_html(self, context: dict[str, Any], *, paper_size: str | None = None) -> tuple[str, str]:
+    def render_html(
+        self,
+        context: dict[str, Any],
+        *,
+        paper_size: str | None = None,
+        for_browser: bool = False,
+    ) -> tuple[str, str]:
         if not self.project:
             raise CanvasRenderError("No DesignProject is linked to this PrintTemplate.")
 
@@ -228,6 +271,7 @@ class CanvasToPrintAdapter:
         printable_h = max(10.0, (h_mm if h_mm > 0 else 200.0) - m_top - m_bottom)
 
         page_blocks: list[str] = []
+        computed_thermal_h: float = 0.0
         for idx, page in enumerate(pages):
             cw = float(page.width or self.project.width or 1080)
             ch = float(page.height or self.project.height or 1080)
@@ -243,14 +287,22 @@ class CanvasToPrintAdapter:
                 self._render_element(el, context, scale_x, scale_y, m_left, m_top)
                 for el in elements
             )
+            if is_thermal:
+                el_bottom_mm = max(
+                    (m_top + (float(el.y or 0) + float(el.height or 0)) * scale_y for el in elements),
+                    default=0.0,
+                )
+                page_bottom_mm = el_bottom_mm + m_bottom + 8.0
+                computed_thermal_h = max(computed_thermal_h, page_bottom_mm)
             page_break = "page-break-after:always;" if (idx < len(pages) - 1 and not is_thermal) else ""
-            height_css = f"height:{h_mm:.2f}mm;" if not is_thermal else "min-height:80mm;"
+            height_css = f"height:{h_mm:.2f}mm;" if not is_thermal else f"min-height:{max(80.0, min(500.0, computed_thermal_h)):.2f}mm;"
             page_blocks.append(
                 f"<div class='canvas-page' style='position:relative;width:{w_mm:.2f}mm;{height_css}{page_break}'>{el_html}</div>"
             )
 
-        font_css = get_static_font_css()
-        page_size_css = f"{w_mm:.2f}mm auto" if is_thermal else f"{w_mm:.2f}mm {h_mm:.2f}mm"
+        font_css = get_static_font_css(for_browser=for_browser)
+        thermal_h_mm = h_mm if h_mm > 0 else max(80.0, min(500.0, computed_thermal_h))
+        page_size_css = f"{w_mm:.2f}mm {thermal_h_mm:.2f}mm" if is_thermal else f"{w_mm:.2f}mm {h_mm:.2f}mm"
         css = f"@page {{ size: {page_size_css}; margin: 0; }}\n{font_css}\nbody {{ margin: 0; padding: 0; }}"
         full_html = f"<!DOCTYPE html><html><head><meta charset='utf-8'><style>{css}</style></head><body>{''.join(page_blocks)}</body></html>"
         return full_html, css
